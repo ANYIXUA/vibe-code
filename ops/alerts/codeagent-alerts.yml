@@ -1,0 +1,62 @@
+groups:
+  - name: codeagent-api
+    rules:
+      - alert: CodeAgentApiHighErrorRate
+        expr: |
+          sum(rate(codeagent_http_requests_total{status_code=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(codeagent_http_requests_total[5m])), 1)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: codeagent-api
+        annotations:
+          summary: CodeAgent API 5xx error rate is high
+          description: More than 5 percent of API requests failed with 5xx responses over 5 minutes.
+
+      - alert: CodeAgentApiLatencyHigh
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(codeagent_http_request_duration_seconds_bucket[5m])) by (le, path)
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+          service: codeagent-api
+        annotations:
+          summary: CodeAgent API p95 latency is high
+          description: API p95 latency exceeded 2 seconds for at least 10 minutes.
+
+  - name: codeagent-worker
+    rules:
+      - alert: CodeAgentTaskBacklogGrowing
+        expr: codeagent_task_stream_length > 100
+        for: 10m
+        labels:
+          severity: warning
+          service: codeagent-worker
+        annotations:
+          summary: CodeAgent task stream backlog is high
+          description: Redis Stream contains more than 100 pending task entries.
+
+      - alert: CodeAgentDeadLetterQueueNotEmpty
+        expr: codeagent_task_dlq_total > 0
+        for: 5m
+        labels:
+          severity: critical
+          service: codeagent-worker
+        annotations:
+          summary: CodeAgent dead-letter queue has entries
+          description: Failed tasks reached the dead-letter queue and require operator review.
+
+      - alert: CodeAgentReadonlySqlToolUsed
+        expr: increase(codeagent_tool_calls_total{tool_name="readonly_sql_query"}[15m]) > 0
+        for: 0m
+        labels:
+          severity: info
+          service: codeagent-tools
+        annotations:
+          summary: CodeAgent readonly SQL tool was used
+          description: Confirm audit log entries and human approval evidence for readonly SQL usage.

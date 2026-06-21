@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+import argparse
+
+from app.core.config import get_settings
+from app.core.logging import setup_logging
+from app.services.task_queue import list_codeagent_dlq_entries, replay_codeagent_dlq_entry
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Inspect or replay CodeAgent dead-letter queue entries.")
+    parser.add_argument("--entry-id", help="Redis Stream entry id to replay.")
+    parser.add_argument("--delete-after-replay", action="store_true", help="Delete the DLQ entry after replay.")
+    parser.add_argument("--limit", type=int, default=20, help="Number of latest DLQ entries to list.")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    settings = get_settings()
+    setup_logging(settings.log_level)
+    settings.validate_production_safety()
+    if args.entry_id:
+        task_id = replay_codeagent_dlq_entry(args.entry_id, settings=settings, delete_after_replay=args.delete_after_replay)
+        print(f"Replayed DLQ entry {args.entry_id} for task {task_id}")
+        return
+    for entry in list_codeagent_dlq_entries(limit=args.limit, settings=settings):
+        print(
+            f"{entry.entry_id} task={entry.task_id} retries={entry.retry_count} "
+            f"failed_at={entry.failed_at} error={entry.error_message}"
+        )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,728 @@
+from __future__ import annotations
+
+import json
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.dependencies.auth import AuthenticatedUser, get_current_user
+from app.core.config import get_settings
+from app.db.session import get_db
+from app.services.codeagent_code_index import (
+    build_call_graph,
+    clear_code_index_cache,
+    get_code_index_summary,
+    list_api_routes,
+    search_symbols,
+)
+from app.services.codeagent_intent import classify_codeagent_intent, intent_to_dict
+from app.services.codeagent_rbac import (
+    evaluate_role_agent_access,
+    get_role_summary,
+    load_rbac_policy,
+    resolve_role_agent_profiles,
+    resolve_role_tool_access,
+    serialize_tool_access,
+)
+from app.services.codeagent_retrieval import (
+    clear_retrieval_cache,
+    retrieve_context_for_scopes,
+    search_api_docs,
+    search_code,
+    search_docs,
+)
+from app.services.codeagent_tool_audit import audit_agent_tool_call, audit_workflow_tool_decision
+from app.services.codeagent_tool_runtime import (
+    execute_readonly_sql,
+    query_api_reference,
+    query_error_code,
+    query_logs,
+    query_tickets,
+    runtime_result_to_dict,
+)
+from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
+from app.services.codeagent_workflow import stream_codeagent_workflow_events
+from app.services.opencode_agent_config import (
+    get_agent_profile,
+    list_agent_profiles,
+    load_opencode_project_config,
+    serialize_agent_profile,
+)
+from app.services.persistence import (
+    create_message,
+    create_codeagent_task as persist_codeagent_task,
+    create_session,
+    get_owned_session,
+    get_owned_task,
+    list_codeagent_task_events,
+    serialize_codeagent_task_event,
+    update_codeagent_task_failed,
+)
+from app.services.qwen_client import qwen_status
+from app.services.task_queue import enqueue_codeagent_task
+
+
+router = APIRouter()
+RETRIEVAL_STRATEGY = "bm25+local_vector+rerank"
+
+
+class CodeAgentTaskRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+    agent: str = Field(default="general", min_length=1, max_length=80)
+    session_id: str | None = Field(default=None, min_length=1, max_length=36)
+    context: dict[str, object] = Field(default_factory=dict)
+
+
+class IntentPreviewRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+
+
+class RetrievalSearchRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+
+class CodeSymbolSearchRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+    top_k: int = Field(default=10, ge=1, le=50)
+
+
+class CodeCallGraphRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+    top_k: int = Field(default=3, ge=1, le=10)
+    max_related: int = Field(default=8, ge=1, le=50)
+
+
+class ErrorCodeQueryRequest(BaseModel):
+    error_code: str = Field(..., min_length=3, max_length=20)
+    task_id: str | None = None
+    session_id: str | None = None
+
+
+class LogQueryRequest(BaseModel):
+    trace_id: str | None = Field(default=None, max_length=120)
+    keyword: str | None = Field(default=None, max_length=200)
+    api_path: str | None = Field(default=None, max_length=300)
+    limit: int = Field(default=20, ge=1, le=50)
+    task_id: str | None = None
+    session_id: str | None = None
+
+
+class TicketQueryRequest(BaseModel):
+    keyword: str = Field(default="", max_length=300)
+    limit: int = Field(default=5, ge=1, le=20)
+    task_id: str | None = None
+    session_id: str | None = None
+
+
+class ApiDocToolQueryRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    task_id: str | None = None
+    session_id: str | None = None
+
+
+class ReadonlySqlValidationRequest(BaseModel):
+    sql: str = Field(..., min_length=1, max_length=5000)
+    task_id: str | None = None
+    session_id: str | None = None
+    max_rows: int = Field(default=100, ge=1, le=500)
+
+
+class ReadonlySqlExecutionRequest(ReadonlySqlValidationRequest):
+    human_confirmed: bool = Field(default=False)
+
+
+def _serialize_task(task) -> dict[str, object]:
+    return {
+        "task_id": task.id,
+        "session_id": task.session_id,
+        "requested_by": task.requested_by,
+        "query": task.topic,
+        "agent": task.agent_name,
+        "status": task.status,
+        "retry_count": task.retry_count,
+        "last_error": task.last_error,
+        "next_retry_at": task.next_retry_at.isoformat() if task.next_retry_at else None,
+        "plan": task.plan,
+        "findings": task.findings,
+        "final_answer": task.final_report,
+        "created_at": task.created_at.isoformat() if task.created_at else None,
+        "updated_at": task.updated_at.isoformat() if task.updated_at else None,
+    }
+
+
+def _current_policy():
+    return load_rbac_policy()
+
+
+def _forbidden(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+def _require_agent_access(current_user: AuthenticatedUser, agent_name: str) -> None:
+    decision = evaluate_role_agent_access(_current_policy(), current_user["role"], agent_name)
+    if not decision.allowed:
+        raise _forbidden(decision.reason)
+
+
+def _serialize_agent_for_role(role: str, agent_payload: dict[str, object]) -> dict[str, object]:
+    agent = get_agent_profile(str(agent_payload.get("name") or "general"))
+    tools = {
+        tool_name: serialize_tool_access(resolve_role_tool_access(_current_policy(), role, agent, tool_name))
+        for tool_name in agent.tools
+        if tool_name != "*"
+    }
+    return {**agent_payload, "tools": tools}
+
+
+def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, agent_name: str = "general") -> None:
+    decision = resolve_role_tool_access(
+        _current_policy(),
+        current_user["role"],
+        get_agent_profile(agent_name),
+        tool_name,
+    )
+    if decision.action == "deny":
+        raise _forbidden(decision.reason)
+
+
+def format_sse_event(payload: dict[str, object]) -> str:
+    event_name = str(payload.get("event") or "message")
+    return f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _task_event_sse_payload(event) -> dict[str, object]:
+    payload = dict(event.payload or {})
+    payload.setdefault("sequence", event.sequence)
+    payload.setdefault("event", event.event)
+    payload.setdefault("stage", event.stage)
+    payload.setdefault("message", event.message)
+    payload["created_at"] = event.created_at.isoformat() if event.created_at else None
+    return payload
+
+
+def _audit_runtime_tool(
+    *,
+    db: Session,
+    requested_by: str,
+    tool_name: str,
+    action: str,
+    risk_level: str,
+    input_summary: dict[str, object],
+    output_summary: dict[str, object],
+    started_at: float,
+    task_id: str | None = None,
+    session_id: str | None = None,
+) -> dict[str, object]:
+    """
+      记录工具“实际执行后”的输入输出结果
+    :param db:
+    :param requested_by:
+    :param tool_name:
+    :param action:
+    :param risk_level:
+    :param input_summary:
+    :param output_summary:
+    :param started_at:
+    :param task_id:
+    :param session_id:
+    :return:
+    """
+    status_value = str(output_summary.get("status") or "success")
+    audit = audit_agent_tool_call(
+        db=db,
+        requested_by=requested_by,
+        tool_name=tool_name,
+        action=action,
+        status=status_value,
+        risk_level=risk_level,
+        input_summary=input_summary,
+        output_summary=output_summary,
+        task_id=task_id,
+        session_id=session_id,
+        started_at=started_at,
+    )
+    return {"audit_id": audit.id, "requested_by": requested_by, "result": audit.output_summary}
+
+
+@router.post("/intent/preview")
+def preview_intent(
+    payload: IntentPreviewRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    intent = classify_codeagent_intent(payload.query)
+    return {"requested_by": current_user["username"], "query": payload.query, "intent": intent_to_dict(intent)}
+
+
+@router.get("/tools")
+def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+    role = current_user["role"]
+    agent = get_agent_profile("general")
+    tools = []
+    for spec in list_tool_specs():
+        tool_name = str(spec.get("name") or "")
+        tools.append(
+            {
+                **spec,
+                "access": serialize_tool_access(resolve_role_tool_access(_current_policy(), role, agent, tool_name)),
+            }
+        )
+    return {"requested_by": current_user["username"], "role": get_role_summary(_current_policy(), role), "tools": tools}
+
+
+@router.get("/llm/status")
+def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+    return {"requested_by": current_user["username"], "llm": qwen_status()}
+
+
+@router.get("/agents")
+def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+    config = load_opencode_project_config()
+    policy = _current_policy()
+    role = current_user["role"]
+    allowed_agents = [
+        _serialize_agent_for_role(role, agent)
+        for agent in resolve_role_agent_profiles(policy, role)
+    ]
+    default_agent = str(config.get("default_agent") or "general")
+    if allowed_agents and default_agent not in {str(agent.get("name")) for agent in allowed_agents}:
+        default_agent = str(allowed_agents[0].get("name"))
+    return {
+        "requested_by": current_user["username"],
+        "role": get_role_summary(policy, role),
+        "schema": config.get("schema"),
+        "default_agent": default_agent,
+        "instructions": config.get("instructions", []),
+        "mcp": config.get("mcp", {}),
+        "agents": allowed_agents,
+    }
+
+
+@router.post("/retrieval/code")
+def search_code_context(
+    payload: RetrievalSearchRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    return {
+        "requested_by": current_user["username"],
+        "query": payload.query,
+        "retrieval_strategy": RETRIEVAL_STRATEGY,
+        "hits": search_code(payload.query, payload.top_k),
+    }
+
+
+@router.post("/retrieval/docs")
+def search_doc_context(
+    payload: RetrievalSearchRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    return {
+        "requested_by": current_user["username"],
+        "query": payload.query,
+        "retrieval_strategy": RETRIEVAL_STRATEGY,
+        "hits": search_docs(payload.query, payload.top_k),
+    }
+
+
+@router.post("/retrieval/api-docs")
+def search_api_doc_context(
+    payload: RetrievalSearchRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    return {
+        "requested_by": current_user["username"],
+        "query": payload.query,
+        "retrieval_strategy": RETRIEVAL_STRATEGY,
+        "hits": search_api_docs(payload.query, payload.top_k),
+    }
+
+
+@router.post("/retrieval/context")
+def retrieve_codeagent_context(
+    payload: RetrievalSearchRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    intent = classify_codeagent_intent(payload.query)
+    return {
+        "requested_by": current_user["username"],
+        "query": payload.query,
+        "retrieval_strategy": RETRIEVAL_STRATEGY,
+        "intent": intent_to_dict(intent),
+        "hits": retrieve_context_for_scopes(payload.query, intent.retrieval_scopes, payload.top_k),
+    }
+
+
+@router.post("/retrieval/cache/clear")
+def clear_codeagent_retrieval_cache(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "retrieval_cache_clear")
+    clear_retrieval_cache()
+    clear_code_index_cache()
+    return {"requested_by": current_user["username"], "status": "cleared"}
+
+
+@router.get("/code-index/summary")
+def get_code_structure_summary(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+    return {"requested_by": current_user["username"], "summary": get_code_index_summary()}
+
+
+@router.get("/code-index/api-routes")
+def get_code_api_routes(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+    return {"requested_by": current_user["username"], "api_routes": list_api_routes()}
+
+
+@router.post("/code-index/symbols/search")
+def search_code_symbols(
+    payload: CodeSymbolSearchRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    return {"requested_by": current_user["username"], "query": payload.query, "symbols": search_symbols(payload.query, payload.top_k)}
+
+
+@router.post("/code-index/call-graph")
+def get_code_call_graph(
+    payload: CodeCallGraphRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, object]:
+    return {
+        "requested_by": current_user["username"],
+        "query": payload.query,
+        "graph": build_call_graph(payload.query, payload.top_k, payload.max_related),
+    }
+
+
+@router.post("/tools/error-code/query")
+def query_error_code_tool(
+    payload: ErrorCodeQueryRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "error_code_query")
+    started_at = time.perf_counter()
+    result = runtime_result_to_dict(query_error_code(payload.error_code))
+    return _audit_runtime_tool(
+        db=db,
+        requested_by=current_user["username"],
+        tool_name="error_code_query",
+        action="query",
+        risk_level="low",
+        input_summary={"error_code": payload.error_code},
+        output_summary=result,
+        task_id=payload.task_id,
+        session_id=payload.session_id,
+        started_at=started_at,
+    )
+
+
+@router.post("/tools/logs/query")
+def query_logs_tool(
+    payload: LogQueryRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "log_query")
+    started_at = time.perf_counter()
+    result = runtime_result_to_dict(
+        query_logs(trace_id=payload.trace_id, keyword=payload.keyword, api_path=payload.api_path, limit=payload.limit)
+    )
+    return _audit_runtime_tool(
+        db=db,
+        requested_by=current_user["username"],
+        tool_name="log_query",
+        action="query",
+        risk_level="medium",
+        input_summary=payload.model_dump(),
+        output_summary=result,
+        task_id=payload.task_id,
+        session_id=payload.session_id,
+        started_at=started_at,
+    )
+
+
+@router.post("/tools/tickets/query")
+def query_tickets_tool(
+    payload: TicketQueryRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "ticket_query")
+    started_at = time.perf_counter()
+    result = runtime_result_to_dict(query_tickets(payload.keyword, payload.limit))
+    return _audit_runtime_tool(
+        db=db,
+        requested_by=current_user["username"],
+        tool_name="ticket_query",
+        action="query",
+        risk_level="medium",
+        input_summary=payload.model_dump(),
+        output_summary=result,
+        task_id=payload.task_id,
+        session_id=payload.session_id,
+        started_at=started_at,
+    )
+
+
+@router.post("/tools/api-docs/query")
+def query_api_docs_tool(
+    payload: ApiDocToolQueryRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "api_doc_search")
+    started_at = time.perf_counter()
+    result = runtime_result_to_dict(query_api_reference(payload.query, payload.top_k))
+    return _audit_runtime_tool(
+        db=db,
+        requested_by=current_user["username"],
+        tool_name="api_doc_search",
+        action="query",
+        risk_level="low",
+        input_summary=payload.model_dump(),
+        output_summary=result,
+        task_id=payload.task_id,
+        session_id=payload.session_id,
+        started_at=started_at,
+    )
+
+
+@router.post("/tasks")
+def queue_codeagent_task(
+    payload: CodeAgentTaskRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """
+    异步任务模式
+    :param payload:
+    :param current_user:
+    :param db:
+    :return:
+    """
+    _require_agent_access(current_user, payload.agent)
+    #加载用户选取的Agent配置
+    agent = get_agent_profile(payload.agent)
+    #获取session
+    if payload.session_id:
+        session = get_owned_session(db, payload.session_id, current_user["username"])
+        if not session:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    else:
+        session = create_session(db, current_user["username"], f"CodeAgent: {payload.query[:40]}")
+    #意图识别的入口
+    intent = classify_codeagent_intent(payload.query)
+    #创建任务记录
+    #写入数据库
+    task = persist_codeagent_task(db, session.id, current_user["username"], payload.query, agent_name=agent.name)
+    #写入会话消息
+    create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"])
+    try:
+        #任务队列
+        enqueue_codeagent_task(task.id, reason="codeagent_request")
+    except Exception as exc:
+        #入队失败，task更新为失败
+        update_codeagent_task_failed(db, task, str(exc))
+        raise HTTPException(status_code=500, detail="CodeAgent task queueing failed")
+
+    return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
+        "message": "CodeAgent task queued.",
+        "task": _serialize_task(task),
+        "agent": serialize_agent_profile(agent),
+        "intent": intent_to_dict(intent),
+        "context": payload.context,
+    }
+
+
+# @router.get("/tasks/stream")
+def stream_codeagent_task(
+    query: str = Query(..., min_length=1, max_length=4000),
+    agent: str = Query(default="general", min_length=1, max_length=80),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """
+    CodeAgent SSE 流式执行入口。
+
+    该接口会在当前 HTTP 请求内直接执行 CodeAgent workflow，并将 planner、
+    retrieval、code analysis、tool calling、review、writer 等阶段事件实时推送给前端。
+
+    注意：
+    1. 该接口不会创建持久化 task；
+    2. 不会写入 Redis 队列；
+    3. 工具审计记录不会绑定 task_id/session_id；
+    4. 更适合调试和演示，不建议作为生产主链路。
+    生产主链路建议使用 POST /tasks 创建任务，再通过 /tasks/{task_id}/events/stream 订阅事件。
+    """
+    def audit_callback(payload: dict[str, object]) -> None:
+        """
+          记录 Agent 工作流“是否允许调用工具”的决策过程
+        :param payload:
+        :return:
+        """
+        audit_workflow_tool_decision(
+            db=db,
+            requested_by=current_user["username"],
+            task_id=None,
+            session_id=None,
+            payload=payload,
+        )
+
+    def event_stream():
+        """
+
+        :return:
+        """
+        for event in stream_codeagent_workflow_events(
+            query,
+            current_user["username"],
+            agent_name=agent,
+            user_role=current_user["role"],
+            tool_audit_callback=audit_callback,
+        ):
+            yield format_sse_event(event)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get("/tasks/{task_id}")
+def get_codeagent_task(
+    task_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    task = get_owned_task(db, task_id, current_user["username"])
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    return {"task": _serialize_task(task), "intent": intent_to_dict(classify_codeagent_intent(task.topic))}
+
+
+@router.get("/tasks/{task_id}/events")
+def list_codeagent_task_events_for_task(
+    task_id: str,
+    after_sequence: int | None = None,
+    limit: int = 200,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    task = get_owned_task(db, task_id, current_user["username"])
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    events = list_codeagent_task_events(
+        db,
+        task.id,
+        current_user["username"],
+        after_sequence=after_sequence,
+        limit=limit,
+    )
+    return {"task_id": task.id, "events": [serialize_codeagent_task_event(event) for event in events]}
+
+
+@router.get("/tasks/{task_id}/events/stream")
+def stream_codeagent_task_events_for_task(
+    task_id: str,
+    after_sequence: int | None = None,
+    max_wait_seconds: int = 30,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    task = get_owned_task(db, task_id, current_user["username"])
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+
+    def event_stream():
+        last_sequence = int(after_sequence or 0)
+        deadline = time.monotonic() + max(1, min(max_wait_seconds, 300))
+        while True:
+            events = list_codeagent_task_events(
+                db,
+                task.id,
+                current_user["username"],
+                after_sequence=last_sequence,
+                limit=100,
+            )
+            for event in events:
+                last_sequence = max(last_sequence, int(event.sequence))
+                yield format_sse_event(_task_event_sse_payload(event))
+                if event.event in {"completed", "failed"}:
+                    return
+            db.expire(task)
+            if task.status in {"completed", "failed"} or time.monotonic() >= deadline:
+                return
+            time.sleep(0.5)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post("/tools/readonly-sql/validate")
+def validate_sql_tool_request(
+    payload: ReadonlySqlValidationRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "readonly_sql_query")
+    started_at = time.perf_counter()
+    settings = get_settings()
+    validation = validate_readonly_sql(payload.sql, min(payload.max_rows, settings.readonly_sql_max_rows))
+    validation_payload = sql_validation_to_dict(validation)
+    audit = audit_agent_tool_call(
+        db=db,
+        requested_by=current_user["username"],
+        tool_name="readonly_sql_query",
+        action="validate",
+        status="validated" if validation.allowed else "blocked",
+        risk_level=validation.risk_level,
+        input_summary={"sql": payload.sql, "max_rows": payload.max_rows},
+        output_summary=validation_payload,
+        task_id=payload.task_id,
+        session_id=payload.session_id,
+        started_at=started_at,
+    )
+    return {"audit_id": audit.id, "requested_by": current_user["username"], "validation": validation_payload}
+
+
+@router.post("/tools/readonly-sql/execute")
+def execute_sql_tool_request(
+    payload: ReadonlySqlExecutionRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "readonly_sql_query")
+    started_at = time.perf_counter()
+    if not payload.human_confirmed:
+        result = {
+            "status": "blocked",
+            "summary": "readonly SQL execution requires human_confirmed=true",
+            "data": {"rows": [], "row_count": 0},
+        }
+    else:
+        result = runtime_result_to_dict(execute_readonly_sql(payload.sql, payload.max_rows))
+    return _audit_runtime_tool(
+        db=db,
+        requested_by=current_user["username"],
+        tool_name="readonly_sql_query",
+        action="execute",
+        risk_level="medium",
+        input_summary=payload.model_dump(),
+        output_summary=result,
+        task_id=payload.task_id,
+        session_id=payload.session_id,
+        started_at=started_at,
+    )

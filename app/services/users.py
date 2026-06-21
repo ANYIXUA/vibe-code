@@ -1,0 +1,71 @@
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.security import hash_password, verify_password
+from app.db.models import UserAccount
+
+
+def get_user_by_username(db: Session, username: str) -> UserAccount | None:
+    return db.query(UserAccount).filter(UserAccount.username == username).one_or_none()
+
+
+def create_user_account(db: Session, username: str, password: str, role: str = "user") -> UserAccount:
+    user = UserAccount(username=username, password_hash=hash_password(password), role=role)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def update_user_account(
+    db: Session,
+    user: UserAccount,
+    password: str | None = None,
+    role: str | None = None,
+    is_active: bool | None = None,
+) -> UserAccount:
+    if password is not None:
+        user.password_hash = hash_password(password)
+    if role is not None:
+        user.role = role
+    if is_active is not None:
+        user.is_active = is_active
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def upsert_user_account(
+    db: Session,
+    username: str,
+    password: str,
+    role: str = "user",
+    update_existing: bool = False,
+) -> UserAccount:
+    user = get_user_by_username(db, username)
+    if user and update_existing:
+        return update_user_account(db, user, password=password, role=role, is_active=True)
+    if user:
+        return user
+    return create_user_account(db, username=username, password=password, role=role)
+
+
+def ensure_development_demo_user(db: Session, settings: Settings) -> UserAccount | None:
+    if settings.is_production:
+        return None
+    return upsert_user_account(
+        db=db,
+        username=settings.auth_demo_username,
+        password=settings.auth_demo_password,
+        role=settings.auth_demo_role,
+    )
+
+
+def authenticate_user(db: Session, username: str, password: str) -> UserAccount | None:
+    user = get_user_by_username(db, username)
+    if not user or not user.is_active:
+        return None
+    if not verify_password(password, user.password_hash):
+        return None
+    return user
+

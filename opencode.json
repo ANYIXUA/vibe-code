@@ -1,0 +1,71 @@
+{
+  "schema": "codeagent.opencode.v1",
+  "default_agent": "general",
+  "instructions": [
+    "Use local code, docs and controlled tools before answering engineering questions.",
+    "Disclose missing evidence and tool failures in the final report.",
+    "Do not execute sensitive tools unless the active agent permission is ask and a human confirmation path exists."
+  ],
+  "mcp": {
+    "enabled": false,
+    "servers": {}
+  },
+  "agents": {
+    "general": {
+      "description": "通用工程助手，适合代码、文档和普通排障问题。",
+      "model": "default",
+      "tools": {
+        "*": "ask",
+        "search_code": "allow",
+        "api_doc_search": "allow",
+        "code_symbol_search": "allow",
+        "call_graph_query": "allow",
+        "knowledge_search": "allow",
+        "coding_standard_search": "allow",
+        "error_code_query": "allow",
+        "log_query": "ask",
+        "ticket_query": "ask",
+        "readonly_sql_query": "ask"
+      }
+    },
+    "debugger": {
+      "description": "接口报错和线上问题排查助手，可自动查代码、文档和错误码，日志与工单需要确认。",
+      "model": "default",
+      "tools": {
+        "*": "deny",
+        "search_code": "allow",
+        "api_doc_search": "allow",
+        "code_symbol_search": "allow",
+        "call_graph_query": "allow",
+        "knowledge_search": "allow",
+        "error_code_query": "allow",
+        "log_query": "ask",
+        "ticket_query": "ask"
+      }
+    },
+    "reviewer": {
+      "description": "只读代码审查助手，只允许检索代码、文档、规范和调用图。",
+      "model": "default",
+      "tools": {
+        "*": "deny",
+        "search_code": "allow",
+        "api_doc_search": "allow",
+        "code_symbol_search": "allow",
+        "call_graph_query": "allow",
+        "knowledge_search": "allow",
+        "coding_standard_search": "allow"
+      }
+    },
+    "sql_analyst": {
+      "description": "只读 SQL 分析助手，SQL 执行必须走人工确认和审计。",
+      "model": "default",
+      "tools": {
+        "*": "deny",
+        "table_schema_search": "allow",
+        "knowledge_search": "allow",
+        "ticket_query": "ask",
+        "readonly_sql_query": "ask"
+      }
+    }
+  }
+}

@@ -1,0 +1,180 @@
+name: codeagent
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: codeagent-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-codeagent}
+      POSTGRES_USER: ${POSTGRES_USER:-codeagent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeagent}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - codeagent-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-codeagent} -d ${POSTGRES_DB:-codeagent}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: codeagent-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - codeagent-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: codeagent-api
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-codeagent}
+      POSTGRES_USER: ${POSTGRES_USER:-codeagent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeagent}
+      READONLY_DATABASE_URL: ${READONLY_DATABASE_URL:-}
+      READONLY_SQL_TIMEOUT_SECONDS: ${READONLY_SQL_TIMEOUT_SECONDS:-5}
+      READONLY_SQL_MAX_ROWS: ${READONLY_SQL_MAX_ROWS:-100}
+      SQL_TOOL_POLICY_PATH: ${SQL_TOOL_POLICY_PATH:-config/sql_tool_policy.json}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      AUTH_DEMO_USERNAME: ${AUTH_DEMO_USERNAME:-admin}
+      AUTH_DEMO_PASSWORD: ${AUTH_DEMO_PASSWORD:-admin123456}
+      AUTH_DEMO_ROLE: ${AUTH_DEMO_ROLE:-admin}
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-local-alertmanager-token}
+      PRODUCTION_INTEGRATIONS_REQUIRED: ${PRODUCTION_INTEGRATIONS_REQUIRED:-false}
+      LOG_QUERY_ENDPOINT: ${LOG_QUERY_ENDPOINT:-}
+      LOG_QUERY_API_KEY: ${LOG_QUERY_API_KEY:-}
+      TICKET_QUERY_ENDPOINT: ${TICKET_QUERY_ENDPOINT:-}
+      TICKET_QUERY_API_KEY: ${TICKET_QUERY_API_KEY:-}
+      APPROVAL_BASE_URL: ${APPROVAL_BASE_URL:-}
+      APPROVAL_API_KEY: ${APPROVAL_API_KEY:-}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_CHAT_MODEL: ${MODEL_CHAT_MODEL:-}
+      MODEL_EMBEDDING_MODEL: ${MODEL_EMBEDDING_MODEL:-}
+      MODEL_RERANK_MODEL: ${MODEL_RERANK_MODEL:-}
+      MODEL_CHAT_PATH: ${MODEL_CHAT_PATH:-/chat/completions}
+      MODEL_EMBEDDINGS_PATH: ${MODEL_EMBEDDINGS_PATH:-/embeddings}
+      MODEL_RERANK_PATH: ${MODEL_RERANK_PATH:-/rerank}
+      MODEL_ENABLE_EMBEDDINGS: ${MODEL_ENABLE_EMBEDDINGS:-false}
+      MODEL_ENABLE_RERANK: ${MODEL_ENABLE_RERANK:-false}
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      QWEN_MODEL: ${QWEN_MODEL:-qwen-plus}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8000}:8000"
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  worker:
+    build: .
+    container_name: codeagent-worker
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-codeagent}
+      POSTGRES_USER: ${POSTGRES_USER:-codeagent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeagent}
+      READONLY_DATABASE_URL: ${READONLY_DATABASE_URL:-}
+      READONLY_SQL_TIMEOUT_SECONDS: ${READONLY_SQL_TIMEOUT_SECONDS:-5}
+      READONLY_SQL_MAX_ROWS: ${READONLY_SQL_MAX_ROWS:-100}
+      SQL_TOOL_POLICY_PATH: ${SQL_TOOL_POLICY_PATH:-config/sql_tool_policy.json}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      AUTH_DEMO_USERNAME: ${AUTH_DEMO_USERNAME:-admin}
+      AUTH_DEMO_PASSWORD: ${AUTH_DEMO_PASSWORD:-admin123456}
+      AUTH_DEMO_ROLE: ${AUTH_DEMO_ROLE:-admin}
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-local-alertmanager-token}
+      PRODUCTION_INTEGRATIONS_REQUIRED: ${PRODUCTION_INTEGRATIONS_REQUIRED:-false}
+      LOG_QUERY_ENDPOINT: ${LOG_QUERY_ENDPOINT:-}
+      LOG_QUERY_API_KEY: ${LOG_QUERY_API_KEY:-}
+      TICKET_QUERY_ENDPOINT: ${TICKET_QUERY_ENDPOINT:-}
+      TICKET_QUERY_API_KEY: ${TICKET_QUERY_API_KEY:-}
+      APPROVAL_BASE_URL: ${APPROVAL_BASE_URL:-}
+      APPROVAL_API_KEY: ${APPROVAL_API_KEY:-}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_CHAT_MODEL: ${MODEL_CHAT_MODEL:-}
+      MODEL_EMBEDDING_MODEL: ${MODEL_EMBEDDING_MODEL:-}
+      MODEL_RERANK_MODEL: ${MODEL_RERANK_MODEL:-}
+      MODEL_CHAT_PATH: ${MODEL_CHAT_PATH:-/chat/completions}
+      MODEL_EMBEDDINGS_PATH: ${MODEL_EMBEDDINGS_PATH:-/embeddings}
+      MODEL_RERANK_PATH: ${MODEL_RERANK_PATH:-/rerank}
+      MODEL_ENABLE_EMBEDDINGS: ${MODEL_ENABLE_EMBEDDINGS:-false}
+      MODEL_ENABLE_RERANK: ${MODEL_ENABLE_RERANK:-false}
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      QWEN_MODEL: ${QWEN_MODEL:-qwen-plus}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "app.workers.codeagent_worker"]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: codeagent-prometheus
+    volumes:
+      - ./ops/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/alerts/codeagent-alerts.yml:/etc/prometheus/codeagent-alerts.yml:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: codeagent-alertmanager
+    volumes:
+      - ./ops/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+    ports:
+      - "${ALERTMANAGER_PORT:-9093}:9093"
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: codeagent-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./ops/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  codeagent-postgres-data:
+    name: codeagent-postgres-data
+  codeagent-redis-data:
+    name: codeagent-redis-data

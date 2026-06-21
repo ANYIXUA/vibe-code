@@ -1,0 +1,85 @@
+{
+  "minimum_score": 75,
+  "checks": [
+    {
+      "id": "agent_core",
+      "title": "Agent 核心任务链路",
+      "category": "core",
+      "weight": 20,
+      "required_for_pilot": true,
+      "evidence_paths": [
+        "app/services/codeagent_workflow.py",
+        "app/workers/codeagent_worker.py",
+        "tests/test_codeagent_workflow.py",
+        "tests/test_codeagent_task_events.py"
+      ]
+    },
+    {
+      "id": "tool_governance",
+      "title": "工具治理与 SQL 安全",
+      "category": "security",
+      "weight": 18,
+      "required_for_pilot": true,
+      "evidence_paths": [
+        "app/services/codeagent_tools.py",
+        "app/services/codeagent_tool_runtime.py",
+        "config/sql_tool_policy.json",
+        "tests/test_codeagent_tools.py",
+        "tests/test_codeagent_tool_runtime.py"
+      ]
+    },
+    {
+      "id": "rag_quality_gate",
+      "title": "RAG 质量门禁",
+      "category": "quality",
+      "weight": 18,
+      "required_for_pilot": true,
+      "evidence_paths": [
+        "config/rag_quality_gate.json",
+        "docs/rag-quality-gate.md",
+        "tests/test_rag_quality_gate.py",
+        "tests/test_codeagent_rag_eval.py"
+      ]
+    },
+    {
+      "id": "deepresearch_retrieval",
+      "title": "DeepResearch 检索子图",
+      "category": "quality",
+      "weight": 18,
+      "required_for_pilot": true,
+      "evidence_paths": [
+        "app/services/deepresearch_retrieval.py",
+        "docs/codeagent-rag-retrieval.md",
+        "tests/test_codeagent_workflow.py"
+      ]
+    },
+    {
+      "id": "user_rbac",
+      "title": "用户级 RBAC",
+      "category": "security",
+      "weight": 14,
+      "required_for_pilot": false,
+      "evidence_paths": [
+        "opencode.json",
+        "docs/opencode-agent-profiles.md",
+        "config/rbac_policy.json",
+        "docs/rbac-policy.md",
+        "tests/test_codeagent_rbac.py"
+      ]
+    },
+    {
+      "id": "model_governance",
+      "title": "模型网关治理",
+      "category": "model",
+      "weight": 12,
+      "required_for_pilot": false,
+      "evidence_paths": [
+        "app/services/model_gateway.py",
+        "docs/model-gateway-qwen.md",
+        "docs/model-governance.md",
+        "tests/test_model_gateway.py",
+        "tests/test_model_governance.py"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+export const PROJECT_PROGRESS = {
+  title: "CodeAgent DeepResearch 改造进展",
+  longTermGoal: "保留现有后端架构，增强检索节点的多轮研究和证据质量门控能力",
+  status: "核心链路已切换为 DeepResearch 检索子图",
+  updatedAt: "2026-06-17",
+  currentPhase: "清理旧交付材料并保留关键测试",
+  updateGuide: [
+    "每完成一步，先更新 PROJECT_PROGRESS.steps 里对应步骤的 status、summary、evidence 和 updatedAt。",
+    "如果是新增能力，就追加一条步骤；如果是推进中事项完成，就把 status 从 in_progress 或 todo 改为 completed。",
+    "更新后运行 python -m pytest tests/test_console_progress_page.py -q 和 npm run build，确认进展页仍可构建。",
+  ],
+  latestVerification: [
+    {
+      command: "python -m pytest --basetemp .tmp/pytest-run -q",
+      result: "full pytest passed",
+      updatedAt: "2026-06-17",
+    },
+    {
+      command: "python -m pytest tests/test_codeagent_workflow.py tests/test_codeagent_rag_eval.py tests/test_codeagent_sse.py tests/test_source_hygiene.py -q",
+      result: "17 passed",
+      updatedAt: "2026-06-17",
+    },
+    {
+      command: "npm run build",
+      result: "pending after cleanup",
+      updatedAt: "2026-06-17",
+    },
+  ],
+  nextSteps: [
+    {
+      title: "补充 DeepResearch 展示",
+      summary: "在控制台任务详情里展示 research_rounds、evidence_score、gaps 和 conflicts，让检索质量更直观。",
+      owner: "研发侧",
+    },
+    {
+      title: "收敛命名与文档",
+      summary: "继续把旧商业化叙事收敛为当前 DeepResearch 检索链路说明，避免 README、进展页和测试目标分裂。",
+      owner: "维护侧",
+    },
+    {
+      title: "强化检索评测",
+      summary: "为多轮检索、证据不足降级和冲突验证补充更多稳定 fixture。",
+      owner: "测试侧",
+    },
+  ],
+  steps: [
+    {
+      title: "后端任务骨架",
+      status: "completed",
+      summary: "认证、任务状态、异步 worker、Redis Streams、DLQ、SSE、Prometheus 和审计日志仍保持原有架构。",
+      evidence: ["FastAPI 网关", "PostgreSQL 任务与事件表", "Redis Streams worker", "Prometheus metrics"],
+      updatedAt: "2026-06-04",
+    },
+    {
+      title: "主 LangGraph 工作流",
+      status: "completed",
+      summary: "主链路保持 planner -> retrieval -> code_analyst -> tool_executor -> reviewer -> writer，不改 API 和任务持久化边界。",
+      evidence: ["app/services/codeagent_workflow.py", "tests/test_codeagent_workflow.py", "SSE events"],
+      updatedAt: "2026-06-17",
+    },
+    {
+      title: "DeepResearch 检索子图",
+      status: "completed",
+      summary: "retrieval 节点内部新增 initial_search、reader、gap_analyzer、replanner、next_search 和 conflict_verification_search。",
+      evidence: ["app/services/deepresearch_retrieval.py", "research_evidence", "retrieval_quality"],
+      updatedAt: "2026-06-17",
+    },
+    {
+      title: "证据质量门控",
+      status: "completed",
+      summary: "检索结果必须形成结构化证据、质量分数、缺口和冲突信息，证据不足时 reviewer 和 writer 会明确披露。",
+      evidence: ["evidence_score", "gaps", "conflicts", "writer DeepResearch Retrieval section"],
+      updatedAt: "2026-06-17",
+    },
+    {
+      title: "用户级 RBAC、工具治理与只读 SQL 安全",
+      status: "completed",
+      summary: "Agent Profile 继续控制 allow / ask / deny，只读 SQL 保留 parser 校验、LIMIT、脱敏和审计。",
+      evidence: [
+        "opencode.json",
+        "config/sql_tool_policy.json",
+        "docs/rbac-policy.md",
+        "tests/test_codeagent_tool_runtime.py",
+      ],
+      updatedAt: "2026-06-04",
+    },
+    {
+      title: "模型治理策略",
+      status: "completed",
+      summary: "模型网关保留提示词脱敏、token 上限、预算、熔断、审计和降级策略。",
+      evidence: ["app/services/model_gateway.py", "docs/model-governance.md", "tests/test_model_governance.py"],
+      updatedAt: "2026-06-17",
+    },
+    {
+      title: "RAG 质量门禁",
+      status: "completed",
+      summary: "本地 RAG baseline 保留 hit@k、recall@k、MRR 和 citation hit rate，用于保护检索质量。",
+      evidence: ["config/rag_quality_gate.json", "tests/test_codeagent_rag_eval.py", "docs/rag-quality-gate.md"],
+      updatedAt: "2026-06-17",
+    },
+    {
+      title: "控制台与进展页",
+      status: "completed",
+      summary: "React 控制台和 /console/progress.html 保留，用于提交任务、查看 SSE 和展示当前工程进展。",
+      evidence: ["frontend/console", "/console/", "/console/progress.html", "tests/test_console_progress_page.py"],
+      updatedAt: "2026-06-17",
+    },
+    {
+      title: "旧交付材料清理",
+      status: "completed",
+      summary: "早期商业化试点、readiness 证据和交付包文档已移出主资料面，避免干扰当前 DeepResearch 项目定位。",
+      evidence: ["README.md", "docs/", "tests/"],
+      updatedAt: "2026-06-17",
+    },
+  ],
+};

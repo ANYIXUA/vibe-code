@@ -1,0 +1,85 @@
+import pytest
+
+from app.core.config import Settings
+
+
+def test_production_rejects_default_secrets() -> None:
+    settings = Settings(
+        app_env="production",
+        qwen_api_key="",
+        qwen_enable_intent_router=False,
+        qwen_enable_query_rewrite=False,
+        qwen_enable_writer=False,
+        qwen_enable_code_analyst=False,
+        qwen_enable_reviewer=False,
+        qwen_enable_text2sql=False,
+    )
+
+    with pytest.raises(RuntimeError) as exc_info:
+        settings.validate_production_safety()
+
+    error = str(exc_info.value)
+    assert "JWT_SECRET_KEY must be changed for production." in error
+    assert "POSTGRES_PASSWORD must be changed for production." in error
+    assert "Default demo auth credentials are not allowed in production." in error
+    assert "ALERT_WEBHOOK_TOKEN must be changed for production." in error
+    assert "READONLY_DATABASE_URL must be set for production readonly SQL execution." in error
+
+
+def test_production_accepts_hardened_required_secrets_without_qwen() -> None:
+    settings = Settings(
+        app_env="production",
+        postgres_password="prod-postgres-password",
+        jwt_secret_key="x" * 32,
+        alert_webhook_token="y" * 32,
+        auth_demo_username="disabled-admin",
+        auth_demo_password="disabled-password",
+        readonly_database_url="postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent",
+        qwen_api_key="",
+        qwen_enable_intent_router=False,
+        qwen_enable_query_rewrite=False,
+        qwen_enable_writer=False,
+        qwen_enable_code_analyst=False,
+        qwen_enable_reviewer=False,
+        qwen_enable_text2sql=False,
+    )
+
+    settings.validate_production_safety()
+
+
+def test_production_accepts_generic_model_api_key_for_vllm() -> None:
+    settings = Settings(
+        app_env="production",
+        postgres_password="prod-postgres-password",
+        jwt_secret_key="x" * 32,
+        alert_webhook_token="y" * 32,
+        auth_demo_username="disabled-admin",
+        auth_demo_password="disabled-password",
+        model_provider="vllm",
+        model_api_key="local-vllm-token",
+        model_base_url="http://model-host:8000/v1",
+        model_chat_model="Qwen/Qwen3-8B-Instruct",
+        readonly_database_url="postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent",
+        qwen_api_key="",
+        qwen_enable_writer=True,
+    )
+
+    settings.validate_production_safety()
+
+
+def test_database_url_can_be_overridden_for_local_sandbox(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///./codeagent-dev.db")
+
+    settings = Settings()
+
+    assert settings.database_url == "sqlite:///./codeagent-dev.db"
+    assert settings.should_auto_init_db is True
+
+
+def test_readonly_sql_settings_have_safe_defaults() -> None:
+    settings = Settings(readonly_database_url="sqlite:///readonly.db", readonly_sql_max_rows=25)
+
+    assert settings.readonly_database_url == "sqlite:///readonly.db"
+    assert settings.readonly_sql_timeout_seconds == 5
+    assert settings.readonly_sql_max_rows == 25
+    assert settings.sql_tool_policy_path == "config/sql_tool_policy.json"

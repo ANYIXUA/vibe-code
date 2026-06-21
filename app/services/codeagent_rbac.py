@@ -1,0 +1,322 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from app.core.config import Settings, get_settings
+from app.services.codeagent_tools import TOOL_REGISTRY
+from app.services.opencode_agent_config import (
+    AgentProfile,
+    VALID_ACTIONS,
+    list_agent_profiles,
+    load_opencode_project_config,
+)
+
+
+PermissionAction = Literal["allow", "ask", "deny"]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_RBAC_POLICY_PATH = PROJECT_ROOT / "config" / "rbac_policy.json"
+REQUIRED_ROLES = {"user", "developer", "operator", "dba", "auditor", "admin"}
+TOOL_DOMAINS: dict[str, str] = {
+    "search_code": "code_docs",
+    "api_doc_search": "code_docs",
+    "code_symbol_search": "code_docs",
+    "call_graph_query": "code_docs",
+    "knowledge_search": "code_docs",
+    "coding_standard_search": "code_docs",
+    "error_code_query": "code_docs",
+    "log_query": "runtime",
+    "ticket_query": "runtime",
+    "table_schema_search": "database",
+    "readonly_sql_query": "database",
+    "agent_tool_audit_logs": "audit",
+    "task_events": "audit",
+    "metrics": "audit",
+    "retrieval_cache_clear": "admin",
+}
+ACTION_RANK: dict[str, int] = {"allow": 0, "ask": 1, "deny": 2}
+
+
+@dataclass(frozen=True)
+class RolePolicy:
+    name: str
+    description: str
+    agents: list[str]
+    tools: dict[str, PermissionAction]
+
+
+@dataclass(frozen=True)
+class RbacPolicy:
+    schema: str
+    default_role: str
+    roles: dict[str, RolePolicy]
+
+
+@dataclass(frozen=True)
+class AgentAccessDecision:
+    role: str
+    agent_name: str
+    allowed: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class ToolAccessDecision:
+    role: str
+    tool_name: str
+    action: PermissionAction
+    requires_human_confirm: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class MergedToolAccessDecision:
+    role: str
+    agent_name: str
+    tool_name: str
+    action: PermissionAction
+    domain: str
+    requires_human_confirm: bool
+    role_action: PermissionAction
+    agent_action: PermissionAction
+    reason: str
+
+
+@lru_cache(maxsize=8)
+def _load_rbac_policy_cached(path: str) -> RbacPolicy:
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    roles: dict[str, RolePolicy] = {}
+    raw_roles = raw.get("roles", {})
+    if isinstance(raw_roles, dict):
+        for role_name, role_value in raw_roles.items():
+            if isinstance(role_value, dict):
+                roles[str(role_name)] = _role_from_mapping(str(role_name), role_value)
+    return RbacPolicy(
+        schema=str(raw.get("schema") or "codeagent.rbac.v1"),
+        default_role=str(raw.get("default_role") or "user"),
+        roles=roles,
+    )
+
+
+def load_rbac_policy(path: str | Path | None = None) -> RbacPolicy:
+    active_path = Path(path) if path else Path(get_settings().rbac_policy_path)
+    if not active_path.is_absolute():
+        active_path = PROJECT_ROOT / active_path
+    return _load_rbac_policy_cached(str(active_path))
+
+
+def clear_rbac_policy_cache() -> None:
+    _load_rbac_policy_cached.cache_clear()
+
+
+def evaluate_role_agent_access(policy: RbacPolicy, role: str, agent_name: str) -> AgentAccessDecision:
+    role_policy = _resolve_role(policy, role)
+    normalized_agent = agent_name.strip()
+    allowed = "*" in role_policy.agents or normalized_agent in role_policy.agents
+    reason = (
+        f"Role {role_policy.name} can use agent {normalized_agent}."
+        if allowed
+        else f"Role {role_policy.name} cannot use agent {normalized_agent}."
+    )
+    return AgentAccessDecision(role=role_policy.name, agent_name=normalized_agent, allowed=allowed, reason=reason)
+
+
+def evaluate_role_tool_access(policy: RbacPolicy, role: str, tool_name: str) -> ToolAccessDecision:
+    role_policy = _resolve_role(policy, role)
+    normalized_tool = tool_name.strip()
+    action = role_policy.tools.get(normalized_tool) or role_policy.tools.get("*") or "deny"
+    if action not in VALID_ACTIONS:
+        action = "deny"
+    reason = f"Role {role_policy.name} policy marks {normalized_tool} as {action}."
+    return ToolAccessDecision(
+        role=role_policy.name,
+        tool_name=normalized_tool,
+        action=action,  # type: ignore[arg-type]
+        requires_human_confirm=action == "ask",
+        reason=reason,
+    )
+
+
+def get_tool_domain(tool_name: str) -> str:
+    return TOOL_DOMAINS.get(tool_name, "admin")
+
+
+def get_role_summary(policy: RbacPolicy, role: str) -> dict[str, object]:
+    role_policy = _resolve_role(policy, role)
+    domains = sorted(
+        {
+            get_tool_domain(tool_name)
+            for tool_name, action in role_policy.tools.items()
+            if tool_name != "*" and action != "deny"
+        }
+    )
+    return {"name": role_policy.name, "description": role_policy.description, "domains": domains}
+
+
+def resolve_role_agent_profiles(policy: RbacPolicy, role: str) -> list[dict[str, object]]:
+    role_policy = _resolve_role(policy, role)
+    allowed_agents = set(role_policy.agents)
+    profiles: list[dict[str, object]] = []
+    for profile in list_agent_profiles():
+        name = str(profile.get("name") or "")
+        if "*" in allowed_agents or name in allowed_agents:
+            profiles.append(profile)
+    return profiles
+
+
+def resolve_role_tool_access(
+    policy: RbacPolicy,
+    role: str,
+    agent: AgentProfile,
+    tool_name: str,
+) -> MergedToolAccessDecision:
+    role_decision = evaluate_role_tool_access(policy, role, tool_name)
+    agent_action = agent.tools.get(tool_name) or agent.tools.get("*") or "deny"
+    if agent_action not in VALID_ACTIONS:
+        agent_action = "deny"
+    action = _merge_actions(role_decision.action, agent_action)  # type: ignore[arg-type]
+    reason = (
+        f"Role {role_decision.role} marks {tool_name} as {role_decision.action}; "
+        f"Agent {agent.name} marks it as {agent_action}; final action is {action}."
+    )
+    return MergedToolAccessDecision(
+        role=role_decision.role,
+        agent_name=agent.name,
+        tool_name=tool_name,
+        action=action,
+        domain=get_tool_domain(tool_name),
+        requires_human_confirm=action == "ask",
+        role_action=role_decision.action,
+        agent_action=agent_action,  # type: ignore[arg-type]
+        reason=reason,
+    )
+
+
+def serialize_tool_access(decision: MergedToolAccessDecision) -> dict[str, object]:
+    return {
+        "action": decision.action,
+        "domain": decision.domain,
+        "requires_human_confirm": decision.requires_human_confirm,
+        "role_action": decision.role_action,
+        "agent_action": decision.agent_action,
+        "reason": decision.reason,
+    }
+
+
+def evaluate_rbac_readiness(
+    settings: Settings | None = None,
+    *,
+    root: str | Path = ".",
+    policy_path: str | Path | None = None,
+) -> dict[str, object]:
+    active_settings = settings or get_settings()
+    root_path = Path(root)
+    configured_path = Path(policy_path or active_settings.rbac_policy_path)
+    resolved_path = configured_path if configured_path.is_absolute() else root_path / configured_path
+    missing_controls: list[str] = []
+    policy_errors: list[str] = []
+    role_count = 0
+
+    if not active_settings.rbac_enforced:
+        missing_controls.append("rbac_not_enforced")
+
+    if not resolved_path.exists():
+        missing_controls.append("rbac_policy_missing")
+    else:
+        try:
+            policy = load_rbac_policy(resolved_path)
+            role_count = len(policy.roles)
+            policy_errors = validate_rbac_policy(policy)
+            if policy_errors:
+                missing_controls.append("rbac_policy_invalid")
+        except Exception as exc:
+            missing_controls.append("rbac_policy_invalid")
+            policy_errors.append(str(exc))
+
+    return {
+        "status": "passed" if not missing_controls else "warning",
+        "ready_for_pilot": not missing_controls,
+        "missing_controls": missing_controls,
+        "policy_errors": policy_errors,
+        "policy_path": str(configured_path).replace("\\", "/"),
+        "role_count": role_count,
+        "required_roles": sorted(REQUIRED_ROLES),
+    }
+
+
+def validate_rbac_policy(policy: RbacPolicy) -> list[str]:
+    errors: list[str] = []
+    if policy.schema != "codeagent.rbac.v1":
+        errors.append("schema must be codeagent.rbac.v1")
+    missing_roles = sorted(REQUIRED_ROLES - set(policy.roles))
+    if missing_roles:
+        errors.append(f"missing required roles: {', '.join(missing_roles)}")
+    configured_agents = _configured_agent_names()
+    configured_tools = _configured_tool_names()
+    for role in policy.roles.values():
+        if not role.agents:
+            errors.append(f"role {role.name} has no agents")
+        for agent_name in role.agents:
+            if agent_name != "*" and agent_name not in configured_agents:
+                errors.append(f"role {role.name} references unknown agent {agent_name}")
+        if not role.tools:
+            errors.append(f"role {role.name} has no tools")
+        for tool_name, action in role.tools.items():
+            if action not in VALID_ACTIONS:
+                errors.append(f"role {role.name} tool {tool_name} has invalid action {action}")
+            if tool_name != "*" and tool_name not in configured_tools:
+                errors.append(f"role {role.name} references unknown tool {tool_name}")
+    return errors
+
+
+def _resolve_role(policy: RbacPolicy, role: str) -> RolePolicy:
+    normalized = role.strip() or policy.default_role
+    return policy.roles.get(normalized) or policy.roles.get(policy.default_role) or RolePolicy(
+        name="anonymous",
+        description="No RBAC role matched.",
+        agents=[],
+        tools={"*": "deny"},
+    )
+
+
+def _merge_actions(role_action: PermissionAction, agent_action: PermissionAction) -> PermissionAction:
+    return max((role_action, agent_action), key=lambda action: ACTION_RANK[action])  # type: ignore[return-value]
+
+
+def _role_from_mapping(name: str, value: dict[str, object]) -> RolePolicy:
+    agents = [str(item).strip() for item in _as_list(value.get("agents", [])) if str(item).strip()]
+    tools: dict[str, PermissionAction] = {}
+    raw_tools = value.get("tools", {})
+    if isinstance(raw_tools, dict):
+        for tool_name, action in raw_tools.items():
+            action_text = str(action).strip()
+            tools[str(tool_name).strip()] = action_text if action_text in VALID_ACTIONS else "deny"  # type: ignore[assignment]
+    return RolePolicy(
+        name=name,
+        description=str(value.get("description") or ""),
+        agents=agents,
+        tools=tools or {"*": "deny"},
+    )
+
+
+def _as_list(value: object) -> list[object]:
+    if isinstance(value, list):
+        return value
+    if isinstance(value, tuple):
+        return list(value)
+    if isinstance(value, str):
+        return [value]
+    return []
+
+
+def _configured_agent_names() -> set[str]:
+    config = load_opencode_project_config()
+    agents = config.get("agents", {})
+    return set(agents) if isinstance(agents, dict) else set()
+
+
+def _configured_tool_names() -> set[str]:
+    return {tool.name for tool in TOOL_REGISTRY}

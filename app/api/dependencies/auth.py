@@ -1,0 +1,39 @@
+from typing import TypedDict
+
+from fastapi import Depends
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.security import decode_access_token, unauthorized_error
+from app.db.session import get_db
+from app.services.users import get_user_by_username
+
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+
+class AuthenticatedUser(TypedDict):
+    username: str
+    role: str
+
+
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> AuthenticatedUser:
+    settings = get_settings()
+    try:
+        payload = decode_access_token(token, settings)
+    except JWTError:
+        raise unauthorized_error()
+    username = str(payload.get("sub") or "")
+    role = str(payload.get("role") or "user")
+    if not username:
+        raise unauthorized_error()
+    user = get_user_by_username(db, username)
+    if not user or not user.is_active:
+        raise unauthorized_error()
+    return {"username": username, "role": role}
+
