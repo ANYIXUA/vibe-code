@@ -69,6 +69,14 @@ router = APIRouter()
 RETRIEVAL_STRATEGY = "bm25+local_vector+rerank"
 
 
+def _external_rag_strategy_suffix() -> str:
+    return "+external_rag" if get_settings().rag_node_enabled else ""
+
+
+def _retrieval_strategy() -> str:
+    return f"{RETRIEVAL_STRATEGY}{_external_rag_strategy_suffix()}"
+
+
 class CodeAgentTaskRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=4000)
     agent: str = Field(default="general", min_length=1, max_length=80)
@@ -350,7 +358,7 @@ def retrieve_codeagent_context(
     return {
         "requested_by": current_user["username"],
         "query": payload.query,
-        "retrieval_strategy": RETRIEVAL_STRATEGY,
+        "retrieval_strategy": _retrieval_strategy(),
         "intent": intent_to_dict(intent),
         "hits": retrieve_context_for_scopes(payload.query, intent.retrieval_scopes, payload.top_k),
     }

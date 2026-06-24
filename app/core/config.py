@@ -63,6 +63,14 @@ class Settings(BaseSettings):
     rbac_enforced: bool = False
     rbac_policy_path: str = "config/rbac_policy.json"
 
+    rag_node_enabled: bool = False
+    rag_node_base_url: str = ""
+    rag_node_timeout_seconds: int = 5
+    rag_node_top_k: int = 5
+    rag_node_tenant_id: str = "default"
+    rag_node_permission_tags: str = "public"
+    rag_node_fail_open: bool = True
+
     jwt_secret_key: str = DEFAULT_JWT_SECRET_KEY
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
@@ -134,6 +142,14 @@ class Settings(BaseSettings):
     @property
     def redis_url(self) -> str:
         return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
+
+    @property
+    def rag_node_permission_tag_list(self) -> tuple[str, ...]:
+        return tuple(
+            item.strip()
+            for item in self.rag_node_permission_tags.replace("；", ",").replace(";", ",").split(",")
+            if item.strip()
+        )
 
     @property
     def is_production(self) -> bool:

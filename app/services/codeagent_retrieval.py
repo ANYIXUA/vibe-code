@@ -7,6 +7,9 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from app.core.config import get_settings
+from app.services.rag_knowledge_client import RAGKnowledgeClient, RAGNodeSettings
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # 当前版本是本地优先检索：先验证任务链路，后续再接向量库、BM25 服务和 rerank。
@@ -58,6 +61,33 @@ class RetrievalHit:
     citation: str
     retrieval_strategy: str
     match_reason: str
+
+
+def _rag_node_enabled() -> bool:
+    return bool(get_settings().rag_node_enabled)
+
+
+@lru_cache(maxsize=1)
+def get_rag_knowledge_client() -> RAGKnowledgeClient:
+    settings = get_settings()
+    return RAGKnowledgeClient(
+        RAGNodeSettings(
+            enabled=settings.rag_node_enabled,
+            base_url=settings.rag_node_base_url,
+            timeout_seconds=settings.rag_node_timeout_seconds,
+            top_k=settings.rag_node_top_k,
+            tenant_id=settings.rag_node_tenant_id,
+            permission_tags=settings.rag_node_permission_tag_list,
+            fail_open=settings.rag_node_fail_open,
+        )
+    )
+
+
+def _external_rag_hits(query: str, top_k: int) -> list[dict[str, object]]:
+    if not _rag_node_enabled():
+        return []
+    result = get_rag_knowledge_client().query(query, top_k=top_k)
+    return result.hits if result.status == "ok" else []
 
 
 def _relative_path(path: Path) -> str:
@@ -253,20 +283,26 @@ def _dedupe_hits(hits: list[dict[str, object]]) -> list[dict[str, object]]:
 
 def retrieve_context_for_scopes(query: str, retrieval_scopes: list[str], top_k: int = 5) -> list[dict[str, object]]:
     # 根据 intent 的检索范围决定查代码、API 文档、知识文档还是 schema 说明。
-    hits: list[dict[str, object]] = []
+    external_hits = _external_rag_hits(query, top_k)
+    local_hits: list[dict[str, object]] = []
     scopes = set(retrieval_scopes)
     if _has_code_hint(query):
         scopes |= {"code", "code_symbols"}
     if scopes & {"code", "code_symbols", "call_graph"}:
-        hits.extend(search_code(query, top_k))
+        local_hits.extend(search_code(query, top_k))
     if "api_docs" in scopes:
-        hits.extend(search_api_docs(query, top_k))
+        local_hits.extend(search_api_docs(query, top_k))
     if scopes & {"docs", "standards", "schema"}:
-        hits.extend(search_docs(query, top_k))
-    if not hits:
-        hits.extend(search_code(query, top_k))
-        hits.extend(search_docs(query, top_k))
-    return sorted(_dedupe_hits(hits), key=lambda item: float(item.get("score", 0)), reverse=True)[:top_k]
+        local_hits.extend(search_docs(query, top_k))
+    if not local_hits:
+        local_hits.extend(search_code(query, top_k))
+        local_hits.extend(search_docs(query, top_k))
+    sorted_local_hits = sorted(
+        _dedupe_hits(local_hits),
+        key=lambda item: float(item.get("score", 0)),
+        reverse=True,
+    )
+    return _dedupe_hits(external_hits + sorted_local_hits)[:top_k]
 
 
 def retrieve_context_for_tools(query: str, tool_names: list[str], top_k: int = 5) -> list[dict[str, object]]:
@@ -286,3 +322,4 @@ def retrieve_context_for_tools(query: str, tool_names: list[str], top_k: int = 5
 
 def clear_retrieval_cache() -> None:
     _cached_chunks.cache_clear()
+    get_rag_knowledge_client.cache_clear()

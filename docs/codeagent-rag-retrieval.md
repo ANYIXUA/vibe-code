@@ -1,6 +1,6 @@
 # CodeAgent RAG 检索
 
-检索层采用“本地优先、引用可追踪”的策略。当前仓库重点实现可解释检索、代码/文档引用和离线评测 baseline，真实向量库、embedding 服务和在线 rerank 服务属于后续可替换增强。
+检索层采用“本地优先、引用可追踪”的策略。当前仓库重点实现可解释检索、代码/文档引用和离线评测 baseline；同时可以通过可选 HTTP 节点调用独立的 `D:\AgentAIProgect\RAG` 服务。真实 embedding、Milvus 和在线 rerank 的生命周期由 RAG 服务负责，`vibe-code` 不直接读写向量库。
 
 ## 数据来源
 
@@ -19,7 +19,32 @@
 - 返回 `path`、`line_start`、`line_end`、`citation`、`score` 和 `match_reason`。
 - 根据意图选择代码检索、文档检索或混合上下文检索。
 
-文档中的 `retrieval_strategy` 使用 `bm25+local_vector+rerank` 表示目标架构方向。当前仓库没有接入真实 embedding、向量库或在线 rerank 服务，面试时需要明确这个边界。
+文档中的 `retrieval_strategy` 使用 `bm25+local_vector+rerank` 表示本地检索目标架构方向。外部 RAG 节点启用时，API 会在策略名后追加 `+external_rag`，表示 retrieval 阶段会先消费 RAG HTTP 返回的 sources，再用本地检索补齐上下文。
+
+## 外部 RAG HTTP 节点
+
+外部 RAG 节点通过配置启用，默认关闭：
+
+```dotenv
+RAG_NODE_ENABLED=false
+RAG_NODE_BASE_URL=http://rag-api:8000
+RAG_NODE_TIMEOUT_SECONDS=5
+RAG_NODE_TOP_K=5
+RAG_NODE_TENANT_ID=default
+RAG_NODE_PERMISSION_TAGS=public
+RAG_NODE_FAIL_OPEN=true
+```
+
+启用后，`retrieve_context_for_scopes()` 会调用 RAG 服务的 `POST /query`，请求中传递 `question`、`top_k`、`session_id`、`user_id`、`tenant_id` 和 `permission_tags`。RAG 返回的 sources 会被映射为 `source_type=external_rag` 的 retrieval hit，并保留稳定 citation，例如 `rag:<collection>:<chunk_id>`。
+
+外部 RAG 不拥有 `vibe-code` 的任务、审计、RBAC 或 SSE 边界。`vibe-code` 仍负责：
+
+- 创建任务和写入事件。
+- 根据当前用户和角色决定允许访问的上下文。
+- 把外部 RAG hit 送入 DeepResearch reader 和 gap analyzer。
+- 在证据不足时继续触发 `retrieval_gate` 阻断。
+
+如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地检索。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
 
 ## 离线评测
 
@@ -44,7 +69,7 @@ python -m app.cli.evaluate_rag --top-k 5 --pretty
 python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_gate.json
 ```
 
-第一版阈值是 MVP 防退化门槛，不代表真实向量检索质量已经达到最终生产水平。后续接入 embedding、向量库、BM25 混合召回或 rerank 后，可以用同一批 case 对比检索质量变化，并逐步提高阈值。
+第一版阈值是 MVP 防退化门槛，不代表真实向量检索质量已经达到最终生产水平。后续在 RAG 服务内迁移 Milvus、接入 embedding、BM25 混合召回或 rerank 后，可以用同一批 case 对比检索质量变化，并逐步提高阈值。
 
 ## 与 Agent 工作流的关系
 
@@ -88,7 +113,8 @@ SSE 的 `context_retrieved` 事件保持不变，但 payload 会带上 `research
 
 ## 后续增强
 
-- 接入 embedding 模型和向量库。
+- 在 `D:\AgentAIProgect\RAG` 内部实现 Milvus vector store provider。
+- 接入 embedding 模型和向量库质量对比。
 - 增加 BM25 + 向量混合召回。
 - 增加 rerank。
 - 增量索引代码和文档变化。
