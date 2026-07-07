@@ -188,6 +188,86 @@ TOOL_POLICY_DEFAULTS: dict[str, dict[str, object]] = {
 
 INCIDENT_DEBUG_KEYWORDS = ("error", "failed", "log", "异常", "报错", "排查", "trace_id")
 INCIDENT_DATA_KEYWORDS = ("select ", " from ", "sql", "database", "table", "查询数据")
+GENERAL_KNOWLEDGE_MARKERS = (
+    "\u662f\u4ec0\u4e48\u610f\u601d",
+    "\u4ec0\u4e48\u610f\u601d",
+    "\u662f\u4ec0\u4e48",
+    "\u542b\u4e49",
+    "\u4ee3\u8868\u4ec0\u4e48",
+    "\u4ec0\u4e48\u539f\u56e0",
+    "\u5e38\u89c1\u539f\u56e0",
+    "\u89e3\u91ca",
+    "\u8bf4\u660e",
+    "\u4ecb\u7ecd",
+    "what is",
+    "what does",
+    "meaning",
+    "mean",
+    "definition",
+)
+PROJECT_CONTEXT_MARKERS = (
+    "\u672c\u9879\u76ee",
+    "\u8fd9\u4e2a\u9879\u76ee",
+    "\u5f53\u524d\u9879\u76ee",
+    "\u6211\u4eec\u9879\u76ee",
+    "\u6211\u4eec\u7684\u9879\u76ee",
+    "\u4ee3\u7801\u91cc",
+    "\u6e90\u7801",
+    "\u4ed3\u5e93",
+    "\u65e5\u5fd7",
+    "\u6392\u67e5",
+    "\u4fee\u590d",
+    "trace_id",
+    "repo",
+)
+GENERAL_CLARIFICATION_MARKERS = (
+    "\u53ea\u662f",
+    "\u53ea\u60f3",
+    "\u5355\u7eaf",
+    "\u4e0d\u662f\u8981",
+    "\u4e0d\u9700\u8981",
+    "\u4e0d\u7528",
+    "\u65e0\u9700",
+    "\u4e0d\u60f3",
+    "\u4e0d\u6392\u67e5",
+)
+GENERAL_TECH_TERMS = (
+    "not found",
+    "http",
+    "status code",
+    "error code",
+    "api",
+    "json",
+    "redis",
+    "mysql",
+    "postgres",
+    "sql",
+    "jwt",
+    "cors",
+    "docker",
+    "kubernetes",
+    "k8s",
+    "python",
+    "javascript",
+    "typescript",
+    "react",
+    "fastapi",
+    "timeout",
+    "token",
+    "\u72b6\u6001\u7801",
+    "\u9519\u8bef\u7801",
+    "\u63a5\u53e3",
+)
+SMALLTALK_MARKERS = (
+    "\u4f60\u597d",
+    "\u60a8\u597d",
+    "\u65e9\u4e0a\u597d",
+    "\u4e0b\u5348\u597d",
+    "\u665a\u4e0a\u597d",
+    "hello",
+    "hi",
+)
+QUERY_STATEMENT_MARKERS = ("select ", " from ", "insert ", "update ", "delete ", "drop ", "alter ")
 
 
 def normalize_query(user_query: str) -> str:
@@ -262,10 +342,71 @@ def _tool_policies_for(tools: list[str]) -> dict[str, dict[str, object]]:
     return {tool: dict(TOOL_POLICY_DEFAULTS.get(tool, {})) for tool in tools if tool in TOOL_POLICY_DEFAULTS}
 
 
+def _is_general_knowledge_query(normalized_query: str, entities: dict[str, str]) -> bool:
+    if not normalized_query or len(normalized_query) > 120:
+        return False
+    if entities.get("api_path") or entities.get("trace_id") or entities.get("table"):
+        return False
+    if any(marker in normalized_query for marker in QUERY_STATEMENT_MARKERS):
+        return False
+
+    has_explanation_marker = any(marker in normalized_query for marker in GENERAL_KNOWLEDGE_MARKERS)
+    has_status_code = re.search(r"(?<!\d)[1-5]\d{2}(?!\d)", normalized_query) is not None
+    has_tech_term = any(term in normalized_query for term in GENERAL_TECH_TERMS)
+    is_short_status_phrase = has_status_code and len(normalized_query) <= 48
+    has_general_shape = (has_explanation_marker and (has_status_code or has_tech_term)) or (
+        is_short_status_phrase and has_tech_term
+    )
+    if not has_general_shape:
+        return False
+    has_project_context = any(marker in normalized_query for marker in PROJECT_CONTEXT_MARKERS)
+    has_general_clarification = any(marker in normalized_query for marker in GENERAL_CLARIFICATION_MARKERS)
+    return not has_project_context or has_general_clarification
+
+
+def _is_smalltalk_query(normalized_query: str, entities: dict[str, str]) -> bool:
+    if not normalized_query or len(normalized_query) > 32:
+        return False
+    if entities:
+        return False
+    if any(marker in normalized_query for marker in QUERY_STATEMENT_MARKERS):
+        return False
+    stripped = re.sub(r"[\s!?.,，。！？~～]+", "", normalized_query)
+    return stripped in SMALLTALK_MARKERS
+
+
 def classify_codeagent_intent(user_query: str) -> IntentResult:
     #意图识别前的核心准备
     normalized_query = normalize_query(user_query)#标准化输入
     entities = _extract_entities(normalized_query)#抽取实体
+    if _is_general_knowledge_query(normalized_query, entities) or _is_smalltalk_query(normalized_query, entities):
+        return IntentResult(
+            intent="general_knowledge",
+            entities=entities,
+            normalized_query=normalized_query,
+            need_rag=False,
+            retrieval_scopes=[],
+            executable_tools=[],
+            risk_level="low",
+            confidence=0.82,
+            route_reason=(
+                "Short general technical concept question routed to direct model answer "
+                "without project retrieval."
+            ),
+            reason=[
+                {
+                    "intent": "general_knowledge",
+                    "score": 12.0,
+                    "matched_keywords": [
+                        marker for marker in GENERAL_KNOWLEDGE_MARKERS if marker in normalized_query
+                    ],
+                    "matched_entities": [],
+                }
+            ],
+            human_review_required=False,
+            tool_policies={},
+        )
+
     #对所有意图打分并排序
     scored = [_score_rule(rule, normalized_query, entities) for rule in INTENT_RULES]
     scored.sort(key=lambda item: float(item["score"]), reverse=True)

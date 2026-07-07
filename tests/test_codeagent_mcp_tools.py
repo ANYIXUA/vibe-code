@@ -1,0 +1,93 @@
+from app.services import codeagent_mcp_tools
+from app.services.codeagent_mcp_tools import (
+    execute_mcp_tool,
+    list_mcp_tools,
+)
+from app.services.codeagent_tool_runtime import RuntimeToolResult
+
+
+def test_registers_required_mcp_tools() -> None:
+    names = {tool.name for tool in list_mcp_tools()}
+
+    assert {
+        "search_knowledge_base",
+        "grep_search_pattern",
+        "view_source_code",
+        "fetch_latest_logs",
+    }.issubset(names)
+
+
+def test_search_knowledge_base_wraps_existing_retrieval(monkeypatch) -> None:
+    def fake_retrieve(query: str, retrieval_scopes: list[str], top_k: int = 5) -> list[dict[str, object]]:
+        return [
+            {
+                "citation": "docs/example.md:1",
+                "title": "Example",
+                "content": query,
+                "score": 0.9,
+                "scopes": retrieval_scopes,
+                "top_k": top_k,
+            }
+        ]
+
+    monkeypatch.setattr(codeagent_mcp_tools, "retrieve_context_for_scopes", fake_retrieve)
+
+    result = execute_mcp_tool("search_knowledge_base", {"query": "422 validation"})
+
+    assert result.tool_name == "search_knowledge_base"
+    assert result.status == "success"
+    assert result.result["hit_count"] == 1
+    assert result.result["hits"][0]["content"] == "422 validation"
+    assert "code" in result.result["hits"][0]["scopes"]
+
+
+def test_grep_search_pattern_finds_repository_symbols() -> None:
+    result = execute_mcp_tool("grep_search_pattern", {"pattern": "CodeAgentState"})
+
+    assert result.status == "success"
+    assert result.result["match_count"] >= 1
+    assert any("codeagent_workflow.py" in item["file_path"] for item in result.result["matches"])
+
+
+def test_view_source_code_reads_bounded_workspace_snippet() -> None:
+    result = execute_mcp_tool(
+        "view_source_code",
+        {"file_path": "app/services/codeagent_workflow.py", "line_start": 1, "line_end": 8},
+    )
+
+    assert result.status == "success"
+    assert result.result["file_path"].endswith("app/services/codeagent_workflow.py")
+    assert 1 <= len(result.result["lines"]) <= 8
+    assert result.result["lines"][0]["line_number"] == 1
+
+
+def test_fetch_latest_logs_wraps_runtime_log_query(monkeypatch) -> None:
+    def fake_query_logs(**kwargs) -> RuntimeToolResult:
+        return RuntimeToolResult(
+            status="success",
+            summary="Matched 1 log entries.",
+            data={
+                "logs": [
+                    {
+                        "service": "api",
+                        "message": "Request validation failed",
+                        "api_path": "/api/v1/code-agent/tasks",
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(codeagent_mcp_tools, "query_logs", fake_query_logs)
+
+    result = execute_mcp_tool(
+        "fetch_latest_logs",
+        {
+            "service_name": "api",
+            "lines": 10,
+            "filter_keyword": "/api/v1/code-agent/tasks",
+        },
+    )
+
+    assert result.status == "success"
+    assert result.result["service_name"] == "api"
+    assert result.result["logs"][0]["message"] == "Request validation failed"

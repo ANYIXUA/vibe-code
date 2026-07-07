@@ -148,6 +148,41 @@ def list_codeagent_task_events(
     )
 
 
+def list_owned_codeagent_tasks(
+    db: Session,
+    owner_username: str,
+    status_filter: str | None = None,
+    limit: int = 20,
+) -> list[CodeAgentTask]:
+    query = db.query(CodeAgentTask).filter(
+        CodeAgentTask.requested_by == owner_username,
+        CodeAgentTask.is_deleted.is_(False),
+    )
+    if status_filter:
+        query = query.filter(CodeAgentTask.status == status_filter)
+    return (
+        query.order_by(CodeAgentTask.created_at.desc())
+        .limit(max(1, min(limit, 100)))
+        .all()
+    )
+
+
+def count_owned_codeagent_tasks_by_status(db: Session, owner_username: str) -> dict[str, int]:
+    counts = {status: 0 for status in ("queued", "running", "completed", "failed")}
+    rows = (
+        db.query(CodeAgentTask.status, CodeAgentTask.id)
+        .filter(
+            CodeAgentTask.requested_by == owner_username,
+            CodeAgentTask.is_deleted.is_(False),
+        )
+        .all()
+    )
+    for status, _task_id in rows:
+        status_text = str(status or "queued")
+        counts[status_text] = counts.get(status_text, 0) + 1
+    return counts
+
+
 def serialize_codeagent_task_event(event: CodeAgentTaskEvent) -> dict[str, object]:
     return {
         "id": event.id,

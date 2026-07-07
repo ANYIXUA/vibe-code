@@ -1,6 +1,38 @@
 from app.services.codeagent_intent import classify_codeagent_intent
 
 
+def test_short_technical_concept_question_routes_to_general_knowledge() -> None:
+    intent = classify_codeagent_intent("404not found\u662f\u4ec0\u4e48\u610f\u601d")
+
+    assert intent.intent == "general_knowledge"
+    assert intent.need_rag is False
+    assert intent.retrieval_scopes == []
+    assert intent.executable_tools == []
+    assert intent.human_review_required is False
+
+
+def test_status_code_meaning_with_negated_project_context_routes_to_general_knowledge() -> None:
+    intent = classify_codeagent_intent(
+        "\u6211\u53ea\u662f\u60f3\u77e5\u9053\u63a5\u53e3\u62a5\u9519404\u7684\u542b\u4e49\uff0c"
+        "\u4e0d\u662f\u8981\u6392\u67e5\u672c\u9879\u76ee"
+    )
+
+    assert intent.intent == "general_knowledge"
+    assert intent.need_rag is False
+    assert intent.retrieval_scopes == []
+    assert intent.executable_tools == []
+
+
+def test_short_greeting_routes_to_direct_general_answer() -> None:
+    intent = classify_codeagent_intent("你好")
+
+    assert intent.intent == "general_knowledge"
+    assert intent.need_rag is False
+    assert intent.retrieval_scopes == []
+    assert intent.executable_tools == []
+    assert intent.human_review_required is False
+
+
 def test_classifies_chinese_debug_query_with_scopes_and_reasons() -> None:
     intent = classify_codeagent_intent("接口 /api/v1/code-agent/tasks 报错 422，帮我排查")
 

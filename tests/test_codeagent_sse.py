@@ -63,7 +63,7 @@ def test_console_exposes_real_troubleshooting_workbench() -> None:
     assert "SANDBOX_CONTROLS" not in app_source
     assert "autoStartTaskStream" in app_source
     assert "DeepResearch 证据" in app_source
-    assert "权限矩阵" in app_source
+    assert "RBAC" in app_source
     assert "Agent Profile" in app_source
     assert "/api/v1/code-agent/agents" in app_source
     assert "selectedAgentName" in app_source

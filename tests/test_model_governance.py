@@ -32,7 +32,7 @@ def governed_model_settings(**overrides: object) -> Settings:
 
 
 def test_model_governance_defaults_warn_without_policy() -> None:
-    report = evaluate_model_governance(Settings())
+    report = evaluate_model_governance(Settings(model_api_key="", qwen_api_key=""))
 
     assert report["status"] == "warning"
     assert report["ready_for_pilot"] is False

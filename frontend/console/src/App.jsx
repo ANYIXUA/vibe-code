@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createCustomerReport } from "./reportAdapter.js";
 
 const DEFAULT_QUERY = "接口 /api/v1/code-agent/tasks 报错 422，帮我排查并说明上线风险。";
 const RECENT_TASKS_KEY = "codeagent.recentTasks";
@@ -17,11 +18,34 @@ const FALLBACK_AGENTS = [
 ];
 
 const DIAGNOSTICS = [
+  { id: "runtime", label: "运行态状态", method: "GET", path: "/api/v1/code-agent/runtime/status", domain: "runtime" },
   { id: "tools", label: "工具注册表", method: "GET", path: "/api/v1/code-agent/tools", domain: "code_docs" },
   { id: "llm", label: "模型状态", method: "GET", path: "/api/v1/code-agent/llm/status", domain: "runtime" },
   { id: "code_index", label: "代码索引", method: "GET", path: "/api/v1/code-agent/code-index/summary", domain: "code_docs" },
   { id: "api_routes", label: "API 路由", method: "GET", path: "/api/v1/code-agent/code-index/api-routes", domain: "code_docs" },
   { id: "intent", label: "意图预览", method: "POST", path: "/api/v1/code-agent/intent/preview", domain: "code_docs" },
+];
+
+const WORK_MODES = [
+  {
+    id: "agent",
+    label: "Agent 模式",
+    description: "完整执行规划、检索、代码分析、工具调用、复核和报告生成。",
+  },
+  {
+    id: "rag",
+    label: "RAG 模式",
+    description: "聚焦检索证据、证据质量和回答生成，适合知识问答与文档溯源。",
+  },
+];
+
+const WORKFLOW_STEPS = [
+  { id: "planner", label: "planner", title: "规划问题边界" },
+  { id: "retrieval", label: "retrieval", title: "检索证据" },
+  { id: "code_analyst", label: "code_analyst", title: "代码分析" },
+  { id: "tool_executor", label: "tool_executor", title: "工具执行" },
+  { id: "reviewer", label: "reviewer", title: "复核风险" },
+  { id: "writer", label: "writer", title: "生成报告" },
 ];
 
 function selectedAgentName(agentName) {
@@ -30,6 +54,28 @@ function selectedAgentName(agentName) {
 
 function safeJson(value) {
   return JSON.stringify(value || {}, null, 2);
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function getObjectSize(value) {
+  return isPlainObject(value) ? Object.keys(value).length : 0;
+}
+
+function compactText(value, fallback = "暂无") {
+  if (value === null || value === undefined || value === "") {
+    return fallback;
+  }
+  if (typeof value === "boolean") {
+    return value ? "已配置" : "未配置";
+  }
+  return String(value);
+}
+
+function firstText(...values) {
+  return values.find((value) => typeof value === "string" && value.trim()) || "";
 }
 
 function loadRecentTasks() {
@@ -72,6 +118,79 @@ function lastMatchingEvent(events, eventName) {
   return [...events].reverse().find((item) => item.event === eventName) || null;
 }
 
+function normalizeTaskEvent(eventRecord) {
+  const payload = { ...(eventRecord.payload || {}) };
+  payload.sequence ??= eventRecord.sequence;
+  payload.event ??= eventRecord.event;
+  payload.stage ??= eventRecord.stage;
+  payload.message ??= eventRecord.message;
+  payload.created_at ??= eventRecord.created_at;
+  return payload;
+}
+
+function eventBelongsToStep(event, stepId) {
+  const stage = String(event?.stage || "").toLowerCase();
+  const name = String(event?.event || "").toLowerCase();
+  if (stage === stepId || stage.includes(stepId)) {
+    return true;
+  }
+  if (stepId === "planner") {
+    return name.includes("plan") || name.includes("intent") || name === "task_queued";
+  }
+  if (stepId === "retrieval") {
+    return name.includes("retriev") || name.includes("context") || name.includes("evidence");
+  }
+  if (stepId === "code_analyst") {
+    return name.includes("code") || name.includes("analy");
+  }
+  if (stepId === "tool_executor") {
+    return name.includes("tool");
+  }
+  if (stepId === "reviewer") {
+    return name.includes("review") || name.includes("risk");
+  }
+  if (stepId === "writer") {
+    return name.includes("answer") || name.includes("complete") || name.includes("report");
+  }
+  return false;
+}
+
+function stepIdForEvent(event) {
+  return WORKFLOW_STEPS.find((step) => eventBelongsToStep(event, step.id))?.id || "workflow";
+}
+
+function summarizeStepEvent(event) {
+  return firstText(event?.customer_message, event?.public_message, event?.message, event?.summary, event?.event);
+}
+
+function buildStepCards(events = [], finalResult = {}) {
+  const eventList = Array.isArray(events) ? events : [];
+  return WORKFLOW_STEPS.map((step, index) => {
+    const matches = eventList.filter((event) => eventBelongsToStep(event, step.id));
+    const latest = matches[matches.length - 1];
+    const status = latest ? (latest.event === "failed" ? "异常" : "已记录") : index === 0 && !eventList.length ? "等待任务" : "待执行";
+    const evidenceCount =
+      latest?.evidence_count ||
+      latest?.research_evidence?.length ||
+      finalResult?.research_evidence?.length ||
+      finalResult?.evidence_count ||
+      0;
+    const detail = latest || {
+      stage: step.id,
+      status: "pending",
+      message: "该步骤还没有收到事件。提交任务后，这里会显示真实执行信息。",
+    };
+    return {
+      ...step,
+      status,
+      eventCount: matches.length,
+      evidenceCount,
+      summary: summarizeStepEvent(latest) || "等待该步骤产生真实事件。",
+      detail,
+    };
+  });
+}
+
 export default function App() {
   const [health, setHealth] = useState({ text: "Checking", state: "" });
   const [auth, setAuth] = useState({ token: "", user: null, state: "signed_out", pill: "未登录" });
@@ -86,7 +205,12 @@ export default function App() {
   const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
   const [diagnostics, setDiagnostics] = useState({});
+  const [workMode, setWorkMode] = useState("agent");
+  const [runtimeStatus, setRuntimeStatus] = useState(null);
+  const [runtimeState, setRuntimeState] = useState({ text: "未加载", state: "idle" });
+  const [highlightedStep, setHighlightedStep] = useState("");
   const activeStream = useRef(null);
+  const highlightTimer = useRef(null);
 
   const activeAgent = useMemo(
     () => agents.find((agent) => agent.name === selectedAgentName(agentName)) || agents[0] || FALLBACK_AGENTS[0],
@@ -101,6 +225,18 @@ export default function App() {
   const finalResult = completedEvent?.result || output || {};
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
+  const stepCards = useMemo(() => buildStepCards(events, finalResult), [events, finalResult]);
+  const customerReport = useMemo(
+    () =>
+      createCustomerReport({
+        events,
+        output,
+        finalResult,
+        finalAnswer: finalAnswerEvent?.final_answer,
+        contextEvent,
+      }),
+    [contextEvent, events, finalAnswerEvent, finalResult, output],
+  );
 
   useEffect(() => {
     checkHealth();
@@ -166,11 +302,42 @@ export default function App() {
       setAuth({ token: body.access_token, user: null, state: "signed_in", pill: "已登录" });
       const user = await loadCurrentUser(body.access_token);
       const profileResponse = await loadAgentProfiles(body.access_token);
+      await loadServerTasks(body.access_token).catch(() => null);
+      await refreshRuntimeStatus(body.access_token);
       setOutput({ user, agents: profileResponse.agents, role: profileResponse.role });
     } catch (error) {
       setAuth((current) => ({ ...current, state: "error", pill: "登录失败" }));
       setOutput({ error: String(error.message || error) });
     }
+  }
+
+  function handleLogout() {
+    cancelActiveStream();
+    setAuth({ token: "", user: null, state: "signed_out", pill: "未登录" });
+    setRoleSummary(null);
+    setAgents(FALLBACK_AGENTS);
+    setAgentName("general");
+    setEvents([]);
+    setOutput({});
+    setActiveTask(null);
+    setRecentTasks([]);
+    setStreamState({ text: "Idle", state: "idle" });
+    setDiagnostics({});
+    setRuntimeStatus(null);
+    setRuntimeState({ text: "未加载", state: "idle" });
+    setHighlightedStep("");
+    setWorkMode("agent");
+    localStorage.removeItem(RECENT_TASKS_KEY);
+  }
+
+  function resetTaskComposer() {
+    cancelActiveStream();
+    setQuery(DEFAULT_QUERY);
+    setEvents([]);
+    setOutput({});
+    setActiveTask(null);
+    setStreamState({ text: "Idle", state: "idle" });
+    setHighlightedStep("");
   }
 
   function saveRecentTask(task) {
@@ -179,6 +346,35 @@ export default function App() {
       localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(next));
       return next;
     });
+  }
+
+  async function loadServerTasks(tokenOverride = auth.token) {
+    if (!tokenOverride) {
+      return null;
+    }
+    const body = await request("/api/v1/code-agent/tasks?limit=8", { method: "GET" }, tokenOverride);
+    const tasks = body.tasks || [];
+    setRecentTasks(tasks);
+    localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(tasks));
+    return body;
+  }
+
+  async function refreshRuntimeStatus(tokenOverride = auth.token) {
+    if (!tokenOverride) {
+      setRuntimeState({ text: "未登录", state: "error" });
+      return null;
+    }
+    try {
+      setRuntimeState({ text: "Checking", state: "running" });
+      const body = await request("/api/v1/code-agent/runtime/status", { method: "GET" }, tokenOverride);
+      setRuntimeStatus(body);
+      setRuntimeState({ text: "Live", state: "ok" });
+      return body;
+    } catch (error) {
+      setRuntimeState({ text: "无权限", state: "error" });
+      setRuntimeStatus({ error: String(error.message || error) });
+      return null;
+    }
   }
 
   async function queueTask(event) {
@@ -210,6 +406,8 @@ export default function App() {
         message: `任务已提交，正在追踪 ${agent} 的真实事件流。`,
         task_id: task.task_id,
       });
+      loadServerTasks(auth.token).catch(() => {});
+      refreshRuntimeStatus(auth.token).catch(() => {});
       if (task.task_id) {
         autoStartTaskStream(task.task_id, auth.token);
       }
@@ -219,23 +417,43 @@ export default function App() {
     }
   }
 
-  function autoStartTaskStream(taskId, token) {
+  function autoStartTaskStream(taskId, token, afterSequence = 0) {
     cancelActiveStream();
     setStreamState({ text: "Streaming", state: "running" });
     activeStream.current = new AbortController();
-    streamSse(`/api/v1/code-agent/tasks/${taskId}/events/stream`, token || auth.token, activeStream.current.signal).catch(
-      handleStreamError,
-    );
+    const suffix = afterSequence ? `?after_sequence=${afterSequence}` : "";
+    streamSse(
+      `/api/v1/code-agent/tasks/${taskId}/events/stream${suffix}`,
+      token || auth.token,
+      activeStream.current.signal,
+    ).catch(handleStreamError);
   }
 
-  function replayRecentTask(task) {
+  async function restoreTaskFromServer(taskId) {
     if (!auth.token) {
       setOutput({ error: "请先登录，再回放任务事件。" });
       return;
     }
-    setActiveTask({ task_id: task.task_id, query: task.query, agent: task.agent, status: task.status });
-    setEvents([]);
-    autoStartTaskStream(task.task_id, auth.token);
+    try {
+      cancelActiveStream();
+      setStreamState({ text: "Restoring", state: "running" });
+      const snapshot = await request(`/api/v1/code-agent/tasks/${taskId}`, { method: "GET" });
+      const eventResponse = await request(`/api/v1/code-agent/tasks/${taskId}/events`, { method: "GET" });
+      const restoredEvents = (eventResponse.events || []).map(normalizeTaskEvent);
+      const task = snapshot.task || {};
+      setActiveTask(task);
+      setEvents(restoredEvents);
+      setOutput(snapshot);
+      const lastSequence = restoredEvents.reduce((max, item) => Math.max(max, Number(item.sequence) || 0), 0);
+      if (task.status === "queued" || task.status === "running") {
+        autoStartTaskStream(taskId, auth.token, lastSequence);
+      } else {
+        setStreamState({ text: "Restored", state: task.status === "failed" ? "error" : "ok" });
+      }
+    } catch (error) {
+      setStreamState({ text: "Restore failed", state: "error" });
+      setOutput({ error: String(error.message || error) });
+    }
   }
 
   async function streamSse(path, token, signal) {
@@ -284,12 +502,14 @@ export default function App() {
       setStreamState({ text: "Completed", state: "ok" });
       finishActiveStream();
       updateRecentTaskStatus(payload.result?.status || "completed");
+      refreshRuntimeStatus(auth.token).catch(() => {});
     }
     if (payload.event === "failed") {
       setOutput(payload);
       setStreamState({ text: "Failed", state: "error" });
       finishActiveStream();
       updateRecentTaskStatus("failed");
+      refreshRuntimeStatus(auth.token).catch(() => {});
     }
   }
 
@@ -332,6 +552,21 @@ export default function App() {
     setEvents((current) => [...current, payload]);
   }
 
+  function revealStepEvents(stepId) {
+    if (!stepId) {
+      return;
+    }
+    window.clearTimeout(highlightTimer.current);
+    setHighlightedStep(stepId);
+    requestAnimationFrame(() => {
+      const target = document.querySelector(`.timeline-item[data-step-id="${stepId}"]`);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    highlightTimer.current = window.setTimeout(() => {
+      setHighlightedStep((current) => (current === stepId ? "" : current));
+    }, 2200);
+  }
+
   async function runDiagnostic(item) {
     if (!auth.token) {
       setDiagnostics((current) => ({ ...current, [item.id]: { error: "请先登录。" } }));
@@ -349,6 +584,10 @@ export default function App() {
       const result = await request(item.path, options);
       setDiagnostics((current) => ({ ...current, [item.id]: result }));
       setOutput(result);
+      if (item.id === "runtime") {
+        setRuntimeStatus(result);
+        setRuntimeState({ text: "Live", state: "ok" });
+      }
     } catch (error) {
       setDiagnostics((current) => ({ ...current, [item.id]: { error: String(error.message || error) } }));
     }
@@ -361,13 +600,31 @@ export default function App() {
     return allowedDomains.has(domain) || roleSummary.name === "admin";
   }
 
+  if (auth.state !== "signed_in") {
+    return (
+      <LoginScreen
+        credentials={credentials}
+        auth={auth}
+        health={health}
+        output={output}
+        onChangeCredentials={setCredentials}
+        onSubmit={handleLogin}
+        onRefreshHealth={checkHealth}
+      />
+    );
+  }
+
   return (
-    <main className="shell">
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">CodeAgent Workbench</p>
-          <h1>CodeAgent 研发排障工作台</h1>
-          <p className="subtitle">用真实角色权限提交任务、追踪 SSE 事件、审阅 DeepResearch 证据和工具调用。</p>
+    <main className="product-shell agent-console-shell">
+      <header className="console-topbar">
+        <div className="console-brand-lockup">
+          <span aria-hidden="true">CA</span>
+          <div>
+            <strong>CodeAgent</strong>
+            <h1>CodeAgent 研发排障工作台</h1>
+            <small>Enterprise Console</small>
+          </div>
+          <em>v2.0-workbench</em>
         </div>
         <div className="topbar-actions">
           <a className="progress-link" href="/console/progress.html">
@@ -377,201 +634,525 @@ export default function App() {
           <button type="button" className="icon-button" title="刷新健康状态" onClick={checkHealth}>
             ↻
           </button>
+          <UserCluster auth={auth} roleSummary={roleSummary} onLogout={handleLogout} />
         </div>
       </header>
 
-      <section className="layout">
-        <aside className="sidebar">
-          <section className="panel compact">
+      <section className="agent-console-grid">
+        <aside className="product-sidebar session-sidebar" aria-label="会话控制">
+          <button type="button" className="primary-action" onClick={resetTaskComposer}>
+            + 新建任务
+          </button>
+
+          <section className="sidebar-section">
             <div className="section-heading">
-              <h2>身份与角色</h2>
-              <span className={`pill ${auth.state === "signed_in" ? "ok" : auth.state === "error" ? "danger" : ""}`}>
-                {auth.pill}
-              </span>
-            </div>
-            <form className="stack" onSubmit={handleLogin}>
-              <label htmlFor="username">用户名</label>
-              <input
-                id="username"
-                value={credentials.username}
-                autoComplete="username"
-                onChange={(event) => setCredentials({ ...credentials, username: event.target.value })}
-              />
-              <label htmlFor="password">密码</label>
-              <input
-                id="password"
-                type="password"
-                value={credentials.password}
-                autoComplete="current-password"
-                onChange={(event) => setCredentials({ ...credentials, password: event.target.value })}
-              />
-              <button type="submit">登录并加载权限</button>
-            </form>
-            <div className="identity-box">
-              <strong>{auth.user?.username || "未登录用户"}</strong>
-              <span>{roleSummary?.name || auth.user?.role || "未加载角色"}</span>
-              <small>{roleSummary?.description || "登录后从后端读取真实 RBAC 角色。"}</small>
-            </div>
-            <div className="domain-list">
-              {(roleSummary?.domains || []).map((domain) => (
-                <span className="domain-chip" key={domain}>
-                  {domain}
-                </span>
-              ))}
-            </div>
-          </section>
-
-          <section className="panel compact">
-            <h2>任务入口</h2>
-            <form className="task-form" onSubmit={queueTask}>
-              <label htmlFor="agent-select">Agent Profile</label>
-              <select id="agent-select" value={agentName} onChange={(event) => setAgentName(event.target.value)}>
-                {agents.map((agent) => (
-                  <option value={agent.name} key={agent.name}>
-                    {agent.name}
-                  </option>
-                ))}
-              </select>
-              <p className="muted">{activeAgent.description || "该角色暂无 Agent 说明。"}</p>
-
-              <label htmlFor="query">工程问题</label>
-              <textarea id="query" rows="7" value={query} onChange={(event) => setQuery(event.target.value)} />
-              <button type="submit" disabled={!auth.token || health.state === "error"}>
-                提交并自动追踪
+              <h2>历史任务</h2>
+              <button type="button" className="text-button" onClick={() => loadServerTasks(auth.token)}>
+                刷新
               </button>
-            </form>
-          </section>
-
-          <section className="panel compact">
-            <h2>最近任务</h2>
+            </div>
             <div className="recent-list">
-              {recentTasks.length === 0 ? <p className="muted">提交任务后会保留最近 8 条本地记录。</p> : null}
+              {recentTasks.length === 0 ? <p className="muted">提交任务后会从后端恢复最近 8 条记录。</p> : null}
               {recentTasks.map((task) => (
-                <button type="button" className="recent-item" key={task.task_id} onClick={() => replayRecentTask(task)}>
+                <button type="button" className="recent-item" key={task.task_id} onClick={() => restoreTaskFromServer(task.task_id)}>
                   <strong>{task.query}</strong>
                   <span>{task.agent} · {task.status || "queued"}</span>
                 </button>
               ))}
             </div>
           </section>
+
+          <section className="sidebar-section" id="new-task">
+            <h2>模式选择</h2>
+            <WorkModeTabs workMode={workMode} onChange={setWorkMode} />
+          </section>
+
+          <section className="sidebar-section">
+            <h2>{workMode === "agent" ? "Agent 模式配置" : "RAG 模式配置"}</h2>
+            <label htmlFor="agent-select">Agent Profile</label>
+            <select id="agent-select" value={agentName} onChange={(event) => setAgentName(event.target.value)}>
+              {agents.map((agent) => (
+                <option value={agent.name} key={agent.name}>
+                  {agent.name}
+                </option>
+              ))}
+            </select>
+            <p className="muted">
+              {workMode === "agent"
+                ? activeAgent.description || "完整 CodeAgent 链路会展示每一步执行信息。"
+                : "RAG 模式聚焦检索、证据聚合和回答生成，提交仍复用当前任务通道。"}
+            </p>
+          </section>
+
+          <section className="sidebar-section runtime-panel">
+            <h2>本次会话</h2>
+            <div className="session-metrics">
+              <MetricCard label="Task" value={activeTask?.task_id || "-"} note={activeTask?.status || "尚未提交"} />
+              <MetricCard label="Events" value={events.length} note={streamState.text} />
+            </div>
+            <div className="task-status-strip">
+              <span>模式: {workMode === "agent" ? "Agent" : "RAG"}</span>
+              <span>角色: {roleSummary?.name || auth.user?.role || "pending"}</span>
+            </div>
+          </section>
         </aside>
 
-        <section className="workbench">
-          <section className="panel task-panel">
-            <div className="section-heading">
+        <section className="product-content console-mainstream">
+          <section className="conversation-panel anchor-panel" id="task-stream">
+            <div className="message-row user-message">
+              <div className="avatar">U</div>
               <div>
-                <h2>当前任务</h2>
-                <p className="muted">
-                  {activeTask?.task_id ? `Task ${activeTask.task_id}` : "提交任务后自动连接真实事件流。"}
-                </p>
+                <span className="message-author">用户</span>
+                <div className="message-bubble">{query || "请输入要排查的工程问题。"}</div>
               </div>
-              <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
             </div>
-            <div className="evidence-grid">
-              <MetricCard label="事件数" value={events.length} note="已接收 SSE payload" />
-              <MetricCard label="research_rounds" value={contextEvent?.research_rounds || finalResult.research_rounds || "-"} note="DeepResearch 检索轮次" />
-              <MetricCard
-                label="evidence_score"
-                value={Number(contextEvent?.evidence_score ?? finalResult.evidence_score ?? 0).toFixed(2)}
-                note={contextEvent?.retrieval_quality?.status || finalResult.retrieval_quality?.status || "等待检索"}
-              />
-            </div>
-          </section>
 
-          <section className="split">
-            <section className="panel timeline-panel">
-              <div className="section-heading">
-                <h2>事件时间线</h2>
-                <button type="button" className="icon-button" title="清空事件" onClick={() => setEvents([])}>
-                  ×
-                </button>
-              </div>
-              <ol className="timeline">
-                {events.map((item, index) => (
-                  <TimelineItem payload={item} key={eventKey(item, index)} />
-                ))}
-              </ol>
-            </section>
-
-            <section className="panel">
-              <div className="section-heading">
-                <h2>DeepResearch 证据</h2>
-                <span className="pill">{researchEvidence.length || contextEvent?.evidence_count || 0} evidence</span>
-              </div>
-              <EvidenceSummary contextEvent={contextEvent} finalResult={finalResult} />
-            </section>
-          </section>
-
-          <section className="split">
-            <section className="panel">
-              <div className="section-heading">
-                <h2>工具调用与风险</h2>
-                <span className="pill">{toolResults.length} tools</span>
-              </div>
-              <div className="tool-result-list">
-                {toolResults.length === 0 ? <p className="muted">工具结果会随 completed 事件显示。</p> : null}
-                {toolResults.map((item) => (
-                  <div className={`tool-result ${item.permission_action || "deny"}`} key={`${item.tool}-${item.status}`}>
-                    <strong>{item.tool}</strong>
-                    <span>{item.status} · {item.permission_action}</span>
-                    <small>{item.permission_reason || item.result?.summary || "无额外说明"}</small>
+            <div className="message-row agent-message">
+              <div className="avatar agent-avatar">CA</div>
+              <div className="agent-response">
+                <div className="section-heading">
+                  <div>
+                    <span className="message-author">CodeAgent</span>
+                    <p className="muted">
+                      {activeTask?.task_id ? `Task ${activeTask.task_id}` : "提交任务后自动连接真实事件流。"}
+                    </p>
                   </div>
-                ))}
+                  <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
+                </div>
+                <div className="execution-strip" aria-live="polite">
+                  {stepCards.slice(0, workMode === "rag" ? 3 : stepCards.length).map((step) => (
+                    <span className={step.eventCount ? "active" : ""} key={step.id}>
+                      {step.label}: {step.status}
+                    </span>
+                  ))}
+                </div>
+                <ol className="timeline">
+                  {events.length === 0 ? (
+                    <li className="timeline-empty">还没有事件。提交任务后，这里会实时显示 planner、retrieval、code_analyst 等步骤。</li>
+                  ) : null}
+                  {events.map((item, index) => {
+                    const stepId = stepIdForEvent(item);
+                    return (
+                      <TimelineItem
+                        payload={item}
+                        stepId={stepId}
+                        highlighted={highlightedStep === stepId}
+                        key={eventKey(item, index)}
+                      />
+                    );
+                  })}
+                </ol>
               </div>
-            </section>
-
-            <section className="panel">
-              <div className="section-heading">
-                <h2>最终回答</h2>
-                <span className="pill">{finalResult.status || "pending"}</span>
-              </div>
-              <pre className="answer-box">{finalAnswerEvent?.final_answer || finalResult.final_report || safeJson(output)}</pre>
-            </section>
+            </div>
           </section>
+
+          <section className="customer-report-panel" id="customer-report">
+            <div className="section-heading">
+              <h2>客户可读报告</h2>
+              <span className="pill">{finalResult.status || "pending"}</span>
+            </div>
+            <CustomerResultPanel report={customerReport} output={output} finalResult={finalResult} />
+          </section>
+
+          <form className="composer-bar" onSubmit={queueTask}>
+            <label className="sr-only" htmlFor="query">
+              工程问题
+            </label>
+            <div className="composer-control">
+              <textarea
+                id="query"
+                rows="2"
+                value={query}
+                placeholder={workMode === "agent" ? "描述工程问题、接口报错或上线风险..." : "输入要检索的知识问题或文档线索..."}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <div className="composer-tags" aria-label="当前提交设置">
+                <span>{workMode === "agent" ? "Agent 全链路" : "RAG 检索问答"}</span>
+                <span>{selectedAgentName(agentName)}</span>
+              </div>
+              <button
+                type="submit"
+                className="composer-submit-button"
+                aria-label="提交并追踪"
+                title="提交并追踪"
+                disabled={!auth.token || health.state === "error"}
+              >
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </form>
         </section>
 
-        <aside className="rightbar">
-          <section className="panel compact">
-            <h2>权限矩阵</h2>
-            <div className="permission-list">
-              {activeTools.map(([tool, access]) => (
-                <div className={`permission-row ${getToolAction(access)}`} key={tool}>
-                  <strong>{tool}</strong>
-                  <span>{getToolAction(access)} · {getToolDomain(access)}</span>
-                  <small>{getToolReason(access)}</small>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="panel compact">
-            <h2>接口快捷诊断</h2>
-            <div className="diagnostic-list">
-              {DIAGNOSTICS.map((item) => {
-                const allowed = isDomainAllowed(item.domain);
-                return (
-                  <button
-                    type="button"
-                    className={allowed ? "diagnostic-item" : "diagnostic-item blocked"}
-                    key={item.id}
-                    disabled={!allowed}
-                    onClick={() => runDiagnostic(item)}
-                  >
-                    <strong>{item.label}</strong>
-                    <span>{allowed ? item.domain : "无权限"}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="panel compact">
-            <h2>诊断响应</h2>
-            <pre className="diagnostic-output">{safeJson(diagnostics)}</pre>
-          </section>
+        <aside className="rightbar step-inspector" aria-label="步骤执行信息">
+          <StepInspectorPanel stepCards={stepCards} workMode={workMode} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
         </aside>
       </section>
     </main>
+  );
+}
+
+function WorkModeTabs({ workMode, onChange }) {
+  return (
+    <div className="work-mode-tabs" role="tablist" aria-label="选择工作模式">
+      {WORK_MODES.map((mode) => (
+        <button
+          type="button"
+          role="tab"
+          id={`work-mode-${mode.id}`}
+          aria-selected={workMode === mode.id}
+          aria-controls={`work-mode-panel-${mode.id}`}
+          className={workMode === mode.id ? "active" : ""}
+          key={mode.id}
+          onClick={() => onChange(mode.id)}
+        >
+          <span>{mode.label}</span>
+          <small>{mode.description}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function StepInspectorPanel({ stepCards, workMode, highlightedStep, onRevealStep }) {
+  const visibleSteps = workMode === "rag" ? stepCards.filter((step) => ["retrieval", "reviewer", "writer"].includes(step.id)) : stepCards;
+  return (
+    <div className="step-inspector-panel">
+      <div className="step-inspector-header">
+        <div>
+          <p className="eyebrow">Execution Trace</p>
+          <h2>步骤执行信息</h2>
+        </div>
+        <span className="pill">{workMode === "agent" ? "Agent" : "RAG"}</span>
+      </div>
+      <div className="step-card-list">
+        {visibleSteps.map((step, index) => (
+          <article
+            className={`step-card ${step.eventCount ? "has-event" : "pending"}`}
+            data-step-id={step.id}
+            data-highlighted={highlightedStep === step.id ? "true" : "false"}
+            key={step.id}
+          >
+            <div className="step-card-number">{String(index + 1).padStart(2, "0")}</div>
+            <div className="step-card-header">
+              <div>
+                <span>{step.label}</span>
+                <h3>{step.title}</h3>
+              </div>
+              <span className="step-status-muted">{step.eventCount ? "已记录" : "待执行"}</span>
+            </div>
+            <p>{step.summary}</p>
+            <details className="step-detail" onToggle={(event) => event.currentTarget.open && onRevealStep?.(step.id)}>
+              <summary>
+                <span>查看完整信息</span>
+              </summary>
+              <pre>{safeJson(step.detail)}</pre>
+            </details>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CustomerFormalReport({ report }) {
+  const sections = report?.customerView?.sections || [];
+  return (
+      <div className="customer-formal-report">
+      {sections.map((section) => {
+        const sectionClass = [
+          "formal-report-section",
+          section.id === "result" ? "result-section final-answer-card" : "process-section",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return (
+          <article className={sectionClass} key={section.id}>
+            <span>{section.kind}</span>
+            <h3>{section.title}</h3>
+            <FormattedReport text={section.text} />
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function CustomerResultPanel({ report, output, finalResult }) {
+  const errorText = output?.error || finalResult?.error || "";
+  const hasOutput = getObjectSize(output) > 0;
+
+  return (
+    <div className="customer-result">
+      {errorText ? (
+        <div className="result-alert danger">
+          <strong>处理失败</strong>
+          <p>{errorText}</p>
+        </div>
+      ) : null}
+
+      {hasOutput || report ? (
+        <CustomerFormalReport report={report} />
+      ) : (
+        <CustomerEmptyResult hasOutput={hasOutput} user={output?.user} agents={output?.agents} />
+      )}
+    </div>
+  );
+}
+
+function CustomerEmptyResult({ hasOutput, user, agents }) {
+  if (user) {
+    return (
+      <div className="result-empty ready">
+        <strong>工作台已准备好</strong>
+        <p>
+          已为 {user.username || "当前用户"} 加载 {agents?.length || 0} 个 Agent Profile。提交任务后，这里会显示客户可读报告、证据摘要和风险提示。
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="result-empty">
+      <strong>{hasOutput ? "等待报告生成" : "还没有任务结果"}</strong>
+      <p>提交问题后，系统会把事件流、检索证据和最终回答整理成演示友好的报告。</p>
+    </div>
+  );
+}
+
+function FormattedReport({ text }) {
+  const lines = String(text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (!lines.length) {
+    return null;
+  }
+
+  return (
+    <article className="formatted-report">
+      {lines.map((line, index) => {
+        if (line.startsWith("### ")) {
+          return <h4 key={`${line}-${index}`}>{line.replace(/^###\s+/, "")}</h4>;
+        }
+        if (line.startsWith("## ")) {
+          return <h3 key={`${line}-${index}`}>{line.replace(/^##\s+/, "")}</h3>;
+        }
+        if (/^[-*]\s+/.test(line)) {
+          return (
+            <p className="report-bullet" key={`${line}-${index}`}>
+              {line.replace(/^[-*]\s+/, "")}
+            </p>
+          );
+        }
+        return <p key={`${line}-${index}`}>{line}</p>;
+      })}
+    </article>
+  );
+}
+
+function DiagnosticSummaryPanel({ diagnostics }) {
+  const entries = Object.entries(diagnostics || {});
+  return (
+    <div className="diagnostic-summary">
+      {entries.length === 0 ? (
+        <div className="diagnostic-empty">
+          <strong>还没有诊断结果</strong>
+          <p>点击上方快捷诊断后，这里会显示运行状态、模型状态或工具清单摘要。</p>
+        </div>
+      ) : (
+        entries.map(([id, result]) => <DiagnosticCard id={id} result={result} key={id} />)
+      )}
+      <TechnicalDetails title="查看技术详情" data={diagnostics} />
+    </div>
+  );
+}
+
+function DiagnosticCard({ id, result }) {
+  const summary = summarizeDiagnostic(id, result);
+  return (
+    <article className={`diagnostic-card ${summary.tone}`}>
+      <div className="diagnostic-card-header">
+        <strong>{summary.title}</strong>
+        <span>{summary.status}</span>
+      </div>
+      <div className="diagnostic-fields">
+        {summary.fields.map((field) => (
+          <div key={field.label}>
+            <span>{field.label}</span>
+            <strong>{field.value}</strong>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function summarizeDiagnostic(id, result) {
+  const value = result || {};
+  const titleMap = {
+    runtime: "运行态状态",
+    tools: "工具注册表",
+    llm: "模型状态",
+    code_index: "代码索引",
+    api_routes: "API 路由",
+    intent: "意图预览",
+  };
+
+  if (value.error) {
+    return {
+      title: titleMap[id] || id,
+      status: "异常",
+      tone: "danger",
+      fields: [{ label: "原因", value: compactText(value.error) }],
+    };
+  }
+
+  if (id === "llm" || value.llm) {
+    const llm = value.llm || value;
+    return {
+      title: "模型状态",
+      status: llm.api_key_configured ? "可调用" : "缺少密钥",
+      tone: llm.api_key_configured ? "ok" : "warning",
+      fields: [
+        { label: "服务商", value: compactText(llm.provider) },
+        { label: "模型", value: compactText(llm.model || llm.chat_model) },
+        { label: "API Key", value: compactText(Boolean(llm.api_key_configured)) },
+      ],
+    };
+  }
+
+  if (id === "runtime" || value.queue) {
+    const queue = value.queue || {};
+    return {
+      title: "运行态状态",
+      status: "正常",
+      tone: "ok",
+      fields: [
+        { label: "事件流", value: compactText(queue.stream_length, "0") },
+        { label: "待处理", value: compactText(queue.pending, "0") },
+        { label: "DLQ", value: compactText(queue.dlq_length, "0") },
+      ],
+    };
+  }
+
+  if (id === "tools" || value.tools) {
+    const count = Array.isArray(value.tools) ? value.tools.length : getObjectSize(value.tools);
+    return {
+      title: "工具注册表",
+      status: "已加载",
+      tone: "ok",
+      fields: [
+        { label: "可见工具", value: compactText(count, "0") },
+        { label: "请求人", value: compactText(value.requested_by) },
+      ],
+    };
+  }
+
+  const fields = Object.entries(value)
+    .filter(([, item]) => ["string", "number", "boolean"].includes(typeof item))
+    .slice(0, 3)
+    .map(([key, item]) => ({ label: key, value: compactText(item) }));
+
+  return {
+    title: titleMap[id] || id,
+    status: "已返回",
+    tone: "ok",
+    fields: fields.length ? fields : [{ label: "字段数", value: getObjectSize(value) }],
+  };
+}
+
+function TechnicalDetails({ title, data }) {
+  if (getObjectSize(data) === 0) {
+    return null;
+  }
+  return (
+    <details className="technical-details">
+      <summary>{title}</summary>
+      <pre className="technical-json">{safeJson(data)}</pre>
+    </details>
+  );
+}
+
+function LoginScreen({ credentials, auth, health, output, onChangeCredentials, onSubmit, onRefreshHealth }) {
+  const signingIn = auth.state === "signing_in";
+  const loginError = auth.state === "error" ? output.error || "登录失败，请检查账号密码或后端状态。" : "";
+
+  return (
+    <main className="login-shell">
+      <section className="login-brand-panel">
+        <div className="login-brand">
+          <span>CA</span>
+          <strong>CodeAgent</strong>
+        </div>
+        <div className="login-copy">
+          <p className="eyebrow">CodeAgent Workbench</p>
+          <h1>登录研发排障工作台</h1>
+          <p>进入后再提交真实 CodeAgent 任务、追踪 SSE 事件，并按 RBAC 角色加载可用工具。</p>
+        </div>
+        <div className="login-proof-strip" aria-label="控制台能力边界">
+          <span>RBAC</span>
+          <span>SSE</span>
+          <span>Task Queue</span>
+          <span>DeepResearch 证据</span>
+        </div>
+      </section>
+
+      <section className="login-card" aria-labelledby="login-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Secure Entry</p>
+            <h2 id="login-title">账号登录</h2>
+          </div>
+          <span className={`status ${health.state}`}>{health.text}</span>
+        </div>
+
+        <form className="login-form" onSubmit={onSubmit}>
+          <label htmlFor="username">用户名</label>
+          <input
+            id="username"
+            value={credentials.username}
+            autoComplete="username"
+            onChange={(event) => onChangeCredentials({ ...credentials, username: event.target.value })}
+          />
+
+          <label htmlFor="password">密码</label>
+          <input
+            id="password"
+            type="password"
+            value={credentials.password}
+            autoComplete="current-password"
+            onChange={(event) => onChangeCredentials({ ...credentials, password: event.target.value })}
+          />
+
+          <button type="submit" disabled={signingIn}>
+            {signingIn ? "登录中" : "登录并加载权限"}
+          </button>
+        </form>
+
+        {loginError ? <div className="login-error">{loginError}</div> : null}
+
+        <div className="login-status-row">
+          <span className={`pill ${auth.state === "error" ? "danger" : ""}`}>{auth.pill}</span>
+          <button type="button" className="text-button" onClick={onRefreshHealth}>
+            刷新服务状态
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function UserCluster({ auth, roleSummary, onLogout }) {
+  return (
+    <div className="user-cluster">
+      <div>
+        <strong>{auth.user?.username || "已登录"}</strong>
+        <span>{roleSummary?.name || auth.user?.role || "role pending"}</span>
+      </div>
+      <button type="button" className="text-button" onClick={onLogout}>
+        退出
+      </button>
+    </div>
   );
 }
 
@@ -585,9 +1166,9 @@ function MetricCard({ label, value, note }) {
   );
 }
 
-function TimelineItem({ payload }) {
+function TimelineItem({ payload, stepId, highlighted }) {
   return (
-    <li className={`timeline-item ${payload.event || "message"}`}>
+    <li className={`timeline-item ${payload.event || "message"} ${highlighted ? "highlighted" : ""}`} data-step-id={stepId}>
       <span className="timeline-marker" />
       <div className="timeline-body">
         <div className="timeline-meta">

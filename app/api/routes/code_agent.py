@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -19,6 +20,7 @@ from app.services.codeagent_code_index import (
     search_symbols,
 )
 from app.services.codeagent_intent import classify_codeagent_intent, intent_to_dict
+from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts
 from app.services.codeagent_rbac import (
     evaluate_role_agent_access,
     get_role_summary,
@@ -52,17 +54,19 @@ from app.services.opencode_agent_config import (
     serialize_agent_profile,
 )
 from app.services.persistence import (
+    count_owned_codeagent_tasks_by_status,
     create_message,
     create_codeagent_task as persist_codeagent_task,
     create_session,
     get_owned_session,
     get_owned_task,
+    list_owned_codeagent_tasks,
     list_codeagent_task_events,
     serialize_codeagent_task_event,
     update_codeagent_task_failed,
 )
 from app.services.qwen_client import qwen_status
-from app.services.task_queue import enqueue_codeagent_task
+from app.services.task_queue import enqueue_codeagent_task, get_redis_client
 
 
 router = APIRouter()
@@ -257,6 +261,30 @@ def _audit_runtime_tool(
     return {"audit_id": audit.id, "requested_by": requested_by, "result": audit.output_summary}
 
 
+def _pending_count_from_xpending(value: object) -> int:
+    if isinstance(value, dict):
+        return int(value.get("pending") or 0)
+    if isinstance(value, (list, tuple)) and value:
+        return int(value[0] or 0)
+    return 0
+
+
+def _codeagent_queue_status() -> dict[str, object]:
+    settings = get_settings()
+    client = get_redis_client()
+    pending = client.xpending(settings.redis_codeagent_stream, settings.redis_codeagent_group)
+    return {
+        "stream": settings.redis_codeagent_stream,
+        "consumer_group": settings.redis_codeagent_group,
+        "stream_length": int(client.xlen(settings.redis_codeagent_stream)),
+        "pending": _pending_count_from_xpending(pending),
+        "retry_schedule": settings.redis_codeagent_retry_schedule,
+        "retry_scheduled": int(client.zcard(settings.redis_codeagent_retry_schedule)),
+        "dlq_stream": settings.redis_codeagent_dlq_stream,
+        "dlq_length": int(client.xlen(settings.redis_codeagent_dlq_stream)),
+    }
+
+
 @router.post("/intent/preview")
 def preview_intent(
     payload: IntentPreviewRequest,
@@ -279,7 +307,12 @@ def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> d
                 "access": serialize_tool_access(resolve_role_tool_access(_current_policy(), role, agent, tool_name)),
             }
         )
-    return {"requested_by": current_user["username"], "role": get_role_summary(_current_policy(), role), "tools": tools}
+    return {
+        "requested_by": current_user["username"],
+        "role": get_role_summary(_current_policy(), role),
+        "tools": tools,
+        "mcp_tools": mcp_tool_definitions_as_dicts(),
+    }
 
 
 @router.get("/llm/status")
@@ -494,6 +527,39 @@ def query_api_docs_tool(
         session_id=payload.session_id,
         started_at=started_at,
     )
+
+
+@router.get("/runtime/status")
+def get_codeagent_runtime_status(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    _require_tool_not_denied(current_user, "log_query")
+    return {
+        "requested_by": current_user["username"],
+        "task_status": count_owned_codeagent_tasks_by_status(db, current_user["username"]),
+        "queue": _codeagent_queue_status(),
+    }
+
+
+@router.get("/tasks")
+def list_codeagent_tasks_for_user(
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    tasks = list_owned_codeagent_tasks(
+        db,
+        current_user["username"],
+        status_filter=status_filter,
+        limit=limit,
+    )
+    return {
+        "requested_by": current_user["username"],
+        "total": len(tasks),
+        "tasks": [_serialize_task(task) for task in tasks],
+    }
 
 
 @router.post("/tasks")
