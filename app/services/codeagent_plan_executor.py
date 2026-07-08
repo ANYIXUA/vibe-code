@@ -65,7 +65,14 @@ class PlannerDecision(TypedDict):
     revised_plan: list[PlanStep] | None
 
 
+HUMAN_CONFIRM_STATUSES = {"human_confirm_required", "requires_human_confirm"}
+BLOCKING_STATUSES = {"blocked", "failed", "max_iterations_reached", "permission_denied"}
+
+
 def create_initial_plan(intent_result: IntentResult, agent_name: str) -> list[PlanStep]:
+    if intent_result.intent == "general_knowledge":
+        return []
+
     steps: list[PlanStep] = [
         {
             "id": "step-1",
@@ -125,7 +132,7 @@ def current_plan_step(state: Mapping[str, object]) -> PlanStep | None:
 def append_executor_report(state: Mapping[str, object], report: ExecutorReport) -> dict[str, object]:
     plan: list[PlanStep] = [dict(step) for step in list(state.get("plan") or [])]  # type: ignore[list-item]
     next_status: PlanStepStatus = "completed" if report["status"] == "success" else "blocked"
-    if report["status"] == "human_confirm_required":
+    if report["status"] in HUMAN_CONFIRM_STATUSES:
         next_status = "human_confirm_required"
     for index, step in enumerate(plan):
         if step["id"] == report["step_id"]:
@@ -140,22 +147,25 @@ def append_executor_report(state: Mapping[str, object], report: ExecutorReport) 
 def evaluate_planner_decision(state: Mapping[str, object]) -> PlannerDecision:
     reports = list(state.get("executor_reports") or [])
     latest = dict(reports[-1]) if reports else {}
-    if latest.get("status") == "human_confirm_required":
+    latest_status = latest.get("status")
+    if latest_status in HUMAN_CONFIRM_STATUSES:
         return {
             "action": "human_confirm_required",
             "reason": "Executor stopped for human confirmation.",
             "next_step_id": None,
             "revised_plan": None,
         }
-    if latest.get("status") in {"permission_denied", "blocked"}:
+    if latest_status in BLOCKING_STATUSES:
         quality = latest.get("retrieval_quality") if isinstance(latest.get("retrieval_quality"), dict) else {}
+        reason = "Execution failed or was blocked before a safe answer could be produced."
         if quality.get("status") == "insufficient":
-            return {
-                "action": "block_due_to_missing_evidence",
-                "reason": "DeepResearch evidence quality is insufficient.",
-                "next_step_id": None,
-                "revised_plan": None,
-            }
+            reason = "DeepResearch evidence quality is insufficient."
+        return {
+            "action": "block_due_to_missing_evidence",
+            "reason": reason,
+            "next_step_id": None,
+            "revised_plan": None,
+        }
     next_step = current_plan_step(state)
     if next_step:
         return {
