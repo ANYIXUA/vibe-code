@@ -21,6 +21,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RBAC_POLICY_PATH = PROJECT_ROOT / "config" / "rbac_policy.json"
 REQUIRED_ROLES = {"user", "developer", "operator", "dba", "auditor", "admin"}
 TOOL_DOMAINS: dict[str, str] = {
+    "search_knowledge_base": "code_docs",
+    "deepresearch_retrieval": "code_docs",
+    "grep_search_pattern": "code_docs",
+    "view_source_code": "code_docs",
+    "fetch_latest_logs": "runtime",
     "search_code": "code_docs",
     "api_doc_search": "code_docs",
     "code_symbol_search": "code_docs",
@@ -319,4 +324,6 @@ def _configured_agent_names() -> set[str]:
 
 
 def _configured_tool_names() -> set[str]:
-    return {tool.name for tool in TOOL_REGISTRY}
+    from app.services.codeagent_mcp_tools import list_mcp_tools
+
+    return {tool.name for tool in TOOL_REGISTRY} | {tool.name for tool in list_mcp_tools()}

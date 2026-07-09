@@ -39,13 +39,28 @@ DEFAULT_PROJECT_CONFIG: dict[str, object] = {
         "Use local code, docs and controlled tools before answering engineering questions.",
         "Disclose missing evidence and tool failures in the final report.",
     ],
-    "mcp": {"enabled": False, "servers": {}},
+    "mcp": {
+        "enabled": True,
+        "servers": {
+            "codeagent-tools": {
+                "transport": "stdio",
+                "command": "python",
+                "args": ["-m", "app.mcp.codeagent_server"],
+                "description": "Expose CodeAgent retrieval, code, log and governed runtime tools through MCP.",
+            }
+        },
+    },
     "agents": {
         "general": {
             "description": "通用工程助手，适合代码、文档和普通排障问题。",
             "model": "default",
             "tools": {
                 "*": "ask",
+                "search_knowledge_base": "allow",
+                "deepresearch_retrieval": "allow",
+                "grep_search_pattern": "allow",
+                "view_source_code": "allow",
+                "fetch_latest_logs": "ask",
                 "search_code": "allow",
                 "api_doc_search": "allow",
                 "code_symbol_search": "allow",
@@ -63,6 +78,11 @@ DEFAULT_PROJECT_CONFIG: dict[str, object] = {
             "model": "default",
             "tools": {
                 "*": "deny",
+                "search_knowledge_base": "allow",
+                "deepresearch_retrieval": "allow",
+                "grep_search_pattern": "allow",
+                "view_source_code": "allow",
+                "fetch_latest_logs": "ask",
                 "search_code": "allow",
                 "api_doc_search": "allow",
                 "code_symbol_search": "allow",
@@ -78,6 +98,10 @@ DEFAULT_PROJECT_CONFIG: dict[str, object] = {
             "model": "default",
             "tools": {
                 "*": "deny",
+                "search_knowledge_base": "allow",
+                "deepresearch_retrieval": "allow",
+                "grep_search_pattern": "allow",
+                "view_source_code": "allow",
                 "search_code": "allow",
                 "api_doc_search": "allow",
                 "code_symbol_search": "allow",
@@ -91,6 +115,8 @@ DEFAULT_PROJECT_CONFIG: dict[str, object] = {
             "model": "default",
             "tools": {
                 "*": "deny",
+                "search_knowledge_base": "allow",
+                "deepresearch_retrieval": "allow",
                 "table_schema_search": "allow",
                 "knowledge_search": "allow",
                 "ticket_query": "ask",

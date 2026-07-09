@@ -73,18 +73,18 @@ python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_
 
 ## 与 Agent 工作流的关系
 
-planner 会先识别意图和工具需求。retrieval 节点根据工具需求拉取上下文：
+Planner 会先识别意图和工具需求，并创建 PlanStep。Executor 在证据收集步骤中通过 ReAct Action 调用 `deepresearch_retrieval` 和相关检索工具：
 
 - 代码排查：优先检索代码、符号和 API 文档。
 - 文档问答：优先检索 README、docs 和 API 参考。
 - SQL/数据问题：保留只读 SQL 工具边界，同时检索表结构和相关文档。
 - 代码评审：检索代码、调用图和编码规范。
 
-code_analyst 节点会补充 AST 代码索引结果，让最终报告不仅有文档引用，也能引用具体代码符号和路由。
+代码索引不再是顶层 `code_analyst` 节点，而是 Executor 在代码检查 PlanStep 中调用 `code_symbol_search`、`call_graph_query`、`grep_search_pattern` 或 `view_source_code` 得到的 Observation。
 
 ## DeepResearch 检索子图
 
-主 LangGraph 工作流仍保持 `planner -> retrieval -> code_analyst -> tool_executor -> reviewer -> writer`。DeepResearch 改造只发生在 `retrieval` 节点内部，对外不改变 API、任务表、Worker、SSE 路径和控制台入口。
+主 LangGraph 工作流现在是 `planner -> executor_react -> planner`。DeepResearch 检索子图作为 Executor 的 `deepresearch_retrieval` Action 运行，对外不改变 API、任务表、Worker、SSE 路径和控制台入口。
 
 子图运行顺序为：
 

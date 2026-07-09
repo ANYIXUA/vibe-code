@@ -7,8 +7,15 @@
     "Do not execute sensitive tools unless the active agent permission is ask and a human confirmation path exists."
   ],
   "mcp": {
-    "enabled": false,
-    "servers": {}
+    "enabled": true,
+    "servers": {
+      "codeagent-tools": {
+        "transport": "stdio",
+        "command": "python",
+        "args": ["-m", "app.mcp.codeagent_server"],
+        "description": "Expose CodeAgent retrieval, code, log and governed runtime tools through MCP."
+      }
+    }
   },
   "agents": {
     "general": {
@@ -16,6 +23,11 @@
       "model": "default",
       "tools": {
         "*": "ask",
+        "search_knowledge_base": "allow",
+        "deepresearch_retrieval": "allow",
+        "grep_search_pattern": "allow",
+        "view_source_code": "allow",
+        "fetch_latest_logs": "ask",
         "search_code": "allow",
         "api_doc_search": "allow",
         "code_symbol_search": "allow",
@@ -33,6 +45,11 @@
       "model": "default",
       "tools": {
         "*": "deny",
+        "search_knowledge_base": "allow",
+        "deepresearch_retrieval": "allow",
+        "grep_search_pattern": "allow",
+        "view_source_code": "allow",
+        "fetch_latest_logs": "ask",
         "search_code": "allow",
         "api_doc_search": "allow",
         "code_symbol_search": "allow",
@@ -48,6 +65,10 @@
       "model": "default",
       "tools": {
         "*": "deny",
+        "search_knowledge_base": "allow",
+        "deepresearch_retrieval": "allow",
+        "grep_search_pattern": "allow",
+        "view_source_code": "allow",
         "search_code": "allow",
         "api_doc_search": "allow",
         "code_symbol_search": "allow",
@@ -61,6 +82,8 @@
       "model": "default",
       "tools": {
         "*": "deny",
+        "search_knowledge_base": "allow",
+        "deepresearch_retrieval": "allow",
         "table_schema_search": "allow",
         "knowledge_search": "allow",
         "ticket_query": "ask",

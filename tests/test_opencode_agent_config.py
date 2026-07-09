@@ -11,6 +11,8 @@ def test_project_config_exposes_opencode_style_agents() -> None:
 
     assert config["schema"] == "codeagent.opencode.v1"
     assert config["default_agent"] == "general"
+    assert config["mcp"]["enabled"] is True
+    assert config["mcp"]["servers"]["codeagent-tools"]["args"] == ["-m", "app.mcp.codeagent_server"]
     assert {agent["name"] for agent in list_agent_profiles(config)} >= {
         "general",
         "debugger",

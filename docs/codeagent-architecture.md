@@ -25,16 +25,14 @@ CodeAgent 任务进入 Redis Streams 后由 Worker 消费。Worker 使用消费�
 
 ### Agent 工作流层
 
-LangGraph 编排 6 个节点：
+LangGraph 主链路已经收敛为 Plan-to-Executor 闭环：
 
-1. `planner`：识别意图、风险等级和需要的工具链。
-2. `retrieval`：检索代码、文档、API 资料和运维上下文。
-3. `code_analyst`：基于 AST 代码索引补充符号、路由和调用关系证据。
-4. `tool_executor`：自动执行低风险工具，规划或阻断中高风险工具。
-5. `reviewer`：执行 Reflection 复核，检查证据、工具失败、SQL 风险和人工确认需求。
-6. `writer`：生成带引用、风险和置信度的工程报告；Qwen 不可用时使用本地降级报告。
+1. `planner`：识别意图、风险等级和工具边界，创建有序 PlanStep，并根据 ExecutorReport 决定继续、阻断、等待人工确认或生成最终报告。
+2. `executor_react`：只处理 Planner 派发的当前 PlanStep，在单步内执行 `Thought -> Action -> Observation` 循环。
+3. `tool_gateway`：所有 Action 只通过 MCP client 调用受控工具，并经过 RBAC、Agent Profile、ask/deny 和审计边界。
+4. `finalizer`：只有 Planner 判定所有 PlanStep 达标后，才基于 evidence、tool results、citations 和 review 生成工程报告。
 
-这条链路对应的英文检索别名是 `planner retrieval code_analyst tool_executor reviewer writer evidence`。本地 RAG 评测会用这些词保护工作流证据、reviewer 复核和 writer 报告生成说明不被清理掉。
+旧的 `retrieval`、`code_analyst` 和 `tool_executor` 不再作为顶层 LangGraph 节点存在；它们对应的检索、代码索引和运行态工具能力被压缩进 Executor 的 ReAct Action 集合。
 
 ### 检索与代码索引层
 
@@ -57,23 +55,24 @@ LangGraph 编排 6 个节点：
 
 ### SSE 进度层
 
-异步队列任务会在 Worker 执行时把 workflow 事件写入 `codeagent_task_events`。`GET /api/v1/code-agent/tasks/{task_id}/events` 可以按任务回放历史事件，`GET /api/v1/code-agent/tasks/{task_id}/events/stream` 是当前生产入口的 SSE 进度流，可以先回放已有事件，再在任务未完成时继续 follow 新事件。后端推送的节点事件包括意图识别、上下文检索、代码分析、工具调用、风险复核和答案生成。这样用户刷新页面后仍能恢复时间线，运维也能在事故复盘时看到真实节点进度。
+异步队列任务会在 Worker 执行时把 workflow 事件写入 `codeagent_task_events`。`GET /api/v1/code-agent/tasks/{task_id}/events` 可以按任务回放历史事件，`GET /api/v1/code-agent/tasks/{task_id}/events/stream` 是当前生产入口的 SSE 进度流，可以先回放已有事件，再在任务未完成时继续 follow 新事件。后端推送的节点事件包括 `plan_created`、`plan_step_started`、`react_thought_recorded`、`react_action_started`、`react_observation_received`、`executor_reported`、`context_retrieved` 和答案生成。这样用户刷新页面后仍能恢复时间线，运维也能在事故复盘时看到真实节点进度。
 
 评测 query `SSE 进度流 意图识别 工具调用 风险复核` 对应的就是这组生产事件流。
 
-英文评测 query `SSE progress events reviewer writer evidence` 对应同一组 SSE workflow events：`context_retrieved` 携带 evidence，`risk_reviewed` 对应 reviewer，`answer_generated` 对应 writer。
+英文评测 query `SSE progress events reviewer writer evidence` 对应同一组 SSE workflow events：`context_retrieved` 携带 evidence，`executor_reported` 对应 ReAct 执行结果，`answer_generated` 对应最终报告。
 
 当前实现保留一条 canonical 任务时间线；如果后续需要区分每次重试的事件细节，可以在事件表增加 attempt 字段。
 
-## ReAct + Reflection 设计
+## Plan-to-Executor + ReAct 设计
 
-系统不是机械地执行固定步骤，而是先根据问题选择工具，再根据工具结果做二次复核。
+系统不是机械地执行固定步骤，而是由 Planner 做全局决策，由 Executor 对单个 PlanStep 做工具推理和观察归纳。
 
-- ReAct 体现在 planner 和 tool_executor：根据意图决定要检索什么、查哪个工具、哪些工具不能自动执行。
-- Reflection 体现在 reviewer：对低置信结果、工具失败、SQL 风险和人工确认需求做二次判断。
-- Writer 只消费 reviewer 复核后的 evidence、tool results 和 citation，不把未命中的上下文伪造成结论。
+- Planner 不直接调用工具，只创建/更新 PlanStep 并读取 ExecutorReport。
+- Executor 不关心全局目标，只围绕当前 PlanStep 执行 `Thought -> Action -> Observation`。
+- Observation 必须来自真实 MCP 工具调用或权限网关返回；不能伪造 evidence。
+- Writer 只消费 Planner 接受后的 evidence、tool results 和 citation，不把未命中的上下文伪造成结论。
 
-面试中可以这样讲：工程排障的不确定性很高，所以不能只做 plan_to_execute；我在工作流中加入 reviewer 节点，让系统在生成答案前先检查证据是否充分、工具是否失败、是否触碰高风险操作。
+面试中可以这样讲：工程排障的不确定性很高，所以我把“全局怎么做”和“当前这一步怎么查”拆成两层。Planner 控制任务边界，Executor 用 ReAct 调工具并回传观察结果，证据不足或高风险工具需要确认时会在生成答案前停住。
 
 ## 安全边界
 

@@ -5,8 +5,19 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable
 
+from app.services.codeagent_code_index import build_call_graph, search_symbols
 from app.services.codeagent_retrieval import retrieve_context_for_scopes
-from app.services.codeagent_tool_runtime import query_logs, runtime_result_to_dict
+from app.services.codeagent_retrieval import search_api_docs, search_code, search_docs
+from app.services.deepresearch_retrieval import run_deepresearch_retrieval
+from app.services.codeagent_tool_runtime import (
+    execute_readonly_sql,
+    query_api_reference,
+    query_error_code,
+    query_logs,
+    query_tickets,
+    runtime_result_to_dict,
+)
+from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -51,17 +62,30 @@ API path, stack trace, code behavior, runtime error, or online incident.
 
 Available MCP tools:
 - search_knowledge_base(query: str): search existing RAG and local knowledge.
+- deepresearch_retrieval(user_query: str, ...): run the evidence quality retrieval gate.
 - grep_search_pattern(pattern: str): search repository files for routes, symbols, or keywords.
 - view_source_code(file_path: str, line_start: int, line_end: int): inspect a bounded source snippet.
 - fetch_latest_logs(service_name: str, lines: int, filter_keyword: str | None = None): fetch latest runtime logs.
+- search_code(query: str, top_k: int): search repository code snippets.
+- api_doc_search(query: str, top_k: int): search API references.
+- code_symbol_search(query: str, top_k: int): search symbols and route handlers.
+- call_graph_query(query: str, top_k: int, max_related: int): inspect local call graph edges.
+- knowledge_search(query: str, top_k: int): search docs and README knowledge.
+- table_schema_search(table: str): search schema references.
+- coding_standard_search(query: str, top_k: int): search coding standards.
+- error_code_query(error_code: str): explain known HTTP/runtime error codes.
+- log_query(trace_id: str | None, keyword: str | None, api_path: str | None, limit: int): query logs.
+- ticket_query(keyword: str, limit: int): query historical ticket samples.
+- readonly_sql_query(sql: str, max_rows: int, human_confirmed: bool): validate and execute governed readonly SQL.
 
 Decision rules:
 1. Start with search_knowledge_base for project-specific questions.
 2. Use grep_search_pattern when the question includes a route, class, function, table, or code keyword.
 3. Use view_source_code after grep returns a promising file and line.
 4. Use fetch_latest_logs for errors, traces, incidents, API failures, or production symptoms.
-5. Stop calling tools when there is enough evidence to explain root cause, evidence, and next steps.
-6. Never expose secrets or raw credentials. Summarize sensitive runtime data.
+5. Use the governed project tools when they fit better than generic grep/log helpers.
+6. Stop calling tools when there is enough evidence to explain root cause, evidence, and next steps.
+7. Never expose secrets or raw credentials. Summarize sensitive runtime data.
 
 Every tool call must be recorded in state with tool_name, payload, status, and result
 so the frontend can render the Execution Trace.
@@ -83,7 +107,45 @@ class MCPToolResult:
     result: dict[str, object]
 
 
+def _tool_spec_to_json_schema(input_schema: dict[str, object]) -> dict[str, object]:
+    properties: dict[str, object] = {}
+    required: list[str] = []
+    for name, raw_type in input_schema.items():
+        type_name = str(raw_type)
+        properties[name] = {"type": _json_schema_type(type_name)}
+        if "null" not in type_name and name not in {"top_k", "limit", "max_rows", "max_related", "human_confirmed"}:
+            required.append(name)
+    return {"type": "object", "properties": properties, "required": required}
+
+
+def _json_schema_type(type_name: str) -> str | list[str]:
+    normalized = type_name.lower()
+    if "null" in normalized:
+        if "int" in normalized:
+            return ["integer", "null"]
+        if "bool" in normalized:
+            return ["boolean", "null"]
+        return ["string", "null"]
+    if "int" in normalized:
+        return "integer"
+    if "bool" in normalized:
+        return "boolean"
+    if "object" in normalized:
+        return "object"
+    if "list" in normalized:
+        return "array"
+    return "string"
+
+
 MCP_TOOL_DEFINITIONS = [
+    *[
+        MCPToolDefinition(
+            name=str(tool["name"]),
+            description=str(tool["description"]),
+            input_schema=_tool_spec_to_json_schema(dict(tool.get("input_schema", {}))),
+        )
+        for tool in list_tool_specs()
+    ],
     MCPToolDefinition(
         name="search_knowledge_base",
         description="Search the existing RAG and local knowledge base.",
@@ -91,6 +153,21 @@ MCP_TOOL_DEFINITIONS = [
             "type": "object",
             "properties": {"query": {"type": "string"}},
             "required": ["query"],
+        },
+    ),
+    MCPToolDefinition(
+        name="deepresearch_retrieval",
+        description="Run the CodeAgent DeepResearch retrieval gate and return evidence quality.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "user_query": {"type": "string"},
+                "intent": {"type": ["string", "null"]},
+                "normalized_query": {"type": ["string", "null"]},
+                "retrieval_scopes": {"type": "array", "items": {"type": "string"}},
+                "task_plan": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["user_query"],
         },
     ),
     MCPToolDefinition(
@@ -183,6 +260,136 @@ def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
         "hit_count": len(hits),
         "hits": hits,
     }
+
+
+def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "user_query")
+    return run_deepresearch_retrieval(
+        user_query=query,
+        intent=_optional_string(payload, "intent"),
+        normalized_query=_optional_string(payload, "normalized_query"),
+        retrieval_scopes=_string_list(payload, "retrieval_scopes"),
+        task_plan=_string_list(payload, "task_plan"),
+    )
+
+
+def _search_code(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
+    hits = search_code(query, top_k=top_k)
+    return {
+        "status": "success",
+        "summary": f"Matched {len(hits)} code snippets.",
+        "hit_count": len(hits),
+        "hits": hits,
+    }
+
+
+def _knowledge_search(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
+    hits = search_docs(query, top_k=top_k)
+    return {
+        "status": "success",
+        "summary": f"Matched {len(hits)} knowledge documents.",
+        "hit_count": len(hits),
+        "hits": hits,
+    }
+
+
+def _coding_standard_search(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
+    hits = retrieve_context_for_scopes(query, ["standards", "docs"], top_k=top_k)
+    return {
+        "status": "success",
+        "summary": f"Matched {len(hits)} coding-standard entries.",
+        "hit_count": len(hits),
+        "hits": hits,
+    }
+
+
+def _api_doc_search(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
+    return runtime_result_to_dict(query_api_reference(query, top_k=top_k))
+
+
+def _table_schema_search(payload: dict[str, object]) -> dict[str, object]:
+    table = _required_string(payload, "table")
+    hits = retrieve_context_for_scopes(table, ["schema", "docs"], top_k=5)
+    return {
+        "status": "success",
+        "summary": f"Matched {len(hits)} schema references.",
+        "table": table,
+        "hit_count": len(hits),
+        "hits": hits,
+    }
+
+
+def _code_symbol_search(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    top_k = _bounded_int(payload, "top_k", default=10, minimum=1, maximum=50)
+    symbols = search_symbols(query, top_k=top_k)
+    return {
+        "status": "success",
+        "summary": f"Matched {len(symbols)} code symbols.",
+        "symbols": symbols,
+    }
+
+
+def _call_graph_query(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    top_k = _bounded_int(payload, "top_k", default=3, minimum=1, maximum=10)
+    max_related = _bounded_int(payload, "max_related", default=8, minimum=1, maximum=50)
+    graph = build_call_graph(query, top_k=top_k, max_related=max_related)
+    return {
+        "status": "success",
+        "summary": f"Built call graph with {len(graph.get('nodes', []))} nodes.",
+        "graph": graph,
+    }
+
+
+def _error_code_query(payload: dict[str, object]) -> dict[str, object]:
+    return runtime_result_to_dict(query_error_code(_required_string(payload, "error_code")))
+
+
+def _log_query(payload: dict[str, object]) -> dict[str, object]:
+    limit = _bounded_int(payload, "limit", default=20, minimum=1, maximum=50)
+    return runtime_result_to_dict(
+        query_logs(
+            trace_id=_optional_string(payload, "trace_id"),
+            keyword=_optional_string(payload, "keyword"),
+            api_path=_optional_string(payload, "api_path"),
+            limit=limit,
+        )
+    )
+
+
+def _ticket_query(payload: dict[str, object]) -> dict[str, object]:
+    keyword = str(payload.get("keyword") or "")
+    limit = _bounded_int(payload, "limit", default=5, minimum=1, maximum=20)
+    return runtime_result_to_dict(query_tickets(keyword, limit=limit))
+
+
+def _readonly_sql_query(payload: dict[str, object]) -> dict[str, object]:
+    sql = _required_string(payload, "sql")
+    max_rows = _bounded_int(payload, "max_rows", default=100, minimum=1, maximum=500)
+    validation = validate_readonly_sql(sql, max_rows)
+    validation_payload = sql_validation_to_dict(validation)
+    if not validation.allowed:
+        return {
+            "status": "blocked",
+            "summary": "SQL did not pass readonly validation.",
+            "data": {"validation": validation_payload, "columns": [], "rows": [], "row_count": 0},
+        }
+    if not bool(payload.get("human_confirmed")):
+        return {
+            "status": "requires_human_confirm",
+            "summary": "readonly SQL execution requires human_confirmed=true.",
+            "data": {"validation": validation_payload, "columns": [], "rows": [], "row_count": 0},
+        }
+    return runtime_result_to_dict(execute_readonly_sql(sql, max_rows=max_rows))
 
 
 def _grep_search_pattern(payload: dict[str, object]) -> dict[str, object]:
@@ -330,8 +537,41 @@ def _positive_int(payload: dict[str, object], key: str) -> int:
     return integer
 
 
+def _bounded_int(payload: dict[str, object], key: str, *, default: int, minimum: int, maximum: int) -> int:
+    if key not in payload or payload.get(key) is None:
+        return default
+    return max(minimum, min(_positive_int(payload, key), maximum))
+
+
+def _optional_string(payload: dict[str, object], key: str) -> str | None:
+    value = payload.get(key)
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _string_list(payload: dict[str, object], key: str) -> list[str]:
+    value = payload.get(key)
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
 _TOOL_HANDLERS: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
+    "search_code": _search_code,
+    "api_doc_search": _api_doc_search,
+    "code_symbol_search": _code_symbol_search,
+    "call_graph_query": _call_graph_query,
+    "knowledge_search": _knowledge_search,
+    "table_schema_search": _table_schema_search,
+    "coding_standard_search": _coding_standard_search,
+    "error_code_query": _error_code_query,
+    "log_query": _log_query,
+    "readonly_sql_query": _readonly_sql_query,
+    "ticket_query": _ticket_query,
     "search_knowledge_base": _search_knowledge_base,
+    "deepresearch_retrieval": _deepresearch_retrieval,
     "grep_search_pattern": _grep_search_pattern,
     "view_source_code": _view_source_code,
     "fetch_latest_logs": _fetch_latest_logs,

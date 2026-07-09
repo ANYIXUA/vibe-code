@@ -9,7 +9,8 @@
 - `schema`：当前为 `codeagent.opencode.v1`。
 - `default_agent`：默认使用 `general`。
 - `instructions`：全局工程回答约束。
-- `mcp`：MCP 扩展占位，当前保持关闭，方便后续接企业内部工具。
+- `mcp`：当前启用 `codeagent-tools` stdio MCP 服务，用于把 DeepResearch 检索、知识库检索、代码索引、日志、工单和只读 SQL 等工具统一暴露给 Agent。
+  CodeAgent 工作流只通过 `app/services/codeagent_mcp_client.py` 调用这个服务；本地工具函数只允许作为 MCP server 的内部实现存在。
 - `agents`：不同 Agent Profile 的说明、模型和工具权限。
 
 ## 权限语义
@@ -34,7 +35,8 @@
 ## 后端落地
 
 - `app/services/opencode_agent_config.py`：加载 `opencode.json`，解析 Agent Profile，计算工具权限。
-- `app/services/codeagent_workflow.py`：在 planner、tool_executor、reviewer 和 SSE 事件中透传 active agent。
+- `app/services/codeagent_workflow.py`：在 Planner、Executor(ReAct) 和 SSE 事件中透传 active agent。
+- `app/services/codeagent_plan_executor.py`：在 ReAct Action 执行前叠加 RBAC 与 Agent Profile，生成 Observation 和 ExecutorReport。
 - `app/api/routes/code_agent.py`：任务提交和流式执行支持 `agent` 参数，并新增 `/api/v1/code-agent/agents`。
 - `app/db/models.py`：`codeagent_tasks.agent_name` 保存异步任务选择的 Agent，Worker 重放时仍使用同一个权限边界。
 

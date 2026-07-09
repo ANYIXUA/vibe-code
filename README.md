@@ -4,7 +4,7 @@ CodeAgent 是一个本地优先的研发智能助手后端。当前版本保留�
 
 ## 核心能力
 
-- LangGraph 主工作流：`planner -> retrieval -> code_analyst -> tool_executor -> reviewer -> writer`。
+- LangGraph 主工作流：`planner -> executor_react -> planner`，Executor 对每个 PlanStep 执行 `Thought -> Action -> Observation`。
 - DeepResearch 检索子图：`initial_search -> reader -> gap_analyzer -> replanner/next_search -> conflict_verification_search -> complete`。
 - 证据质量门控：返回 `research_evidence`、`research_rounds`、`evidence_score`、`gaps`、`conflicts` 和 `retrieval_quality`。
 - 本地 RAG：检索 `app/`、`docs/`、`README.md`、运维配置和代码索引，保留离线 RAG 质量评估。
@@ -78,7 +78,7 @@ npm run build
 1. 登录获取 JWT。
 2. 在控制台提交异步任务。
 3. Worker 消费 Redis Streams 任务并执行 LangGraph 工作流。
-4. `retrieval` 节点内部运行 DeepResearch 子图，直到证据质量达标或达到最大轮数。
+4. Planner 创建 PlanStep 后派发给 Executor，Executor 通过 ReAct 循环调用 MCP 工具并返回 ExecutorReport。
 5. 通过 `/api/v1/code-agent/tasks/{task_id}/events/stream` 查看实时 SSE 事件。
 6. 查询任务详情，查看 plan、findings、retrieval_quality、tool_results、review 和 final_report。
 

@@ -37,7 +37,8 @@
 - `GET /api/v1/code-agent/tools`
   - 列出工具注册表，包括风险等级、自动执行策略、人工确认要求、输入契约和输出契约。
 - `GET /api/v1/code-agent/agents`
-  - 列出根目录 `opencode.json` 中定义的 Agent Profile、默认 Agent、全局 instructions 和 MCP 占位配置。
+  - 列出根目录 `opencode.json` 中定义的 Agent Profile、默认 Agent、全局 instructions 和 `codeagent-tools` MCP 服务配置。
+  - CodeAgent 工作流中的 DeepResearch、代码索引和运行时工具调用统一通过该 MCP 服务执行。
   - 每个 Agent Profile 通过 `allow`、`ask`、`deny` 描述可用工具边界。
 - `GET /api/v1/code-agent/llm/status`
   - 返回 Qwen 功能开关和 API Key 配置状态。

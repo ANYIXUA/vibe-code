@@ -27,18 +27,18 @@ flowchart LR
     taskApi --> queue["Redis Streams<br/>任务队列"]
     queue --> worker["CodeAgent Worker"]
     worker --> graph["LangGraph 主工作流"]
-    graph --> planner["planner<br/>意图 / 风险 / 工具计划"]
-    planner --> retrieval["retrieval<br/>DeepResearch 子图"]
-    retrieval --> analyst["code_analyst<br/>AST 符号与调用图"]
-    analyst --> executor["tool_executor<br/>受控工具执行"]
-    executor --> reviewer["reviewer<br/>证据和风险复核"]
-    reviewer --> writer["writer<br/>引用化工程报告"]
+    graph --> planner["Planner<br/>PlanStep / 决策 / 阻断"]
+    planner --> executor["Executor(ReAct)<br/>Thought / Action / Observation"]
+    executor --> planner
+    executor --> mcpClient["MCP Tool Gateway<br/>RBAC / ask / deny / trace"]
+    planner --> finalizer["Finalizer<br/>复核后生成引用化报告"]
     graph --> dbTasks
     dbTasks --> eventApi
   end
 
   subgraph Retrieval["DeepResearch 检索子图"]
-    retrieval --> initial["initial_search<br/>首轮广度检索"]
+    mcpClient --> deepTool["deepresearch_retrieval Action"]
+    deepTool --> initial["initial_search<br/>首轮广度检索"]
     initial --> reader["reader<br/>抽取结构化证据"]
     reader --> gap["gap_analyzer<br/>证据质量 / 缺口 / 冲突"]
     gap -->|证据不足| replanner["replanner<br/>生成下一轮查询"]
@@ -50,14 +50,14 @@ flowchart LR
   end
 
   subgraph Knowledge["本地知识与代码证据"]
-    retrieval --> repoDocs["README.md / docs / ops"]
-    retrieval --> repoCode["app / alembic / tests"]
-    analyst --> codeIndex["Python AST 代码索引"]
+    mcpClient --> repoDocs["README.md / docs / ops"]
+    mcpClient --> repoCode["app / alembic / tests"]
+    mcpClient --> codeIndex["Python AST 代码索引"]
     repoCode --> codeIndex
   end
 
   subgraph Model["模型网关"]
-    writer --> gateway["OpenAI-compatible 网关<br/>model_gateway.py / qwen_client.py"]
+    finalizer --> gateway["OpenAI-compatible 网关<br/>model_gateway.py / qwen_client.py"]
     gateway --> llm["Qwen / vLLM / 兼容模型服务"]
     gateway --> fallback["本地降级报告"]
   end
@@ -67,7 +67,7 @@ flowchart LR
     opsApi --> metrics
     metrics --> grafana["Grafana Dashboard"]
     metrics --> alerts["Alertmanager 告警"]
-    retrieval --> ragGate["RAG 质量门禁<br/>config/rag_quality_gate.json"]
+    deepTool --> ragGate["RAG 质量门禁<br/>config/rag_quality_gate.json"]
     rbac --> readiness["受控试点评估<br/>config/pilot_readiness_gate.json"]
     gateway --> readiness
     ragGate --> readiness

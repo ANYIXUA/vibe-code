@@ -14,23 +14,20 @@ from app.core.observability import (
     record_retrieval_results,
     record_tool_call,
 )
-from app.services.codeagent_code_index import build_call_graph, search_symbols
 from app.services.codeagent_intent import classify_codeagent_intent
+from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.codeagent_mcp_tools import (
     AGENT_CORE_SYSTEM_PROMPT,
-    execute_mcp_tool,
     mcp_tool_result_to_dict,
 )
-from app.services.codeagent_rbac import load_rbac_policy, resolve_role_tool_access
-from app.services.codeagent_tool_runtime import (
-    query_api_reference,
-    query_error_code,
-    query_logs,
-    query_tickets,
-    runtime_result_to_dict,
+from app.services.codeagent_plan_executor import (
+    create_initial_plan,
+    current_plan_step,
+    evaluate_planner_decision,
+    executor_react_step,
 )
+from app.services.codeagent_rbac import load_rbac_policy, resolve_role_tool_access
 from app.services.codeagent_tools import get_tool_spec
-from app.services.deepresearch_retrieval import run_deepresearch_retrieval
 from app.services.opencode_agent_config import (
     evaluate_tool_permission,
     get_agent_profile,
@@ -70,6 +67,11 @@ class CodeAgentState(TypedDict, total=False):
     code_refs: list[dict[str, object]]
     tool_results: list[dict[str, object]]
     mcp_tool_calls: list[dict[str, object]]
+    plan: list[dict[str, object]]
+    current_step_index: int
+    executor_reports: list[dict[str, object]]
+    planner_decision: dict[str, object]
+    react_trace: list[dict[str, object]]
     next_mcp_tool: dict[str, object] | None
     mcp_iterations: int
     max_mcp_iterations: int
@@ -114,7 +116,7 @@ def _legacy_planner_node_unused(state: CodeAgentState) -> CodeAgentState:
 
 
 def _route_type_for_intent(intent: str) -> str:
-    return "direct_llm" if intent == "general_knowledge" else "agent_workloop"
+    return "direct_llm" if intent == "general_knowledge" else "plan_executor"
 
 
 def _task_plan_for_route(
@@ -136,12 +138,11 @@ def _task_plan_for_route(
         ]
     return [
         f"Run as agent={agent_name}.",
-        f"Route intent={intent} to Agent Workloop, risk={risk_level}, confidence={confidence:.2f}.",
-        "Use MCP tools first: search_knowledge_base, grep_search_pattern, view_source_code, fetch_latest_logs as needed.",
+        f"Route intent={intent} to Plan-to-Executor, risk={risk_level}, confidence={confidence:.2f}.",
+        "Planner dispatches one PlanStep at a time; Executor uses ReAct through MCP tools.",
         f"Retrieve scopes: {', '.join(scopes) or 'none'}.",
-        "Analyze code structure and local call graph.",
-        f"Plan legacy governed tools: {', '.join(tools) or 'none'}.",
-        "Review evidence and produce a cited engineering answer.",
+        f"Governed runtime tools: {', '.join(tools) or 'none'}.",
+        "Planner reviews ExecutorReports before final answer generation.",
     ]
 
 
@@ -184,9 +185,48 @@ def intent_router_node(state: CodeAgentState) -> CodeAgentState:
 
 
 def planner_node(state: CodeAgentState) -> CodeAgentState:
-    update = intent_router_node(state)
-    update["workflow_status"] = "task_planned"
-    return update
+    if not state.get("plan"):
+        update = intent_router_node(state)
+        if update.get("route_type") == "direct_llm":
+            update["workflow_status"] = "direct_answer_ready"
+            return update
+        intent_result = classify_codeagent_intent(state["user_query"])
+        plan = create_initial_plan(intent_result, str(update.get("agent_name") or state.get("agent_name") or "general"))
+        update.update(
+            {
+                "route_type": "plan_executor",
+                "task_plan": [step["objective"] for step in plan],
+                "plan": plan,
+                "current_step_index": 0,
+                "executor_reports": [],
+                "react_trace": [],
+                "mcp_tool_calls": list(state.get("mcp_tool_calls", [])),
+                "tool_results": list(state.get("tool_results", [])),
+                "workflow_status": "plan_step_ready" if plan else "answer_generated",
+            }
+        )
+        return update
+
+    decision = evaluate_planner_decision(state)
+    action = decision["action"]
+    if action == "continue_next_step":
+        next_step = current_plan_step(state)
+        return {
+            "planner_decision": decision,
+            "current_step_index": _index_for_step(list(state.get("plan") or []), next_step["id"]) if next_step else 0,
+            "workflow_status": "plan_step_ready",
+        }
+    if action == "finish_with_answer":
+        working_state: CodeAgentState = dict(state)
+        working_state.update(reviewer_node(working_state))
+        working_state.update(writer_node(working_state))
+        working_state["planner_decision"] = decision
+        return working_state
+    if action == "human_confirm_required":
+        return {"planner_decision": decision, "workflow_status": "human_confirm_required"}
+    quality = state.get("retrieval_quality", {})
+    status = "retrieval_blocked" if quality.get("status") == "insufficient" else "execution_blocked"
+    return {"planner_decision": decision, "workflow_status": status}
 
 
 def direct_llm_node(state: CodeAgentState) -> CodeAgentState:
@@ -212,6 +252,13 @@ def direct_llm_node(state: CodeAgentState) -> CodeAgentState:
     }
 
 
+def _index_for_step(plan: list[dict[str, object]], step_id: str) -> int:
+    for index, step in enumerate(plan):
+        if step.get("id") == step_id:
+            return index
+    return 0
+
+
 def context_retrieval_node(state: CodeAgentState) -> CodeAgentState:
     query = state["user_query"]
     scopes = state.get("retrieval_scopes") or classify_codeagent_intent(query).retrieval_scopes
@@ -233,13 +280,43 @@ def context_retrieval_node(state: CodeAgentState) -> CodeAgentState:
             },
             "workflow_status": "direct_answer_ready",
         }
-    result = run_deepresearch_retrieval(
-        user_query=query,
-        intent=state.get("intent"),
-        normalized_query=state.get("normalized_query"),
-        retrieval_scopes=scopes,
-        task_plan=state.get("task_plan", []),
+    mcp_payload = {
+        "user_query": query,
+        "intent": state.get("intent"),
+        "normalized_query": state.get("normalized_query"),
+        "retrieval_scopes": list(scopes),
+        "task_plan": list(state.get("task_plan", [])),
+    }
+    started_at = time.perf_counter()
+    mcp_result = call_codeagent_mcp_tool("deepresearch_retrieval", mcp_payload)
+    duration_ms = int((time.perf_counter() - started_at) * 1000)
+    record_tool_call("deepresearch_retrieval", mcp_result.status, "low", max(duration_ms, 0) / 1000)
+    trace = mcp_tool_result_to_dict(mcp_result)
+    trace.update(
+        {
+            "iteration": len(state.get("mcp_tool_calls", [])) + 1,
+            "duration_ms": duration_ms,
+            "timestamp": _utc_timestamp(),
+        }
     )
+
+    result = mcp_result.result
+    if mcp_result.status != "success":
+        result = {
+            "retrieved_context": [],
+            "research_evidence": [],
+            "research_rounds": 1,
+            "evidence_score": 0.0,
+            "gaps": [str(mcp_result.result.get("summary") or "MCP retrieval failed.")],
+            "conflicts": [],
+            "retrieval_quality": {
+                "status": "insufficient",
+                "reason": "mcp_retrieval_failed",
+                "evidence_count": 0,
+                "citation_count": 0,
+                "average_confidence": 0.0,
+            },
+        }
     context = list(result.get("retrieved_context", []))
     retrieval_quality = dict(result.get("retrieval_quality", {}))
     workflow_status = (
@@ -256,6 +333,7 @@ def context_retrieval_node(state: CodeAgentState) -> CodeAgentState:
         "gaps": list(result.get("gaps", [])),
         "conflicts": list(result.get("conflicts", [])),
         "retrieval_quality": retrieval_quality,
+        "mcp_tool_calls": list(state.get("mcp_tool_calls", [])) + [trace],
         "workflow_status": workflow_status,
     }
 
@@ -276,8 +354,38 @@ def _route_after_retrieval(state: CodeAgentState) -> str:
 
 def code_analyst_node(state: CodeAgentState) -> CodeAgentState:
     query = state["user_query"]
-    symbol_hits = search_symbols(query, top_k=6)
-    call_graph = build_call_graph(query, top_k=2, max_related=8)
+    mcp_traces: list[dict[str, object]] = []
+
+    symbol_started_at = time.perf_counter()
+    symbol_result = call_codeagent_mcp_tool("code_symbol_search", {"query": query, "top_k": 6})
+    symbol_duration_ms = int((time.perf_counter() - symbol_started_at) * 1000)
+    record_tool_call("code_symbol_search", symbol_result.status, "low", max(symbol_duration_ms, 0) / 1000)
+    symbol_trace = mcp_tool_result_to_dict(symbol_result)
+    symbol_trace.update(
+        {
+            "iteration": len(state.get("mcp_tool_calls", [])) + 1,
+            "duration_ms": symbol_duration_ms,
+            "timestamp": _utc_timestamp(),
+        }
+    )
+    mcp_traces.append(symbol_trace)
+
+    graph_started_at = time.perf_counter()
+    graph_result = call_codeagent_mcp_tool("call_graph_query", {"query": query, "top_k": 2, "max_related": 8})
+    graph_duration_ms = int((time.perf_counter() - graph_started_at) * 1000)
+    record_tool_call("call_graph_query", graph_result.status, "low", max(graph_duration_ms, 0) / 1000)
+    graph_trace = mcp_tool_result_to_dict(graph_result)
+    graph_trace.update(
+        {
+            "iteration": len(state.get("mcp_tool_calls", [])) + 2,
+            "duration_ms": graph_duration_ms,
+            "timestamp": _utc_timestamp(),
+        }
+    )
+    mcp_traces.append(graph_trace)
+
+    symbol_hits = list(symbol_result.result.get("symbols", [])) if symbol_result.status == "success" else []
+    call_graph = dict(graph_result.result.get("graph") or {}) if graph_result.status == "success" else {}
     code_refs: list[dict[str, object]] = []
 
     for item in state.get("retrieved_context", []):
@@ -307,7 +415,12 @@ def code_analyst_node(state: CodeAgentState) -> CodeAgentState:
         f"Matched {len(symbol_hits)} code symbols.",
         f"Call graph contains {len(call_graph.get('nodes', []))} nodes and {len(call_graph.get('edges', []))} edges.",
     ]
-    return {"code_refs": code_refs, "review_result": {"findings": findings}, "workflow_status": "code_analyzed"}
+    return {
+        "code_refs": code_refs,
+        "review_result": {"findings": findings},
+        "mcp_tool_calls": list(state.get("mcp_tool_calls", [])) + mcp_traces,
+        "workflow_status": "code_analyzed",
+    }
 
 
 def _permission_for_started_event(agent_name: str, tool_name: str, user_role: str = "admin") -> tuple[str, bool, str]:
@@ -316,6 +429,24 @@ def _permission_for_started_event(agent_name: str, tool_name: str, user_role: st
         return "deny", False, "Tool is not registered in Tool Registry."
     permission = resolve_role_tool_access(load_rbac_policy(), user_role, get_agent_profile(agent_name), tool_name)
     return permission.action, permission.requires_human_confirm, permission.reason
+
+
+def _mcp_payload_for_executable_tool(tool_name: str, query: str, intent_result) -> dict[str, object]:
+    entities = dict(getattr(intent_result, "entities", {}) or {})
+    if tool_name == "error_code_query":
+        return {"error_code": entities.get("status_code") or "422"}
+    if tool_name == "log_query":
+        return {
+            "trace_id": entities.get("trace_id"),
+            "keyword": query,
+            "api_path": entities.get("api_path"),
+            "limit": 5,
+        }
+    if tool_name == "ticket_query":
+        return {"keyword": query, "limit": 3}
+    if tool_name == "api_doc_search":
+        return {"query": query, "top_k": 3}
+    return {"query": query}
 
 
 def tool_executor_node(state: CodeAgentState) -> CodeAgentState:
@@ -336,6 +467,7 @@ def tool_executor_node(state: CodeAgentState) -> CodeAgentState:
             tool_name,
         )
         result_payload: dict[str, object] | None = None
+        tool_payload: dict[str, object] = {}
         status_value = "planned"
         permission_action = permission.action
         permission_reason = permission.reason
@@ -360,28 +492,14 @@ def tool_executor_node(state: CodeAgentState) -> CodeAgentState:
             }
         elif permission.action == "ask":
             status_value = "requires_human_confirm"
-        elif tool_name == "error_code_query":
-            result_payload = runtime_result_to_dict(query_error_code(intent_result.entities.get("status_code") or "422"))
-            status_value = str(result_payload["status"])
-        elif tool_name == "log_query":
-            result_payload = runtime_result_to_dict(
-                query_logs(
-                    trace_id=intent_result.entities.get("trace_id"),
-                    keyword=query,
-                    api_path=intent_result.entities.get("api_path"),
-                    limit=5,
-                )
-            )
-            status_value = str(result_payload["status"])
-        elif tool_name == "ticket_query":
-            result_payload = runtime_result_to_dict(query_tickets(query, limit=3))
-            status_value = str(result_payload["status"])
-        elif tool_name == "api_doc_search":
-            result_payload = runtime_result_to_dict(query_api_reference(query, top_k=3))
-            status_value = str(result_payload["status"])
         elif tool_name == "readonly_sql_query":
             status_value = "requires_human_confirm"
             requires_human_confirm = True
+        else:
+            tool_payload = _mcp_payload_for_executable_tool(tool_name, query, intent_result)
+            mcp_result = call_codeagent_mcp_tool(tool_name, tool_payload)
+            result_payload = mcp_result.result
+            status_value = mcp_result.status
 
         duration_ms = int((time.perf_counter() - started_at) * 1000)
         risk_level = str(intent_policy.get("risk_level") or (spec.risk_level if spec else "medium"))
@@ -395,6 +513,7 @@ def tool_executor_node(state: CodeAgentState) -> CodeAgentState:
                 "permission_reason": permission_reason,
                 "requires_human_confirm": requires_human_confirm,
                 "intent_policy": intent_policy,
+                "payload": tool_payload,
                 "duration_ms": duration_ms,
                 "result": result_payload,
             }
@@ -562,139 +681,6 @@ def _generate_qwen_answer(state: CodeAgentState, fallback_answer: str) -> str:
         return fallback_answer
 
 
-def _has_mcp_tool_call(state: CodeAgentState, tool_name: str) -> bool:
-    return any(item.get("tool_name") == tool_name for item in state.get("mcp_tool_calls", []))
-
-
-def _latest_mcp_tool_call(state: CodeAgentState, tool_name: str) -> dict[str, object] | None:
-    for item in reversed(state.get("mcp_tool_calls", [])):
-        if item.get("tool_name") == tool_name:
-            return item
-    return None
-
-
-def _intent_entities_from_state(state: CodeAgentState) -> dict[str, str]:
-    return classify_codeagent_intent(state["user_query"]).entities
-
-
-def _mcp_grep_pattern(state: CodeAgentState) -> str | None:
-    entities = _intent_entities_from_state(state)
-    for key in ("api_path", "table", "status_code"):
-        value = entities.get(key)
-        if value:
-            return value
-    normalized_query = str(state.get("normalized_query") or state["user_query"])
-    tokens = [token for token in re.split(r"[^A-Za-z0-9_./-]+", normalized_query) if len(token) >= 3]
-    stop_words = {"and", "the", "from", "with", "for", "error", "failed", "select", "where"}
-    for token in tokens:
-        if token.lower() not in stop_words:
-            return token
-    return None
-
-
-def _needs_log_mcp_tool(state: CodeAgentState) -> bool:
-    query = state["user_query"].casefold()
-    if state.get("intent") in {"code_debug", "incident_data_query"}:
-        return True
-    return any(
-        marker in query
-        for marker in (
-            "error",
-            "exception",
-            "failed",
-            "log",
-            "stack",
-            "trace",
-            "报错",
-            "异常",
-            "故障",
-            "日志",
-            "线上",
-        )
-    )
-
-
-def _first_grep_match_for_source_view(state: CodeAgentState) -> dict[str, object] | None:
-    grep_call = _latest_mcp_tool_call(state, "grep_search_pattern")
-    if not grep_call:
-        return None
-    result = grep_call.get("result", {})
-    matches = result.get("matches", []) if isinstance(result, dict) else []
-    if not isinstance(matches, list):
-        return None
-    for match in matches:
-        if isinstance(match, dict) and match.get("file_path") and match.get("line_number"):
-            return match
-    return None
-
-
-def _next_mcp_tool_call(state: CodeAgentState) -> dict[str, object] | None:
-    if int(state.get("mcp_iterations", 0)) >= int(state.get("max_mcp_iterations", 4)):
-        return None
-    if not _has_mcp_tool_call(state, "search_knowledge_base"):
-        return {"name": "search_knowledge_base", "payload": {"query": state["user_query"]}}
-    if not _has_mcp_tool_call(state, "grep_search_pattern"):
-        pattern = _mcp_grep_pattern(state)
-        if pattern:
-            return {"name": "grep_search_pattern", "payload": {"pattern": pattern}}
-    if _has_mcp_tool_call(state, "grep_search_pattern") and not _has_mcp_tool_call(state, "view_source_code"):
-        match = _first_grep_match_for_source_view(state)
-        if match:
-            line_number = int(match["line_number"])
-            return {
-                "name": "view_source_code",
-                "payload": {
-                    "file_path": str(match["file_path"]),
-                    "line_start": max(1, line_number - 20),
-                    "line_end": line_number + 40,
-                },
-            }
-    if _needs_log_mcp_tool(state) and not _has_mcp_tool_call(state, "fetch_latest_logs"):
-        entities = _intent_entities_from_state(state)
-        return {
-            "name": "fetch_latest_logs",
-            "payload": {
-                "service_name": "api",
-                "lines": 20,
-                "filter_keyword": entities.get("api_path") or entities.get("trace_id") or entities.get("status_code"),
-            },
-        }
-    return None
-
-
-def _run_legacy_agent_chain(state: CodeAgentState) -> CodeAgentState:
-    working_state: CodeAgentState = dict(state)
-    merged: CodeAgentState = {}
-
-    retrieval_update = context_retrieval_node(working_state)
-    working_state.update(retrieval_update)
-    merged.update(retrieval_update)
-    if not _retrieval_quality_is_sufficient(working_state):
-        merged.update({"next_mcp_tool": None, "agent_core_status": "retrieval_blocked"})
-        return merged
-
-    for node in (code_analyst_node, tool_executor_node, reviewer_node, writer_node):
-        update = node(working_state)
-        working_state.update(update)
-        merged.update(update)
-
-    merged.update({"next_mcp_tool": None, "agent_core_status": "answer_ready"})
-    return merged
-
-
-def agent_core_node(state: CodeAgentState) -> CodeAgentState:
-    if state.get("workflow_status") in {"answer_generated", "retrieval_blocked"}:
-        return {"next_mcp_tool": None}
-    next_tool = _next_mcp_tool_call(state)
-    if next_tool:
-        return {
-            "next_mcp_tool": next_tool,
-            "agent_core_status": "tool_requested",
-            "workflow_status": "mcp_tool_requested",
-        }
-    return _run_legacy_agent_chain(state)
-
-
 def execute_mcp_tool_node(state: CodeAgentState) -> CodeAgentState:
     tool_call = state.get("next_mcp_tool") or {}
     tool_name = str(tool_call.get("name") or "")
@@ -703,7 +689,7 @@ def execute_mcp_tool_node(state: CodeAgentState) -> CodeAgentState:
         return {"next_mcp_tool": None, "workflow_status": "mcp_tool_skipped"}
 
     started_at = time.perf_counter()
-    result = execute_mcp_tool(tool_name, payload)
+    result = call_codeagent_mcp_tool(tool_name, payload)
     duration_ms = int((time.perf_counter() - started_at) * 1000)
     risk_level = "medium" if tool_name == "fetch_latest_logs" else "low"
     record_tool_call(tool_name, result.status, risk_level, max(duration_ms, 0) / 1000)
@@ -723,16 +709,21 @@ def execute_mcp_tool_node(state: CodeAgentState) -> CodeAgentState:
     }
 
 
-def _route_after_intent_router(state: CodeAgentState) -> str:
-    return state.get("route_type") or "agent_workloop"
+def executor_react_node(state: CodeAgentState) -> CodeAgentState:
+    return executor_react_step(state, call_codeagent_mcp_tool)  # type: ignore[return-value]
 
 
-def _route_after_agent_core(state: CodeAgentState) -> str:
-    if state.get("next_mcp_tool"):
-        return "execute_mcp_tool"
-    if state.get("workflow_status") == "retrieval_blocked":
-        return "blocked"
-    return "complete"
+def _route_after_planner(state: CodeAgentState) -> str:
+    status = state.get("workflow_status")
+    if status == "direct_answer_ready":
+        return "direct_llm"
+    if status in {"plan_step_ready", "plan_revised"}:
+        return "executor_react"
+    if status == "answer_generated":
+        return "complete"
+    if status == "human_confirm_required":
+        return "human_confirm_required"
+    return "blocked"
 
 
 def _instrumented_node(
@@ -1005,17 +996,8 @@ def _legacy_stream_codeagent_workflow_events_unused(
 
 def _agents_for_route(route_type: str) -> list[str]:
     if route_type == "direct_llm":
-        return ["intent_router", "direct_llm"]
-    return [
-        "intent_router",
-        "agent_core",
-        "execute_mcp_tool",
-        "retrieval",
-        "code_analyst",
-        "tool_executor",
-        "reviewer",
-        "writer",
-    ]
+        return ["planner", "direct_llm"]
+    return ["planner", "executor"]
 
 
 def _completed_result_payload(
@@ -1026,7 +1008,7 @@ def _completed_result_payload(
     active_agent_payload: dict[str, object],
 ) -> dict[str, object]:
     review_result = state.get("review_result", {})
-    route_type = str(state.get("route_type") or "agent_workloop")
+    route_type = str(state.get("route_type") or "plan_executor")
     return {
         "topic": topic,
         "requested_by": requested_by,
@@ -1040,7 +1022,11 @@ def _completed_result_payload(
         "retrieval_scopes": state.get("retrieval_scopes", []),
         "executable_tools": state.get("executable_tools", []),
         "human_review_required": state.get("human_review_required", False),
-        "plan": state.get("task_plan", []),
+        "plan": state.get("plan", state.get("task_plan", [])),
+        "task_plan": state.get("task_plan", []),
+        "executor_reports": state.get("executor_reports", []),
+        "planner_decision": state.get("planner_decision", {}),
+        "react_trace": state.get("react_trace", []),
         "findings": review_result.get("findings", []),
         "tool_results": state.get("tool_results", []),
         "mcp_tool_calls": state.get("mcp_tool_calls", []),
@@ -1080,6 +1066,7 @@ def stream_codeagent_workflow_events(
         "user_role": user_role,
         "agent_name": active_agent.name,
     }
+    context_event_emitted = False
     try:
         yield emit(
             "workflow_started",
@@ -1089,8 +1076,8 @@ def stream_codeagent_workflow_events(
             agent=active_agent_payload,
         )
 
-        state.update(intent_router_node(state))
-        route_type = str(state.get("route_type") or "agent_workloop")
+        state.update(planner_node(state))
+        route_type = str(state.get("route_type") or "plan_executor")
         intent_payload = {
             "intent": state.get("intent"),
             "route_type": route_type,
@@ -1103,17 +1090,17 @@ def stream_codeagent_workflow_events(
             "human_review_required": state.get("human_review_required", False),
             "route_reason": state.get("route_reason"),
             "reason": state.get("intent_reason", []),
-            "plan": state.get("task_plan", []),
+            "plan": state.get("plan", state.get("task_plan", [])),
         }
         yield emit(
             "intent_routed",
-            "intent_router",
-            "Intent routed to Direct LLM or Agent Workloop.",
+            "planner",
+            "Intent routed to Direct LLM or Plan-to-Executor.",
             **intent_payload,
         )
         yield emit(
             "intent_recognized",
-            "intent",
+            "planner",
             "Intent recognized and task plan created.",
             **intent_payload,
         )
@@ -1141,99 +1128,157 @@ def stream_codeagent_workflow_events(
             )
             return
 
-        while True:
-            state.update(agent_core_node(state))
-            tool_call = state.get("next_mcp_tool")
-            if not tool_call:
-                break
-            yield emit(
-                "mcp_tool_call_started",
-                "mcp_tool_calling",
-                f"MCP tool planned or started: {tool_call.get('name')}.",
-                tool=tool_call.get("name"),
-                payload=tool_call.get("payload", {}),
-            )
-            state.update(execute_mcp_tool_node(state))
-            trace = (state.get("mcp_tool_calls") or [{}])[-1]
-            yield emit(
-                "mcp_tool_call_completed",
-                "mcp_tool_calling",
-                f"MCP tool finished: {trace.get('tool_name')}.",
-                tool=trace.get("tool_name"),
-                status=trace.get("status"),
-                payload=trace.get("payload", {}),
-                result=trace.get("result", {}),
-                trace=trace,
-            )
-
-        retrieved_context = state.get("retrieved_context", [])
-        if state.get("retrieval_quality"):
-            yield emit(
-                "context_retrieved",
-                "retrieval",
-                "Repository and documentation context retrieved.",
-                hit_count=len(retrieved_context),
-                citations=[item.get("citation") for item in retrieved_context[:6]],
-                research_rounds=state.get("research_rounds", 1),
-                evidence_count=len(state.get("research_evidence", [])),
-                evidence_score=state.get("evidence_score", 0.0),
-                retrieval_quality=state.get("retrieval_quality", {}),
-                gaps=state.get("gaps", []),
-                conflicts=state.get("conflicts", []),
-            )
-        if not _retrieval_quality_is_sufficient(state):
-            yield emit(
-                "failed",
-                "retrieval_gate",
-                "DeepResearch evidence quality gate blocked answer generation.",
-                research_rounds=state.get("research_rounds", 1),
-                evidence_score=state.get("evidence_score", 0.0),
-                retrieval_quality=state.get("retrieval_quality", {}),
-                gaps=state.get("gaps", []),
-                conflicts=state.get("conflicts", []),
-            )
-            return
-
-        code_refs = state.get("code_refs", [])
         yield emit(
-            "code_analyzed",
-            "code_analysis",
-            "Code symbols and local call graph analyzed.",
-            code_ref_count=len(code_refs),
-            findings=state.get("review_result", {}).get("findings", []),
+            "plan_created",
+            "planner",
+            "Planner created the Plan-to-Executor task plan.",
+            plan=state.get("plan", []),
+            task_plan=state.get("task_plan", []),
         )
 
-        for tool_name in state.get("executable_tools", []):
-            permission_action, requires_human_confirm, permission_reason = _permission_for_started_event(
-                active_agent.name,
-                tool_name,
-                user_role,
-            )
+        while state.get("workflow_status") in {"plan_step_ready", "plan_revised"}:
+            step = current_plan_step(state)
+            if not step:
+                break
             yield emit(
-                "tool_call_started",
-                "tool_calling",
-                f"Tool planned or started: {tool_name}.",
-                tool=tool_name,
-                permission_action=permission_action,
-                permission_reason=permission_reason,
-                requires_human_confirm=requires_human_confirm,
+                "plan_step_started",
+                "executor",
+                f"Executor started plan step: {step.get('title')}.",
+                step=step,
             )
+            before_trace_count = len(state.get("react_trace", []))
+            before_report_count = len(state.get("executor_reports", []))
+            state.update(executor_react_node(state))
+            new_trace = list(state.get("react_trace", []))[before_trace_count:]
+            for trace in new_trace:
+                action = dict(trace.get("action") or {})
+                observation = dict(trace.get("observation") or {})
+                yield emit(
+                    "react_thought_recorded",
+                    "executor",
+                    "Executor recorded a Thought summary.",
+                    step_id=step.get("id"),
+                    thought_summary=trace.get("thought_summary"),
+                )
+                yield emit(
+                    "react_action_started",
+                    "executor",
+                    f"Executor selected action: {action.get('tool')}.",
+                    step_id=step.get("id"),
+                    action=action,
+                )
+                yield emit(
+                    "mcp_tool_call_started",
+                    "mcp_tool_calling",
+                    f"MCP tool planned or started: {action.get('tool')}.",
+                    tool=action.get("tool"),
+                    payload=action.get("args", {}),
+                )
+                yield emit(
+                    "react_observation_received",
+                    "executor",
+                    f"Executor received observation: {observation.get('tool_name')}.",
+                    step_id=step.get("id"),
+                    observation=observation,
+                )
+                yield emit(
+                    "mcp_tool_call_completed",
+                    "mcp_tool_calling",
+                    f"MCP tool finished: {observation.get('tool_name')}.",
+                    tool=observation.get("tool_name"),
+                    status=observation.get("status"),
+                    payload=observation.get("payload", {}),
+                    result=observation.get("result", {}),
+                    trace=observation,
+                )
 
-        for result in state.get("tool_results", []):
-            if tool_audit_callback:
-                tool_audit_callback(dict(result))
-            yield emit(
-                "tool_call_completed",
-                "tool_calling",
-                f"Tool finished: {result.get('tool')}.",
-                tool=result.get("tool"),
-                status=result.get("status"),
-                risk_level=result.get("risk_level"),
-                permission_action=result.get("permission_action"),
-                requires_human_confirm=result.get("requires_human_confirm"),
-                result=result.get("result"),
-            )
+            for report in list(state.get("executor_reports", []))[before_report_count:]:
+                yield emit(
+                    "executor_reported",
+                    "executor",
+                    f"Executor reported {report.get('status')} for {report.get('step_id')}.",
+                    report=report,
+                )
+                for result in report.get("tool_results", []):
+                    if tool_audit_callback:
+                        tool_audit_callback(dict(result))
+                    yield emit(
+                        "tool_call_started",
+                        "tool_calling",
+                        f"Tool planned or started: {result.get('tool')}.",
+                        tool=result.get("tool"),
+                        permission_action=result.get("permission_action"),
+                        permission_reason=result.get("permission_reason"),
+                        requires_human_confirm=result.get("requires_human_confirm"),
+                    )
+                    yield emit(
+                        "tool_call_completed",
+                        "tool_calling",
+                        f"Tool finished: {result.get('tool')}.",
+                        tool=result.get("tool"),
+                        status=result.get("status"),
+                        risk_level=result.get("risk_level"),
+                        permission_action=result.get("permission_action"),
+                        requires_human_confirm=result.get("requires_human_confirm"),
+                        result=result.get("result"),
+                    )
 
+            if state.get("retrieval_quality") and not context_event_emitted:
+                retrieved_context = state.get("retrieved_context", [])
+                yield emit(
+                    "context_retrieved",
+                    "retrieval",
+                    "Repository and documentation context retrieved.",
+                    hit_count=len(retrieved_context),
+                    citations=[item.get("citation") for item in retrieved_context[:6]],
+                    research_rounds=state.get("research_rounds", 1),
+                    evidence_count=len(state.get("research_evidence", [])),
+                    evidence_score=state.get("evidence_score", 0.0),
+                    retrieval_quality=state.get("retrieval_quality", {}),
+                    gaps=state.get("gaps", []),
+                    conflicts=state.get("conflicts", []),
+                )
+                context_event_emitted = True
+
+            state.update(planner_node(state))
+            if state.get("workflow_status") == "retrieval_blocked":
+                yield emit(
+                    "failed",
+                    "retrieval_gate",
+                    "DeepResearch evidence quality gate blocked answer generation.",
+                    research_rounds=state.get("research_rounds", 1),
+                    evidence_score=state.get("evidence_score", 0.0),
+                    retrieval_quality=state.get("retrieval_quality", {}),
+                    gaps=state.get("gaps", []),
+                    conflicts=state.get("conflicts", []),
+                )
+                return
+            if state.get("workflow_status") == "human_confirm_required":
+                yield emit(
+                    "human_confirm_required",
+                    "planner",
+                    "Planner paused because Executor reached an ask-gated tool.",
+                    planner_decision=state.get("planner_decision", {}),
+                    executor_reports=state.get("executor_reports", []),
+                )
+                return
+            if state.get("workflow_status") == "execution_blocked":
+                yield emit(
+                    "failed",
+                    "planner",
+                    "Planner blocked after Executor failed the current PlanStep.",
+                    planner_decision=state.get("planner_decision", {}),
+                    executor_reports=state.get("executor_reports", []),
+                )
+                return
+
+        yield emit(
+            "plan_completed",
+            "planner",
+            "Planner accepted all Executor reports.",
+            planner_decision=state.get("planner_decision", {}),
+            executor_reports=state.get("executor_reports", []),
+        )
         yield emit(
             "risk_reviewed",
             "reflection",
@@ -1266,60 +1311,26 @@ def stream_codeagent_workflow_events(
         yield emit("failed", "workflow", "CodeAgent workflow failed.", error=str(exc))
 
 
-@lru_cache(maxsize=1)#表示graph只构建一次，后面复用缓存
-def _legacy_build_codeagent_graph_unused():
-    graph_builder = StateGraph(CodeAgentState)#创建一个LangGraph状态机
-    graph_builder.add_node("planner", _instrumented_node("planner", planner_node))
-    graph_builder.add_node("retrieval", _instrumented_node("retrieval", context_retrieval_node))
-    graph_builder.add_node("code_analyst", _instrumented_node("code_analyst", code_analyst_node))
-    graph_builder.add_node("tool_executor", _instrumented_node("tool_executor", tool_executor_node))
-    graph_builder.add_node("reviewer", _instrumented_node("reviewer", reviewer_node))
-    graph_builder.add_node("writer", _instrumented_node("writer", writer_node))
-    graph_builder.add_edge(START, "planner")
-    graph_builder.add_edge("planner", "retrieval")
-    graph_builder.add_conditional_edges(
-        "retrieval",
-        _route_after_retrieval,
-        {
-            "continue": "code_analyst",
-            "direct_answer": "writer",
-            "blocked": END,
-        },
-    )
-    graph_builder.add_edge("code_analyst", "tool_executor")
-    graph_builder.add_edge("tool_executor", "reviewer")
-    graph_builder.add_edge("reviewer", "writer")
-    graph_builder.add_edge("writer", END)
-    return graph_builder.compile()
-
-
 @lru_cache(maxsize=1)
 def build_codeagent_graph():
     graph_builder = StateGraph(CodeAgentState)
-    graph_builder.add_node("intent_router", _instrumented_node("intent_router", intent_router_node))
+    graph_builder.add_node("planner", _instrumented_node("planner", planner_node))
     graph_builder.add_node("direct_llm", _instrumented_node("direct_llm", direct_llm_node))
-    graph_builder.add_node("agent_core", _instrumented_node("agent_core", agent_core_node))
-    graph_builder.add_node("execute_mcp_tool", _instrumented_node("execute_mcp_tool", execute_mcp_tool_node))
-    graph_builder.add_edge(START, "intent_router")
+    graph_builder.add_node("executor_react", _instrumented_node("executor_react", executor_react_node))
+    graph_builder.add_edge(START, "planner")
     graph_builder.add_conditional_edges(
-        "intent_router",
-        _route_after_intent_router,
+        "planner",
+        _route_after_planner,
         {
             "direct_llm": "direct_llm",
-            "agent_workloop": "agent_core",
+            "executor_react": "executor_react",
+            "complete": END,
+            "blocked": END,
+            "human_confirm_required": END,
         },
     )
     graph_builder.add_edge("direct_llm", END)
-    graph_builder.add_conditional_edges(
-        "agent_core",
-        _route_after_agent_core,
-        {
-            "execute_mcp_tool": "execute_mcp_tool",
-            "complete": END,
-            "blocked": END,
-        },
-    )
-    graph_builder.add_edge("execute_mcp_tool", "agent_core")
+    graph_builder.add_edge("executor_react", "planner")
     return graph_builder.compile()
 
 
@@ -1339,17 +1350,8 @@ def run_codeagent_workflow(
         }
     )
     review_result = final_state.get("review_result", {})
-    route_type = str(final_state.get("route_type") or "agent_workloop")
-    agents = ["intent_router", "direct_llm"] if route_type == "direct_llm" else [
-        "intent_router",
-        "agent_core",
-        "execute_mcp_tool",
-        "retrieval",
-        "code_analyst",
-        "tool_executor",
-        "reviewer",
-        "writer",
-    ]
+    route_type = str(final_state.get("route_type") or "plan_executor")
+    agents = _agents_for_route(route_type)
     return {
         "topic": topic,
         "requested_by": requested_by,
@@ -1363,10 +1365,14 @@ def run_codeagent_workflow(
         "retrieval_scopes": final_state.get("retrieval_scopes", []),
         "executable_tools": final_state.get("executable_tools", []),
         "human_review_required": final_state.get("human_review_required", False),
-        "plan": final_state.get("task_plan", []),
+        "plan": final_state.get("plan", final_state.get("task_plan", [])),
+        "task_plan": final_state.get("task_plan", []),
+        "executor_reports": final_state.get("executor_reports", []),
+        "planner_decision": final_state.get("planner_decision", {}),
         "findings": review_result.get("findings", []),
         "tool_results": final_state.get("tool_results", []),
         "mcp_tool_calls": final_state.get("mcp_tool_calls", []),
+        "react_trace": final_state.get("react_trace", []),
         "agent_system_prompt": final_state.get("agent_system_prompt"),
         "review": review_result,
         "final_report": final_state.get("final_answer", ""),

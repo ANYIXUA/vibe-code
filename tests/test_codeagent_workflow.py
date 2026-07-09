@@ -30,7 +30,7 @@ def test_general_knowledge_question_bypasses_retrieval_gate(monkeypatch) -> None
     assert result["gaps"] == []
     assert result["tool_results"] == []
     assert result["mcp_tool_calls"] == []
-    assert result["agents"] == ["intent_router", "direct_llm"]
+    assert result["agents"] == ["planner", "direct_llm"]
     assert "404 Not Found" in result["final_report"]
     assert fake_client.messages
 
@@ -67,7 +67,7 @@ def test_general_knowledge_stream_generates_answer_without_failed_gate(monkeypat
     assert event_names[-1] == "completed"
     assert events[-1]["result"]["route_type"] == "direct_llm"
     assert events[-1]["result"]["retrieval_quality"]["status"] == "not_required"
-    assert events[-1]["result"]["agents"] == ["intent_router", "direct_llm"]
+    assert events[-1]["result"]["agents"] == ["planner", "direct_llm"]
 
 
 def test_workflow_returns_reflection_review_and_tool_results() -> None:
@@ -77,12 +77,18 @@ def test_workflow_returns_reflection_review_and_tool_results() -> None:
     )
 
     assert result["risk_level"] == "medium"
-    assert result["route_type"] == "agent_workloop"
+    assert result["route_type"] == "plan_executor"
     assert 0 < result["confidence"] <= 1
-    assert result["review"]["need_human_confirm"] is True
+    assert result["status"] == "human_confirm_required"
+    assert result["planner_decision"]["action"] == "human_confirm_required"
     assert result["mcp_tool_calls"]
     assert any(item["tool_name"] == "search_knowledge_base" for item in result["mcp_tool_calls"])
-    assert any(item["tool"] == "readonly_sql_query" for item in result["tool_results"])
+    readonly_sql = next(item for item in result["tool_results"] if item["tool"] == "readonly_sql_query")
+    assert readonly_sql["status"] == "requires_human_confirm"
+    assert readonly_sql["requires_human_confirm"] is True
+    assert result["executor_reports"]
+    assert result["react_trace"]
+    assert result["final_report"] == ""
 
 
 def test_workflow_stream_events_show_resume_sse_stages() -> None:
@@ -100,12 +106,13 @@ def test_workflow_stream_events_show_resume_sse_stages() -> None:
     assert "mcp_tool_call_started" in event_names
     assert "mcp_tool_call_completed" in event_names
     assert "context_retrieved" in event_names
-    assert "code_analyzed" in event_names
-    assert "tool_call_started" in event_names
-    assert "tool_call_completed" in event_names
-    assert "risk_reviewed" in event_names
-    assert "answer_generated" in event_names
-    assert event_names[-1] == "completed"
+    assert "plan_created" in event_names
+    assert "plan_step_started" in event_names
+    assert "react_thought_recorded" in event_names
+    assert "react_action_started" in event_names
+    assert "react_observation_received" in event_names
+    assert "executor_reported" in event_names
+    assert event_names[-1] == "human_confirm_required"
 
 
 def test_reviewer_agent_denies_log_and_sql_tools() -> None:
@@ -116,12 +123,12 @@ def test_reviewer_agent_denies_log_and_sql_tools() -> None:
     )
 
     assert result["agent"]["name"] == "reviewer"
+    assert result["status"] == "execution_blocked"
     blocked_tools = {
         item["tool"]: item for item in result["tool_results"] if item["permission_action"] == "deny"
     }
-    assert blocked_tools["log_query"]["status"] == "permission_denied"
-    assert blocked_tools["readonly_sql_query"]["status"] == "permission_denied"
-    assert result["review"]["need_human_confirm"] is False
+    assert blocked_tools["error_code_query"]["status"] == "permission_denied"
+    assert result["planner_decision"]["action"] == "block_due_to_missing_evidence"
 
 
 def test_workflow_applies_user_role_to_tool_permissions() -> None:
@@ -156,13 +163,16 @@ def test_workflow_allows_dba_sql_as_human_confirm() -> None:
 def test_workflow_returns_deepresearch_retrieval_quality() -> None:
     result = run_codeagent_workflow("SSE progress events reviewer writer evidence", "interviewer")
 
-    assert result["route_type"] == "agent_workloop"
+    assert result["route_type"] == "plan_executor"
     assert result["research_rounds"] >= 1
     assert result["evidence_score"] > 0
     assert result["retrieval_quality"]["status"] == "sufficient"
     assert result["retrieval_quality"]["evidence_count"] == len(result["research_evidence"])
     assert result["research_evidence"]
     assert all("citation" in item for item in result["research_evidence"])
+    assert result["agents"] == ["planner", "executor"]
+    assert result["executor_reports"]
+    assert result["react_trace"]
 
 
 def test_deepresearch_retrieval_runs_followup_round_when_evidence_is_sparse() -> None:
@@ -198,3 +208,19 @@ def test_stream_context_event_includes_deepresearch_quality_fields() -> None:
     assert context_event["retrieval_quality"]["status"] == "sufficient"
     assert "gaps" in context_event
     assert "conflicts" in context_event
+
+
+def test_plan_executor_stream_emits_plan_and_react_events() -> None:
+    events = list(stream_codeagent_workflow_events("SSE progress events reviewer writer evidence", "interviewer"))
+    event_names = [event["event"] for event in events]
+
+    assert "plan_created" in event_names
+    assert "plan_step_started" in event_names
+    assert "react_thought_recorded" in event_names
+    assert "react_action_started" in event_names
+    assert "react_observation_received" in event_names
+    assert "executor_reported" in event_names
+    assert "plan_completed" in event_names
+    assert "context_retrieved" in event_names
+    assert "answer_generated" in event_names
+    assert events[-1]["event"] == "completed"

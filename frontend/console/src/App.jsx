@@ -30,7 +30,7 @@ const WORK_MODES = [
   {
     id: "agent",
     label: "Agent 模式",
-    description: "完整执行规划、检索、代码分析、工具调用、复核和报告生成。",
+    description: "Planner 规划任务，Executor 执行单步动作并回报观察结果。",
   },
   {
     id: "rag",
@@ -40,12 +40,10 @@ const WORK_MODES = [
 ];
 
 const WORKFLOW_STEPS = [
-  { id: "planner", label: "planner", title: "规划问题边界" },
-  { id: "retrieval", label: "retrieval", title: "检索证据" },
-  { id: "code_analyst", label: "code_analyst", title: "代码分析" },
-  { id: "tool_executor", label: "tool_executor", title: "工具执行" },
-  { id: "reviewer", label: "reviewer", title: "复核风险" },
-  { id: "writer", label: "writer", title: "生成报告" },
+  { id: "planner", label: "planner", title: "任务规划" },
+  { id: "executor", label: "executor", title: "执行核查" },
+  { id: "retrieval", label: "retrieval", title: "证据质量" },
+  { id: "finalizer", label: "finalizer", title: "生成报告" },
 ];
 
 function selectedAgentName(agentName) {
@@ -135,22 +133,16 @@ function eventBelongsToStep(event, stepId) {
     return true;
   }
   if (stepId === "planner") {
-    return name.includes("plan") || name.includes("intent") || name === "task_queued";
+    return name.includes("plan") || name.includes("intent") || name === "task_queued" || name.includes("human_confirm");
+  }
+  if (stepId === "executor") {
+    return name.includes("react") || name.includes("executor") || name.includes("tool") || stage.includes("mcp");
   }
   if (stepId === "retrieval") {
     return name.includes("retriev") || name.includes("context") || name.includes("evidence");
   }
-  if (stepId === "code_analyst") {
-    return name.includes("code") || name.includes("analy");
-  }
-  if (stepId === "tool_executor") {
-    return name.includes("tool");
-  }
-  if (stepId === "reviewer") {
-    return name.includes("review") || name.includes("risk");
-  }
-  if (stepId === "writer") {
-    return name.includes("answer") || name.includes("complete") || name.includes("report");
+  if (stepId === "finalizer") {
+    return name.includes("review") || name.includes("risk") || name.includes("answer") || name.includes("complete") || name.includes("report");
   }
   return false;
 }
@@ -728,7 +720,7 @@ export default function App() {
                 </div>
                 <ol className="timeline">
                   {events.length === 0 ? (
-                    <li className="timeline-empty">还没有事件。提交任务后，这里会实时显示 planner、retrieval、code_analyst 等步骤。</li>
+                    <li className="timeline-empty">还没有事件。提交任务后，这里会实时显示 planner、executor 和 retrieval 等步骤。</li>
                   ) : null}
                   {events.map((item, index) => {
                     const stepId = stepIdForEvent(item);
@@ -814,7 +806,7 @@ function WorkModeTabs({ workMode, onChange }) {
 }
 
 function StepInspectorPanel({ stepCards, workMode, highlightedStep, onRevealStep }) {
-  const visibleSteps = workMode === "rag" ? stepCards.filter((step) => ["retrieval", "reviewer", "writer"].includes(step.id)) : stepCards;
+  const visibleSteps = workMode === "rag" ? stepCards.filter((step) => ["retrieval", "finalizer"].includes(step.id)) : stepCards;
   return (
     <div className="step-inspector-panel">
       <div className="step-inspector-header">

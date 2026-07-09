@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+from typing import Any
+
+from app.services.codeagent_mcp_tools import (
+    execute_mcp_tool,
+    mcp_tool_definitions_as_dicts,
+    mcp_tool_result_to_dict,
+)
+
+
+SERVER_NAME = "codeagent-tools"
+
+
+def build_tool_catalog() -> list[dict[str, Any]]:
+    return mcp_tool_definitions_as_dicts()
+
+
+def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    result = execute_mcp_tool(tool_name, dict(arguments or {}))
+    return mcp_tool_result_to_dict(result)
+
+
+def create_mcp_server():
+    try:
+        from mcp.server import Server
+        from mcp.types import TextContent, Tool
+    except ImportError as exc:
+        raise RuntimeError(
+            "The official MCP Python SDK is not installed. Install requirements.txt, "
+            "or run `pip install \"mcp>=1,<2\"` before starting this server."
+        ) from exc
+
+    server = Server(SERVER_NAME)
+
+    @server.list_tools()
+    async def list_tools() -> list[Tool]:
+        return [
+            Tool(
+                name=str(tool["name"]),
+                description=str(tool.get("description") or ""),
+                inputSchema=dict(tool.get("input_schema") or {}),
+            )
+            for tool in build_tool_catalog()
+        ]
+
+    @server.call_tool()
+    async def call_tool(name: str, arguments: dict[str, Any] | None = None) -> list[TextContent]:
+        payload = call_tool_for_mcp(name, arguments)
+        return [
+            TextContent(
+                type="text",
+                text=json.dumps(payload, ensure_ascii=False),
+            )
+        ]
+
+    return server
+
+
+async def run_stdio_server() -> None:
+    try:
+        from mcp.server.stdio import stdio_server
+    except ImportError as exc:
+        raise RuntimeError(
+            "The official MCP Python SDK stdio transport is not installed. "
+            "Install requirements.txt before starting this server."
+        ) from exc
+
+    server = create_mcp_server()
+    async with stdio_server() as (read_stream, write_stream):
+        await server.run(read_stream, write_stream, server.create_initialization_options())
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Run the CodeAgent MCP tool server.")
+    parser.add_argument(
+        "--list-tools",
+        action="store_true",
+        help="Print registered tool definitions as JSON and exit.",
+    )
+    args = parser.parse_args(argv)
+
+    if args.list_tools:
+        print(json.dumps(build_tool_catalog(), ensure_ascii=False, indent=2))
+        return
+
+    asyncio.run(run_stdio_server())
+
+
+if __name__ == "__main__":
+    main()

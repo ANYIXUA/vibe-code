@@ -1,9 +1,9 @@
 export const PROJECT_PROGRESS = {
   title: "CodeAgent DeepResearch 改造进展",
-  longTermGoal: "保留现有后端架构，增强检索节点的多轮研究和证据质量门控能力",
-  status: "核心链路已切换为 DeepResearch 检索子图",
-  updatedAt: "2026-06-17",
-  currentPhase: "清理旧交付材料并保留关键测试",
+  longTermGoal: "保留 API、队列、SSE 和工具治理边界，将核心执行切换为 Plan-to-Executor + ReAct",
+  status: "核心链路已切换为 Planner / Executor(ReAct) 闭环",
+  updatedAt: "2026-07-09",
+  currentPhase: "替换旧直线工作流并保留可观测事件",
   updateGuide: [
     "每完成一步，先更新 PROJECT_PROGRESS.steps 里对应步骤的 status、summary、evidence 和 updatedAt。",
     "如果是新增能力，就追加一条步骤；如果是推进中事项完成，就把 status 从 in_progress 或 todo 改为 completed。",
@@ -54,9 +54,9 @@ export const PROJECT_PROGRESS = {
     {
       title: "主 LangGraph 工作流",
       status: "completed",
-      summary: "主链路保持 planner -> retrieval -> code_analyst -> tool_executor -> reviewer -> writer，不改 API 和任务持久化边界。",
-      evidence: ["app/services/codeagent_workflow.py", "tests/test_codeagent_workflow.py", "SSE events"],
-      updatedAt: "2026-06-17",
+      summary: "主链路已切换为 planner -> executor_react -> planner，Executor 对每个 PlanStep 执行 Thought -> Action -> Observation。",
+      evidence: ["app/services/codeagent_workflow.py", "app/services/codeagent_plan_executor.py", "tests/test_codeagent_workflow.py"],
+      updatedAt: "2026-07-09",
     },
     {
       title: "DeepResearch 检索子图",
@@ -68,9 +68,9 @@ export const PROJECT_PROGRESS = {
     {
       title: "证据质量门控",
       status: "completed",
-      summary: "检索结果必须形成结构化证据、质量分数、缺口和冲突信息，证据不足时 reviewer 和 writer 会明确披露。",
-      evidence: ["evidence_score", "gaps", "conflicts", "writer DeepResearch Retrieval section"],
-      updatedAt: "2026-06-17",
+      summary: "DeepResearch 作为 Executor 的 ReAct Action 返回结构化证据、质量分数、缺口和冲突信息，证据不足时 Planner 直接阻断。",
+      evidence: ["executor_reports", "react_trace", "retrieval_quality", "gaps"],
+      updatedAt: "2026-07-09",
     },
     {
       title: "用户级 RBAC、工具治理与只读 SQL 安全",
