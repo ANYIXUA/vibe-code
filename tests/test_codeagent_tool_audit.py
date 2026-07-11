@@ -4,7 +4,9 @@ from sqlalchemy.orm import sessionmaker
 from app.api.routes.code_agent import ReadonlySqlValidationRequest, validate_sql_tool_request
 from app.db.base import Base
 from app.db.models import AgentToolAuditLog, ChatSession, CodeAgentTask
+from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_tool_audit import audit_workflow_tool_decision
+from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.codeagent_workflow import stream_codeagent_workflow_events
 
 
@@ -19,7 +21,13 @@ def _make_task(db):
     db.add(session)
     db.commit()
     db.refresh(session)
-    task = CodeAgentTask(session_id=session.id, requested_by="alice", topic="select id from user_accounts")
+    task = CodeAgentTask(
+        session_id=session.id,
+        requested_by="alice",
+        topic="select id from user_accounts",
+        agent_name="sql_analyst",
+        permission_tags=["public", "database:read"],
+    )
     db.add(task)
     db.commit()
     db.refresh(task)
@@ -52,15 +60,7 @@ def test_api_sql_validate_writes_tool_audit_log() -> None:
 def test_workflow_tool_decisions_can_be_persisted_as_audit_logs() -> None:
     db = _make_test_db()
     task = _make_task(db)
-
-    def audit_callback(payload):
-        audit_workflow_tool_decision(
-            db=db,
-            requested_by=task.requested_by,
-            task_id=task.id,
-            session_id=task.session_id,
-            payload=payload,
-        )
+    gateway = ToolPolicyGateway(db=db)
 
     list(
         stream_codeagent_workflow_events(
@@ -68,13 +68,19 @@ def test_workflow_tool_decisions_can_be_persisted_as_audit_logs() -> None:
             "alice",
             agent_name="sql_analyst",
             user_role="dba",
-            tool_audit_callback=audit_callback,
+            tool_gateway=gateway,
+            task_id=task.id,
+            session_id=task.session_id,
+            tenant_id=task.tenant_id,
+            permission_tags=list(task.permission_tags),
         )
     )
 
+    assert db.query(AgentToolAuditLog).count() == 0
+    assert flush_audit_outbox(db, batch_size=100) > 0
     audits = db.query(AgentToolAuditLog).order_by(AgentToolAuditLog.created_at).all()
     assert audits
     assert any(audit.tool_name == "readonly_sql_query" for audit in audits)
     readonly_audit = next(audit for audit in audits if audit.tool_name == "readonly_sql_query")
-    assert readonly_audit.action == "workflow_decision"
-    assert readonly_audit.status == "requires_human_confirm"
+    assert readonly_audit.action == "policy_decision"
+    assert readonly_audit.status == "ask"

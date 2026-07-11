@@ -254,6 +254,7 @@ def create_agent_tool_audit_log(
     error_message: str | None = None,
     tenant_id: str = DEFAULT_TENANT_ID,
     permission_tags: list[str] | None = None,
+    commit: bool = True,
 ) -> AgentToolAuditLog:
     # 工具审计和业务执行解耦，任何工具调用都可以统一落到这张表。
     audit = AgentToolAuditLog(
@@ -272,8 +273,11 @@ def create_agent_tool_audit_log(
         error_message=error_message,
     )
     db.add(audit)
-    db.commit()
-    db.refresh(audit)
+    if commit:
+        db.commit()
+        db.refresh(audit)
+    else:
+        db.flush()
     return audit
 
 

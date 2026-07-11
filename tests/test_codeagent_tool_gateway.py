@@ -102,15 +102,32 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     observation = gateway.execute(_request(task))
 
     ledger = db.query(CodeAgentToolCall).one()
-    outbox = db.query(CodeAgentAuditOutbox).one()
+    outbox_events = db.query(CodeAgentAuditOutbox).all()
+    outbox = next(event for event in outbox_events if event.event_type == "tool_policy.decided")
     assert observation.status == "succeeded"
     assert observation.permission_action == "allow"
     assert fake_mcp.calls == [("search_code", {"query": "planner"})]
     assert ledger.status == "succeeded"
     assert ledger.tenant_id == "tenant-a"
     assert ledger.permission_tags == ["public"]
+    assert {event.event_type for event in outbox_events} == {
+        "tool_policy.decided",
+        "tool_execution.completed",
+    }
     assert outbox.event_type == "tool_policy.decided"
     assert outbox.payload["permission_action"] == "allow"
+
+
+def test_cached_decision_keeps_each_public_tool_call_id() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    gateway = ToolPolicyGateway(db=db, mcp_call=FakeMCP())
+
+    first = gateway.decide(_request(task, tool_call_id="call-a"))
+    second = gateway.decide(_request(task, tool_call_id="call-b"))
+
+    assert first.tool_call_id == "call-a"
+    assert second.tool_call_id == "call-b"
 
 
 def test_denied_call_never_reaches_mcp() -> None:

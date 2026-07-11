@@ -7,20 +7,25 @@ from functools import lru_cache
 from typing import Callable, Iterator, Literal, Mapping, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from app.core.observability import (
     record_agent_node_duration,
     record_answer_citation_ratio,
     record_retrieval_results,
 )
+from app.db.base import Base
+from app.db.models import ChatSession, CodeAgentTask, DEFAULT_TENANT_ID
 from app.services.codeagent_intent import classify_codeagent_intent
-from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.codeagent_plan_executor import (
     create_initial_plan,
     current_plan_step,
     evaluate_planner_decision,
+    execute_react_action,
     executor_react_step,
 )
+from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.opencode_agent_config import (
     get_agent_profile,
     serialize_agent_profile,
@@ -28,7 +33,6 @@ from app.services.opencode_agent_config import (
 from app.services.qwen_client import QwenClientError, get_qwen_client
 
 
-ToolAuditCallback = Callable[[dict[str, object]], None]
 ContextQuality = Literal["high", "low", "none"]
 SearchSource = Literal["internal_rag", "web_search", "runtime_tools"]
 
@@ -91,6 +95,11 @@ class CodeAgentState(TypedDict, total=False):
     refusal_response: dict[str, object]
     final_answer: str
     workflow_status: str
+    task_id: str
+    session_id: str
+    tenant_id: str
+    permission_tags: list[str]
+    tool_gateway: ToolPolicyGateway
 
 
 class RefusalResponse(TypedDict):
@@ -276,20 +285,17 @@ def context_evaluator_node(state: CodeAgentState) -> CodeAgentState:
 
 def web_search_node(state: CodeAgentState) -> CodeAgentState:
     query = _web_search_query_for_state(state)
-    started_at = time.perf_counter()
-    mcp_result = call_codeagent_mcp_tool("web_search_engine", {"query": query})
-    duration_ms = int((time.perf_counter() - started_at) * 1000)
-    result = dict(mcp_result.result or {})
-    quality = _web_search_quality(mcp_result.status, result)
+    observation = execute_react_action(
+        state,
+        {"tool": "web_search_engine", "args": {"query": query}},
+        _tool_gateway_for_state(state),
+        step_id="web-search",
+        iteration=1,
+    )
+    result = dict(observation.get("result") or {})
+    quality = _web_search_quality(str(observation.get("status") or "failed"), result)
     sufficient = quality.get("status") == "sufficient"
-    trace = {
-        "tool_name": mcp_result.tool_name,
-        "payload": mcp_result.payload,
-        "status": mcp_result.status,
-        "result": result,
-        "duration_ms": duration_ms,
-        "timestamp": _utc_timestamp(),
-    }
+    trace = dict(observation)
     retrieval_quality = dict(state.get("retrieval_quality") or {})
     retrieval_quality["web_search_quality"] = quality
     next_context_quality: ContextQuality = "high" if sufficient else state.get("context_quality", "none")
@@ -734,7 +740,54 @@ def _generate_qwen_answer(state: CodeAgentState, fallback_answer: str) -> str:
 
 
 def executor_react_node(state: CodeAgentState) -> CodeAgentState:
-    return executor_react_step(state, call_codeagent_mcp_tool)  # type: ignore[return-value]
+    return executor_react_step(state, _tool_gateway_for_state(state))  # type: ignore[return-value]
+
+
+def _tool_gateway_for_state(state: Mapping[str, object]) -> ToolPolicyGateway:
+    gateway = state.get("tool_gateway")
+    if not isinstance(gateway, ToolPolicyGateway) and not hasattr(gateway, "execute"):
+        raise RuntimeError("CodeAgent workflow requires a ToolPolicyGateway.")
+    return gateway  # type: ignore[return-value]
+
+
+def _ephemeral_gateway_context(
+    *,
+    requested_by: str,
+    agent_name: str,
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
+    user_role: str = "admin",
+) -> tuple[ToolPolicyGateway, CodeAgentTask]:
+    """Build an isolated gateway for diagnostic/in-process workflow calls.
+
+    The asynchronous worker always injects its persisted task and database
+    session. This local context keeps tests and the diagnostic sync API on the
+    same hard gateway boundary without sharing production state.
+    """
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    session = ChatSession(owner_username=requested_by, tenant_id=tenant_id)
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    default_tags = {
+        "admin": ["public", "runtime:read", "database:read", "audit:read", "admin"],
+        "dba": ["public", "database:read"],
+        "operator": ["public", "runtime:read"],
+    }.get(user_role, ["public"])
+    task = CodeAgentTask(
+        session_id=session.id,
+        requested_by=requested_by,
+        topic="in-process workflow",
+        agent_name=agent_name,
+        tenant_id=tenant_id,
+        permission_tags=list(permission_tags if permission_tags is not None else default_tags),
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return ToolPolicyGateway(db=db), task
 
 
 def _route_after_planner(state: CodeAgentState) -> str:
@@ -879,7 +932,11 @@ def stream_codeagent_workflow_events(
     requested_by: str,
     agent_name: str | None = None,
     user_role: str = "admin",
-    tool_audit_callback: ToolAuditCallback | None = None,
+    tool_gateway: ToolPolicyGateway | None = None,
+    task_id: str | None = None,
+    session_id: str | None = None,
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
 ) -> Iterator[dict[str, object]]:
     sequence = 1
 
@@ -891,11 +948,29 @@ def stream_codeagent_workflow_events(
 
     active_agent = get_agent_profile(agent_name)
     active_agent_payload = serialize_agent_profile(active_agent)
+    if tool_gateway is None:
+        tool_gateway, ephemeral_task = _ephemeral_gateway_context(
+            requested_by=requested_by,
+            agent_name=active_agent.name,
+            tenant_id=tenant_id,
+            permission_tags=permission_tags,
+            user_role=user_role,
+        )
+        task_id = ephemeral_task.id
+        session_id = ephemeral_task.session_id
+        permission_tags = list(ephemeral_task.permission_tags)
+    if not task_id or not session_id:
+        raise ValueError("Persisted task_id and session_id are required with an injected gateway.")
     state: CodeAgentState = {
         "user_query": topic,
         "requested_by": requested_by,
         "user_role": user_role,
         "agent_name": active_agent.name,
+        "task_id": task_id,
+        "session_id": session_id,
+        "tenant_id": tenant_id,
+        "permission_tags": list(permission_tags or []),
+        "tool_gateway": tool_gateway,
     }
     context_event_emitted = False
     evidence_warning_emitted = False
@@ -1032,8 +1107,6 @@ def stream_codeagent_workflow_events(
                     report=report,
                 )
                 for result in report.get("tool_results", []):
-                    if tool_audit_callback:
-                        tool_audit_callback(dict(result))
                     yield emit(
                         "tool_call_started",
                         "tool_calling",
@@ -1279,14 +1352,37 @@ def run_codeagent_workflow(
     requested_by: str,
     agent_name: str | None = None,
     user_role: str = "admin",
+    tool_gateway: ToolPolicyGateway | None = None,
+    task_id: str | None = None,
+    session_id: str | None = None,
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
 ) -> dict[str, object]:
     active_agent = get_agent_profile(agent_name)
+    if tool_gateway is None:
+        tool_gateway, ephemeral_task = _ephemeral_gateway_context(
+            requested_by=requested_by,
+            agent_name=active_agent.name,
+            tenant_id=tenant_id,
+            permission_tags=permission_tags,
+            user_role=user_role,
+        )
+        task_id = ephemeral_task.id
+        session_id = ephemeral_task.session_id
+        permission_tags = list(ephemeral_task.permission_tags)
+    if not task_id or not session_id:
+        raise ValueError("Persisted task_id and session_id are required with an injected gateway.")
     final_state = build_codeagent_graph().invoke(
         {
             "user_query": topic,
             "requested_by": requested_by,
             "user_role": user_role,
             "agent_name": active_agent.name,
+            "task_id": task_id,
+            "session_id": session_id,
+            "tenant_id": tenant_id,
+            "permission_tags": list(permission_tags or []),
+            "tool_gateway": tool_gateway,
         }
     )
     review_result = final_state.get("review_result", {})

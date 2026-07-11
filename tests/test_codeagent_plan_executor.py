@@ -8,6 +8,36 @@ from app.services.codeagent_plan_executor import (
     executor_react_step,
     evaluate_planner_decision,
 )
+from app.services.codeagent_tool_gateway import ToolObservation
+
+
+class FakeToolGateway:
+    def __init__(self, caller=None) -> None:
+        self.requests = []
+        self.caller = caller
+
+    def execute(self, request):
+        self.requests.append(request)
+        if self.caller is not None:
+            result = self.caller(request.tool_name, request.arguments)
+            return ToolObservation(
+                tool_call_id=request.tool_call_id,
+                tool_name=request.tool_name,
+                status="succeeded" if result.status == "success" else "failed",
+                permission_action="allow",
+                requires_human_confirm=False,
+                result=result.result,
+                error_code=None,
+            )
+        return ToolObservation(
+            tool_call_id=request.tool_call_id,
+            tool_name=request.tool_name,
+            status="succeeded",
+            permission_action="allow",
+            requires_human_confirm=False,
+            result={"status": "success", "summary": "gateway evidence"},
+            error_code=None,
+        )
 
 
 def test_create_initial_plan_for_debug_query_has_evidence_code_and_runtime_steps() -> None:
@@ -184,7 +214,7 @@ def test_execute_react_action_calls_mcp_client_and_normalizes_observation() -> N
     observation = execute_react_action(
         {"agent_name": "general", "user_role": "admin"},
         {"tool": "search_knowledge_base", "args": {"query": "422"}},
-        fake_tool_caller,
+        FakeToolGateway(fake_tool_caller),
     )
 
     assert calls == [("search_knowledge_base", {"query": "422"})]
@@ -194,9 +224,54 @@ def test_execute_react_action_calls_mcp_client_and_normalizes_observation() -> N
     assert observation["requires_human_confirm"] is False
 
 
+def test_executor_routes_tool_calls_through_gateway_with_persisted_context() -> None:
+    gateway = FakeToolGateway()
+    intent = classify_codeagent_intent("SSE progress events executor evidence")
+    plan = create_initial_plan(intent, "general")
+
+    update = executor_react_step(
+        {
+            "task_id": "task-1",
+            "session_id": "session-1",
+            "tenant_id": "tenant-a",
+            "permission_tags": ["public"],
+            "requested_by": "alice",
+            "user_query": "SSE progress events executor evidence",
+            "agent_name": "general",
+            "user_role": "developer",
+            "intent": intent.intent,
+            "normalized_query": intent.normalized_query,
+            "retrieval_scopes": intent.retrieval_scopes,
+            "task_plan": [step["objective"] for step in plan],
+            "plan": plan,
+            "executor_reports": [],
+            "mcp_tool_calls": [],
+            "react_trace": [],
+        },
+        gateway,
+    )
+
+    assert len(gateway.requests) == 2
+    first = gateway.requests[0]
+    assert first.context.task_id == "task-1"
+    assert first.context.tenant_id == "tenant-a"
+    assert first.context.permission_tags == ("public",)
+    assert first.tool_call_id.startswith("task-1:step-1:1:")
+    assert update["executor_reports"][0]["status"] == "success"
+
+
 def test_execute_react_action_stops_for_human_confirmation() -> None:
-    def forbidden_tool_caller(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
-        raise AssertionError("ask tools must stop before execution")
+    class AskGateway:
+        def execute(self, request):
+            return ToolObservation(
+                tool_call_id=request.tool_call_id,
+                tool_name=request.tool_name,
+                status="waiting_confirmation",
+                permission_action="ask",
+                requires_human_confirm=True,
+                result={},
+                error_code=None,
+            )
 
     observation = execute_react_action(
         {"agent_name": "general", "user_role": "admin"},
@@ -204,7 +279,7 @@ def test_execute_react_action_stops_for_human_confirmation() -> None:
             "tool": "readonly_sql_query",
             "args": {"sql": "select id from user_accounts", "max_rows": 10},
         },
-        forbidden_tool_caller,
+        AskGateway(),
     )
 
     assert observation["tool_name"] == "readonly_sql_query"
@@ -258,7 +333,7 @@ def test_executor_react_step_returns_report_and_trace_for_retrieval() -> None:
             "mcp_tool_calls": [],
             "react_trace": [],
         },
-        fake_tool_caller,
+        FakeToolGateway(fake_tool_caller),
     )
 
     assert update["plan"][0]["status"] == "completed"

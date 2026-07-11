@@ -36,7 +36,7 @@ from app.services.codeagent_retrieval import (
     search_code,
     search_docs,
 )
-from app.services.codeagent_tool_audit import audit_agent_tool_call, audit_workflow_tool_decision
+from app.services.codeagent_tool_audit import audit_agent_tool_call
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
     query_api_reference,
@@ -667,22 +667,6 @@ def stream_codeagent_task(
     4. 更适合调试和演示，不建议作为生产主链路。
     生产主链路建议使用 POST /tasks 创建任务，再通过 /tasks/{task_id}/events/stream 订阅事件。
     """
-    def audit_callback(payload: dict[str, object]) -> None:
-        """
-          记录 Agent 工作流“是否允许调用工具”的决策过程
-        :param payload:
-        :return:
-        """
-        audit_workflow_tool_decision(
-            db=db,
-            requested_by=current_user["username"],
-            tenant_id=current_user["tenant_id"],
-            permission_tags=current_user["permission_tags"],
-            task_id=None,
-            session_id=None,
-            payload=payload,
-        )
-
     def event_stream():
         """
 
@@ -693,7 +677,8 @@ def stream_codeagent_task(
             current_user["username"],
             agent_name=agent,
             user_role=current_user["role"],
-            tool_audit_callback=audit_callback,
+            tenant_id=current_user["tenant_id"],
+            permission_tags=list(current_user["permission_tags"]),
         ):
             yield format_sse_event(event)
 

@@ -91,7 +91,7 @@ def test_workflow_no_longer_exposes_fixed_legacy_nodes() -> None:
     assert all(not hasattr(codeagent_workflow, name) for name in removed_nodes)
 
 
-def test_executor_react_node_calls_mcp_client_for_retrieval(monkeypatch) -> None:
+def test_executor_react_node_calls_mcp_client_for_retrieval() -> None:
     calls: list[str] = []
 
     def fake_mcp_client(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
@@ -123,12 +123,21 @@ def test_executor_react_node_calls_mcp_client_for_retrieval(monkeypatch) -> None
             result={"status": "success", "summary": "called through MCP service"},
         )
 
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", fake_mcp_client)
+    gateway, task = codeagent_workflow._ephemeral_gateway_context(
+        requested_by="test",
+        agent_name="general",
+    )
+    gateway.mcp_call = fake_mcp_client
     state = {
         "user_query": "SSE progress events executor evidence",
         "requested_by": "test",
         "agent_name": "general",
         "user_role": "admin",
+        "task_id": task.id,
+        "session_id": task.session_id,
+        "tenant_id": task.tenant_id,
+        "permission_tags": list(task.permission_tags),
+        "tool_gateway": gateway,
     }
     state.update(codeagent_workflow.planner_node(state))
 
@@ -139,7 +148,7 @@ def test_executor_react_node_calls_mcp_client_for_retrieval(monkeypatch) -> None
     assert [item["tool_name"] for item in result["mcp_tool_calls"]] == calls
 
 
-def test_executor_react_node_calls_mcp_client_for_code_index(monkeypatch) -> None:
+def test_executor_react_node_calls_mcp_client_for_code_index() -> None:
     calls: list[str] = []
 
     def fake_mcp_client(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
@@ -169,11 +178,21 @@ def test_executor_react_node_calls_mcp_client_for_code_index(monkeypatch) -> Non
             result={"status": "success", "summary": "graph via MCP", "graph": {"nodes": [], "edges": []}},
         )
 
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", fake_mcp_client)
+    gateway, task = codeagent_workflow._ephemeral_gateway_context(
+        requested_by="test",
+        agent_name="general",
+    )
+    gateway.mcp_call = fake_mcp_client
     state = {
         "user_query": "CodeAgentState",
+        "requested_by": "test",
         "agent_name": "general",
         "user_role": "admin",
+        "task_id": task.id,
+        "session_id": task.session_id,
+        "tenant_id": task.tenant_id,
+        "permission_tags": list(task.permission_tags),
+        "tool_gateway": gateway,
         "plan": [
             {
                 "id": "step-code",

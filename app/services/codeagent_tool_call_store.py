@@ -144,6 +144,7 @@ def transition_tool_call(
     tool_call_id: str,
     expected_status: str,
     next_status: str,
+    commit: bool = True,
     **fields: object,
 ) -> CodeAgentToolCall:
     if next_status not in TOOL_CALL_STATUSES:
@@ -167,7 +168,10 @@ def transition_tool_call(
         raise ToolCallStateConflict(
             f"Tool call state changed before transition: {tenant_id}/{task_id}/{tool_call_id}"
         )
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return (
         db.query(CodeAgentToolCall)
         .filter(

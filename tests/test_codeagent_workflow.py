@@ -25,6 +25,17 @@ class _DisabledQwenClient:
         raise AssertionError("chat should not be called when writer is disabled")
 
 
+def _patch_ephemeral_gateway(monkeypatch, mcp_client) -> None:
+    original = codeagent_workflow._ephemeral_gateway_context
+
+    def factory(**kwargs):
+        gateway, task = original(**kwargs)
+        gateway.mcp_call = mcp_client
+        return gateway, task
+
+    monkeypatch.setattr(codeagent_workflow, "_ephemeral_gateway_context", factory)
+
+
 def _insufficient_retrieval_mcp_client(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
     if tool_name == "deepresearch_retrieval":
         return MCPToolResult(
@@ -299,11 +310,23 @@ def test_web_search_node_promotes_relevant_external_result(monkeypatch) -> None:
             },
         )
 
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", fake_mcp_client)
+    gateway, task = codeagent_workflow._ephemeral_gateway_context(
+        requested_by="interviewer",
+        agent_name="general",
+    )
+    gateway.mcp_call = fake_mcp_client
 
     update = codeagent_workflow.web_search_node(
         {
             "user_query": "FastAPI 422 validation",
+            "requested_by": task.requested_by,
+            "agent_name": task.agent_name,
+            "user_role": "admin",
+            "task_id": task.id,
+            "session_id": task.session_id,
+            "tenant_id": task.tenant_id,
+            "permission_tags": list(task.permission_tags),
+            "tool_gateway": gateway,
             "retrieval_quality": {"status": "insufficient"},
             "context_quality": "low",
             "mcp_tool_calls": [],
@@ -488,7 +511,7 @@ def test_workflow_returns_deepresearch_retrieval_quality() -> None:
 
 def test_deepresearch_retrieval_returns_low_confidence_report_when_evidence_is_sparse(monkeypatch) -> None:
     monkeypatch.setattr(codeagent_workflow, "get_qwen_client", lambda: _DisabledQwenClient())
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", _insufficient_retrieval_mcp_client)
+    _patch_ephemeral_gateway(monkeypatch, _insufficient_retrieval_mcp_client)
 
     result = run_codeagent_workflow("\u7070\u5ea6\u4e0a\u7ebf\u540e\u625b\u4e0d\u4f4f\u5e76\u53d1\u600e\u4e48\u529e", "interviewer")
 
@@ -510,7 +533,7 @@ def test_deepresearch_retrieval_returns_low_confidence_report_when_evidence_is_s
 def test_low_rag_context_uses_web_search_before_runtime_tools(monkeypatch) -> None:
     monkeypatch.setattr(codeagent_workflow, "get_qwen_client", lambda: _DisabledQwenClient())
     calls: list[str] = []
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", _low_context_web_hit_mcp_client(calls))
+    _patch_ephemeral_gateway(monkeypatch, _low_context_web_hit_mcp_client(calls))
 
     result = run_codeagent_workflow("文档说明灰度上线并发保护策略", "interviewer", user_role="user")
 
@@ -529,7 +552,7 @@ def test_low_rag_context_uses_web_search_before_runtime_tools(monkeypatch) -> No
 
 def test_web_search_failure_triggers_runtime_exploration(monkeypatch) -> None:
     monkeypatch.setattr(codeagent_workflow, "get_qwen_client", lambda: _DisabledQwenClient())
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", _low_context_live_evidence_mcp_client)
+    _patch_ephemeral_gateway(monkeypatch, _low_context_live_evidence_mcp_client)
 
     result = run_codeagent_workflow("文档说明灰度上线并发保护策略", "interviewer", user_role="user")
 
@@ -545,7 +568,7 @@ def test_web_search_failure_triggers_runtime_exploration(monkeypatch) -> None:
 
 def test_stream_completes_with_disclosure_when_deepresearch_evidence_is_insufficient(monkeypatch) -> None:
     monkeypatch.setattr(codeagent_workflow, "get_qwen_client", lambda: _DisabledQwenClient())
-    monkeypatch.setattr(codeagent_workflow, "call_codeagent_mcp_tool", _insufficient_retrieval_mcp_client)
+    _patch_ephemeral_gateway(monkeypatch, _insufficient_retrieval_mcp_client)
 
     events = list(stream_codeagent_workflow_events("\u7070\u5ea6\u4e0a\u7ebf\u540e\u625b\u4e0d\u4f4f\u5e76\u53d1\u600e\u4e48\u529e", "interviewer"))
     event_names = [event["event"] for event in events]

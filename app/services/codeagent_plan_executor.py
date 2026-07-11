@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 from datetime import datetime, timezone
-from typing import Callable, Literal, Mapping, TypedDict
+from typing import Literal, Mapping, Protocol, TypedDict
 
 from app.services.codeagent_intent import IntentResult
 from app.services.codeagent_intent import classify_codeagent_intent
-from app.services.codeagent_mcp_tools import MCPToolResult
-from app.services.codeagent_rbac import load_rbac_policy, resolve_role_tool_access
-from app.services.opencode_agent_config import get_agent_profile
+from app.services.codeagent_tool_gateway import (
+    ToolCallContext,
+    ToolCallRequest,
+    ToolObservation,
+)
 
 
 PlanStepStatus = Literal["pending", "running", "completed", "blocked", "human_confirm_required"]
@@ -73,6 +77,10 @@ class PlannerDecision(TypedDict):
 
 HUMAN_CONFIRM_STATUSES = {"human_confirm_required", "requires_human_confirm"}
 BLOCKING_STATUSES = {"blocked", "failed", "max_iterations_reached", "permission_denied"}
+
+
+class ToolGateway(Protocol):
+    def execute(self, request: ToolCallRequest) -> ToolObservation: ...
 
 
 def create_initial_plan(intent_result: IntentResult, agent_name: str) -> list[PlanStep]:
@@ -200,44 +208,65 @@ def evaluate_planner_decision(state: Mapping[str, object]) -> PlannerDecision:
 def execute_react_action(
     state: Mapping[str, object],
     action: Mapping[str, object],
-    tool_caller: Callable[[str, dict[str, object]], MCPToolResult],
+    tool_gateway: ToolGateway,
+    *,
+    step_id: str | None = None,
+    iteration: int = 1,
 ) -> dict[str, object]:
     tool_name = str(action.get("tool") or action.get("name") or "")
     payload = dict(action.get("args") or action.get("payload") or {})
     started_at = time.perf_counter()
-    agent = get_agent_profile(str(state.get("agent_name") or "general"))
-    permission = resolve_role_tool_access(
-        load_rbac_policy(),
-        str(state.get("user_role") or "admin"),
-        agent,
-        tool_name,
-    )
 
     if not tool_name:
-        return _blocked_observation(tool_name, payload, permission, started_at, "failed", "No ReAct tool was selected.")
-    if permission.action == "deny":
-        return _blocked_observation(tool_name, payload, permission, started_at, "permission_denied", permission.reason)
-    if permission.requires_human_confirm or (tool_name == "readonly_sql_query" and not payload.get("human_confirmed")):
         return _blocked_observation(
             tool_name,
             payload,
-            permission,
+            None,
             started_at,
-            "requires_human_confirm",
-            permission.reason,
+            "failed",
+            "No ReAct tool was selected.",
         )
 
-    result = tool_caller(tool_name, payload)
+    task_id = str(state.get("task_id") or "")
+    request = ToolCallRequest(
+        tool_call_id=str(action.get("tool_call_id") or _tool_call_id(task_id, step_id, iteration, tool_name, payload)),
+        context=ToolCallContext(
+            task_id=task_id,
+            session_id=str(state.get("session_id") or ""),
+            tenant_id=str(state.get("tenant_id") or ""),
+            permission_tags=tuple(str(tag) for tag in list(state.get("permission_tags") or [])),
+            requested_by=str(state.get("requested_by") or ""),
+            user_role=str(state.get("user_role") or "user"),
+            agent_name=str(state.get("agent_name") or "general"),
+        ),
+        tool_name=tool_name,
+        arguments=payload,
+        confirmation_token=(
+            str(action.get("confirmation_token")) if action.get("confirmation_token") else None
+        ),
+    )
+    gateway_observation = tool_gateway.execute(request)
     duration_ms = int((time.perf_counter() - started_at) * 1000)
+    status = {
+        "succeeded": "success",
+        "waiting_confirmation": "requires_human_confirm",
+        "invalid_confirmation": "requires_human_confirm",
+        "invalid_arguments": "failed",
+        "invalid_request": "failed",
+        "conflict": "failed",
+        "in_progress": "blocked",
+    }.get(gateway_observation.status, gateway_observation.status)
     return {
-        "tool_name": result.tool_name,
-        "payload": result.payload,
-        "status": result.status,
-        "result": result.result,
-        "permission_action": permission.action,
-        "permission_reason": permission.reason,
-        "requires_human_confirm": False,
-        "risk_level": _risk_level_for_tool(result.tool_name),
+        "tool_call_id": gateway_observation.tool_call_id,
+        "tool_name": gateway_observation.tool_name,
+        "payload": payload,
+        "status": status,
+        "result": gateway_observation.result,
+        "error_code": gateway_observation.error_code,
+        "permission_action": gateway_observation.permission_action,
+        "permission_reason": gateway_observation.reason or gateway_observation.error_code or "ToolPolicyGateway decision.",
+        "requires_human_confirm": gateway_observation.requires_human_confirm,
+        "risk_level": _risk_level_for_tool(gateway_observation.tool_name),
         "duration_ms": duration_ms,
         "timestamp": _utc_timestamp(),
     }
@@ -245,7 +274,7 @@ def execute_react_action(
 
 def executor_react_step(
     state: Mapping[str, object],
-    tool_caller: Callable[[str, dict[str, object]], MCPToolResult],
+    tool_gateway: ToolGateway,
 ) -> dict[str, object]:
     step = current_plan_step(state)
     if step is None:
@@ -257,7 +286,13 @@ def executor_react_step(
         if iteration > int(step.get("max_iterations") or 1):
             break
         thought = _thought_for_action(step, action, observations)
-        observation = execute_react_action(state, action, tool_caller)
+        observation = execute_react_action(
+            state,
+            action,
+            tool_gateway,
+            step_id=str(step.get("id") or "step"),
+            iteration=iteration,
+        )
         observations.append(observation)
         trace.append(
             {
@@ -274,6 +309,18 @@ def executor_react_step(
 
     report = _build_executor_report(step, observations, trace)
     return _executor_update(state, report)
+
+
+def _tool_call_id(
+    task_id: str,
+    step_id: str | None,
+    iteration: int,
+    tool_name: str,
+    payload: dict[str, object],
+) -> str:
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(f"{tool_name}:{encoded}".encode("utf-8")).hexdigest()[:16]
+    return f"{task_id}:{step_id or 'step'}:{iteration}:{digest}"[:120]
 
 
 def _actions_for_step(step: Mapping[str, object], state: Mapping[str, object]) -> list[dict[str, object]]:

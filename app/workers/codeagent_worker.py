@@ -10,7 +10,8 @@ from datetime import timedelta
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.session import SessionLocal, init_db
-from app.services.codeagent_tool_audit import audit_workflow_tool_decision
+from app.services.codeagent_audit_outbox import flush_audit_outbox
+from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.codeagent_workflow import stream_codeagent_workflow_events
 from app.services.persistence import (
     clear_codeagent_task_next_retry_at_by_task_ids,
@@ -129,17 +130,7 @@ def _resolve_task_user_role(db, task) -> str:
 def _run_workflow_with_event_persistence(db, task) -> dict[str, object]:
     completed_result: dict[str, object] | None = None
     user_role = _resolve_task_user_role(db, task)
-
-    def audit_callback(payload: dict[str, object]) -> None:
-        audit_workflow_tool_decision(
-            db=db,
-            requested_by=task.requested_by,
-            task_id=task.id,
-            session_id=task.session_id,
-            tenant_id=task.tenant_id,
-            permission_tags=task.permission_tags,
-            payload=payload,
-        )
+    gateway = ToolPolicyGateway(db=db)
 
     try:
         event_iter = stream_codeagent_workflow_events(
@@ -147,10 +138,14 @@ def _run_workflow_with_event_persistence(db, task) -> dict[str, object]:
             task.requested_by,
             agent_name=getattr(task, "agent_name", "general"),
             user_role=user_role,
-            tool_audit_callback=audit_callback,
+            tool_gateway=gateway,
+            task_id=task.id,
+            session_id=task.session_id,
+            tenant_id=getattr(task, "tenant_id", "default"),
+            permission_tags=list(getattr(task, "permission_tags", None) or ["public"]),
         )
     except TypeError as exc:
-        if "tool_audit_callback" not in str(exc) and "user_role" not in str(exc):
+        if "unexpected keyword argument" not in str(exc):
             raise
         event_iter = stream_codeagent_workflow_events(
             task.topic,
@@ -215,6 +210,13 @@ def _process_and_ack(queue_message: CodeAgentQueueMessage) -> None:
 def _run_recovery_cycle() -> None:
     _recover_scheduled_retries()
     _recover_stale_tasks()
+    db = SessionLocal()
+    try:
+        published = flush_audit_outbox(db, batch_size=settings.codeagent_recovery_batch_size)
+        if published:
+            logger.info("Published tool audit outbox", extra={"count": published})
+    finally:
+        db.close()
 
 
 def _consume_single_batch(consumer_name: str) -> bool:

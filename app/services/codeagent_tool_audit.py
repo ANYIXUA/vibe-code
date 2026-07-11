@@ -29,6 +29,7 @@ def audit_agent_tool_call(
     record_metric: bool = True,
     tenant_id: str = DEFAULT_TENANT_ID,
     permission_tags: list[str] | None = None,
+    commit: bool = True,
 ) -> AgentToolAuditLog:
     # 工具注册表是 Agent 的白名单；未注册工具即使被意图路由提到，也只能落 deny 审计。
     spec = get_tool_spec(tool_name)
@@ -58,6 +59,7 @@ def audit_agent_tool_call(
         error_message=error_message,
         tenant_id=tenant_id,
         permission_tags=permission_tags,
+        commit=commit,
     )
     if record_metric:
         record_tool_call(tool_name, effective_status, effective_risk_level, max(duration_ms, 0) / 1000)

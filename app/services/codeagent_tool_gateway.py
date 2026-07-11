@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -81,6 +82,7 @@ class ToolObservation:
     requires_human_confirm: bool
     result: dict[str, object]
     error_code: str | None
+    reason: str = ""
 
 
 def get_tool_risk_tier(tool_name: str) -> str:
@@ -113,6 +115,9 @@ class ToolPolicyGateway:
         self.policy = policy or load_rbac_policy()
         self.policy_version = rbac_policy_version(self.policy)
         self.confirmation_validator = confirmation_validator or (lambda request, ledger: False)
+        self._validators: dict[str, Draft202012Validator] = {}
+        self._task_context_cache: dict[str, tuple[object, ...] | None] = {}
+        self._decision_cache: dict[tuple[object, ...], ToolPolicyDecision] = {}
 
     def decide(self, request: ToolCallRequest) -> ToolPolicyDecision:
         envelope_error = self._validate_envelope(request)
@@ -134,13 +139,18 @@ class ToolPolicyGateway:
                 "Tool call context does not match the persisted task boundary.",
             )
 
+        decision_key = self._decision_cache_key(request)
+        cached = self._decision_cache.get(decision_key)
+        if cached is not None:
+            return cached
+
         agent_access = evaluate_role_agent_access(
             self.policy,
             request.context.user_role,
             request.context.agent_name,
         )
         if not agent_access.allowed:
-            return ToolPolicyDecision(
+            decision = ToolPolicyDecision(
                 tool_call_id=request.tool_call_id,
                 tool_name=request.tool_name,
                 valid=True,
@@ -151,6 +161,8 @@ class ToolPolicyGateway:
                 policy_version=self.policy_version,
                 reason=agent_access.reason,
             )
+            self._decision_cache[decision_key] = decision
+            return decision
 
         try:
             agent = get_agent_profile(request.context.agent_name)
@@ -171,7 +183,7 @@ class ToolPolicyGateway:
         if definition.risk_tier == "T3" and action == "allow":
             action = "ask"
         reason = f"{access.reason} {tag_decision.reason} Risk tier is {definition.risk_tier}."
-        return ToolPolicyDecision(
+        decision = ToolPolicyDecision(
             tool_call_id=request.tool_call_id,
             tool_name=request.tool_name,
             valid=True,
@@ -182,8 +194,11 @@ class ToolPolicyGateway:
             policy_version=self.policy_version,
             reason=reason,
         )
+        self._decision_cache[decision_key] = decision
+        return decision
 
     def execute(self, request: ToolCallRequest) -> ToolObservation:
+        started_at = time.perf_counter()
         decision = self.decide(request)
         if not decision.valid:
             status = (
@@ -240,7 +255,7 @@ class ToolPolicyGateway:
                 ledger.status = "denied"
             elif decision.permission_action == "ask":
                 ledger.status = "waiting_confirmation"
-            self.db.add(self._decision_outbox(request, decision))
+            self.db.add(self._decision_outbox(request, decision, ledger))
             self.db.commit()
             self.db.refresh(ledger)
 
@@ -305,7 +320,22 @@ class ToolPolicyGateway:
             next_status=final_status,
             result_summary=result,
             error_message=None if final_status == "succeeded" else str(result.get("summary") or "failed"),
+            commit=False,
         )
+        duration_ms = int((time.perf_counter() - started_at) * 1000)
+        self.db.add(
+            self._execution_outbox(
+                request,
+                decision,
+                ledger,
+                normalized_arguments=normalized_arguments,
+                result=result,
+                duration_ms=duration_ms,
+                error_code=error_code,
+            )
+        )
+        self.db.commit()
+        self.db.refresh(ledger)
         return self._observation(
             request,
             decision,
@@ -334,13 +364,17 @@ class ToolPolicyGateway:
             return "INVALID_TOOL_ARGUMENTS", "Tool arguments must be an object."
         return None
 
-    @staticmethod
     def _validate_arguments(
+        self,
         definition: MCPToolDefinition,
         arguments: dict[str, object],
     ) -> str | None:
+        validator = self._validators.get(definition.name)
+        if validator is None:
+            validator = Draft202012Validator(definition.input_schema)
+            self._validators[definition.name] = validator
         errors = sorted(
-            Draft202012Validator(definition.input_schema).iter_errors(arguments),
+            validator.iter_errors(arguments),
             key=lambda error: list(error.absolute_path),
         )
         if not errors:
@@ -350,15 +384,46 @@ class ToolPolicyGateway:
         return f"{path}: {error.message}"
 
     def _context_matches_task(self, context: ToolCallContext) -> bool:
-        task = self.db.query(CodeAgentTask).filter(CodeAgentTask.id == context.task_id).one_or_none()
-        if task is None:
+        persisted = self._task_context_cache.get(context.task_id)
+        if context.task_id not in self._task_context_cache:
+            task = self.db.query(CodeAgentTask).filter(CodeAgentTask.id == context.task_id).one_or_none()
+            persisted = (
+                task.tenant_id,
+                task.session_id,
+                task.requested_by,
+                task.agent_name,
+                frozenset(task.permission_tags or []),
+            ) if task is not None else None
+            self._task_context_cache[context.task_id] = persisted
+        if persisted is None:
             return False
+        return persisted == (
+            context.tenant_id,
+            context.session_id,
+            context.requested_by,
+            context.agent_name,
+            frozenset(context.permission_tags),
+        )
+
+    @staticmethod
+    def _decision_cache_key(request: ToolCallRequest) -> tuple[object, ...]:
+        encoded_arguments = json.dumps(
+            request.arguments,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
         return (
-            task.tenant_id == context.tenant_id
-            and task.session_id == context.session_id
-            and task.requested_by == context.requested_by
-            and task.agent_name == context.agent_name
-            and set(task.permission_tags or []) == set(context.permission_tags)
+            request.tool_call_id,
+            request.context.task_id,
+            request.context.session_id,
+            request.context.tenant_id,
+            request.context.requested_by,
+            request.context.user_role,
+            request.context.agent_name,
+            frozenset(request.context.permission_tags),
+            request.tool_name,
+            encoded_arguments,
         )
 
     def _invalid_decision(
@@ -384,19 +449,76 @@ class ToolPolicyGateway:
     def _decision_outbox(
         request: ToolCallRequest,
         decision: ToolPolicyDecision,
+        ledger: CodeAgentToolCall,
     ) -> CodeAgentAuditOutbox:
         return CodeAgentAuditOutbox(
             tenant_id=request.context.tenant_id,
             permission_tags=list(request.context.permission_tags),
             aggregate_type="tool_call",
-            aggregate_id=request.tool_call_id,
+            aggregate_id=ledger.id,
             event_type="tool_policy.decided",
             payload={
                 "tool_name": request.tool_name,
+                "requested_by": request.context.requested_by,
+                "task_id": request.context.task_id,
+                "session_id": request.context.session_id,
+                "action": "policy_decision",
+                "risk_level": decision.risk_tier,
+                "status": decision.permission_action,
                 "permission_action": decision.permission_action,
                 "domain": decision.domain,
                 "risk_tier": decision.risk_tier,
                 "policy_version": decision.policy_version,
+                "input_summary": {
+                    "tool_call_id": request.tool_call_id,
+                    "arguments": request.arguments,
+                },
+                "output_summary": {
+                    "permission_action": decision.permission_action,
+                    "requires_human_confirm": decision.requires_human_confirm,
+                    "reason": decision.reason,
+                },
+            },
+            status="pending",
+            attempt_count=0,
+            available_at=datetime.now(timezone.utc),
+        )
+
+    @staticmethod
+    def _execution_outbox(
+        request: ToolCallRequest,
+        decision: ToolPolicyDecision,
+        ledger: CodeAgentToolCall,
+        *,
+        normalized_arguments: dict[str, object],
+        result: dict[str, object],
+        duration_ms: int,
+        error_code: str | None,
+    ) -> CodeAgentAuditOutbox:
+        return CodeAgentAuditOutbox(
+            tenant_id=request.context.tenant_id,
+            permission_tags=list(request.context.permission_tags),
+            aggregate_type="tool_call",
+            aggregate_id=ledger.id,
+            event_type="tool_execution.completed",
+            payload={
+                "tool_name": request.tool_name,
+                "requested_by": request.context.requested_by,
+                "task_id": request.context.task_id,
+                "session_id": request.context.session_id,
+                "action": "execute",
+                "risk_level": decision.risk_tier,
+                "status": ledger.status,
+                "duration_ms": duration_ms,
+                "error_message": str(result.get("summary") or "") if error_code else None,
+                "input_summary": {
+                    "tool_call_id": request.tool_call_id,
+                    "arguments": normalized_arguments,
+                },
+                "output_summary": {
+                    "result": result,
+                    "error_code": error_code,
+                },
             },
             status="pending",
             attempt_count=0,
@@ -467,4 +589,5 @@ class ToolPolicyGateway:
             requires_human_confirm=decision.requires_human_confirm,
             result=dict(result or {}),
             error_code=error_code,
+            reason=decision.reason,
         )
