@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 修复等待确认、重试事件、Worker 租约、SSE 资源占用、MCP 背压和仓库工具沙盒六类严重问题，并创建个人 Skill `auditing-agent-backends`。
+**Goal:** 修复等待确认、重试事件、Worker 租约、SSE 资源占用、MCP 背压和仓库工具沙盒六类严重问题，并创建代码讲解/审计双模式个人 Skill `explaining-auditing-agent-backends`。
 
 **Architecture:** PostgreSQL 继续作为任务和事件事实源；Redis Streams 继续只承担至少一次投递。通过 Attempt-aware 事件、持久等待状态和数据库租约完善 Worker 状态机；SSE 使用短 Session 异步轮询；MCP 和仓库工具分别增加背压与资源/路径边界。
 
@@ -15,7 +15,7 @@
 - 不覆盖或清理当前工作树中的用户改动。
 - 所有生产代码修改前必须先运行对应失败测试并确认失败原因正确。
 - Windows 测试统一使用仓库 `.venv` 和 `.tmp/pytest` 临时目录。
-- 个人 Skill 安装到 `C:\Users\10039\.codex\skills\auditing-agent-backends`。
+- 个人 Skill 安装到 `C:\Users\10039\.codex\skills\explaining-auditing-agent-backends`。
 
 ---
 
@@ -775,28 +775,34 @@ git add app/services/codeagent_mcp_tools.py tests/test_codeagent_mcp_tools.py
 git commit -m "fix: enforce repository tool sandbox budgets"
 ```
 
-### Task 7: 创建个人 Skill `auditing-agent-backends`
+### Task 7: 创建个人 Skill `explaining-auditing-agent-backends`
 
 **Files:**
-- Create: `C:\Users\10039\.codex\skills\auditing-agent-backends\SKILL.md`
-- Create: `C:\Users\10039\.codex\skills\auditing-agent-backends\agents\openai.yaml`
-- Create temporarily for RED/GREEN validation: `.tmp/skill-tests/auditing-agent-backends-contract.ps1`
+- Create: `C:\Users\10039\.codex\skills\explaining-auditing-agent-backends\SKILL.md`
+- Create: `C:\Users\10039\.codex\skills\explaining-auditing-agent-backends\agents\openai.yaml`
+- Create temporarily for RED/GREEN validation: `.tmp/skill-tests/explaining-auditing-agent-backends-contract.ps1`
 
 **Interfaces:**
-- Produces a personal Skill triggered by backend code audit, resource accumulation, sandbox escape, async state machine, Redis Streams, MCP and DeepResearch robustness requests.
+- Produces a personal Skill with automatic `explain`, `audit`, and `combined` routing for Agent backend code.
 
 - [ ] **Step 1: Write and run failing Skill contract test**
 
 Write this PowerShell contract test before creating the Skill:
 
 ```powershell
-$skill = "C:\Users\10039\.codex\skills\auditing-agent-backends\SKILL.md"
+$skill = "C:\Users\10039\.codex\skills\explaining-auditing-agent-backends\SKILL.md"
 if (-not (Test-Path -LiteralPath $skill)) {
     throw "Skill file does not exist: $skill"
 }
 $content = Get-Content -Raw -LiteralPath $skill
 $required = @(
     "Use when",
+    "代码讲解模式",
+    "代码审计模式",
+    "组合模式",
+    "启动时初始化",
+    "核心业务链路",
+    "依赖关系和核心接口",
     "资源与数据堆积",
     "沙盒与环境隔离",
     "异步工作流与状态机",
@@ -810,13 +816,19 @@ foreach ($marker in $required) {
         throw "Missing required marker: $marker"
     }
 }
-Write-Output "auditing-agent-backends contract passed"
+Write-Output "explaining-auditing-agent-backends contract passed"
 ```
 
 The contract asserts that `SKILL.md` contains:
 
 ```text
 Use when
+代码讲解模式
+代码审计模式
+组合模式
+启动时初始化
+核心业务链路
+依赖关系和核心接口
 资源与数据堆积
 沙盒与环境隔离
 异步工作流与状态机
@@ -829,7 +841,7 @@ MCP 工具调用
 Run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .tmp/skill-tests/auditing-agent-backends-contract.ps1
+powershell -ExecutionPolicy Bypass -File .tmp/skill-tests/explaining-auditing-agent-backends-contract.ps1
 ```
 
 Expected: FAIL because the Skill does not exist.
@@ -839,7 +851,7 @@ Expected: FAIL because the Skill does not exist.
 Run the bundled `init_skill.py` with:
 
 ```powershell
-python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\init_skill.py auditing-agent-backends --path C:\Users\10039\.codex\skills --interface display_name="Agent 后端白盒审计" --interface short_description="审计资源堆积、沙盒、状态机与 MCP 风险" --interface default_prompt="请按证据驱动方式审计这个 Agent 后端，并逐项给出根因、问题代码和修复代码。"
+python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\init_skill.py explaining-auditing-agent-backends --path C:\Users\10039\.codex\skills --interface display_name="Agent 后端代码讲解与审计" --interface short_description="讲解代码链路并审计资源、沙盒、状态机与 MCP 风险" --interface default_prompt="请先判断我要代码讲解、代码审计还是两者，并基于真实代码输出对应结果。"
 ```
 
 - [ ] **Step 3: Write minimal Skill**
@@ -847,7 +859,10 @@ python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\init_skill.py 
 `SKILL.md` must:
 
 - Use only `name` and `description` in YAML frontmatter.
-- Start description with `Use when...` and include audit trigger keywords.
+- Start description with `Use when...` and include code explanation and audit trigger keywords.
+- Route explanation-only requests to architecture, startup, traces, dependencies, state boundaries and reading order.
+- Route audit-only requests to evidence, root cause, severity, bad code, fixed code and verification.
+- Route combined requests to explanation first and audit second.
 - Require repository evidence and root-cause tracing before fixes.
 - Require the four audit dimensions.
 - Require the exact per-Bug output contract from the user prompt.
@@ -861,15 +876,15 @@ Read `skill-creator/references/openai_yaml.md`, then run `generate_openai_yaml.p
 - [ ] **Step 5: Run GREEN contract and quick validation**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .tmp/skill-tests/auditing-agent-backends-contract.ps1
-python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\quick_validate.py C:\Users\10039\.codex\skills\auditing-agent-backends
+powershell -ExecutionPolicy Bypass -File .tmp/skill-tests/explaining-auditing-agent-backends-contract.ps1
+python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\quick_validate.py C:\Users\10039\.codex\skills\explaining-auditing-agent-backends
 ```
 
 Expected: both commands exit 0.
 
 - [ ] **Step 6: Remove temporary Skill test artifact**
 
-Delete only `.tmp/skill-tests/auditing-agent-backends-contract.ps1`; do not create repository documentation for the personal Skill.
+Delete only `.tmp/skill-tests/explaining-auditing-agent-backends-contract.ps1`; do not create repository documentation for the personal Skill.
 
 ### Task 8: Full verification and handoff
 
@@ -919,7 +934,7 @@ Expected: all commands exit 0. Do not run downgrade against a user or production
 - [ ] **Step 5: Validate Skill again**
 
 ```powershell
-python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\quick_validate.py C:\Users\10039\.codex\skills\auditing-agent-backends
+python C:\Users\10039\.codex\skills\.system\skill-creator\scripts\quick_validate.py C:\Users\10039\.codex\skills\explaining-auditing-agent-backends
 ```
 
 Expected: exit 0.

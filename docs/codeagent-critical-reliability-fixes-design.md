@@ -16,7 +16,7 @@
 - 将任务事件 SSE 改为异步等待与短生命周期数据库 Session。
 - 为 MCP Client 增加有界队列、内部调用超时和超载失败语义。
 - 为 Grep/源码读取增加真实路径校验、符号链接拒绝、文件大小限制、流式读取和安全字面量匹配。
-- 创建个人 Skill `auditing-agent-backends`，固化本轮白盒审计方法与输出契约。
+- 创建个人 Skill `explaining-auditing-agent-backends`，固化代码讲解与白盒审计双模式工作流。
 
 本次不包含：
 
@@ -154,19 +154,38 @@ SQLite 测试环境同步使用 SQLAlchemy 模型建表。
 
 ## 个人 Skill
 
-Skill 名称为 `auditing-agent-backends`，安装到：
+Skill 名称为 `explaining-auditing-agent-backends`，安装到：
 
 ```text
-C:\Users\10039\.codex\skills\auditing-agent-backends
+C:\Users\10039\.codex\skills\explaining-auditing-agent-backends
 ```
 
-Skill 是技术型审计流程，触发词覆盖代码审计、资源堆积、周期任务、内存暴涨、沙盒逃逸、异步状态机、Redis Streams、MCP、DeepResearch、超时与非法输入。Skill 主体保持简洁，包含：
+Skill 使用双模式自动路由：
+
+- **代码讲解模式**：当用户要求讲解、梳理、快速熟悉、阅读入口、追踪调用链或解释依赖关系时启用。
+- **代码审计模式**：当用户要求审计、找 Bug、分析并发/内存/性能、检查沙盒或 MCP 鲁棒性时启用。
+- **组合模式**：用户同时要求讲解和审计时，先输出代码全局视图和核心链路，再输出逐 Bug 审计结果。
+
+讲解模式不强制附带 Bug 审计，审计模式也不重复冗长的项目介绍。两种模式都必须先读取真实代码并基于入口、调用接口和状态边界给出证据。
+
+代码讲解模式固定覆盖：
+
+1. 项目定位与当前文件职责。
+2. 启动时初始化的组件。
+3. 从入口到落库/外部调用的步骤链。
+4. 文件之间的依赖关系和核心接口。
+5. 数据状态、队列、缓存和持久化边界。
+6. 推荐阅读顺序与容易误解的地方。
+
+默认使用中文讲解，先用通俗故事说明整体流程，再保留必要的类名、函数名、路由和协议字段。对于资深开发者请求，可压缩通俗说明并增加并发、事务和边界细节。
+
+审计模式触发词覆盖代码审计、资源堆积、周期任务、内存暴涨、沙盒逃逸、异步状态机、Redis Streams、MCP、DeepResearch、超时与非法输入。Skill 主体保持简洁，包含：
 
 - 从入口到外部边界的数据流追踪方法。
 - 四类强制审计维度。
 - “证据、触发条件、后果、修复、验证”审计流程。
 - 用户指定的逐 Bug 输出结构。
-- 一个 Python Agent 后端审计示例。
+- 一个 Python Agent 后端讲解与审计组合示例。
 
 同时生成 `agents/openai.yaml`，并使用 Skill Creator 的 `quick_validate.py` 校验。
 
