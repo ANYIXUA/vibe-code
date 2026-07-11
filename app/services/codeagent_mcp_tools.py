@@ -317,9 +317,13 @@ def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:
 
 
 def _duckduckgo_search(query: str) -> list[dict[str, object]]:
+    from app.core.network_policy import assert_network_allowed
+
     params = urllib.parse.urlencode({"q": query})
+    endpoint = f"https://html.duckduckgo.com/html/?{params}"
+    assert_network_allowed(endpoint)
     request = urllib.request.Request(
-        f"https://html.duckduckgo.com/html/?{params}",
+        endpoint,
         headers={
             "User-Agent": (
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "

@@ -9,6 +9,7 @@ from functools import lru_cache
 from typing import Any
 
 from app.core.config import Settings, get_settings
+from app.core.network_policy import assert_network_allowed
 
 
 class ModelGatewayError(RuntimeError):
@@ -119,6 +120,7 @@ class ModelGateway:
             "Content-Type": "application/json",
         }
         endpoint = self._endpoint(path)
+        assert_network_allowed(endpoint)
         last_error: Exception | None = None
         for attempt in range(max(1, self.settings.active_model_max_retries + 1)):
             try:

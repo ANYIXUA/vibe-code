@@ -4,6 +4,7 @@ import asyncio
 import atexit
 import concurrent.futures
 import json
+import os
 import queue
 import sys
 import threading
@@ -18,6 +19,11 @@ CALL_TIMEOUT_SECONDS = 90
 STARTUP_TIMEOUT_SECONDS = 30
 
 _Request = tuple[str, dict[str, object], concurrent.futures.Future[Any]] | None
+
+
+def mcp_server_environment() -> dict[str, str]:
+    """Preserve the parent environment, including the Golden offline guard."""
+    return dict(os.environ)
 
 
 class _CodeAgentMCPClient:
@@ -104,6 +110,7 @@ class _CodeAgentMCPClient:
             command=sys.executable,
             args=["-m", "app.mcp.codeagent_server"],
             cwd=PROJECT_ROOT,
+            env=mcp_server_environment(),
         )
         async with stdio_client(server) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:

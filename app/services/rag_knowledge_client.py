@@ -6,6 +6,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from app.core.network_policy import assert_network_allowed
+
 
 class RAGKnowledgeError(RuntimeError):
     pass
@@ -37,6 +39,7 @@ class RAGTransport(Protocol):
 
 class UrlLibRAGTransport:
     def post_json(self, url: str, payload: dict[str, object], timeout_seconds: int) -> dict[str, Any]:
+        assert_network_allowed(url)
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         request = urllib.request.Request(
             url,

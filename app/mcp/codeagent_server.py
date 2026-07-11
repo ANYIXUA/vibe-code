@@ -5,6 +5,7 @@ import asyncio
 import json
 from typing import Any
 
+from app.core.network_policy import install_offline_socket_guard
 from app.services.codeagent_mcp_tools import (
     execute_mcp_tool,
     mcp_tool_definitions_as_dicts,
@@ -77,6 +78,7 @@ async def run_stdio_server() -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    install_offline_socket_guard()
     parser = argparse.ArgumentParser(description="Run the CodeAgent MCP tool server.")
     parser.add_argument(
         "--list-tools",
