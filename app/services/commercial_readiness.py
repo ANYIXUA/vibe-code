@@ -39,7 +39,7 @@ def _path_evidence_status(root: Path, evidence_paths: list[str]) -> tuple[bool, 
 
 
 def _dynamic_check_status(check_id: str, settings: Settings, paths_ok: bool, root: Path) -> tuple[str, str, str]:
-    if check_id in {"agent_core", "tool_governance", "rag_quality_gate", "deepresearch_retrieval"}:
+    if check_id in {"plan_executor", "tool_governance", "rag_quality_gate", "deepresearch_retrieval"}:
         if paths_ok:
             return "passed", "核心证据文件齐全。", "保持回归测试和门禁常态化。"
         return "blocked", "缺少核心证据文件。", "补齐缺失源码、配置、文档或测试。"

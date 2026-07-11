@@ -23,6 +23,7 @@ REQUIRED_ROLES = {"user", "developer", "operator", "dba", "auditor", "admin"}
 TOOL_DOMAINS: dict[str, str] = {
     "search_knowledge_base": "code_docs",
     "deepresearch_retrieval": "code_docs",
+    "web_search_engine": "code_docs",
     "grep_search_pattern": "code_docs",
     "view_source_code": "code_docs",
     "fetch_latest_logs": "runtime",

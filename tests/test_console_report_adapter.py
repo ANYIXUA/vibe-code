@@ -30,7 +30,7 @@ def test_customer_report_is_formal_text_without_internal_agent_terms() -> None:
         const sampleEvents = [
           { event: "thought", stage: "planner", message: "Thought: inspect JSON payload and tool_call result through ReAct." },
           { event: "context_retrieved", stage: "retrieval", message: "已找到相关接口和校验链路。", evidence_count: 2 },
-          { event: "tool_call_completed", stage: "tool_executor", message: "Redis payload 已写入 trace_id，并进入 Plan-to-Executor 复核。" },
+          { event: "tool_call_completed", stage: "executor_react", message: "Redis payload 已写入 trace_id，并进入 Plan-to-Executor 复核。" },
         ];
 
         const report = createCustomerReport({

@@ -11,6 +11,7 @@ def test_registers_required_mcp_tools() -> None:
 
     assert {
         "search_knowledge_base",
+        "web_search_engine",
         "grep_search_pattern",
         "view_source_code",
         "fetch_latest_logs",
@@ -39,6 +40,27 @@ def test_search_knowledge_base_wraps_existing_retrieval(monkeypatch) -> None:
     assert result.result["hit_count"] == 1
     assert result.result["hits"][0]["content"] == "422 validation"
     assert "code" in result.result["hits"][0]["scopes"]
+
+
+def test_web_search_engine_scores_external_technical_results(monkeypatch) -> None:
+    def fake_duckduckgo_search(query: str) -> list[dict[str, object]]:
+        return [
+            {
+                "title": "FastAPI 422 validation error GitHub Issue",
+                "url": "https://github.com/tiangolo/fastapi/issues/123",
+                "snippet": "FastAPI 422 validation error happens when the request body does not match the schema.",
+            }
+        ]
+
+    monkeypatch.setattr(codeagent_mcp_tools, "_duckduckgo_search", fake_duckduckgo_search)
+
+    result = execute_mcp_tool("web_search_engine", {"query": "FastAPI 422 validation error"})
+
+    assert result.tool_name == "web_search_engine"
+    assert result.status == "success"
+    assert result.result["result_count"] == 1
+    assert result.result["max_score"] >= 0.75
+    assert result.result["results"][0]["source"] == "github"
 
 
 def test_grep_search_pattern_finds_repository_symbols() -> None:

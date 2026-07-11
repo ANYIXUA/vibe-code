@@ -30,9 +30,7 @@ LangGraph 主链路已经收敛为 Plan-to-Executor 闭环：
 1. `planner`：识别意图、风险等级和工具边界，创建有序 PlanStep，并根据 ExecutorReport 决定继续、阻断、等待人工确认或生成最终报告。
 2. `executor_react`：只处理 Planner 派发的当前 PlanStep，在单步内执行 `Thought -> Action -> Observation` 循环。
 3. `tool_gateway`：所有 Action 只通过 MCP client 调用受控工具，并经过 RBAC、Agent Profile、ask/deny 和审计边界。
-4. `finalizer`：只有 Planner 判定所有 PlanStep 达标后，才基于 evidence、tool results、citations 和 review 生成工程报告。
-
-旧的 `retrieval`、`code_analyst` 和 `tool_executor` 不再作为顶层 LangGraph 节点存在；它们对应的检索、代码索引和运行态工具能力被压缩进 Executor 的 ReAct Action 集合。
+4. `finalizer`：只有 Planner 判定所有 PlanStep 达标后，才基于 evidence、tool results、citations 和 ExecutorReport 生成工程报告。
 
 ### 检索与代码索引层
 
@@ -59,7 +57,7 @@ LangGraph 主链路已经收敛为 Plan-to-Executor 闭环：
 
 评测 query `SSE 进度流 意图识别 工具调用 风险复核` 对应的就是这组生产事件流。
 
-英文评测 query `SSE progress events reviewer writer evidence` 对应同一组 SSE workflow events：`context_retrieved` 携带 evidence，`executor_reported` 对应 ReAct 执行结果，`answer_generated` 对应最终报告。
+英文评测 query `SSE progress events executor evidence` 对应同一组 SSE workflow events：`context_retrieved` 携带 evidence，`executor_reported` 对应 ReAct 执行结果，`answer_generated` 对应最终报告。
 
 当前实现保留一条 canonical 任务时间线；如果后续需要区分每次重试的事件细节，可以在事件表增加 attempt 字段。
 
@@ -70,7 +68,7 @@ LangGraph 主链路已经收敛为 Plan-to-Executor 闭环：
 - Planner 不直接调用工具，只创建/更新 PlanStep 并读取 ExecutorReport。
 - Executor 不关心全局目标，只围绕当前 PlanStep 执行 `Thought -> Action -> Observation`。
 - Observation 必须来自真实 MCP 工具调用或权限网关返回；不能伪造 evidence。
-- Writer 只消费 Planner 接受后的 evidence、tool results 和 citation，不把未命中的上下文伪造成结论。
+- Finalizer 只消费 Planner 接受后的 evidence、tool results 和 citation，不把未命中的上下文伪造成结论。
 
 面试中可以这样讲：工程排障的不确定性很高，所以我把“全局怎么做”和“当前这一步怎么查”拆成两层。Planner 控制任务边界，Executor 用 ReAct 调工具并回传观察结果，证据不足或高风险工具需要确认时会在生成答案前停住。
 

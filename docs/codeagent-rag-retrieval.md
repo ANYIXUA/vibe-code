@@ -42,7 +42,7 @@ RAG_NODE_FAIL_OPEN=true
 - 创建任务和写入事件。
 - 根据当前用户和角色决定允许访问的上下文。
 - 把外部 RAG hit 送入 DeepResearch reader 和 gap analyzer。
-- 在证据不足时继续触发 `retrieval_gate` 阻断。
+- 在证据不足时通过 `context_evaluator` 发出 `evidence_insufficient` 事件，并进入三层降级管道：先尝试联网博查，再视情况进入源码/日志现场排查。
 
 如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地检索。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
 
@@ -80,11 +80,11 @@ Planner 会先识别意图和工具需求，并创建 PlanStep。Executor 在证
 - SQL/数据问题：保留只读 SQL 工具边界，同时检索表结构和相关文档。
 - 代码评审：检索代码、调用图和编码规范。
 
-代码索引不再是顶层 `code_analyst` 节点，而是 Executor 在代码检查 PlanStep 中调用 `code_symbol_search`、`call_graph_query`、`grep_search_pattern` 或 `view_source_code` 得到的 Observation。
+代码索引由 Executor 在代码检查 PlanStep 中调用 `code_symbol_search`、`call_graph_query`、`grep_search_pattern` 或 `view_source_code` 得到 Observation。
 
 ## DeepResearch 检索子图
 
-主 LangGraph 工作流现在是 `planner -> executor_react -> planner`。DeepResearch 检索子图作为 Executor 的 `deepresearch_retrieval` Action 运行，对外不改变 API、任务表、Worker、SSE 路径和控制台入口。
+主 LangGraph 工作流现在是 `planner -> executor_react -> context_evaluator -> web_search/runtime_exploration -> planner`。DeepResearch 检索子图作为 Executor 的 `deepresearch_retrieval` Action 运行，对外不改变 API、任务表、Worker、SSE 路径和控制台入口。
 
 子图运行顺序为：
 
@@ -99,9 +99,9 @@ initial_search -> reader -> gap_analyzer -> replanner/next_search -> conflict_ve
 - `conflict_verification_search` 在发现资料结论不一致时补充支持或反驳证据。
 - `complete` 返回 `retrieved_context`、`research_evidence`、`research_rounds`、`evidence_score`、`gaps`、`conflicts` 和 `retrieval_quality`。
 
-默认质量阈值保守设置在代码中：单条资料置信度不低于 0.45 才能进入支持证据集合，最终至少需要 3 条有效证据、至少 2 个 citation、平均证据置信度不低于 0.55，最多 3 轮检索。达到上限仍不足时，`retrieval_quality.status` 会标记为 `insufficient`，reviewer 和 writer 必须披露证据缺口、冲突状态和较低置信度。
+默认质量阈值保守设置在代码中：单条资料置信度不低于 0.45 才能进入支持证据集合，最终至少需要 3 条有效证据、至少 2 个 citation、平均证据置信度不低于 0.55，最多 3 轮检索。Context Evaluator 会额外维护 `rerank_score`、`context_quality`、`is_hallucination_risk` 和 `search_source`：内网 RAG 最高重排分数不低于 0.75 时直接走 Agent 分析；低于 0.75 时先调用 `web_search_engine` 联网博查；外网也不足时再进入 `runtime_exploration`，通过 `grep_search_pattern`、`fetch_latest_logs` 等 MCP 工具获取现场证据。最终仍无证据时，系统返回标准拒绝响应并建议一键转人工或呼叫专家。
 
-SSE 的 `context_retrieved` 事件保持不变，但 payload 会带上 `research_rounds`、`evidence_score`、`retrieval_quality`、`gaps`、`conflicts` 和 `evidence_count`，前端刷新或回放时仍能看到完整检索质量状态。
+SSE 的 `context_retrieved` 事件保持不变，但 payload 会带上 `research_rounds`、`evidence_score`、`retrieval_quality`、`gaps`、`conflicts` 和 `evidence_count`。低质量场景还会出现 `context_evaluated`、`web_search_started`、`web_search_completed` 和 `runtime_exploration_started`，前端刷新或回放时仍能看到完整降级路径。
 
 ## 防护规则
 

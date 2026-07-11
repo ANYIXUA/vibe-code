@@ -22,7 +22,7 @@ def test_retrieve_context_prefers_external_rag_hits_when_enabled(monkeypatch):
                     "source_type": "external_rag",
                     "path": "kb/runbook.md",
                     "title": "Runbook",
-                    "content": "SSE progress events reviewer writer evidence",
+                    "content": "SSE progress events executor evidence",
                     "score": 0.95,
                     "line_start": 1,
                     "line_end": 1,
@@ -52,12 +52,12 @@ def test_retrieve_context_falls_back_to_local_hits_when_rag_unavailable(monkeypa
     monkeypatch.setattr(codeagent_retrieval, "_rag_node_enabled", lambda: True)
 
     hits = codeagent_retrieval.retrieve_context_for_scopes(
-        "SSE progress events reviewer writer evidence",
+        "SSE progress events executor evidence",
         ["docs"],
         top_k=3,
     )
 
-    assert fake_client.calls == [("SSE progress events reviewer writer evidence", 3)]
+    assert fake_client.calls == [("SSE progress events executor evidence", 3)]
     assert hits
     assert all(item["source_type"] != "external_rag" for item in hits)
 
@@ -74,14 +74,14 @@ def test_deepresearch_accepts_external_rag_citations(monkeypatch):
                     "source_type": "external_rag",
                     "path": "kb/sse.md",
                     "title": "SSE Evidence",
-                    "content": "SSE progress events reviewer writer evidence workflow citations",
+                    "content": "SSE progress events executor evidence workflow citations",
                     "score": 0.99,
                     "line_start": 1,
                     "line_end": 1,
                     "symbol": None,
                     "citation": "rag:ops:chunk-sse",
                     "retrieval_strategy": "external_rag+milvus",
-                    "match_reason": "external RAG source SSE progress events reviewer writer evidence",
+                    "match_reason": "external RAG source SSE progress events executor evidence",
                 }
             ],
         )
@@ -90,7 +90,7 @@ def test_deepresearch_accepts_external_rag_citations(monkeypatch):
     monkeypatch.setattr(codeagent_retrieval, "_rag_node_enabled", lambda: True)
 
     result = run_deepresearch_retrieval(
-        user_query="SSE progress events reviewer writer evidence",
+        user_query="SSE progress events executor evidence",
         retrieval_scopes=["docs"],
     )
 

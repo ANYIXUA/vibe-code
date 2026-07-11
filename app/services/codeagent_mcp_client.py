@@ -21,6 +21,8 @@ _Request = tuple[str, dict[str, object], concurrent.futures.Future[Any]] | None
 
 
 class _CodeAgentMCPClient:
+    """复用一个 stdio MCP 会话，避免每次工具调用都启动子进程。"""
+
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._requests: queue.Queue[_Request] = queue.Queue()
@@ -97,6 +99,7 @@ class _CodeAgentMCPClient:
         from mcp import ClientSession
         from mcp.client.stdio import StdioServerParameters, stdio_client
 
+        # 所有真实工具调用必须经由这个 MCP 子进程，工作流层不再直接调用本地工具函数。
         server = StdioServerParameters(
             command=sys.executable,
             args=["-m", "app.mcp.codeagent_server"],

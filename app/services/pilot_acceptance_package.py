@@ -12,7 +12,7 @@ from app.services.pilot_delivery_report import build_pilot_delivery_report
 PACKAGE_SCHEMA = "codeagent.deepresearch_acceptance_package.v1"
 
 OWNER_ROLES = {
-    "agent_core": "platform owner / engineering owner",
+    "plan_executor": "platform owner / engineering owner",
     "tool_governance": "security owner / platform owner",
     "rag_quality_gate": "knowledge owner / engineering owner",
     "deepresearch_retrieval": "knowledge owner / engineering owner",

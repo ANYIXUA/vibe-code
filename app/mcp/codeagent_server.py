@@ -20,6 +20,7 @@ def build_tool_catalog() -> list[dict[str, Any]]:
 
 
 def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    """把 MCP 协议请求转换为统一的工具结果结构，方便前端渲染 Execution Trace。"""
     result = execute_mcp_tool(tool_name, dict(arguments or {}))
     return mcp_tool_result_to_dict(result)
 
@@ -50,6 +51,7 @@ def create_mcp_server():
     @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any] | None = None) -> list[TextContent]:
         payload = call_tool_for_mcp(name, arguments)
+        # stdio transport 只返回文本内容；这里固定用 JSON，保持客户端解析契约稳定。
         return [
             TextContent(
                 type="text",

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import re
+import urllib.parse
+import urllib.request
 from dataclasses import asdict, dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
@@ -24,6 +27,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MAX_GREP_RESULTS = 40
 MAX_VIEW_LINES = 200
 MAX_SCAN_FILES = 3000
+MAX_WEB_RESULTS = 8
+WEB_SEARCH_TIMEOUT_SECONDS = 8
 TEXT_EXTENSIONS = {
     ".css",
     ".html",
@@ -63,6 +68,7 @@ API path, stack trace, code behavior, runtime error, or online incident.
 Available MCP tools:
 - search_knowledge_base(query: str): search existing RAG and local knowledge.
 - deepresearch_retrieval(user_query: str, ...): run the evidence quality retrieval gate.
+- web_search_engine(query: str): search public web, GitHub, and StackOverflow technical knowledge.
 - grep_search_pattern(pattern: str): search repository files for routes, symbols, or keywords.
 - view_source_code(file_path: str, line_start: int, line_end: int): inspect a bounded source snippet.
 - fetch_latest_logs(service_name: str, lines: int, filter_keyword: str | None = None): fetch latest runtime logs.
@@ -171,6 +177,15 @@ MCP_TOOL_DEFINITIONS = [
         },
     ),
     MCPToolDefinition(
+        name="web_search_engine",
+        description="Search public web, GitHub, and StackOverflow for technical solutions.",
+        input_schema={
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
+        },
+    ),
+    MCPToolDefinition(
         name="grep_search_pattern",
         description="Search repository text files for a route, class, symbol, or keyword.",
         input_schema={
@@ -221,6 +236,7 @@ def mcp_tool_result_to_dict(result: MCPToolResult) -> dict[str, object]:
 
 
 def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
+    """MCP server 内部唯一的工具分发入口，集中处理参数、状态和异常形态。"""
     normalized_payload = dict(payload or {})
     handler = _TOOL_HANDLERS.get(tool_name)
     if handler is None:
@@ -263,6 +279,7 @@ def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
 
 
 def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
+    # DeepResearch 返回 evidence quality 字段，供 Planner 判断是否允许生成最终答案。
     query = _required_string(payload, "user_query")
     return run_deepresearch_retrieval(
         user_query=query,
@@ -271,6 +288,122 @@ def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
         retrieval_scopes=_string_list(payload, "retrieval_scopes"),
         task_plan=_string_list(payload, "task_plan"),
     )
+
+
+def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:
+    query = _required_string(payload, "query")
+    raw_results = _duckduckgo_search(query)
+    results: list[dict[str, object]] = []
+    for item in raw_results[:MAX_WEB_RESULTS]:
+        normalized = {
+            "title": str(item.get("title") or "").strip(),
+            "url": str(item.get("url") or "").strip(),
+            "snippet": str(item.get("snippet") or "").strip(),
+        }
+        if not normalized["title"] and not normalized["snippet"]:
+            continue
+        normalized["source"] = _web_result_source(str(normalized["url"]))
+        normalized["score"] = _web_result_score(query, normalized)
+        results.append(normalized)
+    max_score = round(max((float(item.get("score") or 0.0) for item in results), default=0.0), 4)
+    return {
+        "status": "success",
+        "summary": f"Found {len(results)} public web result(s); max_score={max_score:.2f}.",
+        "query": query,
+        "result_count": len(results),
+        "max_score": max_score,
+        "results": results,
+    }
+
+
+def _duckduckgo_search(query: str) -> list[dict[str, object]]:
+    params = urllib.parse.urlencode({"q": query})
+    request = urllib.request.Request(
+        f"https://html.duckduckgo.com/html/?{params}",
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
+            )
+        },
+    )
+    with urllib.request.urlopen(request, timeout=WEB_SEARCH_TIMEOUT_SECONDS) as response:
+        html = response.read().decode("utf-8", errors="ignore")
+    parser = _DuckDuckGoResultParser()
+    parser.feed(html)
+    return parser.results
+
+
+class _DuckDuckGoResultParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.results: list[dict[str, object]] = []
+        self._active_result: dict[str, object] | None = None
+        self._capture_title = False
+        self._capture_snippet = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        classes = str(attributes.get("class") or "")
+        if tag == "a" and "result__a" in classes:
+            self._active_result = {"title": "", "url": attributes.get("href") or "", "snippet": ""}
+            self._capture_title = True
+        elif self._active_result is not None and "result__snippet" in classes:
+            self._capture_snippet = True
+
+    def handle_data(self, data: str) -> None:
+        if self._active_result is None:
+            return
+        text = data.strip()
+        if not text:
+            return
+        if self._capture_title:
+            self._active_result["title"] = f"{self._active_result.get('title', '')} {text}".strip()
+        elif self._capture_snippet:
+            self._active_result["snippet"] = f"{self._active_result.get('snippet', '')} {text}".strip()
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._capture_title:
+            self._capture_title = False
+            if self._active_result is not None:
+                self._active_result["url"] = _normalize_duckduckgo_url(str(self._active_result.get("url") or ""))
+                self.results.append(self._active_result)
+        elif self._capture_snippet and tag in {"a", "div", "span"}:
+            self._capture_snippet = False
+
+
+def _normalize_duckduckgo_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    query = urllib.parse.parse_qs(parsed.query)
+    uddg = query.get("uddg")
+    if uddg:
+        return urllib.parse.unquote(uddg[0])
+    return url
+
+
+def _web_result_source(url: str) -> str:
+    normalized = url.lower()
+    if "github.com" in normalized:
+        return "github"
+    if "stackoverflow.com" in normalized or "stackexchange.com" in normalized:
+        return "stackoverflow"
+    return "web"
+
+
+def _web_result_score(query: str, result: dict[str, object]) -> float:
+    query_tokens = _query_tokens(query)
+    haystack = " ".join(str(result.get(key) or "") for key in ("title", "url", "snippet")).lower()
+    if not query_tokens:
+        return 0.0
+    overlap = len([token for token in query_tokens if token in haystack])
+    overlap_score = overlap / max(1, len(query_tokens))
+    source_boost = 0.18 if result.get("source") in {"github", "stackoverflow"} else 0.05
+    issue_boost = 0.08 if any(marker in haystack for marker in ("issue", "error", "exception", "bug", "fix")) else 0.0
+    return round(min(1.0, overlap_score * 0.78 + source_boost + issue_boost), 4)
+
+
+def _query_tokens(text: str) -> set[str]:
+    return {token.lower() for token in re.findall(r"[A-Za-z0-9_/\-.]+|[\u4e00-\u9fff]{2,}", text) if len(token) > 1}
 
 
 def _search_code(payload: dict[str, object]) -> dict[str, object]:
@@ -559,6 +692,7 @@ def _string_list(payload: dict[str, object], key: str) -> list[str]:
 
 
 _TOOL_HANDLERS: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
+    # 只有 MCP server 可以访问这些本地实现；工作流侧必须通过 codeagent_mcp_client 调用。
     "search_code": _search_code,
     "api_doc_search": _api_doc_search,
     "code_symbol_search": _code_symbol_search,
@@ -572,6 +706,7 @@ _TOOL_HANDLERS: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
     "ticket_query": _ticket_query,
     "search_knowledge_base": _search_knowledge_base,
     "deepresearch_retrieval": _deepresearch_retrieval,
+    "web_search_engine": _web_search_engine,
     "grep_search_pattern": _grep_search_pattern,
     "view_source_code": _view_source_code,
     "fetch_latest_logs": _fetch_latest_logs,

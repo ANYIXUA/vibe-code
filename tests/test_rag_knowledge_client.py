@@ -17,7 +17,7 @@ class FakeTransport:
                     "chunk_id": "chunk-1",
                     "document_id": "doc-1",
                     "title": "External Runbook",
-                    "text": "SSE progress events reviewer writer evidence",
+                    "text": "SSE progress events executor evidence",
                     "score": 0.86,
                     "metadata": {
                         "source_path": "kb/runbook.md",

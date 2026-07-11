@@ -92,7 +92,7 @@ def test_append_executor_report_marks_ask_gated_step_for_human_confirmation() ->
     assert update["plan"][2]["status"] == "human_confirm_required"
 
 
-def test_planner_decision_blocks_on_insufficient_retrieval() -> None:
+def test_planner_decision_finishes_with_disclosure_on_insufficient_retrieval() -> None:
     decision = evaluate_planner_decision(
         {
             "plan": [{"id": "step-1", "status": "blocked"}],
@@ -114,7 +114,8 @@ def test_planner_decision_blocks_on_insufficient_retrieval() -> None:
         }
     )
 
-    assert decision["action"] == "block_due_to_missing_evidence"
+    assert decision["action"] == "finish_with_answer"
+    assert "insufficient" in decision["reason"]
 
 
 def test_planner_decision_handles_raw_ask_gated_status() -> None:
@@ -241,11 +242,11 @@ def test_executor_react_step_returns_report_and_trace_for_retrieval() -> None:
             result={"status": "success", "summary": "knowledge searched"},
         )
 
-    intent = classify_codeagent_intent("SSE progress events reviewer writer evidence")
+    intent = classify_codeagent_intent("SSE progress events executor evidence")
     plan = create_initial_plan(intent, "general")
     update = executor_react_step(
         {
-            "user_query": "SSE progress events reviewer writer evidence",
+            "user_query": "SSE progress events executor evidence",
             "agent_name": "general",
             "user_role": "admin",
             "intent": intent.intent,

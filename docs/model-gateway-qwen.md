@@ -38,9 +38,9 @@
 
 - `MODEL_*` 是通用 OpenAI-compatible 模型网关配置，优先级高于旧的 `QWEN_*` 配置。
 - 旧的 `QWEN_*` 配置继续保留，用于 DashScope 或历史配置兼容。
-- 未配置 `MODEL_API_KEY` / `QWEN_API_KEY` 或 writer 关闭时，工作流使用本地降级报告。
+- 未配置 `MODEL_API_KEY` / `QWEN_API_KEY` 或最终答案生成关闭时，工作流使用本地降级报告。
 - 生产模式如果启用了任一模型生成能力但没有配置 API key，服务启动会失败。
-- 当前只在 writer 节点实际调用 chat completion。
+- 当前只在直接问答和 Planner 最终报告生成阶段调用 chat completion。
 - embedding 和 rerank 已预留客户端接口，默认关闭，尚未接入检索链路。
 - 模型治理策略已抽象为配置门禁，覆盖脱敏、token 上限、预算、熔断、审计和降级。详细说明见 [模型治理策略](model-governance.md)。
 

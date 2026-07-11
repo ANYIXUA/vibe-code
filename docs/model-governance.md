@@ -28,7 +28,7 @@ MODEL_FALLBACK_ENABLED=true
 MODEL_AUDIT_ENABLED=true
 ```
 
-这些配置会进入 `model_status()` 的 `governance` 字段，也会被 `python -m app.cli.evaluate_readiness --pretty` 纳入试点就绪评估。
+这些配置会进入 `model_status()` 的 `governance` 字段，用于判断当前模型调用是否满足内网受控运行要求。
 
 ## 状态判断
 

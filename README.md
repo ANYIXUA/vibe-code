@@ -1,6 +1,6 @@
 # CodeAgent DeepResearch 工作流后端
 
-CodeAgent 是一个本地优先的研发智能助手后端。当前版本保留原有 API、任务队列、SSE、工具治理和控制台结构，但把核心检索节点升级为 DeepResearch 风格的多轮检索子图：先广度检索，再阅读证据、分析缺口、必要时重规划检索，并在证据达标后交给 reviewer 和 writer 输出报告。
+CodeAgent 是一个本地优先的研发智能助手后端。当前版本保留 API、任务队列、SSE、工具治理和控制台结构，核心执行切换为 `Planner -> Executor(ReAct) -> Planner`：Planner 拆解 PlanStep，Executor 只通过 MCP 工具执行 `Thought -> Action -> Observation`，Planner 汇总 ExecutorReport 后生成证据驱动的最终报告。
 
 ## 核心能力
 
@@ -23,8 +23,8 @@ User / Console
   -> Redis Streams task queue
   -> Worker
   -> LangGraph main workflow
-  -> DeepResearch retrieval subgraph
-  -> Code index / Controlled tools / Reviewer
+  -> Planner / Executor(ReAct)
+  -> MCP tools: DeepResearch / Code index / Controlled runtime tools
   -> Evidence-grounded report
   -> Prometheus / Grafana / Alertmanager
 ```

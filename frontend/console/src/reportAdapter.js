@@ -20,7 +20,7 @@ const INTERNAL_REPLACEMENTS = [
   [/\bPlan-to-[A-Za-z]+\b/g, "任务执行流程"],
   [/\bpayload\b/gi, "内部数据"],
   [/\btoken\b/gi, "访问凭据"],
-  [/\btool_executor\b/gi, "工具执行器"],
+  [/\bexecutor_react\b/gi, "执行步骤"],
   [/[{}[\]`]/g, ""],
 ];
 

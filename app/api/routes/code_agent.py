@@ -620,7 +620,7 @@ def stream_codeagent_task(
     CodeAgent SSE 流式执行入口。
 
     该接口会在当前 HTTP 请求内直接执行 CodeAgent workflow，并将 planner、
-    retrieval、code analysis、tool calling、review、writer 等阶段事件实时推送给前端。
+    executor ReAct、MCP tool observation、Planner finalization 等阶段事件实时推送给前端。
 
     注意：
     1. 该接口不会创建持久化 task；

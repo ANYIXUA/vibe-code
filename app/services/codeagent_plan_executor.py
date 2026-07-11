@@ -167,9 +167,14 @@ def evaluate_planner_decision(state: Mapping[str, object]) -> PlannerDecision:
         }
     if latest_status in BLOCKING_STATUSES:
         quality = latest.get("retrieval_quality") if isinstance(latest.get("retrieval_quality"), dict) else {}
-        reason = "Execution failed or was blocked before a safe answer could be produced."
         if quality.get("status") == "insufficient":
-            reason = "DeepResearch evidence quality is insufficient."
+            return {
+                "action": "finish_with_answer",
+                "reason": "DeepResearch evidence quality is insufficient; finish with a low-confidence disclosure.",
+                "next_step_id": None,
+                "revised_plan": None,
+            }
+        reason = "Execution failed or was blocked before a safe answer could be produced."
         return {
             "action": "block_due_to_missing_evidence",
             "reason": reason,
@@ -291,6 +296,20 @@ def _actions_for_step(step: Mapping[str, object], state: Mapping[str, object]) -
             }
         )
         return actions
+    if "grep_search_pattern" in allowed_tools:
+        actions = [{"tool": "grep_search_pattern", "args": {"pattern": _grep_pattern_for_query(query)}}]
+        if "code_symbol_search" in allowed_tools:
+            actions.append({"tool": "code_symbol_search", "args": {"query": query, "top_k": 6}})
+        if "fetch_latest_logs" in allowed_tools:
+            actions.append(
+                {
+                    "tool": "fetch_latest_logs",
+                    "args": {"service_name": "api", "lines": 80, "filter_keyword": query},
+                }
+            )
+        if "log_query" in allowed_tools:
+            actions.append({"tool": "log_query", "args": _runtime_payload("log_query", state)})
+        return actions
     if "code_symbol_search" in allowed_tools:
         actions = [{"tool": "code_symbol_search", "args": {"query": query, "top_k": 6}}]
         if "call_graph_query" in allowed_tools:
@@ -303,6 +322,11 @@ def _actions_for_step(step: Mapping[str, object], state: Mapping[str, object]) -
         if tool in allowed_tools
     ]
     return [{"tool": tool, "args": _runtime_payload(tool, state)} for tool in ordered_runtime_tools]
+
+
+def _grep_pattern_for_query(query: str) -> str:
+    pattern = " ".join(query.split())
+    return pattern[:160] if pattern else "CodeAgent"
 
 
 def _runtime_payload(tool_name: str, state: Mapping[str, object]) -> dict[str, object]:
@@ -341,9 +365,7 @@ def _observation_should_stop(observation: Mapping[str, object]) -> bool:
     status = str(observation.get("status") or "")
     if status in {"permission_denied", "requires_human_confirm", "failed", "blocked"}:
         return True
-    result = observation.get("result") if isinstance(observation.get("result"), dict) else {}
-    quality = result.get("retrieval_quality") if isinstance(result, dict) else None
-    return isinstance(quality, dict) and quality.get("status") == "insufficient"
+    return False
 
 
 def _build_executor_report(
@@ -362,8 +384,6 @@ def _build_executor_report(
         status = "failed"
 
     retrieval_quality = _latest_retrieval_quality(observations)
-    if retrieval_quality and retrieval_quality.get("status") == "insufficient":
-        status = "blocked"
 
     return {
         "step_id": step["id"],
@@ -417,6 +437,22 @@ def _merge_observation_fields(
                         "symbol": symbol.get("qualified_name"),
                         "citation": symbol.get("citation"),
                         "reason": symbol.get("match_reason"),
+                    }
+                )
+        update["code_refs"] = code_refs
+    if observation.get("tool_name") == "grep_search_pattern":
+        code_refs = list(update.get("code_refs") or state.get("code_refs") or [])
+        for match in list(result.get("matches") or []):
+            if isinstance(match, dict):
+                file_path = str(match.get("file_path") or "")
+                line_number = int(match.get("line_number") or 0)
+                citation = f"{file_path}:{line_number}" if file_path and line_number else file_path
+                code_refs.append(
+                    {
+                        "path": file_path,
+                        "symbol": "grep_search_pattern",
+                        "citation": citation,
+                        "reason": str(match.get("text") or "")[:300],
                     }
                 )
         update["code_refs"] = code_refs
@@ -524,7 +560,14 @@ def _risk_level_for_tool(tool_name: str) -> str:
 
 
 def _is_runtime_tool(observation: Mapping[str, object]) -> bool:
-    return observation.get("tool_name") in {"log_query", "error_code_query", "readonly_sql_query", "ticket_query"}
+    return observation.get("tool_name") in {
+        "grep_search_pattern",
+        "fetch_latest_logs",
+        "log_query",
+        "error_code_query",
+        "readonly_sql_query",
+        "ticket_query",
+    }
 
 
 def _utc_timestamp() -> str:

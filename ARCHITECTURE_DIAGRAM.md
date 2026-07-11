@@ -68,8 +68,8 @@ flowchart LR
     metrics --> grafana["Grafana Dashboard"]
     metrics --> alerts["Alertmanager 告警"]
     deepTool --> ragGate["RAG 质量门禁<br/>config/rag_quality_gate.json"]
-    rbac --> readiness["受控试点评估<br/>config/pilot_readiness_gate.json"]
-    gateway --> readiness
-    ragGate --> readiness
+    rbac --> qualityChecks["运行质量检查<br/>RBAC / MCP / Model Governance"]
+    gateway --> qualityChecks
+    ragGate --> qualityChecks
   end
 ```

@@ -4,7 +4,7 @@ import re
 import time
 from datetime import datetime, timezone
 from functools import lru_cache
-from typing import Callable, Iterator, TypedDict
+from typing import Callable, Iterator, Literal, Mapping, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -12,24 +12,16 @@ from app.core.observability import (
     record_agent_node_duration,
     record_answer_citation_ratio,
     record_retrieval_results,
-    record_tool_call,
 )
 from app.services.codeagent_intent import classify_codeagent_intent
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
-from app.services.codeagent_mcp_tools import (
-    AGENT_CORE_SYSTEM_PROMPT,
-    mcp_tool_result_to_dict,
-)
 from app.services.codeagent_plan_executor import (
     create_initial_plan,
     current_plan_step,
     evaluate_planner_decision,
     executor_react_step,
 )
-from app.services.codeagent_rbac import load_rbac_policy, resolve_role_tool_access
-from app.services.codeagent_tools import get_tool_spec
 from app.services.opencode_agent_config import (
-    evaluate_tool_permission,
     get_agent_profile,
     serialize_agent_profile,
 )
@@ -37,6 +29,23 @@ from app.services.qwen_client import QwenClientError, get_qwen_client
 
 
 ToolAuditCallback = Callable[[dict[str, object]], None]
+ContextQuality = Literal["high", "low", "none"]
+SearchSource = Literal["internal_rag", "web_search", "runtime_tools"]
+
+HIGH_CONTEXT_THRESHOLD = 0.75
+LOW_CONTEXT_THRESHOLD = 0.4
+WEB_CONTEXT_THRESHOLD = 0.75
+DEGRADED_CONTEXT_STEP_ID = "step-context-degrade"
+LOW_CONTEXT_PROMPT_CONSTRAINT = (
+    "注意：当前检索到的参考文档置信度较低（已在回答中标注）。"
+    "你必须在回答中包含‘免责声明/风险提示’，并加倍通过代码 Grep 和日志工具来验证文档中的假说。"
+)
+NONE_CONTEXT_PROMPT_CONSTRAINT = (
+    "注意：内部知识库完全没有关于此问题的文档支持！严禁编造或推理过度。"
+    "你必须完全依赖当前的 MCP 日志工具和源码工具进行纯事实诊断。"
+    "如果通过工具仍无法定位，请直接输出标准拒绝话术并建议用户‘一键转人工或呼叫专家’，"
+    "并保持 State 的异常标记以便前端渲染警告卡片。"
+)
 
 
 class CodeAgentState(TypedDict, total=False):
@@ -64,6 +73,12 @@ class CodeAgentState(TypedDict, total=False):
     gaps: list[str]
     conflicts: list[dict[str, object]]
     retrieval_quality: dict[str, object]
+    rerank_score: float
+    context_quality: ContextQuality
+    is_hallucination_risk: bool
+    search_source: SearchSource
+    web_search_results: list[dict[str, object]]
+    web_search_quality: dict[str, object]
     code_refs: list[dict[str, object]]
     tool_results: list[dict[str, object]]
     mcp_tool_calls: list[dict[str, object]]
@@ -72,47 +87,22 @@ class CodeAgentState(TypedDict, total=False):
     executor_reports: list[dict[str, object]]
     planner_decision: dict[str, object]
     react_trace: list[dict[str, object]]
-    next_mcp_tool: dict[str, object] | None
-    mcp_iterations: int
-    max_mcp_iterations: int
-    agent_core_status: str
-    agent_system_prompt: str
     review_result: dict[str, object]
+    refusal_response: dict[str, object]
     final_answer: str
     workflow_status: str
 
 
-def _legacy_planner_node_unused(state: CodeAgentState) -> CodeAgentState:
-    # planner 负责意图、风险和 Agent Profile 的第一轮决策。
-    query = state["user_query"]
-    intent_result = classify_codeagent_intent(query)
-    agent = get_agent_profile(state.get("agent_name"))
-    return {
-        "agent_name": agent.name,
-        "agent": serialize_agent_profile(agent),
-        "intent": intent_result.intent,
-        "normalized_query": intent_result.normalized_query,
-        "retrieval_scopes": intent_result.retrieval_scopes,
-        "executable_tools": intent_result.executable_tools,
-        "risk_level": intent_result.risk_level,
-        "confidence": intent_result.confidence,
-        "route_reason": intent_result.route_reason,
-        "intent_reason": intent_result.reason,
-        "human_review_required": intent_result.human_review_required,
-        "tool_policies": intent_result.tool_policies,
-        "task_plan": [
-            f"Run as agent={agent.name}.",
-            (
-                f"Classify intent as {intent_result.intent}, risk={intent_result.risk_level}, "
-                f"confidence={intent_result.confidence:.2f}."
-            ),
-            f"Retrieve scopes: {', '.join(intent_result.retrieval_scopes) or 'none'}.",
-            "Analyze code structure and local call graph.",
-            f"Plan executable tools: {', '.join(intent_result.executable_tools) or 'none'}.",
-            "Review evidence and produce a cited engineering answer.",
-        ],
-        "workflow_status": "task_planned",
-    }
+class RefusalResponse(TypedDict):
+    status: Literal["refused"]
+    reason_code: str
+    message: str
+    suggested_action: str
+    context_quality: ContextQuality
+    rerank_score: float
+    is_hallucination_risk: bool
+    search_source: SearchSource
+    gaps: list[str]
 
 
 def _route_type_for_intent(intent: str) -> str:
@@ -175,11 +165,6 @@ def intent_router_node(state: CodeAgentState) -> CodeAgentState:
             tools=intent_result.executable_tools,
         ),
         "mcp_tool_calls": list(state.get("mcp_tool_calls", [])),
-        "mcp_iterations": int(state.get("mcp_iterations", 0)),
-        "max_mcp_iterations": int(state.get("max_mcp_iterations", 4)),
-        "next_mcp_tool": None,
-        "agent_core_status": "routed",
-        "agent_system_prompt": AGENT_CORE_SYSTEM_PROMPT,
         "workflow_status": "intent_routed",
     }
 
@@ -207,6 +192,15 @@ def planner_node(state: CodeAgentState) -> CodeAgentState:
         )
         return update
 
+    if _web_search_is_sufficient(state):
+        decision = {
+            "action": "finish_with_answer",
+            "reason": "External web search found a high-confidence technical match; skip heavier runtime tools.",
+            "next_step_id": None,
+            "revised_plan": None,
+        }
+        return _finalize_plan_executor_answer(state, decision)
+
     decision = evaluate_planner_decision(state)
     action = decision["action"]
     if action == "continue_next_step":
@@ -217,11 +211,7 @@ def planner_node(state: CodeAgentState) -> CodeAgentState:
             "workflow_status": "plan_step_ready",
         }
     if action == "finish_with_answer":
-        working_state: CodeAgentState = dict(state)
-        working_state.update(reviewer_node(working_state))
-        working_state.update(writer_node(working_state))
-        working_state["planner_decision"] = decision
-        return working_state
+        return _finalize_plan_executor_answer(state, decision)
     if action == "human_confirm_required":
         return {"planner_decision": decision, "workflow_status": "human_confirm_required"}
     quality = state.get("retrieval_quality", {})
@@ -247,8 +237,157 @@ def direct_llm_node(state: CodeAgentState) -> CodeAgentState:
             "citation_count": 0,
             "average_confidence": 0.0,
         },
+        "rerank_score": 0.0,
+        "context_quality": "none",
+        "is_hallucination_risk": False,
+        "search_source": "internal_rag",
         "final_answer": _generate_direct_qwen_answer(state),
         "workflow_status": "answer_generated",
+    }
+
+
+def context_evaluator_node(state: CodeAgentState) -> CodeAgentState:
+    retrieved_context = list(state.get("retrieved_context") or [])
+    rerank_score = _highest_rerank_score(state) if retrieved_context else 0.0
+    if not retrieved_context or rerank_score < LOW_CONTEXT_THRESHOLD:
+        context_quality: ContextQuality = "none"
+    elif rerank_score < HIGH_CONTEXT_THRESHOLD:
+        context_quality = "low"
+    else:
+        context_quality = "high"
+    is_hallucination_risk = context_quality in {"low", "none"}
+    retrieval_quality = dict(state.get("retrieval_quality") or {})
+    retrieval_quality.update(
+        {
+            "rerank_score": rerank_score,
+            "context_quality": context_quality,
+            "is_hallucination_risk": is_hallucination_risk,
+            "search_source": "internal_rag",
+        }
+    )
+    return {
+        "rerank_score": rerank_score,
+        "context_quality": context_quality,
+        "is_hallucination_risk": is_hallucination_risk,
+        "search_source": "internal_rag",
+        "retrieval_quality": retrieval_quality,
+    }
+
+
+def web_search_node(state: CodeAgentState) -> CodeAgentState:
+    query = _web_search_query_for_state(state)
+    started_at = time.perf_counter()
+    mcp_result = call_codeagent_mcp_tool("web_search_engine", {"query": query})
+    duration_ms = int((time.perf_counter() - started_at) * 1000)
+    result = dict(mcp_result.result or {})
+    quality = _web_search_quality(mcp_result.status, result)
+    sufficient = quality.get("status") == "sufficient"
+    trace = {
+        "tool_name": mcp_result.tool_name,
+        "payload": mcp_result.payload,
+        "status": mcp_result.status,
+        "result": result,
+        "duration_ms": duration_ms,
+        "timestamp": _utc_timestamp(),
+    }
+    retrieval_quality = dict(state.get("retrieval_quality") or {})
+    retrieval_quality["web_search_quality"] = quality
+    next_context_quality: ContextQuality = "high" if sufficient else state.get("context_quality", "none")
+    return {
+        "web_search_results": list(result.get("results") or []),
+        "web_search_quality": quality,
+        "search_source": "web_search",
+        "context_quality": next_context_quality,
+        "is_hallucination_risk": not sufficient,
+        "retrieval_quality": retrieval_quality,
+        "mcp_tool_calls": list(state.get("mcp_tool_calls", [])) + [trace],
+        "workflow_status": "web_search_sufficient" if sufficient else "web_search_insufficient",
+    }
+
+
+def runtime_exploration_node(state: CodeAgentState) -> CodeAgentState:
+    plan = [dict(step) for step in list(state.get("plan") or [])]
+    if not _has_degraded_context_step(plan):
+        insert_at = min(int(state.get("current_step_index") or 0) + 1, len(plan))
+        plan.insert(insert_at, _build_degraded_context_step(state))
+    return {
+        "plan": plan,
+        "task_plan": [str(step.get("objective") or step.get("title") or "") for step in plan],
+        "search_source": "runtime_tools",
+        "workflow_status": "plan_step_ready",
+    }
+
+
+def degraded_context_node(state: CodeAgentState) -> CodeAgentState:
+    return runtime_exploration_node(state)
+
+
+def _web_search_query_for_state(state: Mapping[str, object]) -> str:
+    query = str(state.get("normalized_query") or state.get("user_query") or "")
+    gaps = " ".join(str(item) for item in list(state.get("gaps") or [])[:2])
+    return " ".join(part for part in [query, gaps, "github stackoverflow issue fix"] if part).strip()
+
+
+def _web_search_quality(status: str, result: Mapping[str, object]) -> dict[str, object]:
+    max_score = _bounded_score(result.get("max_score"))
+    result_count = int(result.get("result_count") or len(list(result.get("results") or [])))
+    is_sufficient = status == "success" and result_count > 0 and max_score >= WEB_CONTEXT_THRESHOLD
+    return {
+        "status": "sufficient" if is_sufficient else "insufficient",
+        "result_count": result_count,
+        "max_score": max_score,
+        "min_score": WEB_CONTEXT_THRESHOLD,
+        "reason": "matched_external_technical_solution" if is_sufficient else "no_high_confidence_external_result",
+    }
+
+
+def _highest_rerank_score(state: Mapping[str, object]) -> float:
+    scores: list[float] = []
+    for item in list(state.get("retrieved_context") or []):
+        if isinstance(item, dict):
+            scores.extend(
+                _bounded_score(item.get(key))
+                for key in ("rerank_score", "retrieval_score", "score", "confidence")
+            )
+    for item in list(state.get("research_evidence") or []):
+        if isinstance(item, dict):
+            scores.append(_bounded_score(item.get("confidence")))
+    return round(max(scores) if scores else 0.0, 4)
+
+
+def _bounded_score(value: object) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return min(1.0, max(0.0, number))
+
+
+def _has_degraded_context_step(plan: list[dict[str, object]]) -> bool:
+    return any(step.get("id") == DEGRADED_CONTEXT_STEP_ID for step in plan)
+
+
+def _build_degraded_context_step(state: Mapping[str, object]) -> dict[str, object]:
+    allowed_tools = ["grep_search_pattern", "code_symbol_search"]
+    executable_tools = set(str(tool) for tool in list(state.get("executable_tools") or []))
+    if "log_query" in executable_tools:
+        allowed_tools.extend(["fetch_latest_logs", "log_query"])
+    return {
+        "id": DEGRADED_CONTEXT_STEP_ID,
+        "title": "Collect live evidence after weak RAG",
+        "objective": (
+            "RAG context is low or missing; reduce static document reliance and verify with MCP "
+            "source grep, code symbols, and runtime logs when the intent already requires runtime evidence."
+        ),
+        "allowed_tools": allowed_tools,
+        "success_criteria": [
+            "live source or runtime evidence supports the answer",
+            "if no live evidence is found, answer must refuse instead of guessing",
+        ],
+        "expected_observations": ["grep_matches", "code_refs", "runtime_logs"],
+        "risk_level": str(state.get("risk_level") or "medium"),
+        "max_iterations": len(allowed_tools),
+        "status": "pending",
     }
 
 
@@ -259,270 +398,7 @@ def _index_for_step(plan: list[dict[str, object]], step_id: str) -> int:
     return 0
 
 
-def context_retrieval_node(state: CodeAgentState) -> CodeAgentState:
-    query = state["user_query"]
-    scopes = state.get("retrieval_scopes") or classify_codeagent_intent(query).retrieval_scopes
-    if state.get("intent") == "general_knowledge" and not scopes:
-        record_retrieval_results([])
-        return {
-            "retrieved_context": [],
-            "research_evidence": [],
-            "research_rounds": 0,
-            "evidence_score": 0.0,
-            "gaps": [],
-            "conflicts": [],
-            "retrieval_quality": {
-                "status": "not_required",
-                "reason": "general_knowledge_direct_answer",
-                "evidence_count": 0,
-                "citation_count": 0,
-                "average_confidence": 0.0,
-            },
-            "workflow_status": "direct_answer_ready",
-        }
-    mcp_payload = {
-        "user_query": query,
-        "intent": state.get("intent"),
-        "normalized_query": state.get("normalized_query"),
-        "retrieval_scopes": list(scopes),
-        "task_plan": list(state.get("task_plan", [])),
-    }
-    started_at = time.perf_counter()
-    mcp_result = call_codeagent_mcp_tool("deepresearch_retrieval", mcp_payload)
-    duration_ms = int((time.perf_counter() - started_at) * 1000)
-    record_tool_call("deepresearch_retrieval", mcp_result.status, "low", max(duration_ms, 0) / 1000)
-    trace = mcp_tool_result_to_dict(mcp_result)
-    trace.update(
-        {
-            "iteration": len(state.get("mcp_tool_calls", [])) + 1,
-            "duration_ms": duration_ms,
-            "timestamp": _utc_timestamp(),
-        }
-    )
-
-    result = mcp_result.result
-    if mcp_result.status != "success":
-        result = {
-            "retrieved_context": [],
-            "research_evidence": [],
-            "research_rounds": 1,
-            "evidence_score": 0.0,
-            "gaps": [str(mcp_result.result.get("summary") or "MCP retrieval failed.")],
-            "conflicts": [],
-            "retrieval_quality": {
-                "status": "insufficient",
-                "reason": "mcp_retrieval_failed",
-                "evidence_count": 0,
-                "citation_count": 0,
-                "average_confidence": 0.0,
-            },
-        }
-    context = list(result.get("retrieved_context", []))
-    retrieval_quality = dict(result.get("retrieval_quality", {}))
-    workflow_status = (
-        "context_retrieved"
-        if retrieval_quality.get("status") == "sufficient"
-        else "retrieval_blocked"
-    )
-    record_retrieval_results(context)
-    return {
-        "retrieved_context": context,
-        "research_evidence": list(result.get("research_evidence", [])),
-        "research_rounds": int(result.get("research_rounds", 1)),
-        "evidence_score": float(result.get("evidence_score", 0.0)),
-        "gaps": list(result.get("gaps", [])),
-        "conflicts": list(result.get("conflicts", [])),
-        "retrieval_quality": retrieval_quality,
-        "mcp_tool_calls": list(state.get("mcp_tool_calls", [])) + [trace],
-        "workflow_status": workflow_status,
-    }
-
-
-def _retrieval_quality_is_sufficient(state: CodeAgentState) -> bool:
-    return state.get("retrieval_quality", {}).get("status") == "sufficient"
-
-
-def _retrieval_quality_is_not_required(state: CodeAgentState) -> bool:
-    return state.get("retrieval_quality", {}).get("status") == "not_required"
-
-
-def _route_after_retrieval(state: CodeAgentState) -> str:
-    if _retrieval_quality_is_not_required(state):
-        return "direct_answer"
-    return "continue" if _retrieval_quality_is_sufficient(state) else "blocked"
-
-
-def code_analyst_node(state: CodeAgentState) -> CodeAgentState:
-    query = state["user_query"]
-    mcp_traces: list[dict[str, object]] = []
-
-    symbol_started_at = time.perf_counter()
-    symbol_result = call_codeagent_mcp_tool("code_symbol_search", {"query": query, "top_k": 6})
-    symbol_duration_ms = int((time.perf_counter() - symbol_started_at) * 1000)
-    record_tool_call("code_symbol_search", symbol_result.status, "low", max(symbol_duration_ms, 0) / 1000)
-    symbol_trace = mcp_tool_result_to_dict(symbol_result)
-    symbol_trace.update(
-        {
-            "iteration": len(state.get("mcp_tool_calls", [])) + 1,
-            "duration_ms": symbol_duration_ms,
-            "timestamp": _utc_timestamp(),
-        }
-    )
-    mcp_traces.append(symbol_trace)
-
-    graph_started_at = time.perf_counter()
-    graph_result = call_codeagent_mcp_tool("call_graph_query", {"query": query, "top_k": 2, "max_related": 8})
-    graph_duration_ms = int((time.perf_counter() - graph_started_at) * 1000)
-    record_tool_call("call_graph_query", graph_result.status, "low", max(graph_duration_ms, 0) / 1000)
-    graph_trace = mcp_tool_result_to_dict(graph_result)
-    graph_trace.update(
-        {
-            "iteration": len(state.get("mcp_tool_calls", [])) + 2,
-            "duration_ms": graph_duration_ms,
-            "timestamp": _utc_timestamp(),
-        }
-    )
-    mcp_traces.append(graph_trace)
-
-    symbol_hits = list(symbol_result.result.get("symbols", [])) if symbol_result.status == "success" else []
-    call_graph = dict(graph_result.result.get("graph") or {}) if graph_result.status == "success" else {}
-    code_refs: list[dict[str, object]] = []
-
-    for item in state.get("retrieved_context", []):
-        if item.get("source_type") == "code_repo":
-            code_refs.append(
-                {
-                    "path": item.get("path"),
-                    "symbol": item.get("symbol") or item.get("title"),
-                    "citation": item.get("citation"),
-                    "reason": item.get("match_reason"),
-                }
-            )
-    for symbol in symbol_hits:
-        if len(code_refs) >= 8:
-            break
-        code_refs.append(
-            {
-                "path": symbol.get("path"),
-                "symbol": symbol.get("qualified_name"),
-                "citation": symbol.get("citation"),
-                "reason": symbol.get("match_reason"),
-            }
-        )
-
-    findings = [
-        f"Retrieved {len(state.get('retrieved_context', []))} context chunks.",
-        f"Matched {len(symbol_hits)} code symbols.",
-        f"Call graph contains {len(call_graph.get('nodes', []))} nodes and {len(call_graph.get('edges', []))} edges.",
-    ]
-    return {
-        "code_refs": code_refs,
-        "review_result": {"findings": findings},
-        "mcp_tool_calls": list(state.get("mcp_tool_calls", [])) + mcp_traces,
-        "workflow_status": "code_analyzed",
-    }
-
-
-def _permission_for_started_event(agent_name: str, tool_name: str, user_role: str = "admin") -> tuple[str, bool, str]:
-    spec = get_tool_spec(tool_name)
-    if spec is None:
-        return "deny", False, "Tool is not registered in Tool Registry."
-    permission = resolve_role_tool_access(load_rbac_policy(), user_role, get_agent_profile(agent_name), tool_name)
-    return permission.action, permission.requires_human_confirm, permission.reason
-
-
-def _mcp_payload_for_executable_tool(tool_name: str, query: str, intent_result) -> dict[str, object]:
-    entities = dict(getattr(intent_result, "entities", {}) or {})
-    if tool_name == "error_code_query":
-        return {"error_code": entities.get("status_code") or "422"}
-    if tool_name == "log_query":
-        return {
-            "trace_id": entities.get("trace_id"),
-            "keyword": query,
-            "api_path": entities.get("api_path"),
-            "limit": 5,
-        }
-    if tool_name == "ticket_query":
-        return {"keyword": query, "limit": 3}
-    if tool_name == "api_doc_search":
-        return {"query": query, "top_k": 3}
-    return {"query": query}
-
-
-def tool_executor_node(state: CodeAgentState) -> CodeAgentState:
-    # 注册表决定“能不能见到工具”，Agent Profile 决定“allow/ask/deny”。
-    query = state["user_query"]
-    intent_result = classify_codeagent_intent(query)
-    agent = get_agent_profile(state.get("agent_name"))
-    tool_results: list[dict[str, object]] = []
-
-    for tool_name in intent_result.executable_tools:
-        started_at = time.perf_counter()
-        spec = get_tool_spec(tool_name)
-        intent_policy = intent_result.tool_policies.get(tool_name, {})
-        permission = resolve_role_tool_access(
-            load_rbac_policy(),
-            str(state.get("user_role") or "admin"),
-            agent,
-            tool_name,
-        )
-        result_payload: dict[str, object] | None = None
-        tool_payload: dict[str, object] = {}
-        status_value = "planned"
-        permission_action = permission.action
-        permission_reason = permission.reason
-        requires_human_confirm = permission.requires_human_confirm
-
-        if spec is None:
-            status_value = "permission_denied"
-            permission_action = "deny"
-            permission_reason = "Tool is not registered in Tool Registry."
-            requires_human_confirm = False
-            result_payload = {
-                "status": status_value,
-                "summary": permission_reason,
-                "data": {"agent": agent.name, "tool": tool_name},
-            }
-        elif permission.action == "deny":
-            status_value = "permission_denied"
-            result_payload = {
-                "status": status_value,
-                "summary": permission.reason,
-                "data": {"agent": agent.name, "tool": tool_name},
-            }
-        elif permission.action == "ask":
-            status_value = "requires_human_confirm"
-        elif tool_name == "readonly_sql_query":
-            status_value = "requires_human_confirm"
-            requires_human_confirm = True
-        else:
-            tool_payload = _mcp_payload_for_executable_tool(tool_name, query, intent_result)
-            mcp_result = call_codeagent_mcp_tool(tool_name, tool_payload)
-            result_payload = mcp_result.result
-            status_value = mcp_result.status
-
-        duration_ms = int((time.perf_counter() - started_at) * 1000)
-        risk_level = str(intent_policy.get("risk_level") or (spec.risk_level if spec else "medium"))
-        record_tool_call(tool_name, status_value, risk_level, max(duration_ms, 0) / 1000)
-        tool_results.append(
-            {
-                "tool": tool_name,
-                "status": status_value,
-                "risk_level": risk_level,
-                "permission_action": permission_action,
-                "permission_reason": permission_reason,
-                "requires_human_confirm": requires_human_confirm,
-                "intent_policy": intent_policy,
-                "payload": tool_payload,
-                "duration_ms": duration_ms,
-                "result": result_payload,
-            }
-        )
-
-    return {"tool_results": tool_results, "workflow_status": "tool_execution_planned"}
-
-
-def reviewer_node(state: CodeAgentState) -> CodeAgentState:
+def _review_plan_executor_result(state: CodeAgentState) -> CodeAgentState:
     tool_results = state.get("tool_results", [])
     need_human_confirm = any(bool(item.get("requires_human_confirm")) for item in tool_results)
     has_sensitive_tool = any(
@@ -533,16 +409,26 @@ def reviewer_node(state: CodeAgentState) -> CodeAgentState:
     retrieval_quality = state.get("retrieval_quality", {})
     retrieval_status = retrieval_quality.get("status")
     retrieval_insufficient = retrieval_status == "insufficient"
+    context_quality = state.get("context_quality", "high")
+    hallucination_risk = bool(state.get("is_hallucination_risk"))
     has_conflicts = bool(state.get("conflicts", []))
     risk_level = (
         "medium"
-        if has_sensitive_tool or tool_failed or retrieval_insufficient or has_conflicts
+        if has_sensitive_tool or tool_failed or retrieval_insufficient or hallucination_risk or has_conflicts
         else state.get("risk_level", "low")
     )
     confidence = (
         0.68
         if tool_failed
-        else (0.62 if retrieval_insufficient or has_conflicts else (0.72 if has_sensitive_tool else 0.80))
+        else (
+            0.32
+            if context_quality == "none"
+            else (
+                0.58
+                if context_quality == "low" or retrieval_insufficient or has_conflicts
+                else (0.72 if has_sensitive_tool else 0.80)
+            )
+        )
     )
     review_result = state.get("review_result", {})
     review_result.update(
@@ -551,6 +437,9 @@ def reviewer_node(state: CodeAgentState) -> CodeAgentState:
             "confidence": confidence,
             "need_human_confirm": need_human_confirm,
             "retrieval_quality": retrieval_quality,
+            "rerank_score": state.get("rerank_score", 0.0),
+            "context_quality": context_quality,
+            "is_hallucination_risk": hallucination_risk,
             "gaps": state.get("gaps", []),
             "conflicts": state.get("conflicts", []),
             "checks": [
@@ -558,6 +447,7 @@ def reviewer_node(state: CodeAgentState) -> CodeAgentState:
                 "Tool failures must be disclosed.",
                 "Tools marked ask require human confirmation; tools marked deny stay blocked.",
                 "DeepResearch retrieval quality must be disclosed when evidence is insufficient.",
+                "Low or missing context must trigger MCP source/log verification before final answering.",
                 "Conflicting evidence must be separated instead of merged into one conclusion.",
             ],
         }
@@ -565,10 +455,10 @@ def reviewer_node(state: CodeAgentState) -> CodeAgentState:
     return {"risk_level": risk_level, "confidence": confidence, "review_result": review_result, "workflow_status": "result_reviewed"}
 
 
-def writer_node(state: CodeAgentState) -> CodeAgentState:
-    if _retrieval_quality_is_not_required(state):
-        return {"final_answer": _generate_direct_qwen_answer(state), "workflow_status": "answer_generated"}
-
+def _build_plan_executor_fallback_answer(state: CodeAgentState) -> str:
+    refusal = state.get("refusal_response", {})
+    if refusal:
+        return _format_refusal_response(refusal)
     query = state["user_query"]
     lines = [
         f"# CodeAgent Analysis Report: {query}",
@@ -577,10 +467,17 @@ def writer_node(state: CodeAgentState) -> CodeAgentState:
         f"Intent: {state.get('intent', 'unknown')}",
         f"Risk: {state.get('risk_level', 'low')}",
         f"Confidence: {state.get('confidence', 0.0):.2f}",
+        f"Search source: {state.get('search_source', 'internal_rag')}",
+        f"Context quality: {state.get('context_quality', 'unknown')}",
+        f"Rerank score: {state.get('rerank_score', 0.0):.2f}",
         f"Route reason: {state.get('route_reason', '')}",
         "",
         "## Plan",
     ]
+    if state.get("context_quality") == "low":
+        lines.extend(["", "## 免责声明/风险提示", LOW_CONTEXT_PROMPT_CONSTRAINT])
+    if state.get("context_quality") == "none":
+        lines.extend(["", "## 免责声明/风险提示", NONE_CONTEXT_PROMPT_CONSTRAINT])
     lines.extend([f"- {item}" for item in state.get("task_plan", [])])
     lines.extend(["", "## Evidence"])
     for item in state.get("retrieved_context", []):
@@ -603,8 +500,22 @@ def writer_node(state: CodeAgentState) -> CodeAgentState:
         lines.append("- 冲突验证：")
         for conflict in state.get("conflicts", []):
             lines.append(f"  - {conflict.get('conflict_key')}: {conflict.get('status')}")
+    if state.get("web_search_results"):
+        lines.extend(["", "## Web Search"])
+        web_quality = state.get("web_search_quality", {})
+        lines.append(
+            f"- Quality status: {web_quality.get('status', 'unknown')}, "
+            f"max_score={float(web_quality.get('max_score') or 0.0):.2f}"
+        )
+        for item in state.get("web_search_results", [])[:5]:
+            lines.append(
+                f"- {item.get('title')}: score={float(item.get('score') or 0.0):.2f}, "
+                f"source={item.get('source')} - {item.get('url')}"
+            )
+            if item.get("snippet"):
+                lines.append(f"  - {item.get('snippet')}")
     lines.extend(["", "## Code References"])
-    for item in state.get("code_refs", []):
+    for item in _code_refs_for_report(state):
         lines.append(f"- {item.get('citation')}: {item.get('symbol')}")
     lines.extend(["", "## Tool Results"])
     for item in state.get("tool_results", []):
@@ -615,11 +526,135 @@ def writer_node(state: CodeAgentState) -> CodeAgentState:
     for item in state.get("review_result", {}).get("checks", []):
         lines.append(f"- {item}")
 
-    total_refs = len(state.get("retrieved_context", [])) + len(state.get("code_refs", []))
+    total_refs = len(state.get("retrieved_context", [])) + len(_code_refs_for_report(state))
     cited_refs = len(re.findall(r":\d+", "\n".join(lines)))
     record_answer_citation_ratio(cited_refs, max(1, total_refs))
-    fallback = "\n".join(lines)
-    return {"final_answer": _generate_qwen_answer(state, fallback), "workflow_status": "answer_generated"}
+    return "\n".join(lines)
+
+
+def _code_refs_for_report(state: Mapping[str, object]) -> list[dict[str, object]]:
+    code_refs = [dict(item) for item in list(state.get("code_refs") or []) if isinstance(item, dict)]
+    seen = {str(item.get("citation") or "") for item in code_refs}
+    for tool_result in list(state.get("tool_results") or []):
+        if not isinstance(tool_result, dict) or tool_result.get("tool") != "grep_search_pattern":
+            continue
+        result = tool_result.get("result") if isinstance(tool_result.get("result"), dict) else {}
+        for match in list(result.get("matches") or []):
+            if not isinstance(match, dict):
+                continue
+            file_path = str(match.get("file_path") or "")
+            line_number = int(match.get("line_number") or 0)
+            citation = f"{file_path}:{line_number}" if file_path and line_number else file_path
+            if not citation or citation in seen:
+                continue
+            seen.add(citation)
+            code_refs.append(
+                {
+                    "path": file_path,
+                    "symbol": "grep_search_pattern",
+                    "citation": citation,
+                    "reason": str(match.get("text") or "")[:300],
+                }
+            )
+    return code_refs
+
+
+def _finalize_plan_executor_answer(
+    state: CodeAgentState,
+    planner_decision: dict[str, object],
+) -> CodeAgentState:
+    working_state: CodeAgentState = dict(state)
+    review_update = _review_plan_executor_result(working_state)
+    working_state.update(review_update)
+    if _should_refuse_due_to_no_evidence(working_state):
+        refusal = _build_refusal_response(working_state)
+        working_state["refusal_response"] = refusal
+        fallback = _build_plan_executor_fallback_answer(working_state)
+        return {
+            **review_update,
+            "planner_decision": planner_decision,
+            "refusal_response": refusal,
+            "final_answer": fallback,
+            "workflow_status": "answer_generated",
+        }
+    fallback = _build_plan_executor_fallback_answer(working_state)
+    return {
+        **review_update,
+        "planner_decision": planner_decision,
+        "refusal_response": {},
+        "final_answer": _generate_qwen_answer(working_state, fallback),
+        "workflow_status": "answer_generated",
+    }
+
+
+def _should_refuse_due_to_no_evidence(state: Mapping[str, object]) -> bool:
+    if state.get("context_quality") != "none":
+        return False
+    if _web_search_is_sufficient(state):
+        return False
+    if _has_runtime_or_code_evidence(state):
+        return False
+    return True
+
+
+def _has_runtime_or_code_evidence(state: Mapping[str, object]) -> bool:
+    if list(state.get("code_refs") or []):
+        return True
+    for item in list(state.get("tool_results") or []):
+        if not isinstance(item, dict):
+            continue
+        result = item.get("result") if isinstance(item.get("result"), dict) else {}
+        if _tool_result_has_evidence(result):
+            return True
+    return False
+
+
+def _tool_result_has_evidence(result: Mapping[str, object]) -> bool:
+    for key in ("matches", "logs", "hits", "symbols"):
+        value = result.get(key)
+        if isinstance(value, list) and value:
+            return True
+    data = result.get("data") if isinstance(result.get("data"), dict) else {}
+    return any(isinstance(data.get(key), list) and data.get(key) for key in ("logs", "tickets", "rows"))
+
+
+def _build_refusal_response(state: Mapping[str, object]) -> RefusalResponse:
+    return {
+        "status": "refused",
+        "reason_code": "NO_CONTEXT_AND_NO_LIVE_EVIDENCE",
+        "message": (
+            "内部知识库、联网博查和当前 MCP 源码/日志工具都没有提供足够事实证据，"
+            "为避免幻觉，CodeAgent 拒绝继续推断。"
+        ),
+        "suggested_action": "请一键转人工或呼叫专家，并补充 trace_id、服务名、时间窗口或复现步骤。",
+        "context_quality": "none",
+        "rerank_score": float(state.get("rerank_score") or 0.0),
+        "is_hallucination_risk": True,
+        "search_source": "runtime_tools",
+        "gaps": [str(item) for item in list(state.get("gaps") or [])],
+    }
+
+
+def _format_refusal_response(refusal: Mapping[str, object]) -> str:
+    lines = [
+        "# CodeAgent 标准拒绝响应",
+        "",
+        f"- status: {refusal.get('status')}",
+        f"- reason_code: {refusal.get('reason_code')}",
+        f"- context_quality: {refusal.get('context_quality')}",
+        f"- rerank_score: {float(refusal.get('rerank_score') or 0.0):.2f}",
+        f"- search_source: {refusal.get('search_source')}",
+        "",
+        str(refusal.get("message") or ""),
+        "",
+        f"建议动作：{refusal.get('suggested_action')}",
+    ]
+    gaps = list(refusal.get("gaps") or [])
+    if gaps:
+        lines.append("")
+        lines.append("证据缺口：")
+        lines.extend(f"- {gap}" for gap in gaps)
+    return "\n".join(lines)
 
 
 def _generate_direct_qwen_answer(state: CodeAgentState) -> str:
@@ -664,6 +699,23 @@ def _fallback_direct_answer(query: str) -> str:
     )
 
 
+def build_writer_system_prompt(state: Mapping[str, object]) -> str:
+    prompt = "You are CodeAgent Writer. Answer using only provided evidence."
+    context_quality = state.get("context_quality")
+    search_source = state.get("search_source")
+    if context_quality == "low":
+        prompt = f"{prompt}\n{LOW_CONTEXT_PROMPT_CONSTRAINT}"
+    if context_quality == "none":
+        prompt = f"{prompt}\n{NONE_CONTEXT_PROMPT_CONSTRAINT}"
+    if search_source == "web_search":
+        prompt = (
+            f"{prompt}\n当前主要证据来源为联网博查结果。你必须标注外部来源，不要把社区结论伪装成本项目事实。"
+        )
+    if search_source == "runtime_tools":
+        prompt = f"{prompt}\n当前主要证据来源为 MCP 源码/日志现场工具。优先陈述可观察事实和无法确认的边界。"
+    return prompt
+
+
 def _generate_qwen_answer(state: CodeAgentState, fallback_answer: str) -> str:
     client = get_qwen_client()
     if not client.feature_enabled("qwen_enable_writer"):
@@ -671,7 +723,7 @@ def _generate_qwen_answer(state: CodeAgentState, fallback_answer: str) -> str:
     try:
         result = client.chat(
             messages=[
-                {"role": "system", "content": "You are CodeAgent Writer. Answer using only provided evidence."},
+                {"role": "system", "content": build_writer_system_prompt(state)},
                 {"role": "user", "content": f"Evidence: {state}\n\nFallback: {fallback_answer}"},
             ],
             temperature=0.2,
@@ -679,34 +731,6 @@ def _generate_qwen_answer(state: CodeAgentState, fallback_answer: str) -> str:
         return result.content
     except QwenClientError:
         return fallback_answer
-
-
-def execute_mcp_tool_node(state: CodeAgentState) -> CodeAgentState:
-    tool_call = state.get("next_mcp_tool") or {}
-    tool_name = str(tool_call.get("name") or "")
-    payload = dict(tool_call.get("payload") or {})
-    if not tool_name:
-        return {"next_mcp_tool": None, "workflow_status": "mcp_tool_skipped"}
-
-    started_at = time.perf_counter()
-    result = call_codeagent_mcp_tool(tool_name, payload)
-    duration_ms = int((time.perf_counter() - started_at) * 1000)
-    risk_level = "medium" if tool_name == "fetch_latest_logs" else "low"
-    record_tool_call(tool_name, result.status, risk_level, max(duration_ms, 0) / 1000)
-    trace = mcp_tool_result_to_dict(result)
-    trace.update(
-        {
-            "iteration": int(state.get("mcp_iterations", 0)) + 1,
-            "duration_ms": duration_ms,
-            "timestamp": _utc_timestamp(),
-        }
-    )
-    return {
-        "mcp_tool_calls": list(state.get("mcp_tool_calls", [])) + [trace],
-        "mcp_iterations": int(state.get("mcp_iterations", 0)) + 1,
-        "next_mcp_tool": None,
-        "workflow_status": "mcp_tool_executed",
-    }
 
 
 def executor_react_node(state: CodeAgentState) -> CodeAgentState:
@@ -724,6 +748,35 @@ def _route_after_planner(state: CodeAgentState) -> str:
     if status == "human_confirm_required":
         return "human_confirm_required"
     return "blocked"
+
+
+def route_after_context_evaluator(state: Mapping[str, object]) -> str:
+    if state.get("context_quality") in {"low", "none"}:
+        return "web_search"
+    return "planner"
+
+
+def _route_after_context_evaluator(state: CodeAgentState) -> str:
+    return route_after_context_evaluator(state)
+
+
+def route_after_web_search(state: Mapping[str, object]) -> str:
+    return "planner" if _web_search_is_sufficient(state) else "runtime_exploration"
+
+
+def _route_after_web_search(state: CodeAgentState) -> str:
+    return route_after_web_search(state)
+
+
+def _route_after_executor_react(state: CodeAgentState) -> str:
+    if state.get("retrieval_quality") and not state.get("context_quality"):
+        return "context_evaluator"
+    return "planner"
+
+
+def _web_search_is_sufficient(state: Mapping[str, object]) -> bool:
+    quality = state.get("web_search_quality") if isinstance(state.get("web_search_quality"), dict) else {}
+    return quality.get("status") == "sufficient" or _bounded_score(quality.get("max_score")) >= WEB_CONTEXT_THRESHOLD
 
 
 def _instrumented_node(
@@ -766,234 +819,6 @@ def _workflow_event(
     }
 
 
-def _legacy_stream_codeagent_workflow_events_unused(
-    topic: str,
-    requested_by: str,
-    agent_name: str | None = None,
-    user_role: str = "admin",
-    tool_audit_callback: ToolAuditCallback | None = None,
-) -> Iterator[dict[str, object]]:
-    """
-    把 Agent 执行过程拆成可观察的事件流
-    :param topic:
-    :param requested_by:
-    :param agent_name:
-    :param tool_audit_callback:
-    :return:
-    """
-
-    #初始化事件序号，每执行一次+1，前端可保证事件顺序
-    sequence = 1
-
-    def emit(event: str, stage: str, message: str, **payload: object) -> dict[str, object]:
-        nonlocal sequence
-        item = _workflow_event(sequence=sequence, event=event, stage=stage, message=message, **payload)
-        sequence += 1
-        return item
-
-    #获取AgentProfile,初始化state
-    active_agent = get_agent_profile(agent_name)
-    state: CodeAgentState = {
-        "user_query": topic,
-        "requested_by": requested_by,
-        "user_role": user_role,
-        "agent_name": active_agent.name,
-    }
-    try:#发送workflow_started
-        yield emit(
-            "workflow_started",
-            "workflow",
-            "CodeAgent workflow started.",
-            query=topic,
-            agent=serialize_agent_profile(active_agent),
-        )
-
-        state.update(planner_node(state))
-        yield emit(
-            "intent_recognized",
-            "intent",
-            "Intent recognized and task plan created.",
-            intent=state.get("intent"),
-            normalized_query=state.get("normalized_query"),
-            risk_level=state.get("risk_level"),
-            confidence=state.get("confidence"),
-            agent=state.get("agent", {}),
-            retrieval_scopes=state.get("retrieval_scopes", []),
-            executable_tools=state.get("executable_tools", []),
-            human_review_required=state.get("human_review_required", False),
-            route_reason=state.get("route_reason"),
-            reason=state.get("intent_reason", []),
-            plan=state.get("task_plan", []),
-        )
-
-        state.update(context_retrieval_node(state))
-        retrieved_context = state.get("retrieved_context", [])
-        yield emit(
-            "context_retrieved",
-            "retrieval",
-            (
-                "Project retrieval skipped for general knowledge direct answer."
-                if _retrieval_quality_is_not_required(state)
-                else "Repository and documentation context retrieved."
-            ),
-            hit_count=len(retrieved_context),
-            citations=[item.get("citation") for item in retrieved_context[:6]],
-            research_rounds=state.get("research_rounds", 1),
-            evidence_count=len(state.get("research_evidence", [])),
-            evidence_score=state.get("evidence_score", 0.0),
-            retrieval_quality=state.get("retrieval_quality", {}),
-            gaps=state.get("gaps", []),
-            conflicts=state.get("conflicts", []),
-        )
-        if _retrieval_quality_is_not_required(state):
-            state.update(writer_node(state))
-            final_answer = state.get("final_answer", "")
-            yield emit(
-                "answer_generated",
-                "answer",
-                "General knowledge answer generated.",
-                answer_preview=final_answer[:500],
-                final_answer=final_answer,
-            )
-            yield emit(
-                "completed",
-                "workflow",
-                "CodeAgent workflow completed.",
-                result={
-                    "topic": topic,
-                    "requested_by": requested_by,
-                    "agent": state.get("agent", serialize_agent_profile(active_agent)),
-                    "status": state.get("workflow_status", "answer_generated"),
-                    "risk_level": state.get("risk_level", "low"),
-                    "confidence": state.get("confidence", 0.0),
-                    "intent": state.get("intent"),
-                    "retrieval_scopes": state.get("retrieval_scopes", []),
-                    "executable_tools": state.get("executable_tools", []),
-                    "human_review_required": state.get("human_review_required", False),
-                    "plan": state.get("task_plan", []),
-                    "findings": [],
-                    "tool_results": [],
-                    "review": {},
-                    "final_report": final_answer,
-                    "research_evidence": state.get("research_evidence", []),
-                    "research_rounds": state.get("research_rounds", 0),
-                    "evidence_score": state.get("evidence_score", 0.0),
-                    "gaps": state.get("gaps", []),
-                    "conflicts": state.get("conflicts", []),
-                    "retrieval_quality": state.get("retrieval_quality", {}),
-                    "agents": ["planner", "writer"],
-                },
-            )
-            return
-        if not _retrieval_quality_is_sufficient(state):
-            yield emit(
-                "failed",
-                "retrieval_gate",
-                "DeepResearch evidence quality gate blocked answer generation.",
-                research_rounds=state.get("research_rounds", 1),
-                evidence_score=state.get("evidence_score", 0.0),
-                retrieval_quality=state.get("retrieval_quality", {}),
-                gaps=state.get("gaps", []),
-                conflicts=state.get("conflicts", []),
-            )
-            return
-
-        state.update(code_analyst_node(state))
-        code_refs = state.get("code_refs", [])
-        yield emit(
-            "code_analyzed",
-            "code_analysis",
-            "Code symbols and local call graph analyzed.",
-            code_ref_count=len(code_refs),
-            findings=state.get("review_result", {}).get("findings", []),
-        )
-
-        for tool_name in state.get("executable_tools", []):
-            permission_action, requires_human_confirm, permission_reason = _permission_for_started_event(
-                active_agent.name,
-                tool_name,
-                user_role,
-            )
-            yield emit(
-                "tool_call_started",
-                "tool_calling",
-                f"Tool planned or started: {tool_name}.",
-                tool=tool_name,
-                permission_action=permission_action,
-                permission_reason=permission_reason,
-                requires_human_confirm=requires_human_confirm,
-            )
-
-        state.update(tool_executor_node(state))
-        for result in state.get("tool_results", []):
-            if tool_audit_callback:
-                tool_audit_callback(dict(result))
-            yield emit(
-                "tool_call_completed",
-                "tool_calling",
-                f"Tool finished: {result.get('tool')}.",
-                tool=result.get("tool"),
-                status=result.get("status"),
-                risk_level=result.get("risk_level"),
-                permission_action=result.get("permission_action"),
-                requires_human_confirm=result.get("requires_human_confirm"),
-                result=result.get("result"),
-            )
-
-        state.update(reviewer_node(state))
-        yield emit(
-            "risk_reviewed",
-            "reflection",
-            "Reflection review completed.",
-            risk_level=state.get("risk_level"),
-            confidence=state.get("confidence"),
-            review=state.get("review_result", {}),
-        )
-
-        state.update(writer_node(state))
-        final_answer = state.get("final_answer", "")
-        yield emit(
-            "answer_generated",
-            "answer",
-            "Final engineering answer generated.",
-            answer_preview=final_answer[:500],
-            final_answer=final_answer,
-        )
-
-        review_result = state.get("review_result", {})
-        yield emit(
-            "completed",
-            "workflow",
-            "CodeAgent workflow completed.",
-            result={
-                "topic": topic,
-                "requested_by": requested_by,
-                "agent": state.get("agent", serialize_agent_profile(active_agent)),
-                "status": state.get("workflow_status", "answer_generated"),
-                "risk_level": state.get("risk_level", "low"),
-                "confidence": state.get("confidence", 0.0),
-                "intent": state.get("intent"),
-                "retrieval_scopes": state.get("retrieval_scopes", []),
-                "executable_tools": state.get("executable_tools", []),
-                "human_review_required": state.get("human_review_required", False),
-                "plan": state.get("task_plan", []),
-                "findings": review_result.get("findings", []),
-                "tool_results": state.get("tool_results", []),
-                "review": review_result,
-                "final_report": final_answer,
-                "research_evidence": state.get("research_evidence", []),
-                "research_rounds": state.get("research_rounds", 1),
-                "evidence_score": state.get("evidence_score", 0.0),
-                "gaps": state.get("gaps", []),
-                "conflicts": state.get("conflicts", []),
-                "retrieval_quality": state.get("retrieval_quality", {}),
-                "agents": ["planner", "retrieval", "code_analyst", "tool_executor", "reviewer", "writer"],
-            },
-        )
-    except Exception as exc:
-        yield emit("failed", "workflow", "CodeAgent workflow failed.", error=str(exc))
-
-
 def _agents_for_route(route_type: str) -> list[str]:
     if route_type == "direct_llm":
         return ["planner", "direct_llm"]
@@ -1030,7 +855,6 @@ def _completed_result_payload(
         "findings": review_result.get("findings", []),
         "tool_results": state.get("tool_results", []),
         "mcp_tool_calls": state.get("mcp_tool_calls", []),
-        "agent_system_prompt": state.get("agent_system_prompt"),
         "review": review_result,
         "final_report": state.get("final_answer", ""),
         "research_evidence": state.get("research_evidence", []),
@@ -1039,6 +863,13 @@ def _completed_result_payload(
         "gaps": state.get("gaps", []),
         "conflicts": state.get("conflicts", []),
         "retrieval_quality": state.get("retrieval_quality", {}),
+        "rerank_score": state.get("rerank_score", 0.0),
+        "context_quality": state.get("context_quality"),
+        "is_hallucination_risk": state.get("is_hallucination_risk", False),
+        "search_source": state.get("search_source"),
+        "web_search_results": state.get("web_search_results", []),
+        "web_search_quality": state.get("web_search_quality", {}),
+        "refusal_response": state.get("refusal_response", {}),
         "agents": _agents_for_route(route_type),
     }
 
@@ -1067,6 +898,7 @@ def stream_codeagent_workflow_events(
         "agent_name": active_agent.name,
     }
     context_event_emitted = False
+    evidence_warning_emitted = False
     try:
         yield emit(
             "workflow_started",
@@ -1240,7 +1072,85 @@ def stream_codeagent_workflow_events(
                 )
                 context_event_emitted = True
 
-            state.update(planner_node(state))
+            planner_already_ran = False
+            if state.get("retrieval_quality") and not state.get("context_quality"):
+                state.update(context_evaluator_node(state))
+                yield emit(
+                    "context_evaluated",
+                    "context_evaluator",
+                    "Context Evaluator scored internal RAG and selected the next evidence source.",
+                    rerank_score=state.get("rerank_score", 0.0),
+                    context_quality=state.get("context_quality"),
+                    is_hallucination_risk=state.get("is_hallucination_risk", False),
+                    search_source=state.get("search_source"),
+                    retrieval_quality=state.get("retrieval_quality", {}),
+                )
+                if (
+                    state.get("retrieval_quality", {}).get("status") == "insufficient"
+                    and not evidence_warning_emitted
+                ):
+                    yield emit(
+                        "evidence_insufficient",
+                        "retrieval_gate",
+                        "DeepResearch evidence is insufficient; trying web search before runtime tools.",
+                        research_rounds=state.get("research_rounds", 1),
+                        evidence_score=state.get("evidence_score", 0.0),
+                        rerank_score=state.get("rerank_score", 0.0),
+                        context_quality=state.get("context_quality"),
+                        search_source=state.get("search_source"),
+                        retrieval_quality=state.get("retrieval_quality", {}),
+                        gaps=state.get("gaps", []),
+                        conflicts=state.get("conflicts", []),
+                    )
+                    evidence_warning_emitted = True
+                if route_after_context_evaluator(state) == "web_search":
+                    query = _web_search_query_for_state(state)
+                    yield emit(
+                        "web_search_started",
+                        "web_search",
+                        "Web Search Node is searching external technical knowledge.",
+                        query=query,
+                    )
+                    state.update(web_search_node(state))
+                    yield emit(
+                        "web_search_completed",
+                        "web_search",
+                        "Web Search Node finished external technical search.",
+                        web_search_quality=state.get("web_search_quality", {}),
+                        result_count=len(state.get("web_search_results", [])),
+                        search_source=state.get("search_source"),
+                    )
+                    if route_after_web_search(state) == "runtime_exploration":
+                        state.update(runtime_exploration_node(state))
+                        yield emit(
+                            "runtime_exploration_started",
+                            "runtime_tools",
+                            "Web search was insufficient; Runtime Exploration Node activated MCP source/log tools.",
+                            search_source=state.get("search_source"),
+                            plan=state.get("plan", []),
+                        )
+                        continue
+                state.update(planner_node(state))
+                planner_already_ran = True
+
+            if not planner_already_ran:
+                state.update(planner_node(state))
+            if (
+                state.get("retrieval_quality", {}).get("status") == "insufficient"
+                and not evidence_warning_emitted
+            ):
+                yield emit(
+                    "evidence_insufficient",
+                    "retrieval_gate",
+                    "DeepResearch evidence is insufficient; returning a low-confidence answer with disclosed gaps.",
+                    research_rounds=state.get("research_rounds", 1),
+                    evidence_score=state.get("evidence_score", 0.0),
+                    retrieval_quality=state.get("retrieval_quality", {}),
+                    gaps=state.get("gaps", []),
+                    conflicts=state.get("conflicts", []),
+                    planner_decision=state.get("planner_decision", {}),
+                )
+                evidence_warning_emitted = True
             if state.get("workflow_status") == "retrieval_blocked":
                 yield emit(
                     "failed",
@@ -1317,6 +1227,12 @@ def build_codeagent_graph():
     graph_builder.add_node("planner", _instrumented_node("planner", planner_node))
     graph_builder.add_node("direct_llm", _instrumented_node("direct_llm", direct_llm_node))
     graph_builder.add_node("executor_react", _instrumented_node("executor_react", executor_react_node))
+    graph_builder.add_node("context_evaluator", _instrumented_node("context_evaluator", context_evaluator_node))
+    graph_builder.add_node("web_search", _instrumented_node("web_search", web_search_node))
+    graph_builder.add_node(
+        "runtime_exploration",
+        _instrumented_node("runtime_exploration", runtime_exploration_node),
+    )
     graph_builder.add_edge(START, "planner")
     graph_builder.add_conditional_edges(
         "planner",
@@ -1330,7 +1246,31 @@ def build_codeagent_graph():
         },
     )
     graph_builder.add_edge("direct_llm", END)
-    graph_builder.add_edge("executor_react", "planner")
+    graph_builder.add_conditional_edges(
+        "executor_react",
+        _route_after_executor_react,
+        {
+            "context_evaluator": "context_evaluator",
+            "planner": "planner",
+        },
+    )
+    graph_builder.add_conditional_edges(
+        "context_evaluator",
+        _route_after_context_evaluator,
+        {
+            "planner": "planner",
+            "web_search": "web_search",
+        },
+    )
+    graph_builder.add_conditional_edges(
+        "web_search",
+        _route_after_web_search,
+        {
+            "planner": "planner",
+            "runtime_exploration": "runtime_exploration",
+        },
+    )
+    graph_builder.add_edge("runtime_exploration", "executor_react")
     return graph_builder.compile()
 
 
@@ -1373,7 +1313,6 @@ def run_codeagent_workflow(
         "tool_results": final_state.get("tool_results", []),
         "mcp_tool_calls": final_state.get("mcp_tool_calls", []),
         "react_trace": final_state.get("react_trace", []),
-        "agent_system_prompt": final_state.get("agent_system_prompt"),
         "review": review_result,
         "final_report": final_state.get("final_answer", ""),
         "research_evidence": final_state.get("research_evidence", []),
@@ -1382,5 +1321,12 @@ def run_codeagent_workflow(
         "gaps": final_state.get("gaps", []),
         "conflicts": final_state.get("conflicts", []),
         "retrieval_quality": final_state.get("retrieval_quality", {}),
+        "rerank_score": final_state.get("rerank_score", 0.0),
+        "context_quality": final_state.get("context_quality"),
+        "is_hallucination_risk": final_state.get("is_hallucination_risk", False),
+        "search_source": final_state.get("search_source"),
+        "web_search_results": final_state.get("web_search_results", []),
+        "web_search_quality": final_state.get("web_search_quality", {}),
+        "refusal_response": final_state.get("refusal_response", {}),
         "agents": agents,
     }

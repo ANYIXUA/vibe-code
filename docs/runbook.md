@@ -138,7 +138,7 @@ curl http://localhost:8000/api/v1/code-agent/llm/status \
   -H "Authorization: Bearer ${TOKEN}"
 ```
 
-当前实际接入工作流的是 writer 的 chat completion。embedding 和 rerank 客户端接口已经预留，默认关闭；接入真实检索链路前不要打开。
+当前实际接入工作流的是直接问答和 Planner 最终报告生成阶段的 chat completion。embedding 和 rerank 客户端接口已经预留，默认关闭；接入真实检索链路前不要打开。
 
 ## 生产启动检查
 
