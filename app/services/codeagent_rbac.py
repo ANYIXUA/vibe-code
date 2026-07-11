@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -58,6 +59,7 @@ class RolePolicy:
 class RbacPolicy:
     schema: str
     default_role: str
+    domain_permission_tags: dict[str, tuple[str, ...]]
     roles: dict[str, RolePolicy]
 
 
@@ -91,6 +93,15 @@ class MergedToolAccessDecision:
     reason: str
 
 
+@dataclass(frozen=True)
+class PermissionTagDecision:
+    domain: str
+    allowed: bool
+    required_tags: tuple[str, ...]
+    matched_tags: tuple[str, ...]
+    reason: str
+
+
 @lru_cache(maxsize=8)
 def _load_rbac_policy_cached(path: str) -> RbacPolicy:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -100,9 +111,18 @@ def _load_rbac_policy_cached(path: str) -> RbacPolicy:
         for role_name, role_value in raw_roles.items():
             if isinstance(role_value, dict):
                 roles[str(role_name)] = _role_from_mapping(str(role_name), role_value)
+    raw_domain_tags = raw.get("domain_permission_tags", {})
+    if not isinstance(raw_domain_tags, dict):
+        raw_domain_tags = {}
+    domain_permission_tags = {
+        str(domain): tuple(str(tag) for tag in tags if str(tag).strip())
+        for domain, tags in raw_domain_tags.items()
+        if isinstance(tags, list)
+    }
     return RbacPolicy(
         schema=str(raw.get("schema") or "codeagent.rbac.v1"),
         default_role=str(raw.get("default_role") or "user"),
+        domain_permission_tags=domain_permission_tags,
         roles=roles,
     )
 
@@ -148,6 +168,50 @@ def evaluate_role_tool_access(policy: RbacPolicy, role: str, tool_name: str) -> 
 
 def get_tool_domain(tool_name: str) -> str:
     return TOOL_DOMAINS.get(tool_name, "admin")
+
+
+def evaluate_permission_tags(
+    policy: RbacPolicy,
+    domain: str,
+    permission_tags: tuple[str, ...] | list[str],
+) -> PermissionTagDecision:
+    required_tags = policy.domain_permission_tags.get(domain, ())
+    active_tags = {str(tag) for tag in permission_tags if str(tag).strip()}
+    matched_tags = tuple(sorted(active_tags.intersection(required_tags)))
+    allowed = bool(matched_tags) if required_tags else False
+    reason = (
+        f"Domain {domain} matched permission tags: {', '.join(matched_tags)}."
+        if allowed
+        else f"Domain {domain} requires one of: {', '.join(required_tags) or 'no configured tags'}."
+    )
+    return PermissionTagDecision(
+        domain=domain,
+        allowed=allowed,
+        required_tags=required_tags,
+        matched_tags=matched_tags,
+        reason=reason,
+    )
+
+
+def rbac_policy_version(policy: RbacPolicy) -> str:
+    payload = {
+        "schema": policy.schema,
+        "default_role": policy.default_role,
+        "domain_permission_tags": {
+            domain: list(tags) for domain, tags in sorted(policy.domain_permission_tags.items())
+        },
+        "roles": {
+            name: {
+                "agents": list(role.agents),
+                "tools": dict(sorted(role.tools.items())),
+            }
+            for name, role in sorted(policy.roles.items())
+        },
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return f"{policy.schema}:{digest[:16]}"
 
 
 def get_role_summary(policy: RbacPolicy, role: str) -> dict[str, object]:
@@ -260,6 +324,9 @@ def validate_rbac_policy(policy: RbacPolicy) -> list[str]:
     missing_roles = sorted(REQUIRED_ROLES - set(policy.roles))
     if missing_roles:
         errors.append(f"missing required roles: {', '.join(missing_roles)}")
+    missing_domains = sorted(set(TOOL_DOMAINS.values()) - set(policy.domain_permission_tags))
+    if missing_domains:
+        errors.append(f"missing domain permission tags: {', '.join(missing_domains)}")
     configured_agents = _configured_agent_names()
     configured_tools = _configured_tool_names()
     for role in policy.roles.values():

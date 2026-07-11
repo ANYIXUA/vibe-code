@@ -54,11 +54,24 @@ def _query_tool_call(db: Session, request: ToolCallCreateRequest):
 
 def _return_existing_or_raise(
     existing: CodeAgentToolCall,
+    request: ToolCallCreateRequest,
     arguments_hash: str,
 ) -> tuple[CodeAgentToolCall, bool]:
     if existing.arguments_hash != arguments_hash:
         raise ToolCallConflict(
             f"Tool call {existing.tool_call_id} was already received with different arguments."
+        )
+    if existing.policy_version != request.policy_version:
+        raise ToolCallConflict(
+            f"Tool call {existing.tool_call_id} was already decided under a different policy version."
+        )
+    if existing.tool_name != request.tool_name or existing.agent_name != request.agent_name:
+        raise ToolCallConflict(
+            f"Tool call {existing.tool_call_id} cannot be rebound to another tool or agent."
+        )
+    if existing.permission_action != request.permission_action:
+        raise ToolCallConflict(
+            f"Tool call {existing.tool_call_id} permission action changed since the first decision."
         )
     return existing, False
 
@@ -76,7 +89,7 @@ def _validate_request_boundary(db: Session, request: ToolCallCreateRequest) -> N
         raise ToolCallConflict("Tool call tenant/task boundary does not match a persisted task.")
     if task.session_id != request.session_id or task.requested_by != request.requested_by:
         raise ToolCallConflict("Tool call ownership boundary does not match the persisted task.")
-    if list(task.permission_tags or []) != list(request.permission_tags):
+    if set(task.permission_tags or []) != set(request.permission_tags):
         raise ToolCallConflict("Tool call permission tags do not match the persisted task.")
 
 
@@ -84,11 +97,13 @@ def create_or_get_tool_call(
     db: Session,
     request: ToolCallCreateRequest,
     arguments_hash: str,
+    *,
+    commit: bool = True,
 ) -> tuple[CodeAgentToolCall, bool]:
     _validate_request_boundary(db, request)
     existing = _query_tool_call(db, request).one_or_none()
     if existing is not None:
-        return _return_existing_or_raise(existing, arguments_hash)
+        return _return_existing_or_raise(existing, request, arguments_hash)
 
     tool_call = CodeAgentToolCall(
         tenant_id=request.tenant_id,
@@ -107,13 +122,16 @@ def create_or_get_tool_call(
     )
     db.add(tool_call)
     try:
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
     except IntegrityError:
         db.rollback()
         existing = _query_tool_call(db, request).one_or_none()
         if existing is None:
             raise
-        return _return_existing_or_raise(existing, arguments_hash)
+        return _return_existing_or_raise(existing, request, arguments_hash)
     db.refresh(tool_call)
     return tool_call, True
 

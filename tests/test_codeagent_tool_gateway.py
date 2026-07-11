@@ -1,0 +1,269 @@
+from __future__ import annotations
+
+from dataclasses import replace
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.db.base import Base
+from app.db.models import (
+    CodeAgentAuditOutbox,
+    CodeAgentTask,
+    CodeAgentToolCall,
+    ChatSession,
+)
+from app.services.codeagent_mcp_tools import MCPToolResult
+from app.services.codeagent_tool_gateway import (
+    ToolCallContext,
+    ToolCallRequest,
+    ToolPolicyGateway,
+)
+
+
+class FakeMCP:
+    def __init__(self, *, status: str = "success") -> None:
+        self.status = status
+        self.calls: list[tuple[str, dict[str, object]]] = []
+
+    def __call__(self, tool_name: str, arguments: dict[str, object]) -> MCPToolResult:
+        self.calls.append((tool_name, dict(arguments)))
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=dict(arguments),
+            status=self.status,
+            result={"status": self.status, "summary": f"{tool_name} executed"},
+        )
+
+
+def _make_test_db():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+
+
+def _make_task(
+    db,
+    *,
+    tenant_id: str = "tenant-a",
+    permission_tags: list[str] | None = None,
+) -> CodeAgentTask:
+    tags = ["public"] if permission_tags is None else list(permission_tags)
+    session = ChatSession(owner_username="alice", tenant_id=tenant_id)
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    task = CodeAgentTask(
+        session_id=session.id,
+        requested_by="alice",
+        topic="gateway test",
+        agent_name="general",
+        tenant_id=tenant_id,
+        permission_tags=tags,
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def _request(
+    task: CodeAgentTask,
+    *,
+    tool_name: str = "search_code",
+    arguments: dict[str, object] | None = None,
+    user_role: str = "developer",
+    agent_name: str = "general",
+    tool_call_id: str = "call-1",
+    confirmation_token: str | None = None,
+) -> ToolCallRequest:
+    return ToolCallRequest(
+        tool_call_id=tool_call_id,
+        context=ToolCallContext(
+            task_id=task.id,
+            session_id=task.session_id,
+            tenant_id=task.tenant_id,
+            permission_tags=tuple(task.permission_tags),
+            requested_by=task.requested_by,
+            user_role=user_role,
+            agent_name=agent_name,
+        ),
+        tool_name=tool_name,
+        arguments=dict(arguments or {"query": "planner"}),
+        confirmation_token=confirmation_token,
+    )
+
+
+def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+
+    observation = gateway.execute(_request(task))
+
+    ledger = db.query(CodeAgentToolCall).one()
+    outbox = db.query(CodeAgentAuditOutbox).one()
+    assert observation.status == "succeeded"
+    assert observation.permission_action == "allow"
+    assert fake_mcp.calls == [("search_code", {"query": "planner"})]
+    assert ledger.status == "succeeded"
+    assert ledger.tenant_id == "tenant-a"
+    assert ledger.permission_tags == ["public"]
+    assert outbox.event_type == "tool_policy.decided"
+    assert outbox.payload["permission_action"] == "allow"
+
+
+def test_denied_call_never_reaches_mcp() -> None:
+    db = _make_test_db()
+    task = _make_task(db, permission_tags=["public", "database:read"])
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(
+        task,
+        tool_name="readonly_sql_query",
+        arguments={"sql": "select 1", "max_rows": 10, "human_confirmed": False},
+        user_role="user",
+    )
+
+    observation = gateway.execute(request)
+
+    assert observation.status == "permission_denied"
+    assert observation.permission_action == "deny"
+    assert fake_mcp.calls == []
+    assert db.query(CodeAgentToolCall).one().status == "denied"
+
+
+def test_ask_call_waits_for_confirmation_without_reaching_mcp() -> None:
+    db = _make_test_db()
+    task = _make_task(db, permission_tags=["public", "runtime:read"])
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(
+        task,
+        tool_name="log_query",
+        arguments={"trace_id": "trace-1", "limit": 20},
+        user_role="developer",
+    )
+
+    observation = gateway.execute(request)
+
+    assert observation.status == "waiting_confirmation"
+    assert observation.permission_action == "ask"
+    assert observation.requires_human_confirm is True
+    assert fake_mcp.calls == []
+    assert db.query(CodeAgentToolCall).one().status == "waiting_confirmation"
+
+
+def test_valid_confirmation_releases_waiting_call_once() -> None:
+    db = _make_test_db()
+    task = _make_task(db, permission_tags=["public", "runtime:read"])
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(
+        db=db,
+        mcp_call=fake_mcp,
+        confirmation_validator=lambda request, ledger: request.confirmation_token == "approved-token",
+    )
+    request = _request(
+        task,
+        tool_name="log_query",
+        arguments={"trace_id": "trace-1", "limit": 20},
+        user_role="developer",
+    )
+    waiting = gateway.execute(request)
+
+    completed = gateway.execute(replace(request, confirmation_token="approved-token"))
+    repeated = gateway.execute(replace(request, confirmation_token="approved-token"))
+
+    assert waiting.status == "waiting_confirmation"
+    assert completed.status == "succeeded"
+    assert repeated.status == "succeeded"
+    assert fake_mcp.calls == [("log_query", {"trace_id": "trace-1", "limit": 20})]
+
+
+def test_repeated_succeeded_call_returns_ledger_result_without_second_mcp_call() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(task)
+
+    first = gateway.execute(request)
+    second = gateway.execute(request)
+
+    assert first.status == "succeeded"
+    assert second.status == "succeeded"
+    assert len(fake_mcp.calls) == 1
+
+
+def test_context_tenant_mismatch_is_rejected_before_ledger_or_mcp() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(task)
+    mismatched_context = replace(request.context, tenant_id="tenant-b")
+
+    observation = gateway.execute(replace(request, context=mismatched_context))
+
+    assert observation.status == "permission_denied"
+    assert observation.error_code == "CONTEXT_BOUNDARY_MISMATCH"
+    assert fake_mcp.calls == []
+    assert db.query(CodeAgentToolCall).count() == 0
+
+
+def test_existing_call_with_stale_policy_version_is_not_reexecuted() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(task)
+    gateway.execute(request)
+    ledger = db.query(CodeAgentToolCall).one()
+    ledger.policy_version = "stale-policy"
+    db.commit()
+
+    observation = gateway.execute(request)
+
+    assert observation.status == "conflict"
+    assert observation.error_code == "TOOL_CALL_CONFLICT"
+    assert len(fake_mcp.calls) == 1
+
+
+def test_same_call_id_cannot_be_rebound_to_another_tool() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(task)
+    gateway.execute(request)
+
+    observation = gateway.execute(
+        replace(request, tool_name="api_doc_search")
+    )
+
+    assert observation.status == "conflict"
+    assert observation.error_code == "TOOL_CALL_CONFLICT"
+    assert len(fake_mcp.calls) == 1
+
+
+def test_existing_waiting_call_does_not_survive_permission_downgrade() -> None:
+    db = _make_test_db()
+    task = _make_task(db, permission_tags=["public", "runtime:read"])
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+    request = _request(
+        task,
+        tool_name="log_query",
+        arguments={"trace_id": "trace-1", "limit": 20},
+        user_role="developer",
+    )
+    waiting = gateway.execute(request)
+
+    downgraded = gateway.execute(
+        replace(request, context=replace(request.context, user_role="user"))
+    )
+
+    assert waiting.status == "waiting_confirmation"
+    assert downgraded.status == "conflict"
+    assert downgraded.error_code == "TOOL_CALL_CONFLICT"
+    assert fake_mcp.calls == []

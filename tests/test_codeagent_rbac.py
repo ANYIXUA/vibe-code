@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from app.core.config import Settings
@@ -9,6 +10,7 @@ from app.services.codeagent_rbac import (
     load_rbac_policy,
     resolve_role_agent_profiles,
     resolve_role_tool_access,
+    validate_rbac_policy,
 )
 from app.services.commercial_readiness import evaluate_pilot_readiness
 from app.services.opencode_agent_config import get_agent_profile
@@ -135,3 +137,15 @@ def test_rbac_policy_is_documented_and_visible_in_progress_page() -> None:
     assert "docs/rbac-policy.md" in readme
     assert "docs/rbac-policy.md" in progress
     assert "用户级 RBAC" in progress
+
+
+def test_invalid_domain_permission_tag_shape_is_reported_not_crashed(tmp_path: Path) -> None:
+    payload = json.loads(POLICY.read_text(encoding="utf-8"))
+    payload["domain_permission_tags"] = []
+    invalid_policy_path = tmp_path / "invalid-rbac.json"
+    invalid_policy_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    policy = load_rbac_policy(invalid_policy_path)
+    errors = validate_rbac_policy(policy)
+
+    assert any(error.startswith("missing domain permission tags:") for error in errors)

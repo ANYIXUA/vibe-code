@@ -103,6 +103,7 @@ class MCPToolDefinition:
     name: str
     description: str
     input_schema: dict[str, object]
+    risk_tier: str = "T1"
 
 
 @dataclass(frozen=True)
@@ -143,7 +144,7 @@ def _json_schema_type(type_name: str) -> str | list[str]:
     return "string"
 
 
-MCP_TOOL_DEFINITIONS = [
+_RAW_MCP_TOOL_DEFINITIONS = [
     *[
         MCPToolDefinition(
             name=str(tool["name"]),
@@ -223,8 +224,97 @@ MCP_TOOL_DEFINITIONS = [
 ]
 
 
+T2_TOOLS = {"web_search_engine", "fetch_latest_logs", "log_query", "ticket_query"}
+T3_TOOLS = {"readonly_sql_query"}
+_STRING_MAX_LENGTHS = {
+    "sql": 5000,
+    "query": 4000,
+    "user_query": 4000,
+    "normalized_query": 4000,
+    "pattern": 1000,
+    "file_path": 500,
+    "api_path": 500,
+    "trace_id": 200,
+    "keyword": 500,
+    "service_name": 120,
+    "filter_keyword": 500,
+    "error_code": 50,
+    "table": 200,
+}
+_INTEGER_BOUNDS = {
+    "top_k": (1, 50),
+    "limit": (1, 100),
+    "max_rows": (1, 500),
+    "max_related": (1, 50),
+    "lines": (1, 1000),
+    "line_start": (1, 1_000_000),
+    "line_end": (1, 1_000_000),
+}
+
+
+def _strict_property_schema(name: str, raw_schema: dict[str, object]) -> dict[str, object]:
+    schema = dict(raw_schema)
+    raw_type = schema.get("type")
+    types = raw_type if isinstance(raw_type, list) else [raw_type]
+    if "string" in types:
+        schema.setdefault("minLength", 1)
+        schema.setdefault("maxLength", _STRING_MAX_LENGTHS.get(name, 4000))
+    if "array" in types:
+        schema.setdefault("maxItems", 100)
+        items = schema.get("items")
+        if isinstance(items, dict):
+            strict_items = dict(items)
+            item_type = strict_items.get("type")
+            if item_type == "string" or (isinstance(item_type, list) and "string" in item_type):
+                strict_items.setdefault("maxLength", 4000)
+            schema["items"] = strict_items
+    if "integer" in types:
+        minimum, maximum = _INTEGER_BOUNDS.get(name, (0, 1_000_000))
+        schema.setdefault("minimum", minimum)
+        schema.setdefault("maximum", maximum)
+    return schema
+
+
+def _strict_object_schema(raw_schema: dict[str, object]) -> dict[str, object]:
+    schema = dict(raw_schema)
+    raw_properties = schema.get("properties")
+    properties = raw_properties if isinstance(raw_properties, dict) else {}
+    schema["type"] = "object"
+    schema["properties"] = {
+        str(name): _strict_property_schema(str(name), value)
+        for name, value in properties.items()
+        if isinstance(value, dict)
+    }
+    schema["required"] = list(schema.get("required") or [])
+    schema["additionalProperties"] = False
+    return schema
+
+
+def _risk_tier(tool_name: str) -> str:
+    if tool_name in T3_TOOLS:
+        return "T3"
+    if tool_name in T2_TOOLS:
+        return "T2"
+    return "T1"
+
+
+MCP_TOOL_DEFINITIONS = [
+    MCPToolDefinition(
+        name=tool.name,
+        description=tool.description,
+        input_schema=_strict_object_schema(tool.input_schema),
+        risk_tier=_risk_tier(tool.name),
+    )
+    for tool in _RAW_MCP_TOOL_DEFINITIONS
+]
+
+
 def list_mcp_tools() -> list[MCPToolDefinition]:
     return list(MCP_TOOL_DEFINITIONS)
+
+
+def get_mcp_tool_definition(tool_name: str) -> MCPToolDefinition | None:
+    return next((tool for tool in MCP_TOOL_DEFINITIONS if tool.name == tool_name), None)
 
 
 def mcp_tool_definitions_as_dicts() -> list[dict[str, object]]:
