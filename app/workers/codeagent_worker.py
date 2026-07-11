@@ -11,11 +11,11 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.session import SessionLocal, init_db
 from app.services.codeagent_audit_outbox import flush_audit_outbox
+from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
+from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
-from app.services.codeagent_workflow import stream_codeagent_workflow_events
 from app.services.persistence import (
     clear_codeagent_task_next_retry_at_by_task_ids,
-    create_codeagent_task_event,
     create_message,
     get_task_by_id,
     list_overdue_retry_tasks,
@@ -127,38 +127,35 @@ def _resolve_task_user_role(db, task) -> str:
     return user.role if user else "user"
 
 
-def _run_workflow_with_event_persistence(db, task) -> dict[str, object]:
+def _run_workflow_with_event_persistence(
+    db,
+    task,
+    *,
+    runtime: AgentRuntime | None = None,
+) -> dict[str, object]:
     completed_result: dict[str, object] | None = None
     user_role = _resolve_task_user_role(db, task)
-    gateway = ToolPolicyGateway(db=db)
-
-    try:
-        event_iter = stream_codeagent_workflow_events(
-            task.topic,
-            task.requested_by,
-            agent_name=getattr(task, "agent_name", "general"),
-            user_role=user_role,
-            tool_gateway=gateway,
-            task_id=task.id,
-            session_id=task.session_id,
-            tenant_id=getattr(task, "tenant_id", "default"),
-            permission_tags=list(getattr(task, "permission_tags", None) or ["public"]),
-        )
-    except TypeError as exc:
-        if "unexpected keyword argument" not in str(exc):
-            raise
-        event_iter = stream_codeagent_workflow_events(
-            task.topic,
-            task.requested_by,
-            agent_name=getattr(task, "agent_name", "general"),
-        )
-
-    for event in event_iter:
-        create_codeagent_task_event(db, task, event)
-        if event.get("event") == "failed":
-            raise RuntimeError(str(event.get("error") or event.get("message") or "CodeAgent workflow failed."))
-        if event.get("event") == "completed":
-            completed_result = dict(event.get("result") or {})
+    active_runtime = runtime or AgentRuntime(gateway=ToolPolicyGateway(db=db))
+    request = AgentRunRequest(
+        task_id=task.id,
+        session_id=task.session_id,
+        tenant_id=getattr(task, "tenant_id", "default"),
+        permission_tags=tuple(getattr(task, "permission_tags", None) or ["public"]),
+        query=task.topic,
+        requested_by=task.requested_by,
+        user_role=user_role,
+        agent_name=getattr(task, "agent_name", "general"),
+    )
+    sink = DatabaseEventSink(db)
+    for event in active_runtime.run(request):
+        sink.persist(task, event)
+        if event.event == "failed":
+            raise RuntimeError(
+                str(event.payload.get("error") or event.message or "CodeAgent workflow failed.")
+            )
+        if event.event == "completed":
+            completed_result = dict(event.payload.get("result") or {})
+            completed_result["stop_reason"] = str(event.payload.get("stop_reason") or "completed")
     if completed_result is None:
         raise RuntimeError("CodeAgent workflow finished without completed event.")
     return completed_result

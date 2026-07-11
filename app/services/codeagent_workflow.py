@@ -2,19 +2,12 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import datetime, timezone
-from functools import lru_cache
-from typing import Callable, Iterator, Literal, Mapping, TypedDict
+from typing import Iterator, Literal, Mapping, TypedDict
 
-from langgraph.graph import END, START, StateGraph
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.core.observability import (
-    record_agent_node_duration,
-    record_answer_citation_ratio,
-    record_retrieval_results,
-)
+from app.core.observability import record_answer_citation_ratio, record_retrieval_results
 from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask, DEFAULT_TENANT_ID
 from app.services.codeagent_intent import classify_codeagent_intent
@@ -790,86 +783,19 @@ def _ephemeral_gateway_context(
     return ToolPolicyGateway(db=db), task
 
 
-def _route_after_planner(state: CodeAgentState) -> str:
-    status = state.get("workflow_status")
-    if status == "direct_answer_ready":
-        return "direct_llm"
-    if status in {"plan_step_ready", "plan_revised"}:
-        return "executor_react"
-    if status == "answer_generated":
-        return "complete"
-    if status == "human_confirm_required":
-        return "human_confirm_required"
-    return "blocked"
-
-
 def route_after_context_evaluator(state: Mapping[str, object]) -> str:
     if state.get("context_quality") in {"low", "none"}:
         return "web_search"
     return "planner"
 
 
-def _route_after_context_evaluator(state: CodeAgentState) -> str:
-    return route_after_context_evaluator(state)
-
-
 def route_after_web_search(state: Mapping[str, object]) -> str:
     return "planner" if _web_search_is_sufficient(state) else "runtime_exploration"
-
-
-def _route_after_web_search(state: CodeAgentState) -> str:
-    return route_after_web_search(state)
-
-
-def _route_after_executor_react(state: CodeAgentState) -> str:
-    if state.get("retrieval_quality") and not state.get("context_quality"):
-        return "context_evaluator"
-    return "planner"
 
 
 def _web_search_is_sufficient(state: Mapping[str, object]) -> bool:
     quality = state.get("web_search_quality") if isinstance(state.get("web_search_quality"), dict) else {}
     return quality.get("status") == "sufficient" or _bounded_score(quality.get("max_score")) >= WEB_CONTEXT_THRESHOLD
-
-
-def _instrumented_node(
-    node_name: str,
-    handler: Callable[[CodeAgentState], CodeAgentState],
-) -> Callable[[CodeAgentState], CodeAgentState]:
-    def wrapped(state: CodeAgentState) -> CodeAgentState:
-        started_at = time.perf_counter()
-        status_value = "success"
-        try:
-            return handler(state)
-        except Exception:
-            status_value = "error"
-            raise
-        finally:
-            record_agent_node_duration(node_name, status_value, time.perf_counter() - started_at)
-
-    return wrapped
-
-
-def _utc_timestamp() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _workflow_event(
-    *,
-    sequence: int,
-    event: str,
-    stage: str,
-    message: str,
-    **payload: object,
-) -> dict[str, object]:
-    return {
-        "event": event,
-        "sequence": sequence,
-        "stage": stage,
-        "message": message,
-        "timestamp": _utc_timestamp(),
-        **payload,
-    }
 
 
 def _agents_for_route(route_type: str) -> list[str]:
@@ -938,16 +864,10 @@ def stream_codeagent_workflow_events(
     tenant_id: str = DEFAULT_TENANT_ID,
     permission_tags: list[str] | None = None,
 ) -> Iterator[dict[str, object]]:
-    sequence = 1
-
-    def emit(event: str, stage: str, message: str, **payload: object) -> dict[str, object]:
-        nonlocal sequence
-        item = _workflow_event(sequence=sequence, event=event, stage=stage, message=message, **payload)
-        sequence += 1
-        return item
+    from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
+    from app.services.codeagent_event_sink import InMemoryEventSink
 
     active_agent = get_agent_profile(agent_name)
-    active_agent_payload = serialize_agent_profile(active_agent)
     if tool_gateway is None:
         tool_gateway, ephemeral_task = _ephemeral_gateway_context(
             requested_by=requested_by,
@@ -961,390 +881,22 @@ def stream_codeagent_workflow_events(
         permission_tags = list(ephemeral_task.permission_tags)
     if not task_id or not session_id:
         raise ValueError("Persisted task_id and session_id are required with an injected gateway.")
-    state: CodeAgentState = {
-        "user_query": topic,
-        "requested_by": requested_by,
-        "user_role": user_role,
-        "agent_name": active_agent.name,
-        "task_id": task_id,
-        "session_id": session_id,
-        "tenant_id": tenant_id,
-        "permission_tags": list(permission_tags or []),
-        "tool_gateway": tool_gateway,
-    }
-    context_event_emitted = False
-    evidence_warning_emitted = False
-    try:
-        yield emit(
-            "workflow_started",
-            "workflow",
-            "CodeAgent workflow started.",
-            query=topic,
-            agent=active_agent_payload,
-        )
 
-        state.update(planner_node(state))
-        route_type = str(state.get("route_type") or "plan_executor")
-        intent_payload = {
-            "intent": state.get("intent"),
-            "route_type": route_type,
-            "normalized_query": state.get("normalized_query"),
-            "risk_level": state.get("risk_level"),
-            "confidence": state.get("confidence"),
-            "agent": state.get("agent", {}),
-            "retrieval_scopes": state.get("retrieval_scopes", []),
-            "executable_tools": state.get("executable_tools", []),
-            "human_review_required": state.get("human_review_required", False),
-            "route_reason": state.get("route_reason"),
-            "reason": state.get("intent_reason", []),
-            "plan": state.get("plan", state.get("task_plan", [])),
-        }
-        yield emit(
-            "intent_routed",
-            "planner",
-            "Intent routed to Direct LLM or Plan-to-Executor.",
-            **intent_payload,
-        )
-        yield emit(
-            "intent_recognized",
-            "planner",
-            "Intent recognized and task plan created.",
-            **intent_payload,
-        )
-
-        if route_type == "direct_llm":
-            state.update(direct_llm_node(state))
-            final_answer = state.get("final_answer", "")
-            yield emit(
-                "answer_generated",
-                "answer",
-                "General knowledge answer generated.",
-                answer_preview=final_answer[:500],
-                final_answer=final_answer,
-            )
-            yield emit(
-                "completed",
-                "workflow",
-                "CodeAgent workflow completed.",
-                result=_completed_result_payload(
-                    topic=topic,
-                    requested_by=requested_by,
-                    state=state,
-                    active_agent_payload=active_agent_payload,
-                ),
-            )
-            return
-
-        yield emit(
-            "plan_created",
-            "planner",
-            "Planner created the Plan-to-Executor task plan.",
-            plan=state.get("plan", []),
-            task_plan=state.get("task_plan", []),
-        )
-
-        while state.get("workflow_status") in {"plan_step_ready", "plan_revised"}:
-            step = current_plan_step(state)
-            if not step:
-                break
-            yield emit(
-                "plan_step_started",
-                "executor",
-                f"Executor started plan step: {step.get('title')}.",
-                step=step,
-            )
-            before_trace_count = len(state.get("react_trace", []))
-            before_report_count = len(state.get("executor_reports", []))
-            state.update(executor_react_node(state))
-            new_trace = list(state.get("react_trace", []))[before_trace_count:]
-            for trace in new_trace:
-                action = dict(trace.get("action") or {})
-                observation = dict(trace.get("observation") or {})
-                yield emit(
-                    "react_thought_recorded",
-                    "executor",
-                    "Executor recorded a Thought summary.",
-                    step_id=step.get("id"),
-                    thought_summary=trace.get("thought_summary"),
-                )
-                yield emit(
-                    "react_action_started",
-                    "executor",
-                    f"Executor selected action: {action.get('tool')}.",
-                    step_id=step.get("id"),
-                    action=action,
-                )
-                yield emit(
-                    "mcp_tool_call_started",
-                    "mcp_tool_calling",
-                    f"MCP tool planned or started: {action.get('tool')}.",
-                    tool=action.get("tool"),
-                    payload=action.get("args", {}),
-                )
-                yield emit(
-                    "react_observation_received",
-                    "executor",
-                    f"Executor received observation: {observation.get('tool_name')}.",
-                    step_id=step.get("id"),
-                    observation=observation,
-                )
-                yield emit(
-                    "mcp_tool_call_completed",
-                    "mcp_tool_calling",
-                    f"MCP tool finished: {observation.get('tool_name')}.",
-                    tool=observation.get("tool_name"),
-                    status=observation.get("status"),
-                    payload=observation.get("payload", {}),
-                    result=observation.get("result", {}),
-                    trace=observation,
-                )
-
-            for report in list(state.get("executor_reports", []))[before_report_count:]:
-                yield emit(
-                    "executor_reported",
-                    "executor",
-                    f"Executor reported {report.get('status')} for {report.get('step_id')}.",
-                    report=report,
-                )
-                for result in report.get("tool_results", []):
-                    yield emit(
-                        "tool_call_started",
-                        "tool_calling",
-                        f"Tool planned or started: {result.get('tool')}.",
-                        tool=result.get("tool"),
-                        permission_action=result.get("permission_action"),
-                        permission_reason=result.get("permission_reason"),
-                        requires_human_confirm=result.get("requires_human_confirm"),
-                    )
-                    yield emit(
-                        "tool_call_completed",
-                        "tool_calling",
-                        f"Tool finished: {result.get('tool')}.",
-                        tool=result.get("tool"),
-                        status=result.get("status"),
-                        risk_level=result.get("risk_level"),
-                        permission_action=result.get("permission_action"),
-                        requires_human_confirm=result.get("requires_human_confirm"),
-                        result=result.get("result"),
-                    )
-
-            if state.get("retrieval_quality") and not context_event_emitted:
-                retrieved_context = state.get("retrieved_context", [])
-                yield emit(
-                    "context_retrieved",
-                    "retrieval",
-                    "Repository and documentation context retrieved.",
-                    hit_count=len(retrieved_context),
-                    citations=[item.get("citation") for item in retrieved_context[:6]],
-                    research_rounds=state.get("research_rounds", 1),
-                    evidence_count=len(state.get("research_evidence", [])),
-                    evidence_score=state.get("evidence_score", 0.0),
-                    retrieval_quality=state.get("retrieval_quality", {}),
-                    gaps=state.get("gaps", []),
-                    conflicts=state.get("conflicts", []),
-                )
-                context_event_emitted = True
-
-            planner_already_ran = False
-            if state.get("retrieval_quality") and not state.get("context_quality"):
-                state.update(context_evaluator_node(state))
-                yield emit(
-                    "context_evaluated",
-                    "context_evaluator",
-                    "Context Evaluator scored internal RAG and selected the next evidence source.",
-                    rerank_score=state.get("rerank_score", 0.0),
-                    context_quality=state.get("context_quality"),
-                    is_hallucination_risk=state.get("is_hallucination_risk", False),
-                    search_source=state.get("search_source"),
-                    retrieval_quality=state.get("retrieval_quality", {}),
-                )
-                if (
-                    state.get("retrieval_quality", {}).get("status") == "insufficient"
-                    and not evidence_warning_emitted
-                ):
-                    yield emit(
-                        "evidence_insufficient",
-                        "retrieval_gate",
-                        "DeepResearch evidence is insufficient; trying web search before runtime tools.",
-                        research_rounds=state.get("research_rounds", 1),
-                        evidence_score=state.get("evidence_score", 0.0),
-                        rerank_score=state.get("rerank_score", 0.0),
-                        context_quality=state.get("context_quality"),
-                        search_source=state.get("search_source"),
-                        retrieval_quality=state.get("retrieval_quality", {}),
-                        gaps=state.get("gaps", []),
-                        conflicts=state.get("conflicts", []),
-                    )
-                    evidence_warning_emitted = True
-                if route_after_context_evaluator(state) == "web_search":
-                    query = _web_search_query_for_state(state)
-                    yield emit(
-                        "web_search_started",
-                        "web_search",
-                        "Web Search Node is searching external technical knowledge.",
-                        query=query,
-                    )
-                    state.update(web_search_node(state))
-                    yield emit(
-                        "web_search_completed",
-                        "web_search",
-                        "Web Search Node finished external technical search.",
-                        web_search_quality=state.get("web_search_quality", {}),
-                        result_count=len(state.get("web_search_results", [])),
-                        search_source=state.get("search_source"),
-                    )
-                    if route_after_web_search(state) == "runtime_exploration":
-                        state.update(runtime_exploration_node(state))
-                        yield emit(
-                            "runtime_exploration_started",
-                            "runtime_tools",
-                            "Web search was insufficient; Runtime Exploration Node activated MCP source/log tools.",
-                            search_source=state.get("search_source"),
-                            plan=state.get("plan", []),
-                        )
-                        continue
-                state.update(planner_node(state))
-                planner_already_ran = True
-
-            if not planner_already_ran:
-                state.update(planner_node(state))
-            if (
-                state.get("retrieval_quality", {}).get("status") == "insufficient"
-                and not evidence_warning_emitted
-            ):
-                yield emit(
-                    "evidence_insufficient",
-                    "retrieval_gate",
-                    "DeepResearch evidence is insufficient; returning a low-confidence answer with disclosed gaps.",
-                    research_rounds=state.get("research_rounds", 1),
-                    evidence_score=state.get("evidence_score", 0.0),
-                    retrieval_quality=state.get("retrieval_quality", {}),
-                    gaps=state.get("gaps", []),
-                    conflicts=state.get("conflicts", []),
-                    planner_decision=state.get("planner_decision", {}),
-                )
-                evidence_warning_emitted = True
-            if state.get("workflow_status") == "retrieval_blocked":
-                yield emit(
-                    "failed",
-                    "retrieval_gate",
-                    "DeepResearch evidence quality gate blocked answer generation.",
-                    research_rounds=state.get("research_rounds", 1),
-                    evidence_score=state.get("evidence_score", 0.0),
-                    retrieval_quality=state.get("retrieval_quality", {}),
-                    gaps=state.get("gaps", []),
-                    conflicts=state.get("conflicts", []),
-                )
-                return
-            if state.get("workflow_status") == "human_confirm_required":
-                yield emit(
-                    "human_confirm_required",
-                    "planner",
-                    "Planner paused because Executor reached an ask-gated tool.",
-                    planner_decision=state.get("planner_decision", {}),
-                    executor_reports=state.get("executor_reports", []),
-                )
-                return
-            if state.get("workflow_status") == "execution_blocked":
-                yield emit(
-                    "failed",
-                    "planner",
-                    "Planner blocked after Executor failed the current PlanStep.",
-                    planner_decision=state.get("planner_decision", {}),
-                    executor_reports=state.get("executor_reports", []),
-                )
-                return
-
-        yield emit(
-            "plan_completed",
-            "planner",
-            "Planner accepted all Executor reports.",
-            planner_decision=state.get("planner_decision", {}),
-            executor_reports=state.get("executor_reports", []),
-        )
-        yield emit(
-            "risk_reviewed",
-            "reflection",
-            "Reflection review completed.",
-            risk_level=state.get("risk_level"),
-            confidence=state.get("confidence"),
-            review=state.get("review_result", {}),
-        )
-
-        final_answer = state.get("final_answer", "")
-        yield emit(
-            "answer_generated",
-            "answer",
-            "Final engineering answer generated.",
-            answer_preview=final_answer[:500],
-            final_answer=final_answer,
-        )
-        yield emit(
-            "completed",
-            "workflow",
-            "CodeAgent workflow completed.",
-            result=_completed_result_payload(
-                topic=topic,
-                requested_by=requested_by,
-                state=state,
-                active_agent_payload=active_agent_payload,
-            ),
-        )
-    except Exception as exc:
-        yield emit("failed", "workflow", "CodeAgent workflow failed.", error=str(exc))
-
-
-@lru_cache(maxsize=1)
-def build_codeagent_graph():
-    graph_builder = StateGraph(CodeAgentState)
-    graph_builder.add_node("planner", _instrumented_node("planner", planner_node))
-    graph_builder.add_node("direct_llm", _instrumented_node("direct_llm", direct_llm_node))
-    graph_builder.add_node("executor_react", _instrumented_node("executor_react", executor_react_node))
-    graph_builder.add_node("context_evaluator", _instrumented_node("context_evaluator", context_evaluator_node))
-    graph_builder.add_node("web_search", _instrumented_node("web_search", web_search_node))
-    graph_builder.add_node(
-        "runtime_exploration",
-        _instrumented_node("runtime_exploration", runtime_exploration_node),
+    request = AgentRunRequest(
+        task_id=task_id,
+        session_id=session_id,
+        tenant_id=tenant_id,
+        permission_tags=tuple(permission_tags or ()),
+        query=topic,
+        requested_by=requested_by,
+        user_role=user_role,
+        agent_name=active_agent.name,
     )
-    graph_builder.add_edge(START, "planner")
-    graph_builder.add_conditional_edges(
-        "planner",
-        _route_after_planner,
-        {
-            "direct_llm": "direct_llm",
-            "executor_react": "executor_react",
-            "complete": END,
-            "blocked": END,
-            "human_confirm_required": END,
-        },
-    )
-    graph_builder.add_edge("direct_llm", END)
-    graph_builder.add_conditional_edges(
-        "executor_react",
-        _route_after_executor_react,
-        {
-            "context_evaluator": "context_evaluator",
-            "planner": "planner",
-        },
-    )
-    graph_builder.add_conditional_edges(
-        "context_evaluator",
-        _route_after_context_evaluator,
-        {
-            "planner": "planner",
-            "web_search": "web_search",
-        },
-    )
-    graph_builder.add_conditional_edges(
-        "web_search",
-        _route_after_web_search,
-        {
-            "planner": "planner",
-            "runtime_exploration": "runtime_exploration",
-        },
-    )
-    graph_builder.add_edge("runtime_exploration", "executor_react")
-    return graph_builder.compile()
+    sink = InMemoryEventSink()
+    for event in AgentRuntime(gateway=tool_gateway).run(request):
+        yield sink.persist(None, event)
+
+
 
 
 def run_codeagent_workflow(
@@ -1358,71 +910,30 @@ def run_codeagent_workflow(
     tenant_id: str = DEFAULT_TENANT_ID,
     permission_tags: list[str] | None = None,
 ) -> dict[str, object]:
-    active_agent = get_agent_profile(agent_name)
-    if tool_gateway is None:
-        tool_gateway, ephemeral_task = _ephemeral_gateway_context(
-            requested_by=requested_by,
-            agent_name=active_agent.name,
+    events = list(
+        stream_codeagent_workflow_events(
+            topic,
+            requested_by,
+            agent_name=agent_name,
+            user_role=user_role,
+            tool_gateway=tool_gateway,
+            task_id=task_id,
+            session_id=session_id,
             tenant_id=tenant_id,
             permission_tags=permission_tags,
-            user_role=user_role,
         )
-        task_id = ephemeral_task.id
-        session_id = ephemeral_task.session_id
-        permission_tags = list(ephemeral_task.permission_tags)
-    if not task_id or not session_id:
-        raise ValueError("Persisted task_id and session_id are required with an injected gateway.")
-    final_state = build_codeagent_graph().invoke(
-        {
-            "user_query": topic,
-            "requested_by": requested_by,
-            "user_role": user_role,
-            "agent_name": active_agent.name,
-            "task_id": task_id,
-            "session_id": session_id,
-            "tenant_id": tenant_id,
-            "permission_tags": list(permission_tags or []),
-            "tool_gateway": tool_gateway,
-        }
     )
-    review_result = final_state.get("review_result", {})
-    route_type = str(final_state.get("route_type") or "plan_executor")
-    agents = _agents_for_route(route_type)
+    if not events:
+        raise RuntimeError("AgentRuntime produced no workflow events.")
+    terminal = events[-1]
+    result = terminal.get("result")
+    if isinstance(result, dict):
+        return dict(result)
     return {
         "topic": topic,
         "requested_by": requested_by,
-        "agent": final_state.get("agent", serialize_agent_profile(active_agent)),
-        "status": final_state.get("workflow_status", "answer_generated"),
-        "risk_level": final_state.get("risk_level", "low"),
-        "confidence": final_state.get("confidence", 0.0),
-        "intent": final_state.get("intent"),
-        "route_type": route_type,
-        "route_reason": final_state.get("route_reason"),
-        "retrieval_scopes": final_state.get("retrieval_scopes", []),
-        "executable_tools": final_state.get("executable_tools", []),
-        "human_review_required": final_state.get("human_review_required", False),
-        "plan": final_state.get("plan", final_state.get("task_plan", [])),
-        "task_plan": final_state.get("task_plan", []),
-        "executor_reports": final_state.get("executor_reports", []),
-        "planner_decision": final_state.get("planner_decision", {}),
-        "findings": review_result.get("findings", []),
-        "tool_results": final_state.get("tool_results", []),
-        "mcp_tool_calls": final_state.get("mcp_tool_calls", []),
-        "react_trace": final_state.get("react_trace", []),
-        "review": review_result,
-        "final_report": final_state.get("final_answer", ""),
-        "research_evidence": final_state.get("research_evidence", []),
-        "research_rounds": final_state.get("research_rounds", 1),
-        "evidence_score": final_state.get("evidence_score", 0.0),
-        "gaps": final_state.get("gaps", []),
-        "conflicts": final_state.get("conflicts", []),
-        "retrieval_quality": final_state.get("retrieval_quality", {}),
-        "rerank_score": final_state.get("rerank_score", 0.0),
-        "context_quality": final_state.get("context_quality"),
-        "is_hallucination_risk": final_state.get("is_hallucination_risk", False),
-        "search_source": final_state.get("search_source"),
-        "web_search_results": final_state.get("web_search_results", []),
-        "web_search_quality": final_state.get("web_search_quality", {}),
-        "refusal_response": final_state.get("refusal_response", {}),
-        "agents": agents,
+        "status": "failed",
+        "final_report": "",
+        "stop_reason": terminal.get("stop_reason", "failed"),
+        "error": terminal.get("error"),
     }

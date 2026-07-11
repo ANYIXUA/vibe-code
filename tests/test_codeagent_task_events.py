@@ -155,6 +155,7 @@ def test_failed_task_records_error_without_final_report() -> None:
 
 
 def test_worker_persists_streamed_workflow_events(monkeypatch) -> None:
+    from app.services.codeagent_agent_runtime import AgentEvent
     from app.workers.codeagent_worker import _run_workflow_with_event_persistence
 
     captured = []
@@ -170,34 +171,35 @@ def test_worker_persists_streamed_workflow_events(monkeypatch) -> None:
         updated_at=None,
     )
 
-    monkeypatch.setattr(
-        "app.workers.codeagent_worker.stream_codeagent_workflow_events",
-        lambda topic, requested_by, agent_name=None: iter(
-            [
-                {
-                    "sequence": 1,
-                    "event": "workflow_started",
-                    "stage": "workflow",
-                    "message": "started",
-                    "agent": {"name": agent_name},
-                },
-                {
-                    "sequence": 2,
-                    "event": "completed",
-                    "stage": "workflow",
-                    "message": "done",
+    class FakeRuntime:
+        def run(self, request):
+            yield AgentEvent(
+                event="workflow_started",
+                stage="workflow",
+                message="started",
+                payload={"agent": {"name": request.agent_name}},
+            )
+            yield AgentEvent(
+                event="completed",
+                stage="workflow",
+                message="done",
+                payload={
+                    "stop_reason": "completed",
                     "result": {"plan": ["p"], "findings": ["f"], "final_report": "answer"},
                 },
-            ]
-        ),
-    )
-    monkeypatch.setattr(
-        "app.workers.codeagent_worker.create_codeagent_task_event",
-        lambda db, task, event: captured.append(event),
-    )
+            )
 
-    result = _run_workflow_with_event_persistence(object(), task)
+    class FakeSink:
+        def __init__(self, db):
+            pass
+
+        def persist(self, task, event):
+            captured.append(event)
+
+    monkeypatch.setattr("app.workers.codeagent_worker.DatabaseEventSink", FakeSink)
+
+    result = _run_workflow_with_event_persistence(object(), task, runtime=FakeRuntime())
 
     assert result["final_report"] == "answer"
-    assert [event["event"] for event in captured] == ["workflow_started", "completed"]
-    assert captured[0]["agent"]["name"] == "debugger"
+    assert [event.event for event in captured] == ["workflow_started", "completed"]
+    assert captured[0].payload["agent"]["name"] == "debugger"
