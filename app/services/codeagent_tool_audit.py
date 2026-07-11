@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.observability import record_tool_call
-from app.db.models import AgentToolAuditLog
+from app.db.models import DEFAULT_PERMISSION_TAGS, DEFAULT_TENANT_ID, AgentToolAuditLog
 from app.services.codeagent_tools import get_tool_spec
 from app.services.persistence import create_agent_tool_audit_log
 
@@ -27,6 +27,8 @@ def audit_agent_tool_call(
     duration_ms: int | None = None,
     error_message: str | None = None,
     record_metric: bool = True,
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
 ) -> AgentToolAuditLog:
     # 工具注册表是 Agent 的白名单；未注册工具即使被意图路由提到，也只能落 deny 审计。
     spec = get_tool_spec(tool_name)
@@ -54,6 +56,8 @@ def audit_agent_tool_call(
         session_id=session_id,
         duration_ms=duration_ms,
         error_message=error_message,
+        tenant_id=tenant_id,
+        permission_tags=permission_tags,
     )
     if record_metric:
         record_tool_call(tool_name, effective_status, effective_risk_level, max(duration_ms, 0) / 1000)
@@ -68,6 +72,8 @@ def audit_workflow_tool_decision(
     session_id: str | None,
     payload: dict[str, Any],
     record_metric: bool = False,
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
 ) -> AgentToolAuditLog:
     tool_name = str(payload.get("tool") or payload.get("tool_name") or "unknown_tool")
     status = str(payload.get("status") or "planned")
@@ -96,4 +102,6 @@ def audit_workflow_tool_decision(
         session_id=session_id,
         duration_ms=int(payload.get("duration_ms") or 0),
         record_metric=record_metric,
+        tenant_id=tenant_id,
+        permission_tags=permission_tags,
     )

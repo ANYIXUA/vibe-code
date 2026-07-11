@@ -34,6 +34,5 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
 
 
 @router.get("/me")
-def me(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, str]:
+def me(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     return dict(current_user)
-

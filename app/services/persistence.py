@@ -5,33 +5,50 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models import AgentToolAuditLog, ChatMessage, ChatSession, CodeAgentTask, CodeAgentTaskEvent
+from app.db.models import (
+    CURRENT_RUNTIME_VERSION,
+    DEFAULT_PERMISSION_TAGS,
+    DEFAULT_TENANT_ID,
+    AgentToolAuditLog,
+    ChatMessage,
+    ChatSession,
+    CodeAgentTask,
+    CodeAgentTaskEvent,
+)
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def create_session(db: Session, owner_username: str, title: str | None = None) -> ChatSession:
+def create_session(
+    db: Session,
+    owner_username: str,
+    title: str | None = None,
+    tenant_id: str = DEFAULT_TENANT_ID,
+) -> ChatSession:
     # 创建会话时绑定 owner，后续所有读取都要按 owner 校验归属。
-    session = ChatSession(owner_username=owner_username, title=title)
+    session = ChatSession(owner_username=owner_username, title=title, tenant_id=tenant_id)
     db.add(session)
     db.commit()
     db.refresh(session)
     return session
 
 
-def get_owned_session(db: Session, session_id: str, owner_username: str) -> ChatSession | None:
+def get_owned_session(
+    db: Session,
+    session_id: str,
+    owner_username: str,
+    *,
+    tenant_id: str,
+) -> ChatSession | None:
     # 只返回当前用户自己的未删除会话，防止 session_id 越权访问。
-    return (
-        db.query(ChatSession)
-        .filter(
-            ChatSession.id == session_id,
-            ChatSession.owner_username == owner_username,
-            ChatSession.is_deleted.is_(False),
-        )
-        .one_or_none()
+    query = db.query(ChatSession).filter(
+        ChatSession.id == session_id,
+        ChatSession.owner_username == owner_username,
+        ChatSession.is_deleted.is_(False),
     )
+    return query.filter(ChatSession.tenant_id == tenant_id).one_or_none()
 
 
 def create_message(
@@ -74,9 +91,20 @@ def create_codeagent_task(
     requested_by: str,
     topic: str,
     agent_name: str = "general",
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
+    runtime_version: str = CURRENT_RUNTIME_VERSION,
 ) -> CodeAgentTask:
     # 保存用户选择的 agent_name，确保异步 Worker 后续仍按同一权限边界执行。
-    task = CodeAgentTask(session_id=session_id, requested_by=requested_by, topic=topic, agent_name=agent_name)
+    task = CodeAgentTask(
+        session_id=session_id,
+        requested_by=requested_by,
+        topic=topic,
+        agent_name=agent_name,
+        tenant_id=tenant_id,
+        permission_tags=list(DEFAULT_PERMISSION_TAGS if permission_tags is None else permission_tags),
+        runtime_version=runtime_version,
+    )
     db.add(task)
     db.commit()
     db.refresh(task)
@@ -104,6 +132,8 @@ def create_codeagent_task_event(
         task_id=task.id,
         session_id=task.session_id,
         requested_by=task.requested_by,
+        tenant_id=task.tenant_id,
+        permission_tags=list(task.permission_tags or []),
         sequence=sequence,
         event=str(event_payload.get("event") or "message"),
         stage=str(event_payload.get("stage") or "workflow"),
@@ -131,6 +161,8 @@ def list_codeagent_task_events(
     db: Session,
     task_id: str,
     owner_username: str,
+    *,
+    tenant_id: str,
     after_sequence: int | None = None,
     limit: int = 200,
 ) -> list[CodeAgentTaskEvent]:
@@ -139,6 +171,7 @@ def list_codeagent_task_events(
         CodeAgentTaskEvent.task_id == task_id,
         CodeAgentTaskEvent.requested_by == owner_username,
     )
+    query = query.filter(CodeAgentTaskEvent.tenant_id == tenant_id)
     if after_sequence is not None:
         query = query.filter(CodeAgentTaskEvent.sequence > after_sequence)
     return (
@@ -151,6 +184,8 @@ def list_codeagent_task_events(
 def list_owned_codeagent_tasks(
     db: Session,
     owner_username: str,
+    *,
+    tenant_id: str,
     status_filter: str | None = None,
     limit: int = 20,
 ) -> list[CodeAgentTask]:
@@ -158,6 +193,7 @@ def list_owned_codeagent_tasks(
         CodeAgentTask.requested_by == owner_username,
         CodeAgentTask.is_deleted.is_(False),
     )
+    query = query.filter(CodeAgentTask.tenant_id == tenant_id)
     if status_filter:
         query = query.filter(CodeAgentTask.status == status_filter)
     return (
@@ -167,16 +203,19 @@ def list_owned_codeagent_tasks(
     )
 
 
-def count_owned_codeagent_tasks_by_status(db: Session, owner_username: str) -> dict[str, int]:
+def count_owned_codeagent_tasks_by_status(
+    db: Session,
+    owner_username: str,
+    *,
+    tenant_id: str,
+) -> dict[str, int]:
     counts = {status: 0 for status in ("queued", "running", "completed", "failed")}
-    rows = (
-        db.query(CodeAgentTask.status, CodeAgentTask.id)
-        .filter(
-            CodeAgentTask.requested_by == owner_username,
-            CodeAgentTask.is_deleted.is_(False),
-        )
-        .all()
+    query = db.query(CodeAgentTask.status, CodeAgentTask.id).filter(
+        CodeAgentTask.requested_by == owner_username,
+        CodeAgentTask.is_deleted.is_(False),
     )
+    query = query.filter(CodeAgentTask.tenant_id == tenant_id)
+    rows = query.all()
     for status, _task_id in rows:
         status_text = str(status or "queued")
         counts[status_text] = counts.get(status_text, 0) + 1
@@ -189,6 +228,8 @@ def serialize_codeagent_task_event(event: CodeAgentTaskEvent) -> dict[str, objec
         "task_id": event.task_id,
         "session_id": event.session_id,
         "requested_by": event.requested_by,
+        "tenant_id": event.tenant_id,
+        "permission_tags": event.permission_tags,
         "sequence": event.sequence,
         "event": event.event,
         "stage": event.stage,
@@ -211,10 +252,14 @@ def create_agent_tool_audit_log(
     session_id: str | None = None,
     duration_ms: int = 0,
     error_message: str | None = None,
+    tenant_id: str = DEFAULT_TENANT_ID,
+    permission_tags: list[str] | None = None,
 ) -> AgentToolAuditLog:
     # 工具审计和业务执行解耦，任何工具调用都可以统一落到这张表。
     audit = AgentToolAuditLog(
         requested_by=requested_by,
+        tenant_id=tenant_id,
+        permission_tags=list(DEFAULT_PERMISSION_TAGS if permission_tags is None else permission_tags),
         tool_name=tool_name,
         action=action,
         risk_level=risk_level,
@@ -337,17 +382,20 @@ def reset_codeagent_task_for_manual_replay(db: Session, task: CodeAgentTask) -> 
     return task
 
 
-def get_owned_task(db: Session, task_id: str, owner_username: str) -> CodeAgentTask | None:
+def get_owned_task(
+    db: Session,
+    task_id: str,
+    owner_username: str,
+    *,
+    tenant_id: str,
+) -> CodeAgentTask | None:
     # 所有任务详情和事件接口都通过这个函数做 owner 过滤。
-    return (
-        db.query(CodeAgentTask)
-        .filter(
-            CodeAgentTask.id == task_id,
-            CodeAgentTask.requested_by == owner_username,
-            CodeAgentTask.is_deleted.is_(False),
-        )
-        .one_or_none()
+    query = db.query(CodeAgentTask).filter(
+        CodeAgentTask.id == task_id,
+        CodeAgentTask.requested_by == owner_username,
+        CodeAgentTask.is_deleted.is_(False),
     )
+    return query.filter(CodeAgentTask.tenant_id == tenant_id).one_or_none()
 
 
 def get_task_by_id(db: Session, task_id: str, include_deleted: bool = False) -> CodeAgentTask | None:

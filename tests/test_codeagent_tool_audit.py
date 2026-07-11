@@ -31,7 +31,12 @@ def test_api_sql_validate_writes_tool_audit_log() -> None:
 
     response = validate_sql_tool_request(
         ReadonlySqlValidationRequest(sql="select id from user_accounts", max_rows=10),
-        current_user={"username": "alice", "role": "dba"},
+        current_user={
+            "username": "alice",
+            "role": "dba",
+            "tenant_id": "tenant-a",
+            "permission_tags": ["public", "DB_READ"],
+        },
         db=db,
     )
 
@@ -40,6 +45,8 @@ def test_api_sql_validate_writes_tool_audit_log() -> None:
     assert audit.tool_name == "readonly_sql_query"
     assert audit.action == "validate"
     assert audit.status == "validated"
+    assert audit.tenant_id == "tenant-a"
+    assert audit.permission_tags == ["public", "DB_READ"]
 
 
 def test_workflow_tool_decisions_can_be_persisted_as_audit_logs() -> None:

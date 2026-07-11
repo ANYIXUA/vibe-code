@@ -17,6 +17,8 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 class AuthenticatedUser(TypedDict):
     username: str
     role: str
+    tenant_id: str
+    permission_tags: list[str]
 
 
 def get_current_user(
@@ -29,11 +31,14 @@ def get_current_user(
     except JWTError:
         raise unauthorized_error()
     username = str(payload.get("sub") or "")
-    role = str(payload.get("role") or "user")
     if not username:
         raise unauthorized_error()
     user = get_user_by_username(db, username)
     if not user or not user.is_active:
         raise unauthorized_error()
-    return {"username": username, "role": role}
-
+    return {
+        "username": username,
+        "role": user.role,
+        "tenant_id": user.tenant_id,
+        "permission_tags": list(user.permission_tags or []),
+    }

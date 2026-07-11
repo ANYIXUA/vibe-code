@@ -84,7 +84,14 @@ def test_list_task_events_filters_owner_and_after_sequence() -> None:
     )
     db.commit()
 
-    events = list_codeagent_task_events(db, task.id, "alice", after_sequence=1, limit=10)
+    events = list_codeagent_task_events(
+        db,
+        task.id,
+        "alice",
+        tenant_id="default",
+        after_sequence=1,
+        limit=10,
+    )
 
     assert [event.sequence for event in events] == [2]
     assert events[0].event == "context_retrieved"
@@ -101,7 +108,12 @@ def test_task_events_endpoint_returns_owned_events() -> None:
 
     response = list_codeagent_task_events_for_task(
         task.id,
-        current_user={"username": "alice", "role": "user"},
+        current_user={
+            "username": "alice",
+            "role": "user",
+            "tenant_id": "default",
+            "permission_tags": ["public"],
+        },
         db=db,
     )
 
@@ -117,7 +129,12 @@ def test_task_events_endpoint_hides_other_users_task() -> None:
     try:
         list_codeagent_task_events_for_task(
             task.id,
-            current_user={"username": "bob", "role": "user"},
+            current_user={
+                "username": "bob",
+                "role": "user",
+                "tenant_id": "default",
+                "permission_tags": ["public"],
+            },
             db=db,
         )
     except HTTPException as exc:

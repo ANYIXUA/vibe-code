@@ -58,7 +58,12 @@ def test_list_tasks_endpoint_returns_only_owned_tasks() -> None:
     _make_task(db, "bob", "其他用户任务", status="failed")
 
     response = list_codeagent_tasks_for_user(
-        current_user={"username": "alice", "role": "developer"},
+        current_user={
+            "username": "alice",
+            "role": "developer",
+            "tenant_id": "default",
+            "permission_tags": ["public"],
+        },
         db=db,
     )
 
@@ -76,7 +81,12 @@ def test_list_tasks_endpoint_filters_status() -> None:
 
     response = list_codeagent_tasks_for_user(
         status_filter="running",
-        current_user={"username": "alice", "role": "developer"},
+        current_user={
+            "username": "alice",
+            "role": "developer",
+            "tenant_id": "default",
+            "permission_tags": ["public"],
+        },
         db=db,
     )
 
@@ -93,7 +103,12 @@ def test_runtime_status_reports_task_counts_and_queue_metrics(monkeypatch) -> No
     monkeypatch.setattr("app.api.routes.code_agent.get_redis_client", lambda: FakeRedis())
 
     response = get_codeagent_runtime_status(
-        current_user={"username": "alice", "role": "admin"},
+        current_user={
+            "username": "alice",
+            "role": "admin",
+            "tenant_id": "default",
+            "permission_tags": ["public"],
+        },
         db=db,
     )
 

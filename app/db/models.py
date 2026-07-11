@@ -3,7 +3,19 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -15,6 +27,21 @@ def json_column_type():
     return JSON().with_variant(JSONB, "postgresql")
 
 
+DEFAULT_TENANT_ID = "default"
+DEFAULT_PERMISSION_TAGS = ["public"]
+CURRENT_RUNTIME_VERSION = "planner-executor-v1"
+TOOL_CALL_STATUSES = (
+    "received",
+    "denied",
+    "waiting_confirmation",
+    "approved",
+    "executing",
+    "succeeded",
+    "failed",
+    "canceled",
+)
+
+
 class ChatSession(Base):
     # 一次用户会话，下面挂聊天消息和 CodeAgent 任务。
     __tablename__ = "chat_sessions"
@@ -22,6 +49,7 @@ class ChatSession(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     owner_username: Mapped[str] = mapped_column(String(100), index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="active", index=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
@@ -51,7 +79,11 @@ class UserAccount(Base):
     username: Mapped[str] = mapped_column(String(100), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), default="user")
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(
+        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -96,8 +128,15 @@ class CodeAgentTask(Base):
         String(36), ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True
     )
     requested_by: Mapped[str] = mapped_column(String(100), index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(
+        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+    )
     topic: Mapped[str] = mapped_column(String(300))
     agent_name: Mapped[str] = mapped_column(String(80), default="general", index=True)
+    runtime_version: Mapped[str] = mapped_column(
+        String(80), default=CURRENT_RUNTIME_VERSION, nullable=False, index=True
+    )
     status: Mapped[str] = mapped_column(String(32), index=True, default="queued")
     retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -134,6 +173,10 @@ class CodeAgentTaskEvent(Base):
     )
     session_id: Mapped[str] = mapped_column(String(36), index=True)
     requested_by: Mapped[str] = mapped_column(String(100), index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(
+        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+    )
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
     event: Mapped[str] = mapped_column(String(100), index=True)
     stage: Mapped[str] = mapped_column(String(100), index=True)
@@ -159,6 +202,10 @@ class AgentToolAuditLog(Base):
     task_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     session_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     requested_by: Mapped[str] = mapped_column(String(100), index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(
+        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+    )
     tool_name: Mapped[str] = mapped_column(String(100), index=True)
     action: Mapped[str] = mapped_column(String(100), default="validate")
     risk_level: Mapped[str] = mapped_column(String(32), default="low", index=True)
@@ -170,3 +217,92 @@ class AgentToolAuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
+
+
+class CodeAgentToolCall(Base):
+    __tablename__ = "codeagent_tool_calls"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "task_id",
+            "tool_call_id",
+            name="uq_codeagent_tool_calls_tenant_task_call",
+        ),
+        CheckConstraint(
+            "status IN ('received','denied','waiting_confirmation','approved','executing','succeeded','failed','canceled')",
+            name="ck_codeagent_tool_calls_status",
+        ),
+        Index("ix_codeagent_tool_calls_task_status", "task_id", "status"),
+        Index("ix_codeagent_tool_calls_tenant_status", "tenant_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    tool_call_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    requested_by: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    agent_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(json_column_type(), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="received", nullable=False, index=True)
+    arguments_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    normalized_arguments: Mapped[dict] = mapped_column(json_column_type(), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(80), nullable=False)
+    permission_action: Mapped[str] = mapped_column(String(16), nullable=False)
+    confirmation_token_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    confirmation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result_summary: Mapped[dict] = mapped_column(json_column_type(), default=dict, nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CodeAgentAuditOutbox(Base):
+    __tablename__ = "codeagent_audit_outbox"
+    __table_args__ = (
+        Index("ix_codeagent_audit_outbox_status_available", "status", "available_at"),
+        Index("ix_codeagent_audit_outbox_aggregate", "aggregate_type", "aggregate_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(json_column_type(), nullable=False)
+    aggregate_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    aggregate_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    payload: Mapped[dict] = mapped_column(json_column_type(), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False, index=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CodeAgentTaskCheckpoint(Base):
+    __tablename__ = "codeagent_task_checkpoints"
+    __table_args__ = (
+        UniqueConstraint(
+            "task_id", "checkpoint_version", name="uq_codeagent_task_checkpoints_task_version"
+        ),
+        Index("ix_codeagent_task_checkpoints_task_created", "task_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    permission_tags: Mapped[list[str]] = mapped_column(json_column_type(), nullable=False)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    checkpoint_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[dict] = mapped_column(json_column_type(), nullable=False)
+    pending_tool_call_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("codeagent_tool_calls.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

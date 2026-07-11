@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.db.base import Base
+from app.db.models import ChatSession, CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentToolCall
+from app.services.codeagent_tool_call_store import (
+    ToolCallConflict,
+    ToolCallCreateRequest,
+    ToolCallStateConflict,
+    create_or_get_tool_call,
+    save_task_checkpoint,
+    transition_tool_call,
+)
+
+
+def _make_test_db():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+
+
+def _make_task(db, *, tenant_id: str = "tenant-a", requested_by: str = "alice") -> CodeAgentTask:
+    session = ChatSession(owner_username=requested_by, tenant_id=tenant_id)
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    task = CodeAgentTask(
+        session_id=session.id,
+        requested_by=requested_by,
+        topic="排查日志",
+        tenant_id=tenant_id,
+        permission_tags=["public"],
+        runtime_version="planner-executor-v1",
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def _request(task: CodeAgentTask, *, tool_call_id: str = "call-1") -> ToolCallCreateRequest:
+    return ToolCallCreateRequest(
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        session_id=task.session_id,
+        tool_call_id=tool_call_id,
+        requested_by=task.requested_by,
+        agent_name="debugger",
+        tool_name="log_query",
+        permission_tags=list(task.permission_tags),
+        normalized_arguments={"trace_id": "trace-1"},
+        policy_version="rbac-v1",
+        permission_action="ask",
+    )
+
+
+def test_tool_call_is_unique_by_tenant_task_and_call_id() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+
+    first, created = create_or_get_tool_call(db, _request(task), "hash-a")
+    second, created_again = create_or_get_tool_call(db, _request(task), "hash-a")
+
+    assert created is True
+    assert created_again is False
+    assert second.id == first.id
+    assert db.query(CodeAgentToolCall).count() == 1
+
+
+def test_same_call_id_with_different_arguments_is_rejected() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    create_or_get_tool_call(db, _request(task), "hash-a")
+
+    with pytest.raises(ToolCallConflict):
+        create_or_get_tool_call(db, _request(task), "hash-b")
+
+
+def test_existing_tool_call_still_requires_the_persisted_task_boundary() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    request = _request(task)
+    create_or_get_tool_call(db, request, "hash-a")
+
+    with pytest.raises(ToolCallConflict):
+        create_or_get_tool_call(
+            db,
+            replace(request, requested_by="mallory"),
+            "hash-a",
+        )
+
+
+def test_same_public_call_id_is_isolated_by_tenant_and_task() -> None:
+    db = _make_test_db()
+    first_task = _make_task(db, tenant_id="tenant-a", requested_by="alice")
+    second_task = _make_task(db, tenant_id="tenant-b", requested_by="bob")
+
+    first, _ = create_or_get_tool_call(db, _request(first_task), "hash-a")
+    second, _ = create_or_get_tool_call(db, _request(second_task), "hash-b")
+
+    assert first.id != second.id
+    assert db.query(CodeAgentToolCall).count() == 2
+
+
+def test_transition_uses_compare_and_swap_and_full_tenant_identity() -> None:
+    db = _make_test_db()
+    first_task = _make_task(db, tenant_id="tenant-a", requested_by="alice")
+    second_task = _make_task(db, tenant_id="tenant-b", requested_by="bob")
+    first, _ = create_or_get_tool_call(db, _request(first_task), "hash-a")
+    second, _ = create_or_get_tool_call(db, _request(second_task), "hash-b")
+
+    updated = transition_tool_call(
+        db,
+        tenant_id=first_task.tenant_id,
+        task_id=first_task.id,
+        tool_call_id=first.tool_call_id,
+        expected_status="received",
+        next_status="waiting_confirmation",
+        confirmation_token_hash="token-hash",
+    )
+
+    db.refresh(second)
+    assert updated.status == "waiting_confirmation"
+    assert updated.confirmation_token_hash == "token-hash"
+    assert second.status == "received"
+    with pytest.raises(ToolCallStateConflict):
+        transition_tool_call(
+            db,
+            tenant_id=first_task.tenant_id,
+            task_id=first_task.id,
+            tool_call_id=first.tool_call_id,
+            expected_status="received",
+            next_status="approved",
+        )
+
+
+def test_checkpoint_copies_task_boundary_and_is_unique_by_version() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    tool_call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+
+    checkpoint = save_task_checkpoint(
+        db,
+        task_id=task.id,
+        checkpoint_version=1,
+        state={"status": "waiting_confirmation", "step": 2},
+        pending_tool_call_id=tool_call.id,
+    )
+
+    assert isinstance(checkpoint, CodeAgentTaskCheckpoint)
+    assert checkpoint.tenant_id == task.tenant_id
+    assert checkpoint.permission_tags == task.permission_tags
+    assert checkpoint.pending_tool_call_id == tool_call.id
+    assert checkpoint.state["step"] == 2
+    assert db.query(CodeAgentTaskCheckpoint).count() == 1

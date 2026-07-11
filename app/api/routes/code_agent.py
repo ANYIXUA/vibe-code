@@ -153,6 +153,9 @@ def _serialize_task(task) -> dict[str, object]:
         "task_id": task.id,
         "session_id": task.session_id,
         "requested_by": task.requested_by,
+        "tenant_id": task.tenant_id,
+        "permission_tags": task.permission_tags,
+        "runtime_version": task.runtime_version,
         "query": task.topic,
         "agent": task.agent_name,
         "status": task.status,
@@ -229,6 +232,8 @@ def _audit_runtime_tool(
     started_at: float,
     task_id: str | None = None,
     session_id: str | None = None,
+    tenant_id: str = "default",
+    permission_tags: list[str] | None = None,
 ) -> dict[str, object]:
     """
       记录工具“实际执行后”的输入输出结果
@@ -257,6 +262,8 @@ def _audit_runtime_tool(
         task_id=task_id,
         session_id=session_id,
         started_at=started_at,
+        tenant_id=tenant_id,
+        permission_tags=permission_tags,
     )
     return {"audit_id": audit.id, "requested_by": requested_by, "result": audit.output_summary}
 
@@ -447,6 +454,8 @@ def query_error_code_tool(
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
         tool_name="error_code_query",
         action="query",
         risk_level="low",
@@ -472,6 +481,8 @@ def query_logs_tool(
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
         tool_name="log_query",
         action="query",
         risk_level="medium",
@@ -495,6 +506,8 @@ def query_tickets_tool(
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
         tool_name="ticket_query",
         action="query",
         risk_level="medium",
@@ -518,6 +531,8 @@ def query_api_docs_tool(
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
         tool_name="api_doc_search",
         action="query",
         risk_level="low",
@@ -537,7 +552,11 @@ def get_codeagent_runtime_status(
     _require_tool_not_denied(current_user, "log_query")
     return {
         "requested_by": current_user["username"],
-        "task_status": count_owned_codeagent_tasks_by_status(db, current_user["username"]),
+        "task_status": count_owned_codeagent_tasks_by_status(
+            db,
+            current_user["username"],
+            tenant_id=current_user["tenant_id"],
+        ),
         "queue": _codeagent_queue_status(),
     }
 
@@ -552,6 +571,7 @@ def list_codeagent_tasks_for_user(
     tasks = list_owned_codeagent_tasks(
         db,
         current_user["username"],
+        tenant_id=current_user["tenant_id"],
         status_filter=status_filter,
         limit=limit,
     )
@@ -580,16 +600,34 @@ def queue_codeagent_task(
     agent = get_agent_profile(payload.agent)
     #获取session
     if payload.session_id:
-        session = get_owned_session(db, payload.session_id, current_user["username"])
+        session = get_owned_session(
+            db,
+            payload.session_id,
+            current_user["username"],
+            tenant_id=current_user["tenant_id"],
+        )
         if not session:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     else:
-        session = create_session(db, current_user["username"], f"CodeAgent: {payload.query[:40]}")
+        session = create_session(
+            db,
+            current_user["username"],
+            f"CodeAgent: {payload.query[:40]}",
+            tenant_id=current_user["tenant_id"],
+        )
     #意图识别的入口
     intent = classify_codeagent_intent(payload.query)
     #创建任务记录
     #写入数据库
-    task = persist_codeagent_task(db, session.id, current_user["username"], payload.query, agent_name=agent.name)
+    task = persist_codeagent_task(
+        db,
+        session.id,
+        current_user["username"],
+        payload.query,
+        agent_name=agent.name,
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
+    )
     #写入会话消息
     create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"])
     try:
@@ -638,6 +676,8 @@ def stream_codeagent_task(
         audit_workflow_tool_decision(
             db=db,
             requested_by=current_user["username"],
+            tenant_id=current_user["tenant_id"],
+            permission_tags=current_user["permission_tags"],
             task_id=None,
             session_id=None,
             payload=payload,
@@ -674,7 +714,12 @@ def get_codeagent_task(
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
-    task = get_owned_task(db, task_id, current_user["username"])
+    task = get_owned_task(
+        db,
+        task_id,
+        current_user["username"],
+        tenant_id=current_user["tenant_id"],
+    )
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
     return {"task": _serialize_task(task), "intent": intent_to_dict(classify_codeagent_intent(task.topic))}
@@ -688,13 +733,19 @@ def list_codeagent_task_events_for_task(
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
-    task = get_owned_task(db, task_id, current_user["username"])
+    task = get_owned_task(
+        db,
+        task_id,
+        current_user["username"],
+        tenant_id=current_user["tenant_id"],
+    )
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
     events = list_codeagent_task_events(
         db,
         task.id,
         current_user["username"],
+        tenant_id=current_user["tenant_id"],
         after_sequence=after_sequence,
         limit=limit,
     )
@@ -709,7 +760,12 @@ def stream_codeagent_task_events_for_task(
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    task = get_owned_task(db, task_id, current_user["username"])
+    task = get_owned_task(
+        db,
+        task_id,
+        current_user["username"],
+        tenant_id=current_user["tenant_id"],
+    )
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
 
@@ -721,6 +777,7 @@ def stream_codeagent_task_events_for_task(
                 db,
                 task.id,
                 current_user["username"],
+                tenant_id=current_user["tenant_id"],
                 after_sequence=last_sequence,
                 limit=100,
             )
@@ -759,6 +816,8 @@ def validate_sql_tool_request(
     audit = audit_agent_tool_call(
         db=db,
         requested_by=current_user["username"],
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
         tool_name="readonly_sql_query",
         action="validate",
         status="validated" if validation.allowed else "blocked",
@@ -791,6 +850,8 @@ def execute_sql_tool_request(
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],
+        tenant_id=current_user["tenant_id"],
+        permission_tags=current_user["permission_tags"],
         tool_name="readonly_sql_query",
         action="execute",
         risk_level="medium",

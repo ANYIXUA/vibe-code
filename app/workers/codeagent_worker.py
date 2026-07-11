@@ -136,6 +136,8 @@ def _run_workflow_with_event_persistence(db, task) -> dict[str, object]:
             requested_by=task.requested_by,
             task_id=task.id,
             session_id=task.session_id,
+            tenant_id=task.tenant_id,
+            permission_tags=task.permission_tags,
             payload=payload,
         )
 
