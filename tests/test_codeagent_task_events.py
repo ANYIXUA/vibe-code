@@ -190,13 +190,14 @@ def test_worker_persists_streamed_workflow_events(monkeypatch) -> None:
             )
 
     class FakeSink:
-        def __init__(self, db):
+        def __init__(self, db, **kwargs):
             pass
 
         def persist(self, task, event):
             captured.append(event)
 
     monkeypatch.setattr("app.workers.codeagent_worker.DatabaseEventSink", FakeSink)
+    monkeypatch.setattr("app.workers.codeagent_worker._event_sink_start_sequence", lambda db, task: 1)
 
     result = _run_workflow_with_event_persistence(object(), task, runtime=FakeRuntime())
 

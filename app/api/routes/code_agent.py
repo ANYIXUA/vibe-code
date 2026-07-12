@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.auth import AuthenticatedUser, get_current_user
 from app.core.config import get_settings
 from app.db.session import get_db
+from app.db.models import CodeAgentToolCall
+from app.services.codeagent_confirmation import (
+    InvalidConfirmationToken,
+    validate_persisted_confirmation,
+)
 from app.services.codeagent_code_index import (
     build_call_graph,
     clear_code_index_cache,
@@ -37,6 +42,7 @@ from app.services.codeagent_retrieval import (
     search_docs,
 )
 from app.services.codeagent_tool_audit import audit_agent_tool_call
+from app.services.codeagent_tool_call_store import ToolCallStateConflict, transition_tool_call
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
     query_api_reference,
@@ -64,6 +70,7 @@ from app.services.persistence import (
     list_codeagent_task_events,
     serialize_codeagent_task_event,
     update_codeagent_task_failed,
+    update_codeagent_task_queued_after_confirmation,
 )
 from app.services.qwen_client import qwen_status
 from app.services.task_queue import enqueue_codeagent_task, get_redis_client
@@ -146,6 +153,12 @@ class ReadonlySqlValidationRequest(BaseModel):
 
 class ReadonlySqlExecutionRequest(ReadonlySqlValidationRequest):
     human_confirmed: bool = Field(default=False)
+
+
+class ConfirmToolCallRequest(BaseModel):
+    tool_call_id: str = Field(..., min_length=1, max_length=120)
+    decision: Literal["approve", "reject"]
+    confirmation_token: str = Field(..., min_length=20, max_length=2000)
 
 
 def _serialize_task(task) -> dict[str, object]:
@@ -691,6 +704,87 @@ def stream_codeagent_task(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/tasks/{task_id}/confirm")
+def confirm_codeagent_tool_call(
+    task_id: str,
+    payload: ConfirmToolCallRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    task = get_owned_task(
+        db,
+        task_id,
+        current_user["username"],
+        tenant_id=current_user["tenant_id"],
+    )
+    if task is None:
+        raise HTTPException(status_code=404, detail="CodeAgent task not found.")
+    if set(task.permission_tags or []) != set(current_user["permission_tags"]):
+        raise _forbidden("Task permission tags do not match the active user boundary.")
+    tool_call = (
+        db.query(CodeAgentToolCall)
+        .filter(
+            CodeAgentToolCall.task_id == task.id,
+            CodeAgentToolCall.tenant_id == task.tenant_id,
+            CodeAgentToolCall.tool_call_id == payload.tool_call_id,
+        )
+        .one_or_none()
+    )
+    if tool_call is None:
+        raise HTTPException(status_code=404, detail="Pending tool call not found.")
+    if task.status != "waiting_confirmation" or tool_call.status != "waiting_confirmation":
+        raise HTTPException(status_code=409, detail="Tool call is not waiting for confirmation.")
+    try:
+        validate_persisted_confirmation(
+            payload.confirmation_token,
+            tool_call,
+            current_user["username"],
+            get_settings().codeagent_confirmation_secret,
+        )
+    except InvalidConfirmationToken as exc:
+        raise _forbidden(str(exc)) from exc
+
+    next_status = "approved" if payload.decision == "approve" else "canceled"
+    result_summary = (
+        dict(tool_call.result_summary or {})
+        if payload.decision == "approve"
+        else {
+            "status": "human_rejected",
+            "summary": f"Tool call rejected by {current_user['username']}.",
+        }
+    )
+    try:
+        tool_call = transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=tool_call.tool_call_id,
+            expected_status="waiting_confirmation",
+            next_status=next_status,
+            confirmation_token_hash=None,
+            confirmation_expires_at=None,
+            result_summary=result_summary,
+            commit=False,
+        )
+    except ToolCallStateConflict as exc:
+        raise HTTPException(status_code=409, detail="Tool call confirmation was already consumed.") from exc
+    update_codeagent_task_queued_after_confirmation(db, task, commit=False)
+    db.commit()
+    db.refresh(task)
+    db.refresh(tool_call)
+    reason = f"human_confirmation_{'approved' if payload.decision == 'approve' else 'rejected'}"
+    try:
+        enqueue_codeagent_task(task.id, reason=reason)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Confirmed task could not be requeued.") from exc
+    return {
+        "task_id": task.id,
+        "tool_call_id": tool_call.tool_call_id,
+        "status": tool_call.status,
+        "task_status": task.status,
+    }
 
 
 @router.get("/tasks/{task_id}")

@@ -173,6 +173,32 @@ def test_planner_decision_handles_raw_ask_gated_status() -> None:
     assert decision["action"] == "human_confirm_required"
 
 
+def test_planner_finishes_after_human_rejects_tool_call() -> None:
+    decision = evaluate_planner_decision(
+        {
+            "plan": [{"id": "step-1", "status": "blocked"}],
+            "executor_reports": [
+                {
+                    "step_id": "step-1",
+                    "status": "human_rejected",
+                    "summary": "user rejected tool",
+                    "retrieval_quality": None,
+                    "observations": [],
+                    "evidence": [],
+                    "gaps": [],
+                    "conflicts": [],
+                    "tool_results": [],
+                    "confidence": 0.0,
+                    "react_trace": [],
+                }
+            ],
+        }
+    )
+
+    assert decision["action"] == "finish_with_answer"
+    assert "rejected" in decision["reason"]
+
+
 def test_planner_decision_does_not_finish_after_failed_executor_outcome() -> None:
     for status in ["failed", "max_iterations_reached", "permission_denied", "blocked"]:
         decision = evaluate_planner_decision(

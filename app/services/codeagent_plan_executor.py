@@ -23,6 +23,7 @@ ExecutorStatus = Literal[
     "max_iterations_reached",
     "permission_denied",
     "human_confirm_required",
+    "human_rejected",
 ]
 PlannerAction = Literal[
     "continue_next_step",
@@ -173,6 +174,13 @@ def evaluate_planner_decision(state: Mapping[str, object]) -> PlannerDecision:
             "next_step_id": None,
             "revised_plan": None,
         }
+    if latest_status == "human_rejected":
+        return {
+            "action": "finish_with_answer",
+            "reason": "The user rejected the pending tool call; finish without requesting it again.",
+            "next_step_id": None,
+            "revised_plan": None,
+        }
     if latest_status in BLOCKING_STATUSES:
         quality = latest.get("retrieval_quality") if isinstance(latest.get("retrieval_quality"), dict) else {}
         if quality.get("status") == "insufficient":
@@ -256,6 +264,8 @@ def execute_react_action(
         "conflict": "failed",
         "in_progress": "blocked",
     }.get(gateway_observation.status, gateway_observation.status)
+    if gateway_observation.error_code == "HUMAN_REJECTED_TOOL_CALL":
+        status = "human_rejected"
     return {
         "tool_call_id": gateway_observation.tool_call_id,
         "tool_name": gateway_observation.tool_name,
@@ -410,7 +420,13 @@ def _thought_for_action(
 
 def _observation_should_stop(observation: Mapping[str, object]) -> bool:
     status = str(observation.get("status") or "")
-    if status in {"permission_denied", "requires_human_confirm", "failed", "blocked"}:
+    if status in {
+        "permission_denied",
+        "requires_human_confirm",
+        "human_rejected",
+        "failed",
+        "blocked",
+    }:
         return True
     return False
 
@@ -427,6 +443,8 @@ def _build_executor_report(
         status = "human_confirm_required"
     elif any(item.get("status") == "permission_denied" for item in observations):
         status = "permission_denied"
+    elif any(item.get("status") == "human_rejected" for item in observations):
+        status = "human_rejected"
     elif any(item.get("status") in {"failed", "blocked"} for item in observations):
         status = "failed"
 

@@ -189,6 +189,8 @@ def save_task_checkpoint(
     checkpoint_version: int,
     state: dict[str, object],
     pending_tool_call_id: str | None,
+    *,
+    commit: bool = True,
 ) -> CodeAgentTaskCheckpoint:
     task = db.query(CodeAgentTask).filter(CodeAgentTask.id == task_id).one()
     if pending_tool_call_id is not None:
@@ -212,6 +214,18 @@ def save_task_checkpoint(
         pending_tool_call_id=pending_tool_call_id,
     )
     db.add(checkpoint)
-    db.commit()
-    db.refresh(checkpoint)
+    if commit:
+        db.commit()
+        db.refresh(checkpoint)
+    else:
+        db.flush()
     return checkpoint
+
+
+def get_latest_task_checkpoint(db: Session, task_id: str) -> CodeAgentTaskCheckpoint | None:
+    return (
+        db.query(CodeAgentTaskCheckpoint)
+        .filter(CodeAgentTaskCheckpoint.task_id == task_id)
+        .order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc())
+        .first()
+    )

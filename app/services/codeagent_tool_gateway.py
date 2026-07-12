@@ -266,7 +266,7 @@ class ToolPolicyGateway:
         if decision.permission_action == "deny":
             return self._observation(request, decision, status="permission_denied")
 
-        if decision.permission_action == "ask":
+        if decision.permission_action == "ask" and ledger.status == "waiting_confirmation":
             if not request.confirmation_token:
                 return self._observation(request, decision, status="waiting_confirmation")
             if not self.confirmation_validator(request, ledger):
@@ -548,6 +548,15 @@ class ToolPolicyGateway:
             )
         if ledger.status == "denied":
             return self._observation(request, decision, status="permission_denied")
+        if ledger.status == "canceled":
+            return self._observation(
+                request,
+                decision,
+                status="permission_denied",
+                result=dict(ledger.result_summary or {"summary": "Human rejected this tool call."}),
+                error_code="HUMAN_REJECTED_TOOL_CALL",
+                requires_human_confirm=False,
+            )
         if ledger.status == "executing":
             return self._observation(
                 request,
@@ -580,13 +589,18 @@ class ToolPolicyGateway:
         status: str,
         result: dict[str, object] | None = None,
         error_code: str | None = None,
+        requires_human_confirm: bool | None = None,
     ) -> ToolObservation:
         return ToolObservation(
             tool_call_id=request.tool_call_id,
             tool_name=request.tool_name,
             status=status,
             permission_action=decision.permission_action,
-            requires_human_confirm=decision.requires_human_confirm,
+            requires_human_confirm=(
+                decision.requires_human_confirm
+                if requires_human_confirm is None
+                else requires_human_confirm
+            ),
             result=dict(result or {}),
             error_code=error_code,
             reason=decision.reason,

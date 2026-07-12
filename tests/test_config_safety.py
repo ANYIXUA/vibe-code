@@ -23,6 +23,7 @@ def test_production_rejects_default_secrets() -> None:
     assert "POSTGRES_PASSWORD must be changed for production." in error
     assert "Default demo auth credentials are not allowed in production." in error
     assert "ALERT_WEBHOOK_TOKEN must be changed for production." in error
+    assert "CODEAGENT_CONFIRMATION_SECRET must be changed for production." in error
     assert "READONLY_DATABASE_URL must be set for production readonly SQL execution." in error
 
 
@@ -32,6 +33,7 @@ def test_production_accepts_hardened_required_secrets_without_qwen() -> None:
         postgres_password="prod-postgres-password",
         jwt_secret_key="x" * 32,
         alert_webhook_token="y" * 32,
+        codeagent_confirmation_secret="c" * 32,
         auth_demo_username="disabled-admin",
         auth_demo_password="disabled-password",
         readonly_database_url="postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent",
@@ -53,6 +55,7 @@ def test_production_accepts_generic_model_api_key_for_vllm() -> None:
         postgres_password="prod-postgres-password",
         jwt_secret_key="x" * 32,
         alert_webhook_token="y" * 32,
+        codeagent_confirmation_secret="c" * 32,
         auth_demo_username="disabled-admin",
         auth_demo_password="disabled-password",
         model_provider="vllm",

@@ -7,13 +7,17 @@ import socket
 import time
 from datetime import timedelta
 
+from sqlalchemy import func
+
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.session import SessionLocal, init_db
+from app.db.models import CodeAgentTaskEvent, CodeAgentToolCall
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
+from app.services.codeagent_tool_call_store import get_latest_task_checkpoint
 from app.services.persistence import (
     clear_codeagent_task_next_retry_at_by_task_ids,
     create_message,
@@ -25,6 +29,7 @@ from app.services.persistence import (
     update_codeagent_task_retry_scheduled,
     update_codeagent_task_running,
     update_codeagent_task_success,
+    update_codeagent_task_waiting_confirmation,
 )
 from app.services.task_queue import (
     CodeAgentQueueMessage,
@@ -127,13 +132,35 @@ def _resolve_task_user_role(db, task) -> str:
     return user.role if user else "user"
 
 
+def _event_sink_start_sequence(db, task) -> int:
+    checkpoint = get_latest_task_checkpoint(db, task.id)
+    if checkpoint is None or checkpoint.pending_tool_call_id is None:
+        return 1
+    pending_call = (
+        db.query(CodeAgentToolCall)
+        .filter(
+            CodeAgentToolCall.id == checkpoint.pending_tool_call_id,
+            CodeAgentToolCall.task_id == task.id,
+        )
+        .one_or_none()
+    )
+    if pending_call is None or pending_call.status == "waiting_confirmation":
+        return 1
+    latest_sequence = (
+        db.query(func.max(CodeAgentTaskEvent.sequence))
+        .filter(CodeAgentTaskEvent.task_id == task.id)
+        .scalar()
+    )
+    return int(latest_sequence or 0) + 1
+
+
 def _run_workflow_with_event_persistence(
     db,
     task,
     *,
     runtime: AgentRuntime | None = None,
 ) -> dict[str, object]:
-    completed_result: dict[str, object] | None = None
+    terminal_result: dict[str, object] | None = None
     user_role = _resolve_task_user_role(db, task)
     active_runtime = runtime or AgentRuntime(gateway=ToolPolicyGateway(db=db))
     request = AgentRunRequest(
@@ -146,19 +173,23 @@ def _run_workflow_with_event_persistence(
         user_role=user_role,
         agent_name=getattr(task, "agent_name", "general"),
     )
-    sink = DatabaseEventSink(db)
+    sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):
         sink.persist(task, event)
         if event.event == "failed":
             raise RuntimeError(
                 str(event.payload.get("error") or event.message or "CodeAgent workflow failed.")
             )
-        if event.event == "completed":
-            completed_result = dict(event.payload.get("result") or {})
-            completed_result["stop_reason"] = str(event.payload.get("stop_reason") or "completed")
-    if completed_result is None:
-        raise RuntimeError("CodeAgent workflow finished without completed event.")
-    return completed_result
+        if event.event in {"completed", "human_confirm_required"}:
+            terminal_result = dict(event.payload.get("result") or {})
+            terminal_result["stop_reason"] = str(
+                event.payload.get("stop_reason") or event.event
+            )
+            if event.event == "human_confirm_required":
+                update_codeagent_task_waiting_confirmation(db, task)
+    if terminal_result is None:
+        raise RuntimeError("CodeAgent workflow finished without a terminal event.")
+    return terminal_result
 
 
 def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
@@ -180,6 +211,8 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             raise RuntimeError("Forced worker failure.")
 
         result = _run_workflow_with_event_persistence(db, task)
+        if result.get("stop_reason") == "waiting_confirmation":
+            return True
         update_codeagent_task_success(
             db,
             task,

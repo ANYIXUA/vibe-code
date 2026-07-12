@@ -3,7 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterator
 
+from app.core.config import get_settings
+from app.db.models import CodeAgentTask, CodeAgentToolCall
+from app.services.codeagent_confirmation import issue_confirmation_token
+from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
+from app.services.persistence import update_codeagent_task_waiting_confirmation
 from app.services.opencode_agent_config import get_agent_profile, serialize_agent_profile
 
 
@@ -396,11 +401,13 @@ class AgentRuntime:
             "executor_reports": state.get("executor_reports", []),
         }
         if status == "human_confirm_required":
+            confirmation = self._prepare_confirmation(request, state)
             return self._event(
                 "human_confirm_required",
                 "planner",
                 "Planner paused because Executor reached an ask-gated tool.",
                 stop_reason="waiting_confirmation",
+                **confirmation,
                 **common,
             )
         if status == "retrieval_blocked":
@@ -418,6 +425,71 @@ class AgentRuntime:
             stop_reason="execution_blocked",
             **common,
         )
+
+    def _prepare_confirmation(
+        self,
+        request: AgentRunRequest,
+        state: dict[str, object],
+    ) -> dict[str, object]:
+        reports = list(state.get("executor_reports") or [])
+        latest_report = dict(reports[-1]) if reports else {}
+        observations = list(latest_report.get("observations") or [])
+        latest_observation = dict(observations[-1]) if observations else {}
+        public_call_id = str(latest_observation.get("tool_call_id") or "")
+        if not public_call_id:
+            raise RuntimeError("Human confirmation requires a persisted tool_call_id.")
+        db = self.gateway.db
+        tool_call = (
+            db.query(CodeAgentToolCall)
+            .filter(
+                CodeAgentToolCall.task_id == request.task_id,
+                CodeAgentToolCall.tenant_id == request.tenant_id,
+                CodeAgentToolCall.tool_call_id == public_call_id,
+                CodeAgentToolCall.status == "waiting_confirmation",
+            )
+            .one()
+        )
+        task = (
+            db.query(CodeAgentTask)
+            .filter(
+                CodeAgentTask.id == request.task_id,
+                CodeAgentTask.tenant_id == request.tenant_id,
+            )
+            .one()
+        )
+        settings = get_settings()
+        token = issue_confirmation_token(
+            db,
+            tool_call,
+            settings.codeagent_confirmation_secret,
+            settings.codeagent_confirmation_ttl_seconds,
+            commit=False,
+        )
+        latest_checkpoint = get_latest_task_checkpoint(db, task.id)
+        if latest_checkpoint is None or latest_checkpoint.pending_tool_call_id != tool_call.id:
+            checkpoint_state = dict(state)
+            checkpoint_state.pop("tool_gateway", None)
+            save_task_checkpoint(
+                db,
+                task.id,
+                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1,
+                checkpoint_state,
+                tool_call.id,
+                commit=False,
+            )
+        update_codeagent_task_waiting_confirmation(db, task, commit=False)
+        db.commit()
+        db.refresh(tool_call)
+        db.refresh(task)
+        return {
+            "tool_call_id": tool_call.tool_call_id,
+            "confirmation_token": token,
+            "confirmation_expires_at": (
+                tool_call.confirmation_expires_at.isoformat()
+                if tool_call.confirmation_expires_at
+                else None
+            ),
+        }
 
     def execute(self, request: AgentRunRequest) -> AgentRunResult:
         terminal: AgentEvent | None = None

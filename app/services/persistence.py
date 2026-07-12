@@ -308,6 +308,43 @@ def update_codeagent_task_running(db: Session, task: CodeAgentTask) -> CodeAgent
     return task
 
 
+def update_codeagent_task_waiting_confirmation(
+    db: Session,
+    task: CodeAgentTask,
+    *,
+    commit: bool = True,
+) -> CodeAgentTask:
+    task.status = "waiting_confirmation"
+    task.last_error = None
+    task.next_retry_at = None
+    if commit:
+        db.commit()
+        db.refresh(task)
+    else:
+        db.flush()
+    return task
+
+
+def update_codeagent_task_queued_after_confirmation(
+    db: Session,
+    task: CodeAgentTask,
+    *,
+    commit: bool = True,
+) -> CodeAgentTask:
+    task.status = "queued"
+    task.last_error = None
+    # Keep a durable recovery marker until a worker actually starts the task.
+    # If Redis enqueue fails after confirmation, the normal overdue-retry
+    # recovery cycle will redispatch this queued task.
+    task.next_retry_at = utc_now()
+    if commit:
+        db.commit()
+        db.refresh(task)
+    else:
+        db.flush()
+    return task
+
+
 def update_codeagent_task_retry_scheduled(
     db: Session,
     task: CodeAgentTask,

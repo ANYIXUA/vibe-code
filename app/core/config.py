@@ -9,6 +9,7 @@ DEFAULT_POSTGRES_PASSWORD = "codeagent"
 DEFAULT_AUTH_DEMO_USERNAME = "admin"
 DEFAULT_AUTH_DEMO_PASSWORD = "admin123456"
 DEFAULT_ALERT_WEBHOOK_TOKEN = "local-alertmanager-token"
+DEFAULT_CODEAGENT_CONFIRMATION_SECRET = "local-codeagent-confirmation-secret"
 MIN_PRODUCTION_SECRET_LENGTH = 32
 
 
@@ -45,6 +46,8 @@ class Settings(BaseSettings):
     codeagent_running_timeout_seconds: int = 300
     codeagent_recovery_interval_seconds: int = 10
     codeagent_recovery_batch_size: int = 50
+    codeagent_confirmation_secret: str = DEFAULT_CODEAGENT_CONFIRMATION_SECRET
+    codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
 
     readonly_database_url: str = Field(
         default="",
@@ -235,6 +238,12 @@ class Settings(BaseSettings):
         if len(self.alert_webhook_token) < MIN_PRODUCTION_SECRET_LENGTH:
             errors.append(
                 f"ALERT_WEBHOOK_TOKEN must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters."
+            )
+        if self.codeagent_confirmation_secret == DEFAULT_CODEAGENT_CONFIRMATION_SECRET:
+            errors.append("CODEAGENT_CONFIRMATION_SECRET must be changed for production.")
+        if len(self.codeagent_confirmation_secret) < MIN_PRODUCTION_SECRET_LENGTH:
+            errors.append(
+                f"CODEAGENT_CONFIRMATION_SECRET must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters."
             )
         if not self.readonly_database_url.strip():
             errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
