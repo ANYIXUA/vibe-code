@@ -225,7 +225,7 @@ def test_dynamic_loop_bounds_context_and_large_observations() -> None:
     assert '"result_truncated": true' in model.messages[1][-1]["content"]
 
 
-def test_dynamic_loop_ask_is_persisted_without_tool_execution() -> None:
+def test_dynamic_loop_ask_is_persisted_and_resumes_with_canonical_call_id(monkeypatch) -> None:
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
@@ -270,17 +270,56 @@ def test_dynamic_loop_ask_is_persisted_without_tool_execution() -> None:
         user_role="developer",
         agent_name=task.agent_name,
     )
-    result = AgentRuntime(
+    waiting_events = list(AgentRuntime(
         model=FakeModel(
             [tool_call("call-log", "log_query", {"trace_id": "trace-1", "limit": 20})]
         ),
         gateway=gateway,
-    ).execute(request)
+    ).run(request))
+    waiting = waiting_events[-1]
 
-    assert result.stop_reason == "waiting_confirmation"
+    assert waiting.payload["stop_reason"] == "waiting_confirmation"
     assert task.status == "waiting_confirmation"
     assert db.query(CodeAgentTaskCheckpoint).filter_by(task_id=task.id).count() == 1
     assert mcp_calls == []
+
+    from app.api.routes.code_agent import ConfirmToolCallRequest, confirm_codeagent_tool_call
+
+    monkeypatch.setattr(
+        "app.api.routes.code_agent.enqueue_codeagent_task",
+        lambda task_id, reason: "2-0",
+    )
+    confirm_codeagent_tool_call(
+        task.id,
+        ConfirmToolCallRequest(
+            tool_call_id=str(waiting.payload["tool_call_id"]),
+            decision="approve",
+            confirmation_token=str(waiting.payload["confirmation_token"]),
+        ),
+        current_user={
+            "username": "alice",
+            "role": "developer",
+            "tenant_id": "tenant-a",
+            "permission_tags": ["public", "runtime:read"],
+        },
+        db=db,
+    )
+    resumed = AgentRuntime(
+        model=FakeModel(
+            [
+                tool_call(
+                    "different-model-id",
+                    "log_query",
+                    {"trace_id": "trace-1", "limit": 20},
+                ),
+                finish(evidence_refs=("tool:different-model-id",)),
+            ]
+        ),
+        gateway=ToolPolicyGateway(db=db, mcp_call=gateway.mcp_call),
+    ).execute(request)
+
+    assert resumed.stop_reason == "completed"
+    assert mcp_calls == ["log_query"]
 
 
 def test_dynamic_runtime_never_falls_back_to_fixed_actions(monkeypatch) -> None:

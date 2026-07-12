@@ -700,7 +700,11 @@ def _fallback_direct_answer(query: str) -> str:
 
 
 def build_writer_system_prompt(state: Mapping[str, object]) -> str:
-    prompt = "You are CodeAgent Writer. Answer using only provided evidence."
+    prompt = (
+        "You are CodeAgent Writer. Answer using only provided evidence. "
+        "Do not claim tests passed without a successful test Observation; disclose tool failures, "
+        "evidence conflicts, and external Web sources. Root-cause claims require evidence refs."
+    )
     context_quality = state.get("context_quality")
     search_source = state.get("search_source")
     if context_quality == "low":

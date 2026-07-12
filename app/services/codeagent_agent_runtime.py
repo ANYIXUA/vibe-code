@@ -3,12 +3,13 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Callable, Iterator
 
 from app.core.config import Settings, get_settings
 from app.db.models import CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_confirmation import issue_confirmation_token
+from app.services.codeagent_context import assemble_context
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
 from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts
 from app.services.codeagent_tool_gateway import (
@@ -23,6 +24,7 @@ from app.services.model_gateway import (
     ModelGatewayError,
     get_model_gateway,
 )
+from app.services.codeagent_verifier import verify_completion
 from app.services.persistence import update_codeagent_task_waiting_confirmation
 from app.services.opencode_agent_config import get_agent_profile, serialize_agent_profile
 
@@ -68,6 +70,7 @@ class AgentRuntime:
         max_turns: int | None = None,
         total_timeout_seconds: float | None = None,
         model_timeout_seconds: float | None = None,
+        semantic_judge: object | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.gateway = gateway
@@ -84,6 +87,7 @@ class AgentRuntime:
             if model_timeout_seconds is not None
             else float(self.settings.codeagent_agent_model_timeout_seconds)
         )
+        self.semantic_judge = semantic_judge
         self.clock = clock
 
     @staticmethod
@@ -539,6 +543,69 @@ class AgentRuntime:
                         decisions,
                     )
                     return
+                verification = self._verify_dynamic_completion(
+                    request,
+                    observations,
+                    decisions,
+                    str(decision.final_answer or ""),
+                )
+                verification_payload = asdict(verification)
+                if not verification.accepted:
+                    yield self._event(
+                        "verification_failed",
+                        "verifier",
+                        "Deterministic completion verification rejected the proposed answer.",
+                        verification=verification_payload,
+                        turn=turn,
+                    )
+                    if verification.required_next_actions and turn < self.max_turns:
+                        messages.append(
+                            {
+                                "role": "assistant",
+                                "content": json.dumps(
+                                    decision_record,
+                                    ensure_ascii=False,
+                                    sort_keys=True,
+                                ),
+                            }
+                        )
+                        messages.append(
+                            {
+                                "role": "user",
+                                "content": json.dumps(
+                                    {
+                                        "verification_failed": verification_payload,
+                                        "instruction": (
+                                            "Use the remaining budget to collect the required evidence."
+                                        ),
+                                    },
+                                    ensure_ascii=False,
+                                    sort_keys=True,
+                                ),
+                            }
+                        )
+                        continue
+                    disclosure = (
+                        "无法验证所提议的最终结论；未满足的证据门禁："
+                        + ", ".join(verification.reason_codes)
+                    )
+                    yield self._dynamic_terminal(
+                        request,
+                        "failed",
+                        "verification_failed",
+                        observations,
+                        decisions,
+                        final_answer=disclosure,
+                        verification=verification_payload,
+                    )
+                    return
+                yield self._event(
+                    "verification_passed",
+                    "verifier",
+                    "Completion verification passed.",
+                    verification=verification_payload,
+                    turn=turn,
+                )
                 yield self._dynamic_terminal(
                     request,
                     "answer_generated",
@@ -547,6 +614,7 @@ class AgentRuntime:
                     decisions,
                     final_answer=str(decision.final_answer or ""),
                     reason_codes=decision.reason_codes,
+                    verification=verification_payload,
                 )
                 return
             if decision.action in {"fail", "request_confirmation"}:
@@ -582,17 +650,24 @@ class AgentRuntime:
                 return
             seen_call_ids.add(tool_call.id)
             seen_fingerprints.add(fingerprint)
+            ledger_call_id = self._dynamic_tool_call_id(
+                request,
+                turn,
+                tool_call.name,
+                tool_call.arguments,
+            )
             yield self._event(
                 "tool_call_started",
                 "tool_calling",
                 f"Dynamic Agent requested tool: {tool_call.name}.",
                 turn=turn,
-                tool_call_id=tool_call.id,
+                tool_call_id=ledger_call_id,
+                model_tool_call_id=tool_call.id,
                 tool=tool_call.name,
             )
             observation = self.gateway.execute(
                 ToolCallRequest(
-                    tool_call_id=tool_call.id,
+                    tool_call_id=ledger_call_id,
                     context=ToolCallContext(
                         task_id=str(request.task_id),
                         session_id=str(request.session_id),
@@ -607,6 +682,7 @@ class AgentRuntime:
                 )
             )
             observation_record = self._dynamic_observation(observation)
+            observation_record["model_tool_call_id"] = tool_call.id
             observations.append(observation_record)
             yield self._event(
                 "tool_call_completed",
@@ -715,6 +791,17 @@ class AgentRuntime:
         encoded = json.dumps(arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(f"{name}:{encoded}".encode("utf-8")).hexdigest()
 
+    @classmethod
+    def _dynamic_tool_call_id(
+        cls,
+        request: AgentRunRequest,
+        turn: int,
+        name: str,
+        arguments: dict[str, object],
+    ) -> str:
+        fingerprint = cls._tool_fingerprint(name, arguments)[:16]
+        return f"{request.task_id}:dynamic:{turn}:{fingerprint}"[:120]
+
     @staticmethod
     def _dynamic_observation(observation: ToolObservation) -> dict[str, object]:
         return {
@@ -775,6 +862,7 @@ class AgentRuntime:
         *,
         final_answer: str = "",
         reason_codes: tuple[str, ...] = (),
+        verification: dict[str, object] | None = None,
     ) -> dict[str, object]:
         return {
             "topic": request.query,
@@ -788,6 +876,7 @@ class AgentRuntime:
             "mcp_tool_calls": list(observations),
             "decision_trace": list(decisions),
             "reason_codes": list(reason_codes),
+            "verification": dict(verification or {}),
         }
 
     def _dynamic_terminal(
@@ -800,6 +889,7 @@ class AgentRuntime:
         *,
         final_answer: str = "",
         reason_codes: tuple[str, ...] = (),
+        verification: dict[str, object] | None = None,
         error: str | None = None,
     ) -> AgentEvent:
         result = self._dynamic_result(
@@ -810,6 +900,7 @@ class AgentRuntime:
             decisions,
             final_answer=final_answer,
             reason_codes=reason_codes,
+            verification=verification,
         )
         event_name = "completed" if stop_reason == "completed" else "failed"
         message = (
@@ -824,6 +915,40 @@ class AgentRuntime:
             stop_reason=stop_reason,
             result=result,
             error=error,
+        )
+
+    def _verify_dynamic_completion(
+        self,
+        request: AgentRunRequest,
+        observations: list[dict[str, object]],
+        decisions: list[dict[str, object]],
+        proposed_answer: str,
+    ):
+        conflicts = [
+            conflict
+            for observation in observations
+            for conflict in (
+                list(observation.get("result", {}).get("conflicts") or [])
+                if isinstance(observation.get("result"), dict)
+                else []
+            )
+            if isinstance(conflict, dict)
+        ]
+        context = assemble_context(
+            {
+                "user_query": request.query,
+                "tenant_id": request.tenant_id,
+                "permission_tags": list(request.permission_tags),
+                "dynamic_observations": observations,
+                "dynamic_decisions": decisions[-1:],
+                "conflicts": conflicts,
+            },
+            budget=self.settings.codeagent_agent_context_budget_tokens,
+        )
+        return verify_completion(
+            context,
+            proposed_answer,
+            semantic_judge=self.semantic_judge,  # type: ignore[arg-type]
         )
 
     def _terminal_event(self, request, state, agent_payload, workflow) -> AgentEvent | None:

@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from app.services.codeagent_context import AgentContext
+from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
+
+
+@dataclass(frozen=True)
+class VerificationResult:
+    accepted: bool
+    reason_codes: tuple[str, ...]
+    missing_evidence: tuple[str, ...]
+    contradictions: tuple[str, ...]
+    required_next_actions: tuple[str, ...]
+    notes: tuple[str, ...]
+    semantic_scores: dict[str, float]
+
+
+def verify_completion(
+    context: AgentContext,
+    proposed_answer: str,
+    *,
+    semantic_judge: SemanticJudge | None = None,
+) -> VerificationResult:
+    answer = proposed_answer.strip()
+    answer_lower = answer.lower()
+    reasons: list[str] = []
+    missing: list[str] = []
+    contradictions: list[str] = []
+    actions: list[str] = []
+
+    unobserved_refs = sorted(
+        set(context.claimed_evidence_refs) - set(context.observed_evidence_refs)
+    )
+    if unobserved_refs:
+        reasons.append("EVIDENCE_REF_NOT_OBSERVED")
+        missing.extend(unobserved_refs)
+        actions.append("collect_project_evidence")
+
+    claims_test_success = any(
+        phrase in answer_lower
+        for phrase in (
+            "all tests passed",
+            "tests passed",
+            "test suite passed",
+            "所有测试已通过",
+            "测试全部通过",
+        )
+    )
+    successful_test = any(
+        str(item.get("status") or "") in {"success", "succeeded"}
+        for item in context.test_results
+    )
+    if claims_test_success and not successful_test:
+        reasons.append("UNVERIFIED_TEST_CLAIM")
+        missing.append("successful test Observation")
+        actions.append("run_tests")
+
+    claims_root_cause = "root cause" in answer_lower or "根因" in answer
+    has_successful_evidence = any(
+        str(item.get("status") or "") in {"success", "succeeded"}
+        and bool(list(item.get("evidence_refs") or []))
+        for item in context.recent_observations
+    )
+    if claims_root_cause and not has_successful_evidence:
+        reasons.append("UNGROUNDED_ROOT_CAUSE")
+        missing.append("evidence reference for root cause")
+        actions.append("collect_project_evidence")
+
+    failed_tools = [
+        str(item.get("tool_name") or "unknown_tool")
+        for item in context.recent_observations
+        if str(item.get("status") or "") not in {"success", "succeeded"}
+    ]
+    discloses_failure = any(
+        phrase in answer_lower for phrase in ("failed", "failure", "unable", "could not")
+    ) or any(phrase in answer for phrase in ("失败", "无法", "未能"))
+    if failed_tools and not discloses_failure:
+        reasons.append("UNDISCLOSED_TOOL_FAILURE")
+        missing.append("tool failure disclosure: " + ", ".join(failed_tools))
+
+    if context.conflicts:
+        discloses_conflict = "conflict" in answer_lower or "contradiction" in answer_lower or "冲突" in answer
+        if not discloses_conflict:
+            reasons.append("UNDISCLOSED_CONFLICT")
+            contradictions.extend(str(item) for item in context.conflicts)
+
+    if context.source_types == ("external_web",):
+        project_fact_claim = any(
+            phrase in answer_lower for phrase in ("project code", "this project", "repository code")
+        ) or any(phrase in answer for phrase in ("项目代码", "本项目", "仓库代码"))
+        external_disclosure = any(
+            phrase in answer_lower for phrase in ("external", "web source", "community")
+        ) or any(phrase in answer for phrase in ("外部", "网页", "社区"))
+        if project_fact_claim and not external_disclosure:
+            reasons.append("EXTERNAL_SOURCE_AS_PROJECT_FACT")
+            missing.append("external source disclosure")
+            actions.append("collect_project_evidence")
+
+    for fact in context.verified_facts:
+        if fact.get("fact") and not list(fact.get("evidence_refs") or []):
+            reasons.append("FACT_WITHOUT_EVIDENCE")
+            missing.append(str(fact.get("fact"))[:200])
+
+    deterministic_reasons = tuple(dict.fromkeys(reasons))
+    if deterministic_reasons:
+        return VerificationResult(
+            accepted=False,
+            reason_codes=deterministic_reasons,
+            missing_evidence=tuple(dict.fromkeys(missing)),
+            contradictions=tuple(dict.fromkeys(contradictions)),
+            required_next_actions=tuple(dict.fromkeys(actions)),
+            notes=(),
+            semantic_scores={},
+        )
+
+    judge = semantic_judge or InProcessSemanticJudge()
+    semantic = judge.evaluate(context, answer)
+    notes: tuple[str, ...] = ()
+    if not semantic.available:
+        notes = ("semantic_judge_unavailable",)
+    return VerificationResult(
+        accepted=semantic.accepted,
+        reason_codes=semantic.reason_codes if semantic.available and not semantic.accepted else (),
+        missing_evidence=(),
+        contradictions=(),
+        required_next_actions=(),
+        notes=notes,
+        semantic_scores=dict(semantic.scores),
+    )

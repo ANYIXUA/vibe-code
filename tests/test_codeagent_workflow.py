@@ -348,6 +348,8 @@ def test_writer_system_prompt_includes_context_quality_constraints() -> None:
     assert "加倍通过代码 Grep 和日志工具" in low_prompt
     assert "内部知识库完全没有关于此问题的文档支持" in none_prompt
     assert "一键转人工或呼叫专家" in none_prompt
+    assert "Do not claim tests passed" in low_prompt
+    assert "Root-cause claims require evidence refs" in low_prompt
 
 
 def test_general_knowledge_question_bypasses_retrieval_gate(monkeypatch) -> None:
