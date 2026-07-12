@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     codeagent_recovery_batch_size: int = 50
     codeagent_confirmation_secret: str = DEFAULT_CODEAGENT_CONFIRMATION_SECRET
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
+    codeagent_dynamic_loop_enabled: bool = False
+    codeagent_max_agent_turns: int = Field(default=8, ge=1, le=50)
+    codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=3600)
+    codeagent_agent_model_timeout_seconds: int = Field(default=20, ge=1, le=300)
+    codeagent_agent_context_budget_tokens: int = Field(default=8000, ge=256, le=200000)
+    codeagent_max_observation_bytes: int = Field(default=32768, ge=1024, le=1048576)
 
     readonly_database_url: str = Field(
         default="",
@@ -249,6 +255,8 @@ class Settings(BaseSettings):
             errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
         if self.qwen_any_generation_enabled and not self.model_has_api_key:
             errors.append("MODEL_API_KEY or QWEN_API_KEY must be set when model generation is enabled.")
+        if self.codeagent_dynamic_loop_enabled and not self.model_has_api_key:
+            errors.append("MODEL_API_KEY or QWEN_API_KEY must be set for the dynamic Agent Loop.")
 
         if errors:
             raise RuntimeError("Unsafe production configuration: " + " ".join(errors))

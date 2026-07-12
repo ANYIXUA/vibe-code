@@ -86,3 +86,24 @@ def test_readonly_sql_settings_have_safe_defaults() -> None:
     assert settings.readonly_sql_timeout_seconds == 5
     assert settings.readonly_sql_max_rows == 25
     assert settings.sql_tool_policy_path == "config/sql_tool_policy.json"
+
+
+def test_production_dynamic_loop_requires_model_credentials() -> None:
+    settings = Settings(
+        app_env="production",
+        postgres_password="prod-postgres-password",
+        jwt_secret_key="x" * 32,
+        alert_webhook_token="y" * 32,
+        codeagent_confirmation_secret="c" * 32,
+        auth_demo_username="disabled-admin",
+        auth_demo_password="disabled-password",
+        readonly_database_url="postgresql+psycopg://readonly:pass@postgres/codeagent",
+        codeagent_dynamic_loop_enabled=True,
+        model_api_key="",
+        qwen_api_key="",
+        qwen_enable_intent_router=False,
+        qwen_enable_writer=False,
+    )
+
+    with pytest.raises(RuntimeError, match="dynamic Agent Loop"):
+        settings.validate_production_safety()

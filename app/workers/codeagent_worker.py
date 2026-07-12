@@ -172,6 +172,7 @@ def _run_workflow_with_event_persistence(
         requested_by=task.requested_by,
         user_role=user_role,
         agent_name=getattr(task, "agent_name", "general"),
+        runtime_version=getattr(task, "runtime_version", "planner-executor-v1"),
     )
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):

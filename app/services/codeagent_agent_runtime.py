@@ -1,13 +1,28 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import time
 from dataclasses import dataclass
-from typing import Iterator
+from typing import Callable, Iterator
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.db.models import CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
-from app.services.codeagent_tool_gateway import ToolPolicyGateway
+from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts
+from app.services.codeagent_tool_gateway import (
+    ToolCallContext,
+    ToolCallRequest,
+    ToolObservation,
+    ToolPolicyGateway,
+)
+from app.services.model_gateway import (
+    AgentDecision,
+    ModelAgentResponse,
+    ModelGatewayError,
+    get_model_gateway,
+)
 from app.services.persistence import update_codeagent_task_waiting_confirmation
 from app.services.opencode_agent_config import get_agent_profile, serialize_agent_profile
 
@@ -22,6 +37,7 @@ class AgentRunRequest:
     requested_by: str
     user_role: str
     agent_name: str
+    runtime_version: str = "planner-executor-v1"
 
 
 @dataclass(frozen=True)
@@ -43,8 +59,32 @@ class AgentRunResult:
 class AgentRuntime:
     """The single execution source for sync, SSE, and asynchronous workers."""
 
-    def __init__(self, *, gateway: ToolPolicyGateway) -> None:
+    def __init__(
+        self,
+        *,
+        gateway: ToolPolicyGateway,
+        model: object | None = None,
+        settings: Settings | None = None,
+        max_turns: int | None = None,
+        total_timeout_seconds: float | None = None,
+        model_timeout_seconds: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.gateway = gateway
+        self.settings = settings or get_settings()
+        self.model = model
+        self.max_turns = max_turns or self.settings.codeagent_max_agent_turns
+        self.total_timeout_seconds = (
+            total_timeout_seconds
+            if total_timeout_seconds is not None
+            else float(self.settings.codeagent_agent_deadline_seconds)
+        )
+        self.model_timeout_seconds = (
+            model_timeout_seconds
+            if model_timeout_seconds is not None
+            else float(self.settings.codeagent_agent_model_timeout_seconds)
+        )
+        self.clock = clock
 
     @staticmethod
     def _event(event: str, stage: str, message: str, **payload: object) -> AgentEvent:
@@ -53,6 +93,16 @@ class AgentRuntime:
     def run(self, request: AgentRunRequest) -> Iterator[AgentEvent]:
         if not request.task_id or not request.session_id:
             raise ValueError("AgentRuntime requires task_id and session_id.")
+        selected_model = self.model
+        if (
+            selected_model is None
+            and self.settings.codeagent_dynamic_loop_enabled
+            and request.runtime_version == "dynamic-agent-v1"
+        ):
+            selected_model = get_model_gateway()
+        if selected_model is not None:
+            yield from self._run_dynamic(request, selected_model)
+            return
 
         # Local import avoids a module cycle while the legacy node functions
         # remain in codeagent_workflow during the staged runtime migration.
@@ -380,6 +430,402 @@ class AgentRuntime:
                 error=str(exc),
             )
 
+    def _run_dynamic(self, request: AgentRunRequest, model_client: object) -> Iterator[AgentEvent]:
+        started_at = self.clock()
+        messages: list[dict[str, object]] = [
+            {
+                "role": "system",
+                "content": (
+                    "You are a governed coding agent. Return one structured decision per turn. "
+                    "Use call_tool for evidence, finish only when grounded, and never claim a tool "
+                    "ran without a tool Observation. Do not reveal hidden chain-of-thought; provide "
+                    "only decision_summary, reason_codes, and evidence_refs."
+                ),
+            },
+            {"role": "user", "content": request.query},
+        ]
+        tools = mcp_tool_definitions_as_dicts()
+        observations: list[dict[str, object]] = []
+        decisions: list[dict[str, object]] = []
+        seen_call_ids: set[str] = set()
+        seen_fingerprints: set[str] = set()
+        yield self._event(
+            "workflow_started",
+            "workflow",
+            "CodeAgent dynamic runtime started.",
+            query=request.query,
+            runtime="dynamic_agent_loop",
+        )
+        yield self._event(
+            "dynamic_loop_started",
+            "agent_runtime",
+            "Governed dynamic Agent Loop started.",
+            max_turns=self.max_turns,
+            deadline_seconds=self.total_timeout_seconds,
+        )
+
+        for turn in range(1, self.max_turns + 1):
+            if self._deadline_exceeded(started_at):
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "deadline_exceeded",
+                    observations,
+                    decisions,
+                )
+                return
+            try:
+                model_started_at = self.clock()
+                response = model_client.chat_with_tools(  # type: ignore[union-attr]
+                    messages=self._bounded_messages(messages),
+                    tools=tools,
+                    model=None,
+                )
+                decision = self._validated_dynamic_decision(response)
+            except (ModelGatewayError, ValueError, TypeError, AttributeError) as exc:
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "invalid_model_output",
+                    observations,
+                    decisions,
+                    error=str(exc),
+                )
+                return
+            if self.clock() - model_started_at >= self.model_timeout_seconds:
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "model_timeout",
+                    observations,
+                    decisions,
+                )
+                return
+            if self._deadline_exceeded(started_at):
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "deadline_exceeded",
+                    observations,
+                    decisions,
+                )
+                return
+
+            decision_record = {
+                "turn": turn,
+                "action": decision.action,
+                "reason_codes": list(decision.reason_codes),
+                "evidence_refs": list(decision.evidence_refs),
+                "decision_summary": decision.decision_summary,
+            }
+            decisions.append(decision_record)
+            yield self._event(
+                "model_decision",
+                "agent_runtime",
+                "Model produced a governed Agent decision.",
+                **decision_record,
+            )
+
+            if decision.action == "finish":
+                if not observations and (
+                    {"TOOL_EXECUTED", "TOOL_SUCCESS"}.intersection(decision.reason_codes)
+                    or any(ref.startswith("tool:") for ref in decision.evidence_refs)
+                ):
+                    yield self._dynamic_terminal(
+                        request,
+                        "failed",
+                        "claim_without_observation",
+                        observations,
+                        decisions,
+                    )
+                    return
+                yield self._dynamic_terminal(
+                    request,
+                    "answer_generated",
+                    "completed",
+                    observations,
+                    decisions,
+                    final_answer=str(decision.final_answer or ""),
+                    reason_codes=decision.reason_codes,
+                )
+                return
+            if decision.action in {"fail", "request_confirmation"}:
+                reason = "model_failed" if decision.action == "fail" else "invalid_model_output"
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    reason,
+                    observations,
+                    decisions,
+                )
+                return
+
+            tool_call = decision.tool_call
+            if tool_call is None or not tool_call.id.strip() or not tool_call.name.strip():
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "invalid_model_output",
+                    observations,
+                    decisions,
+                )
+                return
+            fingerprint = self._tool_fingerprint(tool_call.name, tool_call.arguments)
+            if tool_call.id in seen_call_ids or fingerprint in seen_fingerprints:
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "duplicate_tool_call",
+                    observations,
+                    decisions,
+                )
+                return
+            seen_call_ids.add(tool_call.id)
+            seen_fingerprints.add(fingerprint)
+            yield self._event(
+                "tool_call_started",
+                "tool_calling",
+                f"Dynamic Agent requested tool: {tool_call.name}.",
+                turn=turn,
+                tool_call_id=tool_call.id,
+                tool=tool_call.name,
+            )
+            observation = self.gateway.execute(
+                ToolCallRequest(
+                    tool_call_id=tool_call.id,
+                    context=ToolCallContext(
+                        task_id=str(request.task_id),
+                        session_id=str(request.session_id),
+                        tenant_id=request.tenant_id,
+                        permission_tags=request.permission_tags,
+                        requested_by=request.requested_by,
+                        user_role=request.user_role,
+                        agent_name=request.agent_name,
+                    ),
+                    tool_name=tool_call.name,
+                    arguments=dict(tool_call.arguments),
+                )
+            )
+            observation_record = self._dynamic_observation(observation)
+            observations.append(observation_record)
+            yield self._event(
+                "tool_call_completed",
+                "tool_calling",
+                f"ToolPolicyGateway returned: {observation.status}.",
+                turn=turn,
+                observation=observation_record,
+            )
+            if observation.status == "waiting_confirmation":
+                confirmation = self._prepare_confirmation(
+                    request,
+                    {
+                        "executor_reports": [
+                            {"observations": [{"tool_call_id": observation.tool_call_id}]}
+                        ],
+                        "user_query": request.query,
+                        "requested_by": request.requested_by,
+                        "user_role": request.user_role,
+                        "agent_name": request.agent_name,
+                        "task_id": request.task_id,
+                        "session_id": request.session_id,
+                        "tenant_id": request.tenant_id,
+                        "permission_tags": list(request.permission_tags),
+                        "workflow_status": "human_confirm_required",
+                        "dynamic_decisions": decisions,
+                        "dynamic_observations": observations,
+                    },
+                )
+                result = self._dynamic_result(
+                    request,
+                    "human_confirm_required",
+                    "waiting_confirmation",
+                    observations,
+                    decisions,
+                )
+                yield self._event(
+                    "human_confirm_required",
+                    "agent_runtime",
+                    "Dynamic Agent paused for ToolPolicyGateway confirmation.",
+                    stop_reason="waiting_confirmation",
+                    result=result,
+                    **confirmation,
+                )
+                return
+            if observation.status in {
+                "permission_denied",
+                "invalid_arguments",
+                "invalid_request",
+                "conflict",
+                "failed",
+            }:
+                stop_reason = (
+                    "permission_denied"
+                    if observation.status == "permission_denied"
+                    else observation.status
+                )
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    stop_reason,
+                    observations,
+                    decisions,
+                )
+                return
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": json.dumps(decision_record, ensure_ascii=False, sort_keys=True),
+                }
+            )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "name": tool_call.name,
+                    "content": self._observation_content(observation_record),
+                }
+            )
+
+        yield self._dynamic_terminal(
+            request,
+            "failed",
+            "max_turns",
+            observations,
+            decisions,
+        )
+
+    @staticmethod
+    def _validated_dynamic_decision(response: object) -> AgentDecision:
+        if not isinstance(response, ModelAgentResponse):
+            raise TypeError("chat_with_tools must return ModelAgentResponse.")
+        decision = response.decision
+        if len(decision.decision_summary) > 500 or not decision.decision_summary.strip():
+            raise ValueError("decision_summary is invalid.")
+        if decision.action == "call_tool" and decision.tool_call is None:
+            raise ValueError("call_tool requires tool_call.")
+        if decision.tool_call is not None and not isinstance(decision.tool_call.arguments, dict):
+            raise TypeError("tool arguments must be a JSON object.")
+        return decision
+
+    def _deadline_exceeded(self, started_at: float) -> bool:
+        return self.clock() - started_at >= self.total_timeout_seconds
+
+    @staticmethod
+    def _tool_fingerprint(name: str, arguments: dict[str, object]) -> str:
+        encoded = json.dumps(arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(f"{name}:{encoded}".encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _dynamic_observation(observation: ToolObservation) -> dict[str, object]:
+        return {
+            "tool_call_id": observation.tool_call_id,
+            "tool_name": observation.tool_name,
+            "status": observation.status,
+            "permission_action": observation.permission_action,
+            "requires_human_confirm": observation.requires_human_confirm,
+            "result": dict(observation.result),
+            "error_code": observation.error_code,
+            "reason": observation.reason,
+        }
+
+    def _observation_content(self, observation: dict[str, object]) -> str:
+        encoded = json.dumps(observation, ensure_ascii=False, sort_keys=True)
+        limit = self.settings.codeagent_max_observation_bytes
+        if len(encoded.encode("utf-8")) <= limit:
+            return encoded
+        summary = {
+            "tool_call_id": observation.get("tool_call_id"),
+            "tool_name": observation.get("tool_name"),
+            "status": observation.get("status"),
+            "error_code": observation.get("error_code"),
+            "result_truncated": True,
+        }
+        return json.dumps(summary, ensure_ascii=False, sort_keys=True)
+
+    def _bounded_messages(self, messages: list[dict[str, object]]) -> list[dict[str, object]]:
+        budget_chars = self.settings.codeagent_agent_context_budget_tokens * 4
+        selected = [dict(item) for item in messages]
+        if not selected:
+            return selected
+        has_observations = len(selected) > 2
+        system_limit = budget_chars // (6 if has_observations else 3)
+        user_limit = budget_chars // 3 if has_observations else budget_chars - system_limit
+        selected[0]["content"] = str(selected[0].get("content") or "")[:system_limit]
+        if len(selected) > 1:
+            selected[1]["content"] = str(selected[1].get("content") or "")[:user_limit]
+        total = lambda: sum(len(str(item.get("content") or "")) for item in selected)
+        while len(selected) > 3 and total() > budget_chars:
+            selected.pop(2)
+        if total() > budget_chars and len(selected) > 2:
+            remaining = max(
+                0,
+                budget_chars
+                - sum(len(str(item.get("content") or "")) for item in selected[:-1]),
+            )
+            selected[-1]["content"] = str(selected[-1].get("content") or "")[:remaining]
+        return selected
+
+    def _dynamic_result(
+        self,
+        request: AgentRunRequest,
+        status: str,
+        stop_reason: str,
+        observations: list[dict[str, object]],
+        decisions: list[dict[str, object]],
+        *,
+        final_answer: str = "",
+        reason_codes: tuple[str, ...] = (),
+    ) -> dict[str, object]:
+        return {
+            "topic": request.query,
+            "requested_by": request.requested_by,
+            "status": status,
+            "stop_reason": stop_reason,
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "final_report": final_answer,
+            "tool_results": list(observations),
+            "mcp_tool_calls": list(observations),
+            "decision_trace": list(decisions),
+            "reason_codes": list(reason_codes),
+        }
+
+    def _dynamic_terminal(
+        self,
+        request: AgentRunRequest,
+        status: str,
+        stop_reason: str,
+        observations: list[dict[str, object]],
+        decisions: list[dict[str, object]],
+        *,
+        final_answer: str = "",
+        reason_codes: tuple[str, ...] = (),
+        error: str | None = None,
+    ) -> AgentEvent:
+        result = self._dynamic_result(
+            request,
+            status,
+            stop_reason,
+            observations,
+            decisions,
+            final_answer=final_answer,
+            reason_codes=reason_codes,
+        )
+        event_name = "completed" if stop_reason == "completed" else "failed"
+        message = (
+            "Dynamic Agent completed with a grounded answer."
+            if event_name == "completed"
+            else f"Dynamic Agent stopped: {stop_reason}."
+        )
+        return self._event(
+            event_name,
+            "agent_runtime",
+            message,
+            stop_reason=stop_reason,
+            result=result,
+            error=error,
+        )
+
     def _terminal_event(self, request, state, agent_payload, workflow) -> AgentEvent | None:
         status = state.get("workflow_status")
         if status not in {"retrieval_blocked", "human_confirm_required", "execution_blocked"}:
@@ -457,12 +903,11 @@ class AgentRuntime:
             )
             .one()
         )
-        settings = get_settings()
         token = issue_confirmation_token(
             db,
             tool_call,
-            settings.codeagent_confirmation_secret,
-            settings.codeagent_confirmation_ttl_seconds,
+            self.settings.codeagent_confirmation_secret,
+            self.settings.codeagent_confirmation_ttl_seconds,
             commit=False,
         )
         latest_checkpoint = get_latest_task_checkpoint(db, task.id)

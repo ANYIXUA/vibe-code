@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 
 from app.core.config import Settings, get_settings
 from app.core.network_policy import assert_network_allowed
@@ -19,6 +19,33 @@ class ModelGatewayError(RuntimeError):
 @dataclass(frozen=True)
 class ModelChatResult:
     content: str
+    model: str
+    raw: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ModelToolCall:
+    id: str
+    name: str
+    arguments: dict[str, object]
+
+
+@dataclass(frozen=True)
+class ModelAgentDecision:
+    action: Literal["call_tool", "finish", "request_confirmation", "fail"]
+    reason_codes: tuple[str, ...]
+    evidence_refs: tuple[str, ...]
+    decision_summary: str
+    tool_call: ModelToolCall | None
+    final_answer: str | None
+
+
+AgentDecision = ModelAgentDecision
+
+
+@dataclass(frozen=True)
+class ModelAgentResponse:
+    decision: ModelAgentDecision
     model: str
     raw: dict[str, Any]
 
@@ -70,6 +97,156 @@ class ModelGateway:
         result = self.chat(messages=messages, model=model, temperature=0.0)
         return json.loads(result.content)
 
+    def chat_with_tools(
+        self,
+        *,
+        messages: list[dict[str, object]],
+        tools: list[dict[str, object]],
+        model: str | None = None,
+    ) -> ModelAgentResponse:
+        selected_model = model or self.settings.active_model_chat_model
+        payload = {
+            "model": selected_model,
+            "messages": messages,
+            "temperature": 0.0,
+            "tools": [self._openai_tool(tool) for tool in tools],
+            "tool_choice": "auto",
+        }
+        raw = self._post_json(
+            self.settings.model_chat_path,
+            payload,
+            timeout_seconds=min(
+                self.settings.active_model_timeout_seconds,
+                self.settings.codeagent_agent_model_timeout_seconds,
+            ),
+        )
+        message = (raw.get("choices") or [{}])[0].get("message") or {}
+        if not isinstance(message, dict):
+            raise ModelGatewayError("Model response message is invalid.")
+        decision = self._parse_agent_decision(message)
+        return ModelAgentResponse(
+            decision=decision,
+            model=str(raw.get("model") or selected_model),
+            raw=raw,
+        )
+
+    @staticmethod
+    def _openai_tool(tool: dict[str, object]) -> dict[str, object]:
+        if tool.get("type") == "function" and isinstance(tool.get("function"), dict):
+            return dict(tool)
+        return {
+            "type": "function",
+            "function": {
+                "name": str(tool.get("name") or ""),
+                "description": str(tool.get("description") or ""),
+                "parameters": dict(tool.get("input_schema") or {}),
+            },
+        }
+
+    @classmethod
+    def _parse_agent_decision(cls, message: dict[str, object]) -> ModelAgentDecision:
+        raw_tool_calls = message.get("tool_calls") or []
+        if raw_tool_calls:
+            if not isinstance(raw_tool_calls, list) or len(raw_tool_calls) != 1:
+                raise ModelGatewayError("Model must request exactly one tool per turn.")
+            raw_call = raw_tool_calls[0]
+            if not isinstance(raw_call, dict) or set(raw_call) - {"id", "type", "function"}:
+                raise ModelGatewayError("Model tool call contains unknown fields.")
+            function = raw_call.get("function")
+            if raw_call.get("type") not in {None, "function"}:
+                raise ModelGatewayError("Model tool call type must be function.")
+            if not isinstance(function, dict) or set(function) - {"name", "arguments"}:
+                raise ModelGatewayError("Model function call contains unknown fields.")
+            arguments = cls._parse_tool_arguments(function.get("arguments"))
+            tool_call = ModelToolCall(
+                id=str(raw_call.get("id") or ""),
+                name=str(function.get("name") or ""),
+                arguments=arguments,
+            )
+            return ModelAgentDecision(
+                action="call_tool",
+                reason_codes=("MODEL_REQUESTED_TOOL",),
+                evidence_refs=(),
+                decision_summary=f"Model requested {tool_call.name}."[:500],
+                tool_call=tool_call,
+                final_answer=None,
+            )
+
+        content = message.get("content")
+        if not isinstance(content, str) or not content.strip():
+            raise ModelGatewayError("Model response has neither a tool call nor a decision.")
+        try:
+            raw_decision = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise ModelGatewayError("Model decision content is not valid JSON.") from exc
+        if not isinstance(raw_decision, dict):
+            raise ModelGatewayError("Model decision must be a JSON object.")
+        allowed = {
+            "action",
+            "reason_codes",
+            "evidence_refs",
+            "decision_summary",
+            "tool_call",
+            "final_answer",
+        }
+        unknown = set(raw_decision) - allowed
+        if unknown:
+            raise ModelGatewayError(f"Model decision contains unknown fields: {sorted(unknown)}")
+        action = str(raw_decision.get("action") or "")
+        if action not in {"call_tool", "finish", "request_confirmation", "fail"}:
+            raise ModelGatewayError("Model decision action is invalid.")
+        summary = str(raw_decision.get("decision_summary") or "").strip()
+        if not summary or len(summary) > 500:
+            raise ModelGatewayError("Model decision_summary must contain 1 to 500 characters.")
+        reason_codes = cls._string_tuple(raw_decision.get("reason_codes"), "reason_codes")
+        evidence_refs = cls._string_tuple(raw_decision.get("evidence_refs"), "evidence_refs")
+        raw_call = raw_decision.get("tool_call")
+        tool_call = None
+        if raw_call is not None:
+            if not isinstance(raw_call, dict) or set(raw_call) - {"id", "name", "arguments"}:
+                raise ModelGatewayError("Structured tool_call is invalid or contains unknown fields.")
+            tool_call = ModelToolCall(
+                id=str(raw_call.get("id") or ""),
+                name=str(raw_call.get("name") or ""),
+                arguments=cls._parse_tool_arguments(raw_call.get("arguments")),
+            )
+        final_answer = raw_decision.get("final_answer")
+        if final_answer is not None and not isinstance(final_answer, str):
+            raise ModelGatewayError("final_answer must be a string or null.")
+        if action == "call_tool" and tool_call is None:
+            raise ModelGatewayError("call_tool decision requires tool_call.")
+        if action != "call_tool" and tool_call is not None:
+            raise ModelGatewayError("Only call_tool decisions may include tool_call.")
+        if action == "finish" and not str(final_answer or "").strip():
+            raise ModelGatewayError("finish decision requires final_answer.")
+        return ModelAgentDecision(
+            action=action,  # type: ignore[arg-type]
+            reason_codes=reason_codes,
+            evidence_refs=evidence_refs,
+            decision_summary=summary,
+            tool_call=tool_call,
+            final_answer=final_answer,
+        )
+
+    @staticmethod
+    def _parse_tool_arguments(value: object) -> dict[str, object]:
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except json.JSONDecodeError as exc:
+                raise ModelGatewayError("Model tool arguments are not valid JSON.") from exc
+        if not isinstance(value, dict):
+            raise ModelGatewayError("Model tool arguments must be a JSON object.")
+        return dict(value)
+
+    @staticmethod
+    def _string_tuple(value: object, field: str) -> tuple[str, ...]:
+        if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+            raise ModelGatewayError(f"{field} must be an array of non-empty strings.")
+        if len(value) > 20:
+            raise ModelGatewayError(f"{field} contains too many entries.")
+        return tuple(value)
+
     def embed(self, texts: list[str], model: str | None = None) -> ModelEmbeddingResult:
         if not self.settings.model_enable_embeddings:
             raise ModelGatewayError("Embedding interface is disabled.")
@@ -111,7 +288,13 @@ class ModelGateway:
         ]
         return ModelRerankResult(results=results, model=str(raw.get("model") or payload["model"]), raw=raw)
 
-    def _post_json(self, path: str, payload: dict[str, object]) -> dict[str, Any]:
+    def _post_json(
+        self,
+        path: str,
+        payload: dict[str, object],
+        *,
+        timeout_seconds: int | None = None,
+    ) -> dict[str, Any]:
         if not self.enabled:
             raise ModelGatewayError("MODEL_API_KEY or QWEN_API_KEY is not configured.")
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -125,7 +308,10 @@ class ModelGateway:
         for attempt in range(max(1, self.settings.active_model_max_retries + 1)):
             try:
                 request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
-                with urllib.request.urlopen(request, timeout=self.settings.active_model_timeout_seconds) as response:
+                with urllib.request.urlopen(
+                    request,
+                    timeout=timeout_seconds or self.settings.active_model_timeout_seconds,
+                ) as response:
                     return json.loads(response.read().decode("utf-8"))
             except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ModelGatewayError) as exc:
                 last_error = exc

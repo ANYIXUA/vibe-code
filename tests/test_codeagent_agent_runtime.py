@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
+from app.core.config import Settings
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
@@ -83,3 +86,38 @@ def test_database_event_sink_rejects_changed_event_at_same_sequence() -> None:
             task,
             AgentEvent("workflow_started", "workflow", "changed", {"query": "different"}),
         )
+
+
+def test_runtime_version_pins_fixed_or_dynamic_path(monkeypatch) -> None:
+    from app.services.model_gateway import AgentDecision, ModelAgentResponse
+
+    class FinishModel:
+        def chat_with_tools(self, *, messages, tools, model=None):
+            return ModelAgentResponse(
+                decision=AgentDecision(
+                    action="finish",
+                    reason_codes=("DIRECT_ANSWER",),
+                    evidence_refs=(),
+                    decision_summary="Direct answer is sufficient.",
+                    tool_call=None,
+                    final_answer="dynamic answer",
+                ),
+                model="fake",
+                raw={},
+            )
+
+    _, _, request, runtime = _runtime_context()
+    settings = Settings(codeagent_dynamic_loop_enabled=True)
+    monkeypatch.setattr(
+        "app.services.codeagent_agent_runtime.get_model_gateway",
+        lambda: FinishModel(),
+    )
+
+    fixed = AgentRuntime(gateway=runtime.gateway, settings=settings).execute(request)
+    dynamic = AgentRuntime(gateway=runtime.gateway, settings=settings).execute(
+        replace(request, runtime_version="dynamic-agent-v1")
+    )
+
+    assert fixed.state["route_type"] == "direct_llm"
+    assert dynamic.state["route_type"] == "dynamic_agent"
+    assert dynamic.final_report == "dynamic answer"

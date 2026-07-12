@@ -640,6 +640,11 @@ def queue_codeagent_task(
         agent_name=agent.name,
         tenant_id=current_user["tenant_id"],
         permission_tags=current_user["permission_tags"],
+        runtime_version=(
+            "dynamic-agent-v1"
+            if get_settings().codeagent_dynamic_loop_enabled
+            else "planner-executor-v1"
+        ),
     )
     #写入会话消息
     create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"])

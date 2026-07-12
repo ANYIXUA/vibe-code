@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app.core.config import Settings
+from app.services.model_gateway import (
+    ModelGateway,
+    ModelGatewayError,
+)
+
+
+class _FakeHttpResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def read(self):
+        return json.dumps(self.payload).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return None
+
+
+def _gateway() -> ModelGateway:
+    return ModelGateway(
+        Settings(
+            model_api_key="test-key",
+            model_base_url="http://model.test/v1",
+            model_chat_model="agent-model",
+            model_max_retries=0,
+        )
+    )
+
+
+def test_chat_with_tools_parses_native_openai_tool_call(monkeypatch) -> None:
+    requests = []
+
+    def fake_urlopen(request, timeout):
+        requests.append((request, timeout))
+        return _FakeHttpResponse(
+            {
+                "model": "agent-model",
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "tool_calls": [
+                                {
+                                    "id": "call-1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "grep_search_pattern",
+                                        "arguments": '{"pattern":"Index"}',
+                                    },
+                                }
+                            ],
+                        }
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    response = _gateway().chat_with_tools(
+        messages=[{"role": "user", "content": "find Index"}],
+        tools=[
+            {
+                "name": "grep_search_pattern",
+                "description": "grep",
+                "input_schema": {"type": "object", "properties": {}},
+            }
+        ],
+    )
+
+    assert response.decision.action == "call_tool"
+    assert response.decision.tool_call.name == "grep_search_pattern"
+    assert response.decision.tool_call.arguments == {"pattern": "Index"}
+    request, timeout = requests[0]
+    sent = json.loads(request.data.decode("utf-8"))
+    assert sent["tool_choice"] == "auto"
+    assert sent["tools"][0]["function"]["parameters"]["type"] == "object"
+    assert timeout == 20
+
+
+def test_chat_with_tools_parses_structured_finish_decision(monkeypatch) -> None:
+    content = json.dumps(
+        {
+            "action": "finish",
+            "reason_codes": ["SOURCE_VERIFIED"],
+            "evidence_refs": ["tool:call-1"],
+            "decision_summary": "Source evidence is sufficient.",
+            "tool_call": None,
+            "final_answer": "Verified answer.",
+        }
+    )
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda request, timeout: _FakeHttpResponse(
+            {"model": "agent-model", "choices": [{"message": {"content": content}}]}
+        ),
+    )
+
+    response = _gateway().chat_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
+
+    assert response.decision.action == "finish"
+    assert response.decision.reason_codes == ("SOURCE_VERIFIED",)
+    assert response.decision.final_answer == "Verified answer."
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "call-1",
+                    "type": "function",
+                    "function": {"name": "grep_search_pattern", "arguments": "not-json"},
+                }
+            ],
+        },
+        {
+            "content": json.dumps(
+                {
+                    "action": "finish",
+                    "reason_codes": ["DONE"],
+                    "evidence_refs": [],
+                    "decision_summary": "done",
+                    "final_answer": "answer",
+                    "unknown": "must fail",
+                }
+            )
+        },
+    ],
+)
+def test_chat_with_tools_rejects_invalid_structured_output(monkeypatch, message) -> None:
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda request, timeout: _FakeHttpResponse(
+            {"model": "agent-model", "choices": [{"message": message}]}
+        ),
+    )
+
+    with pytest.raises(ModelGatewayError):
+        _gateway().chat_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])

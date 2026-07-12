@@ -7,6 +7,7 @@ from typing import Iterator, Literal, Mapping, TypedDict
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import get_settings
 from app.core.observability import record_answer_citation_ratio, record_retrieval_results
 from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask, DEFAULT_TENANT_ID
@@ -891,6 +892,11 @@ def stream_codeagent_workflow_events(
         requested_by=requested_by,
         user_role=user_role,
         agent_name=active_agent.name,
+        runtime_version=(
+            "dynamic-agent-v1"
+            if get_settings().codeagent_dynamic_loop_enabled
+            else "planner-executor-v1"
+        ),
     )
     sink = InMemoryEventSink()
     for event in AgentRuntime(gateway=tool_gateway).run(request):
