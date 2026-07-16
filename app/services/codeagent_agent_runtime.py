@@ -7,16 +7,17 @@ from dataclasses import asdict, dataclass
 from typing import Callable, Iterator
 
 from app.core.config import Settings, get_settings
-from app.db.models import CodeAgentTask, CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
-from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts
+from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts, redact_sensitive_data
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
     ToolCallRequest,
     ToolObservation,
     ToolPolicyGateway,
+    get_tool_risk_tier,
 )
 from app.services.model_gateway import (
     AgentDecision,
@@ -26,7 +27,6 @@ from app.services.model_gateway import (
 )
 from app.services.codeagent_verifier import verify_completion
 from app.services.persistence import update_codeagent_task_waiting_confirmation
-from app.services.opencode_agent_config import get_agent_profile, serialize_agent_profile
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class AgentRunRequest:
     requested_by: str
     user_role: str
     agent_name: str
-    runtime_version: str = "planner-executor-v1"
+    runtime_version: str = CURRENT_RUNTIME_VERSION
 
 
 @dataclass(frozen=True)
@@ -97,342 +97,35 @@ class AgentRuntime:
     def run(self, request: AgentRunRequest) -> Iterator[AgentEvent]:
         if not request.task_id or not request.session_id:
             raise ValueError("AgentRuntime requires task_id and session_id.")
-        selected_model = self.model
-        if (
-            selected_model is None
-            and self.settings.codeagent_dynamic_loop_enabled
-            and request.runtime_version == "dynamic-agent-v1"
-        ):
-            selected_model = get_model_gateway()
-        if selected_model is not None:
-            yield from self._run_dynamic(request, selected_model)
+        if request.runtime_version != CURRENT_RUNTIME_VERSION:
+            yield self._dynamic_terminal(
+                request,
+                "failed",
+                "unsupported_runtime_version",
+                [],
+                [],
+                error=(
+                    f"Runtime {request.runtime_version!r} is no longer executable; "
+                    f"new tasks must use {CURRENT_RUNTIME_VERSION!r}."
+                ),
+            )
             return
 
-        # Local import avoids a module cycle while the legacy node functions
-        # remain in codeagent_workflow during the staged runtime migration.
-        from app.services import codeagent_workflow as workflow
-
-        active_agent = get_agent_profile(request.agent_name)
-        active_agent_payload = serialize_agent_profile(active_agent)
-        state: workflow.CodeAgentState = {
-            "user_query": request.query,
-            "requested_by": request.requested_by,
-            "user_role": request.user_role,
-            "agent_name": active_agent.name,
-            "task_id": request.task_id,
-            "session_id": request.session_id,
-            "tenant_id": request.tenant_id,
-            "permission_tags": list(request.permission_tags),
-            "tool_gateway": self.gateway,
-        }
-        context_event_emitted = False
-        evidence_warning_emitted = False
-        try:
-            yield self._event(
-                "workflow_started",
-                "workflow",
-                "CodeAgent workflow started.",
-                query=request.query,
-                agent=active_agent_payload,
-            )
-            state.update(workflow.planner_node(state))
-            route_type = str(state.get("route_type") or "plan_executor")
-            intent_payload = {
-                "intent": state.get("intent"),
-                "route_type": route_type,
-                "normalized_query": state.get("normalized_query"),
-                "risk_level": state.get("risk_level"),
-                "confidence": state.get("confidence"),
-                "agent": state.get("agent", {}),
-                "retrieval_scopes": state.get("retrieval_scopes", []),
-                "executable_tools": state.get("executable_tools", []),
-                "human_review_required": state.get("human_review_required", False),
-                "route_reason": state.get("route_reason"),
-                "reason": state.get("intent_reason", []),
-                "plan": state.get("plan", state.get("task_plan", [])),
-            }
-            yield self._event(
-                "intent_routed",
-                "planner",
-                "Intent routed to Direct LLM or Plan-to-Executor.",
-                **intent_payload,
-            )
-            yield self._event(
-                "intent_recognized",
-                "planner",
-                "Intent recognized and task plan created.",
-                **intent_payload,
-            )
-
-            if route_type == "direct_llm":
-                state.update(workflow.direct_llm_node(state))
-                final_answer = str(state.get("final_answer") or "")
-                yield self._event(
-                    "answer_generated",
-                    "answer",
-                    "General knowledge answer generated.",
-                    answer_preview=final_answer[:500],
-                    final_answer=final_answer,
-                )
-                result = workflow._completed_result_payload(
-                    topic=request.query,
-                    requested_by=request.requested_by,
-                    state=state,
-                    active_agent_payload=active_agent_payload,
-                )
-                result["stop_reason"] = "completed"
-                yield self._event(
-                    "completed",
-                    "workflow",
-                    "CodeAgent workflow completed.",
-                    stop_reason="completed",
-                    result=result,
+        selected_model = self.model
+        if selected_model is None:
+            try:
+                selected_model = get_model_gateway()
+            except Exception as exc:
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    "model_unavailable",
+                    [],
+                    [],
+                    error=str(exc),
                 )
                 return
-
-            yield self._event(
-                "plan_created",
-                "planner",
-                "Planner created the Plan-to-Executor task plan.",
-                plan=state.get("plan", []),
-                task_plan=state.get("task_plan", []),
-            )
-
-            while state.get("workflow_status") in {"plan_step_ready", "plan_revised"}:
-                step = workflow.current_plan_step(state)
-                if not step:
-                    break
-                yield self._event(
-                    "plan_step_started",
-                    "executor",
-                    f"Executor started plan step: {step.get('title')}.",
-                    step=step,
-                )
-                before_trace_count = len(state.get("react_trace", []))
-                before_report_count = len(state.get("executor_reports", []))
-                state.update(workflow.executor_react_node(state))
-                for trace in list(state.get("react_trace", []))[before_trace_count:]:
-                    action = dict(trace.get("action") or {})
-                    observation = dict(trace.get("observation") or {})
-                    yield self._event(
-                        "react_thought_recorded",
-                        "executor",
-                        "Executor recorded a Thought summary.",
-                        step_id=step.get("id"),
-                        thought_summary=trace.get("thought_summary"),
-                    )
-                    yield self._event(
-                        "react_action_started",
-                        "executor",
-                        f"Executor selected action: {action.get('tool')}.",
-                        step_id=step.get("id"),
-                        action=action,
-                    )
-                    yield self._event(
-                        "mcp_tool_call_started",
-                        "mcp_tool_calling",
-                        f"MCP tool planned or started: {action.get('tool')}.",
-                        tool=action.get("tool"),
-                        payload=action.get("args", {}),
-                    )
-                    yield self._event(
-                        "react_observation_received",
-                        "executor",
-                        f"Executor received observation: {observation.get('tool_name')}.",
-                        step_id=step.get("id"),
-                        observation=observation,
-                    )
-                    yield self._event(
-                        "mcp_tool_call_completed",
-                        "mcp_tool_calling",
-                        f"MCP tool finished: {observation.get('tool_name')}.",
-                        tool=observation.get("tool_name"),
-                        status=observation.get("status"),
-                        payload=observation.get("payload", {}),
-                        result=observation.get("result", {}),
-                        trace=observation,
-                    )
-
-                for report in list(state.get("executor_reports", []))[before_report_count:]:
-                    yield self._event(
-                        "executor_reported",
-                        "executor",
-                        f"Executor reported {report.get('status')} for {report.get('step_id')}.",
-                        report=report,
-                    )
-                    for tool_result in report.get("tool_results", []):
-                        yield self._event(
-                            "tool_call_started",
-                            "tool_calling",
-                            f"Tool planned or started: {tool_result.get('tool')}.",
-                            tool=tool_result.get("tool"),
-                            permission_action=tool_result.get("permission_action"),
-                            permission_reason=tool_result.get("permission_reason"),
-                            requires_human_confirm=tool_result.get("requires_human_confirm"),
-                        )
-                        yield self._event(
-                            "tool_call_completed",
-                            "tool_calling",
-                            f"Tool finished: {tool_result.get('tool')}.",
-                            tool=tool_result.get("tool"),
-                            status=tool_result.get("status"),
-                            risk_level=tool_result.get("risk_level"),
-                            permission_action=tool_result.get("permission_action"),
-                            requires_human_confirm=tool_result.get("requires_human_confirm"),
-                            result=tool_result.get("result"),
-                        )
-
-                if state.get("retrieval_quality") and not context_event_emitted:
-                    retrieved_context = state.get("retrieved_context", [])
-                    yield self._event(
-                        "context_retrieved",
-                        "retrieval",
-                        "Repository and documentation context retrieved.",
-                        hit_count=len(retrieved_context),
-                        citations=[item.get("citation") for item in retrieved_context[:6]],
-                        research_rounds=state.get("research_rounds", 1),
-                        evidence_count=len(state.get("research_evidence", [])),
-                        evidence_score=state.get("evidence_score", 0.0),
-                        retrieval_quality=state.get("retrieval_quality", {}),
-                        gaps=state.get("gaps", []),
-                        conflicts=state.get("conflicts", []),
-                    )
-                    context_event_emitted = True
-
-                planner_already_ran = False
-                if state.get("retrieval_quality") and not state.get("context_quality"):
-                    state.update(workflow.context_evaluator_node(state))
-                    yield self._event(
-                        "context_evaluated",
-                        "context_evaluator",
-                        "Context Evaluator scored internal RAG and selected the next evidence source.",
-                        rerank_score=state.get("rerank_score", 0.0),
-                        context_quality=state.get("context_quality"),
-                        is_hallucination_risk=state.get("is_hallucination_risk", False),
-                        search_source=state.get("search_source"),
-                        retrieval_quality=state.get("retrieval_quality", {}),
-                    )
-                    if (
-                        state.get("retrieval_quality", {}).get("status") == "insufficient"
-                        and not evidence_warning_emitted
-                    ):
-                        yield self._event(
-                            "evidence_insufficient",
-                            "retrieval_gate",
-                            "DeepResearch evidence is insufficient; trying web search before runtime tools.",
-                            research_rounds=state.get("research_rounds", 1),
-                            evidence_score=state.get("evidence_score", 0.0),
-                            rerank_score=state.get("rerank_score", 0.0),
-                            context_quality=state.get("context_quality"),
-                            search_source=state.get("search_source"),
-                            retrieval_quality=state.get("retrieval_quality", {}),
-                            gaps=state.get("gaps", []),
-                            conflicts=state.get("conflicts", []),
-                        )
-                        evidence_warning_emitted = True
-                    if workflow.route_after_context_evaluator(state) == "web_search":
-                        query = workflow._web_search_query_for_state(state)
-                        yield self._event(
-                            "web_search_started",
-                            "web_search",
-                            "Web Search Node is searching external technical knowledge.",
-                            query=query,
-                        )
-                        state.update(workflow.web_search_node(state))
-                        yield self._event(
-                            "web_search_completed",
-                            "web_search",
-                            "Web Search Node finished external technical search.",
-                            web_search_quality=state.get("web_search_quality", {}),
-                            result_count=len(state.get("web_search_results", [])),
-                            search_source=state.get("search_source"),
-                        )
-                        if workflow.route_after_web_search(state) == "runtime_exploration":
-                            state.update(workflow.runtime_exploration_node(state))
-                            yield self._event(
-                                "runtime_exploration_started",
-                                "runtime_tools",
-                                "Web search was insufficient; Runtime Exploration Node activated MCP source/log tools.",
-                                search_source=state.get("search_source"),
-                                plan=state.get("plan", []),
-                            )
-                            continue
-                    state.update(workflow.planner_node(state))
-                    planner_already_ran = True
-
-                if not planner_already_ran:
-                    state.update(workflow.planner_node(state))
-                if (
-                    state.get("retrieval_quality", {}).get("status") == "insufficient"
-                    and not evidence_warning_emitted
-                ):
-                    yield self._event(
-                        "evidence_insufficient",
-                        "retrieval_gate",
-                        "DeepResearch evidence is insufficient; returning a low-confidence answer with disclosed gaps.",
-                        research_rounds=state.get("research_rounds", 1),
-                        evidence_score=state.get("evidence_score", 0.0),
-                        retrieval_quality=state.get("retrieval_quality", {}),
-                        gaps=state.get("gaps", []),
-                        conflicts=state.get("conflicts", []),
-                        planner_decision=state.get("planner_decision", {}),
-                    )
-                    evidence_warning_emitted = True
-                terminal = self._terminal_event(
-                    request,
-                    state,
-                    active_agent_payload,
-                    workflow,
-                )
-                if terminal is not None:
-                    yield terminal
-                    return
-
-            yield self._event(
-                "plan_completed",
-                "planner",
-                "Planner accepted all Executor reports.",
-                planner_decision=state.get("planner_decision", {}),
-                executor_reports=state.get("executor_reports", []),
-            )
-            yield self._event(
-                "risk_reviewed",
-                "reflection",
-                "Reflection review completed.",
-                risk_level=state.get("risk_level"),
-                confidence=state.get("confidence"),
-                review=state.get("review_result", {}),
-            )
-            final_answer = str(state.get("final_answer") or "")
-            yield self._event(
-                "answer_generated",
-                "answer",
-                "Final engineering answer generated.",
-                answer_preview=final_answer[:500],
-                final_answer=final_answer,
-            )
-            result = workflow._completed_result_payload(
-                topic=request.query,
-                requested_by=request.requested_by,
-                state=state,
-                active_agent_payload=active_agent_payload,
-            )
-            result["stop_reason"] = "completed"
-            yield self._event(
-                "completed",
-                "workflow",
-                "CodeAgent workflow completed.",
-                stop_reason="completed",
-                result=result,
-            )
-        except Exception as exc:
-            yield self._event(
-                "failed",
-                "workflow",
-                "CodeAgent workflow failed.",
-                stop_reason="failed",
-                error=str(exc),
-            )
+        yield from self._run_dynamic(request, selected_model)
 
     def _run_dynamic(self, request: AgentRunRequest, model_client: object) -> Iterator[AgentEvent]:
         started_at = self.clock()
@@ -440,10 +133,12 @@ class AgentRuntime:
             {
                 "role": "system",
                 "content": (
-                    "You are a governed coding agent. Return one structured decision per turn. "
-                    "Use call_tool for evidence, finish only when grounded, and never claim a tool "
-                    "ran without a tool Observation. Do not reveal hidden chain-of-thought; provide "
-                    "only decision_summary, reason_codes, and evidence_refs."
+                    "You are a governed coding agent. Use native function tool_calls to collect "
+                    "evidence. After a tool Observation, either issue another native function call "
+                    "or return the plain final answer text. Do not emit a custom JSON decision or "
+                    "runtime metadata such as turn/action fields. Finish only when grounded and "
+                    "never claim a tool ran without an Observation. Do not reveal hidden "
+                    "chain-of-thought."
                 ),
             },
             {"role": "user", "content": request.query},
@@ -468,7 +163,126 @@ class AgentRuntime:
             deadline_seconds=self.total_timeout_seconds,
         )
 
-        for turn in range(1, self.max_turns + 1):
+        start_turn = 1
+        resumable = self._load_resumable_checkpoint(request)
+        if resumable is not None:
+            checkpoint, ledger, checkpoint_state = resumable
+            decisions = [
+                dict(item)
+                for item in list(checkpoint_state.get("dynamic_decisions") or [])
+                if isinstance(item, dict)
+            ]
+            observations = [
+                dict(item)
+                for item in list(checkpoint_state.get("dynamic_observations") or [])
+                if isinstance(item, dict)
+            ]
+            pending_observation = observations[-1] if observations else {}
+            if pending_observation.get("tool_call_id") == ledger.tool_call_id:
+                observations.pop()
+            model_tool_call_id = str(
+                pending_observation.get("model_tool_call_id")
+                or f"checkpoint-{checkpoint.checkpoint_version}"
+            )
+            turn = max(
+                [int(item.get("turn") or 0) for item in decisions]
+                or [checkpoint.checkpoint_version]
+            )
+            arguments = dict(ledger.normalized_arguments or {})
+            yield self._event(
+                "checkpoint_resumed",
+                "checkpoint",
+                "Resuming the persisted tool call without asking the model to replay it.",
+                checkpoint_version=checkpoint.checkpoint_version,
+                tool_call_id=ledger.tool_call_id,
+                tool=ledger.tool_name,
+                ledger_status=ledger.status,
+            )
+            yield self._event(
+                "tool_call_started",
+                "tool_calling",
+                f"Dynamic Agent resumed tool: {ledger.tool_name}.",
+                turn=turn,
+                tool_call_id=ledger.tool_call_id,
+                model_tool_call_id=model_tool_call_id,
+                tool=ledger.tool_name,
+                resumed_from_checkpoint=True,
+            )
+            observation = self.gateway.execute(
+                ToolCallRequest(
+                    tool_call_id=ledger.tool_call_id,
+                    context=self._tool_context(request),
+                    tool_name=ledger.tool_name,
+                    arguments=arguments,
+                )
+            )
+            observation_record = self._dynamic_observation(observation)
+            observation_record["model_tool_call_id"] = model_tool_call_id
+            observations.append(observation_record)
+            safe_arguments = redact_sensitive_data(arguments)
+            assert isinstance(safe_arguments, dict)
+            yield self._event(
+                "tool_policy_decided",
+                "tool_policy",
+                f"ToolPolicyGateway resumed persisted decision: {observation.permission_action}.",
+                tool_call_id=ledger.tool_call_id,
+                tool=ledger.tool_name,
+                permission_action=observation.permission_action,
+                requires_human_confirm=observation.requires_human_confirm,
+                risk_tier=get_tool_risk_tier(ledger.tool_name),
+                reason=observation.reason,
+                arguments_summary=safe_arguments,
+                resumed_from_checkpoint=True,
+            )
+            yield self._event(
+                "tool_call_completed",
+                "tool_calling",
+                f"ToolPolicyGateway resumed result: {observation.status}.",
+                turn=turn,
+                observation=observation_record,
+                resumed_from_checkpoint=True,
+            )
+            if observation.error_code == "HUMAN_REJECTED_TOOL_CALL":
+                yield from self._human_rejection_terminal(
+                    request,
+                    observations,
+                    decisions,
+                    model_tool_call_id=model_tool_call_id,
+                )
+                return
+            if observation.status in {
+                "permission_denied",
+                "invalid_arguments",
+                "invalid_request",
+                "conflict",
+                "failed",
+            }:
+                stop_reason = self._observation_stop_reason(observation)
+                yield self._dynamic_terminal(
+                    request,
+                    "failed",
+                    stop_reason,
+                    observations,
+                    decisions,
+                )
+                return
+            self._restore_tool_messages(request, messages, observations)
+            for item in observations:
+                observed_model_id = str(item.get("model_tool_call_id") or "")
+                if observed_model_id:
+                    seen_call_ids.add(observed_model_id)
+                observed_name = str(item.get("tool_name") or "")
+                observed_arguments = self._ledger_arguments(
+                    request,
+                    str(item.get("tool_call_id") or ""),
+                )
+                if observed_name and observed_arguments is not None:
+                    seen_fingerprints.add(
+                        self._tool_fingerprint(observed_name, observed_arguments)
+                    )
+            start_turn = turn + 1
+
+        for turn in range(start_turn, self.max_turns + 1):
             if self._deadline_exceeded(started_at):
                 yield self._dynamic_terminal(
                     request,
@@ -606,6 +420,14 @@ class AgentRuntime:
                     verification=verification_payload,
                     turn=turn,
                 )
+                yield self._event(
+                    "answer_generated",
+                    "answer",
+                    "A grounded final answer is ready.",
+                    final_answer=str(decision.final_answer or ""),
+                    reason_codes=list(decision.reason_codes),
+                    evidence_refs=list(decision.evidence_refs),
+                )
                 yield self._dynamic_terminal(
                     request,
                     "answer_generated",
@@ -668,15 +490,7 @@ class AgentRuntime:
             observation = self.gateway.execute(
                 ToolCallRequest(
                     tool_call_id=ledger_call_id,
-                    context=ToolCallContext(
-                        task_id=str(request.task_id),
-                        session_id=str(request.session_id),
-                        tenant_id=request.tenant_id,
-                        permission_tags=request.permission_tags,
-                        requested_by=request.requested_by,
-                        user_role=request.user_role,
-                        agent_name=request.agent_name,
-                    ),
+                    context=self._tool_context(request),
                     tool_name=tool_call.name,
                     arguments=dict(tool_call.arguments),
                 )
@@ -684,6 +498,20 @@ class AgentRuntime:
             observation_record = self._dynamic_observation(observation)
             observation_record["model_tool_call_id"] = tool_call.id
             observations.append(observation_record)
+            safe_arguments = redact_sensitive_data(tool_call.arguments)
+            assert isinstance(safe_arguments, dict)
+            yield self._event(
+                "tool_policy_decided",
+                "tool_policy",
+                f"ToolPolicyGateway decided: {observation.permission_action}.",
+                tool_call_id=ledger_call_id,
+                tool=tool_call.name,
+                permission_action=observation.permission_action,
+                requires_human_confirm=observation.requires_human_confirm,
+                risk_tier=get_tool_risk_tier(tool_call.name),
+                reason=observation.reason,
+                arguments_summary=safe_arguments,
+            )
             yield self._event(
                 "tool_call_completed",
                 "tool_calling",
@@ -691,6 +519,14 @@ class AgentRuntime:
                 turn=turn,
                 observation=observation_record,
             )
+            if observation.error_code == "HUMAN_REJECTED_TOOL_CALL":
+                yield from self._human_rejection_terminal(
+                    request,
+                    observations,
+                    decisions,
+                    model_tool_call_id=tool_call.id,
+                )
+                return
             if observation.status == "waiting_confirmation":
                 confirmation = self._prepare_confirmation(
                     request,
@@ -719,6 +555,13 @@ class AgentRuntime:
                     decisions,
                 )
                 yield self._event(
+                    "checkpoint_saved",
+                    "checkpoint",
+                    "A resumable checkpoint was saved before confirmation.",
+                    tool_call_id=confirmation["tool_call_id"],
+                    checkpoint_version=confirmation["checkpoint_version"],
+                )
+                yield self._event(
                     "human_confirm_required",
                     "agent_runtime",
                     "Dynamic Agent paused for ToolPolicyGateway confirmation.",
@@ -734,11 +577,7 @@ class AgentRuntime:
                 "conflict",
                 "failed",
             }:
-                stop_reason = (
-                    "permission_denied"
-                    if observation.status == "permission_denied"
-                    else observation.status
-                )
+                stop_reason = self._observation_stop_reason(observation)
                 yield self._dynamic_terminal(
                     request,
                     "failed",
@@ -747,19 +586,12 @@ class AgentRuntime:
                     decisions,
                 )
                 return
-            messages.append(
-                {
-                    "role": "assistant",
-                    "content": json.dumps(decision_record, ensure_ascii=False, sort_keys=True),
-                }
-            )
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tool_call.id,
-                    "name": tool_call.name,
-                    "content": self._observation_content(observation_record),
-                }
+            self._append_tool_messages(
+                messages,
+                model_tool_call_id=tool_call.id,
+                tool_name=tool_call.name,
+                arguments=tool_call.arguments,
+                observation=observation_record,
             )
 
         yield self._dynamic_terminal(
@@ -768,6 +600,143 @@ class AgentRuntime:
             "max_turns",
             observations,
             decisions,
+        )
+
+    def _load_resumable_checkpoint(self, request: AgentRunRequest):
+        db = getattr(self.gateway, "db", None)
+        if db is None or request.task_id is None:
+            return None
+        checkpoint = get_latest_task_checkpoint(db, request.task_id)
+        if checkpoint is None or checkpoint.pending_tool_call_id is None:
+            return None
+        ledger = (
+            db.query(CodeAgentToolCall)
+            .filter(
+                CodeAgentToolCall.id == checkpoint.pending_tool_call_id,
+                CodeAgentToolCall.task_id == request.task_id,
+                CodeAgentToolCall.tenant_id == request.tenant_id,
+            )
+            .one_or_none()
+        )
+        if ledger is None or ledger.status not in {"approved", "canceled", "succeeded", "failed"}:
+            return None
+        return checkpoint, ledger, dict(checkpoint.state or {})
+
+    @staticmethod
+    def _tool_context(request: AgentRunRequest) -> ToolCallContext:
+        return ToolCallContext(
+            task_id=str(request.task_id),
+            session_id=str(request.session_id),
+            tenant_id=request.tenant_id,
+            permission_tags=request.permission_tags,
+            requested_by=request.requested_by,
+            user_role=request.user_role,
+            agent_name=request.agent_name,
+        )
+
+    def _ledger_arguments(
+        self,
+        request: AgentRunRequest,
+        tool_call_id: str,
+    ) -> dict[str, object] | None:
+        db = getattr(self.gateway, "db", None)
+        if db is None or not tool_call_id:
+            return None
+        ledger = (
+            db.query(CodeAgentToolCall)
+            .filter(
+                CodeAgentToolCall.task_id == request.task_id,
+                CodeAgentToolCall.tenant_id == request.tenant_id,
+                CodeAgentToolCall.tool_call_id == tool_call_id,
+            )
+            .one_or_none()
+        )
+        return dict(ledger.normalized_arguments or {}) if ledger is not None else None
+
+    def _restore_tool_messages(
+        self,
+        request: AgentRunRequest,
+        messages: list[dict[str, object]],
+        observations: list[dict[str, object]],
+    ) -> None:
+        for observation in observations:
+            tool_call_id = str(observation.get("tool_call_id") or "")
+            model_tool_call_id = str(observation.get("model_tool_call_id") or "")
+            tool_name = str(observation.get("tool_name") or "")
+            arguments = self._ledger_arguments(request, tool_call_id)
+            if not model_tool_call_id or not tool_name or arguments is None:
+                continue
+            self._append_tool_messages(
+                messages,
+                model_tool_call_id=model_tool_call_id,
+                tool_name=tool_name,
+                arguments=arguments,
+                observation=observation,
+            )
+
+    def _append_tool_messages(
+        self,
+        messages: list[dict[str, object]],
+        *,
+        model_tool_call_id: str,
+        tool_name: str,
+        arguments: dict[str, object],
+        observation: dict[str, object],
+    ) -> None:
+        messages.append(
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": model_tool_call_id,
+                        "type": "function",
+                        "function": {
+                            "name": tool_name,
+                            "arguments": json.dumps(
+                                arguments,
+                                ensure_ascii=False,
+                                sort_keys=True,
+                            ),
+                        },
+                    }
+                ],
+            }
+        )
+        messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": model_tool_call_id,
+                "name": tool_name,
+                "content": self._observation_content(observation),
+            }
+        )
+
+    def _human_rejection_terminal(
+        self,
+        request: AgentRunRequest,
+        observations: list[dict[str, object]],
+        decisions: list[dict[str, object]],
+        *,
+        model_tool_call_id: str,
+    ) -> Iterator[AgentEvent]:
+        final_answer = "The requested tool call was rejected by the user; no tool execution occurred."
+        yield self._event(
+            "answer_generated",
+            "answer",
+            "The rejected confirmation was converted into a safe terminal answer.",
+            final_answer=final_answer,
+            reason_codes=["HUMAN_REJECTED_TOOL_CALL"],
+            evidence_refs=[f"tool:{model_tool_call_id}"],
+        )
+        yield self._dynamic_terminal(
+            request,
+            "answer_generated",
+            "completed",
+            observations,
+            decisions,
+            final_answer=final_answer,
+            reason_codes=("HUMAN_REJECTED_TOOL_CALL",),
         )
 
     @staticmethod
@@ -814,6 +783,31 @@ class AgentRuntime:
             "error_code": observation.error_code,
             "reason": observation.reason,
         }
+
+    @staticmethod
+    def _observation_stop_reason(observation: ToolObservation) -> str:
+        if observation.status == "permission_denied":
+            return "permission_denied"
+        if observation.status != "failed":
+            return observation.status
+
+        result = observation.result if isinstance(observation.result, dict) else {}
+        error_code = str(result.get("error_code") or "").strip().casefold()
+        nested = result.get("data")
+        if not error_code and isinstance(nested, dict):
+            error_code = str(nested.get("error_code") or "").strip().casefold()
+        deterministic_sandbox_errors = {
+            "sandbox_unknown_tool",
+            "sandbox_patch_conflict",
+            "sandbox_sensitive_path",
+            "sandbox_path_blocked",
+            "sandbox_invalid_arguments",
+            "sandbox_write_disabled",
+            "sandbox_execution_disabled",
+        }
+        if error_code in deterministic_sandbox_errors:
+            return "invalid_arguments"
+        return "failed"
 
     def _observation_content(self, observation: dict[str, object]) -> str:
         encoded = json.dumps(observation, ensure_ascii=False, sort_keys=True)
@@ -951,52 +945,6 @@ class AgentRuntime:
             semantic_judge=self.semantic_judge,  # type: ignore[arg-type]
         )
 
-    def _terminal_event(self, request, state, agent_payload, workflow) -> AgentEvent | None:
-        status = state.get("workflow_status")
-        if status not in {"retrieval_blocked", "human_confirm_required", "execution_blocked"}:
-            return None
-        result = workflow._completed_result_payload(
-            topic=request.query,
-            requested_by=request.requested_by,
-            state=state,
-            active_agent_payload=agent_payload,
-        )
-        result["stop_reason"] = {
-            "human_confirm_required": "waiting_confirmation",
-            "retrieval_blocked": "retrieval_blocked",
-            "execution_blocked": "execution_blocked",
-        }[status]
-        common = {
-            "result": result,
-            "planner_decision": state.get("planner_decision", {}),
-            "executor_reports": state.get("executor_reports", []),
-        }
-        if status == "human_confirm_required":
-            confirmation = self._prepare_confirmation(request, state)
-            return self._event(
-                "human_confirm_required",
-                "planner",
-                "Planner paused because Executor reached an ask-gated tool.",
-                stop_reason="waiting_confirmation",
-                **confirmation,
-                **common,
-            )
-        if status == "retrieval_blocked":
-            return self._event(
-                "failed",
-                "retrieval_gate",
-                "DeepResearch evidence quality gate blocked answer generation.",
-                stop_reason="retrieval_blocked",
-                **common,
-            )
-        return self._event(
-            "failed",
-            "planner",
-            "Planner blocked after Executor failed the current PlanStep.",
-            stop_reason="execution_blocked",
-            **common,
-        )
-
     def _prepare_confirmation(
         self,
         request: AgentRunRequest,
@@ -1036,13 +984,19 @@ class AgentRuntime:
             commit=False,
         )
         latest_checkpoint = get_latest_task_checkpoint(db, task.id)
+        checkpoint_version = (
+            1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version
+        )
         if latest_checkpoint is None or latest_checkpoint.pending_tool_call_id != tool_call.id:
+            checkpoint_version = (
+                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1
+            )
             checkpoint_state = dict(state)
             checkpoint_state.pop("tool_gateway", None)
             save_task_checkpoint(
                 db,
                 task.id,
-                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1,
+                checkpoint_version,
                 checkpoint_state,
                 tool_call.id,
                 commit=False,
@@ -1053,6 +1007,7 @@ class AgentRuntime:
         db.refresh(task)
         return {
             "tool_call_id": tool_call.tool_call_id,
+            "checkpoint_version": checkpoint_version,
             "confirmation_token": token,
             "confirmation_expires_at": (
                 tool_call.confirmation_expires_at.isoformat()

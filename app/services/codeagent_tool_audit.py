@@ -33,14 +33,28 @@ def audit_agent_tool_call(
 ) -> AgentToolAuditLog:
     # 工具注册表是 Agent 的白名单；未注册工具即使被意图路由提到，也只能落 deny 审计。
     spec = get_tool_spec(tool_name)
+    mcp_definition = None
+    if spec is None:
+        # MCP owns the complete runtime catalog, including sandbox coding
+        # tools that are intentionally absent from the legacy SQL/tool specs.
+        # Import lazily to avoid a module cycle while that catalog is built.
+        from app.services.codeagent_mcp_tools import get_mcp_tool_definition
+
+        mcp_definition = get_mcp_tool_definition(tool_name)
     effective_status = status
     effective_output = dict(output_summary)
-    if spec is None:
+    if spec is None and mcp_definition is None:
         effective_status = "permission_denied"
         effective_output.setdefault("status", effective_status)
         effective_output.setdefault("summary", "Tool is not registered in Tool Registry.")
 
-    effective_risk_level = risk_level or (spec.risk_level if spec else "medium")
+    effective_risk_level = risk_level or (
+        spec.risk_level
+        if spec is not None
+        else mcp_definition.risk_tier
+        if mcp_definition is not None
+        else "medium"
+    )
     if duration_ms is None:
         duration_ms = int((time.perf_counter() - started_at) * 1000) if started_at is not None else 0
 

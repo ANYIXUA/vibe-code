@@ -110,9 +110,37 @@ def test_dynamic_loop_changes_next_action_after_observation() -> None:
         "grep_search_pattern",
         "view_source_code",
     ]
+    assistant_tool_message = model.messages[1][-2]
+    assert assistant_tool_message["role"] == "assistant"
+    assert assistant_tool_message["tool_calls"][0]["id"] == "call-1"
+    assert assistant_tool_message["tool_calls"][0]["function"]["name"] == "grep_search_pattern"
     assert "observed grep_search_pattern" in model.messages[1][-1]["content"]
     assert result.stop_reason == "completed"
     assert result.final_report == "verified"
+
+
+def test_dynamic_loop_emits_public_policy_verification_and_answer_events() -> None:
+    events = list(
+        AgentRuntime(
+            model=FakeModel(
+                [
+                    tool_call("call-1", "grep_search_pattern", {"pattern": "Index"}),
+                    finish(evidence_refs=("tool:call-1",)),
+                ]
+            ),
+            gateway=RecordingGateway(),
+        ).run(REQUEST)
+    )
+    names = [event.event for event in events]
+
+    assert names.index("tool_call_started") < names.index("tool_policy_decided")
+    assert names.index("tool_policy_decided") < names.index("tool_call_completed")
+    assert names[-3:] == ["verification_passed", "answer_generated", "completed"]
+    policy_event = next(event for event in events if event.event == "tool_policy_decided")
+    assert policy_event.payload["tool"] == "grep_search_pattern"
+    assert policy_event.payload["risk_tier"] == "T1"
+    assert policy_event.payload["arguments_summary"] == {"pattern": "Index"}
+    assert "confirmation_token" not in policy_event.payload
 
 
 @dataclass
@@ -187,6 +215,35 @@ def test_dynamic_loop_stops_when_gateway_denies_model_requested_tool() -> None:
 
     assert result.stop_reason == "permission_denied"
     assert len(gateway.calls) == 1
+
+
+def test_dynamic_loop_marks_deterministic_sandbox_failure_non_retryable() -> None:
+    class PatchConflictGateway(RecordingGateway):
+        def execute(self, request):
+            self.calls.append(request)
+            return ToolObservation(
+                tool_call_id=request.tool_call_id,
+                tool_name=request.tool_name,
+                status="failed",
+                permission_action="allow",
+                requires_human_confirm=False,
+                result={
+                    "status": "blocked",
+                    "error_code": "sandbox_patch_conflict",
+                    "summary": "Patch context no longer matches the workspace.",
+                },
+                error_code="MCP_EXECUTION_FAILED",
+                reason="sandbox execution failed",
+            )
+
+    result = AgentRuntime(
+        model=FakeModel(
+            [tool_call("call-1", "apply_patch", {"patch": "*** Begin Patch\n*** End Patch"})]
+        ),
+        gateway=PatchConflictGateway(),
+    ).execute(REQUEST)
+
+    assert result.stop_reason == "invalid_arguments"
 
 
 def test_dynamic_loop_bounds_context_and_large_observations() -> None:
@@ -278,6 +335,10 @@ def test_dynamic_loop_ask_is_persisted_and_resumes_with_canonical_call_id(monkey
     ).run(request))
     waiting = waiting_events[-1]
 
+    waiting_names = [event.event for event in waiting_events]
+    assert waiting_names[-2:] == ["checkpoint_saved", "human_confirm_required"]
+    assert waiting_names.index("tool_policy_decided") < waiting_names.index("checkpoint_saved")
+
     assert waiting.payload["stop_reason"] == "waiting_confirmation"
     assert task.status == "waiting_confirmation"
     assert db.query(CodeAgentTaskCheckpoint).filter_by(task_id=task.id).count() == 1
@@ -304,32 +365,19 @@ def test_dynamic_loop_ask_is_persisted_and_resumes_with_canonical_call_id(monkey
         },
         db=db,
     )
+    resumed_model = FakeModel([finish(evidence_refs=("tool:call-log",))])
     resumed = AgentRuntime(
-        model=FakeModel(
-            [
-                tool_call(
-                    "different-model-id",
-                    "log_query",
-                    {"trace_id": "trace-1", "limit": 20},
-                ),
-                finish(evidence_refs=("tool:different-model-id",)),
-            ]
-        ),
+        model=resumed_model,
         gateway=ToolPolicyGateway(db=db, mcp_call=gateway.mcp_call),
     ).execute(request)
 
     assert resumed.stop_reason == "completed"
     assert mcp_calls == ["log_query"]
+    assert resumed_model.messages[0][-1]["role"] == "tool"
+    assert "observed" in resumed_model.messages[0][-1]["content"] or "must wait" in resumed_model.messages[0][-1]["content"]
 
 
 def test_dynamic_runtime_never_falls_back_to_fixed_actions(monkeypatch) -> None:
-    from app.services import codeagent_plan_executor
-
-    monkeypatch.setattr(
-        codeagent_plan_executor,
-        "_actions_for_step",
-        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("fixed path used")),
-    )
     result = AgentRuntime(
         model=FakeModel([finish(reason_codes=("DIRECT_ANSWER",), evidence_refs=())]),
         gateway=RecordingGateway(),
@@ -338,7 +386,7 @@ def test_dynamic_runtime_never_falls_back_to_fixed_actions(monkeypatch) -> None:
     assert result.stop_reason == "completed"
 
 
-def test_new_tasks_are_pinned_to_dynamic_runtime_only_when_flag_is_enabled(monkeypatch) -> None:
+def test_new_tasks_are_always_pinned_to_dynamic_runtime(monkeypatch) -> None:
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
@@ -349,10 +397,6 @@ def test_new_tasks_are_pinned_to_dynamic_runtime_only_when_flag_is_enabled(monke
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
-    monkeypatch.setattr(
-        "app.api.routes.code_agent.get_settings",
-        lambda: Settings(codeagent_dynamic_loop_enabled=True),
-    )
     monkeypatch.setattr(
         "app.api.routes.code_agent.enqueue_codeagent_task",
         lambda *args, **kwargs: "1-0",

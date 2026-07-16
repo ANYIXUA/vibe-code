@@ -64,21 +64,21 @@ def test_web_search_engine_scores_external_technical_results(monkeypatch) -> Non
 
 
 def test_grep_search_pattern_finds_repository_symbols() -> None:
-    result = execute_mcp_tool("grep_search_pattern", {"pattern": "CodeAgentState"})
+    result = execute_mcp_tool("grep_search_pattern", {"pattern": "class AgentRuntime"})
 
     assert result.status == "success"
     assert result.result["match_count"] >= 1
-    assert any("codeagent_workflow.py" in item["file_path"] for item in result.result["matches"])
+    assert any("codeagent_agent_runtime.py" in item["file_path"] for item in result.result["matches"])
 
 
 def test_view_source_code_reads_bounded_workspace_snippet() -> None:
     result = execute_mcp_tool(
         "view_source_code",
-        {"file_path": "app/services/codeagent_workflow.py", "line_start": 1, "line_end": 8},
+        {"file_path": "app/services/codeagent_agent_runtime.py", "line_start": 1, "line_end": 8},
     )
 
     assert result.status == "success"
-    assert result.result["file_path"].endswith("app/services/codeagent_workflow.py")
+    assert result.result["file_path"].endswith("app/services/codeagent_agent_runtime.py")
     assert 1 <= len(result.result["lines"]) <= 8
     assert result.result["lines"][0]["line_number"] == 1
 

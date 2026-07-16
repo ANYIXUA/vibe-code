@@ -12,7 +12,7 @@ from sqlalchemy import func
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.session import SessionLocal, init_db
-from app.db.models import CodeAgentTaskEvent, CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent, CodeAgentToolCall
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
@@ -50,6 +50,24 @@ setup_logging(settings.log_level)
 settings.validate_production_safety()
 logger = logging.getLogger(__name__)
 WORKER_FORCE_FAIL = os.getenv("CODEAGENT_WORKER_FORCE_FAIL", "").strip().lower() in {"1", "true", "yes", "on"}
+NON_RETRYABLE_STOP_REASONS = frozenset(
+    {
+        "claim_without_observation",
+        "conflict",
+        "duplicate_tool_call",
+        "invalid_arguments",
+        "invalid_request",
+        "max_turns",
+        "model_failed",
+        "permission_denied",
+        "unsupported_runtime_version",
+        "verification_failed",
+    }
+)
+
+
+class TerminalWorkflowError(RuntimeError):
+    """A governed terminal outcome that must not be retried or dead-lettered."""
 
 
 def parse_args() -> argparse.Namespace:
@@ -172,15 +190,19 @@ def _run_workflow_with_event_persistence(
         requested_by=task.requested_by,
         user_role=user_role,
         agent_name=getattr(task, "agent_name", "general"),
-        runtime_version=getattr(task, "runtime_version", "planner-executor-v1"),
+        runtime_version=getattr(task, "runtime_version", CURRENT_RUNTIME_VERSION),
     )
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):
         sink.persist(task, event)
         if event.event == "failed":
-            raise RuntimeError(
-                str(event.payload.get("error") or event.message or "CodeAgent workflow failed.")
+            error_message = str(
+                event.payload.get("error") or event.message or "CodeAgent workflow failed."
             )
+            stop_reason = str(event.payload.get("stop_reason") or "failed")
+            if stop_reason in NON_RETRYABLE_STOP_REASONS:
+                raise TerminalWorkflowError(error_message)
+            raise RuntimeError(error_message)
         if event.event in {"completed", "human_confirm_required"}:
             terminal_result = dict(event.payload.get("result") or {})
             terminal_result["stop_reason"] = str(
@@ -222,6 +244,15 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             result.get("final_report", ""),
         )
         create_message(db, task.session_id, "assistant", result.get("final_report", ""), task.requested_by)
+        return True
+    except TerminalWorkflowError as exc:
+        task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
+        if task and not task.is_deleted and task.status != "completed":
+            update_codeagent_task_failed(db, task, str(exc))
+        logger.info(
+            "Worker recorded a governed terminal task outcome",
+            extra={"task_id": queue_message.task_id},
+        )
         return True
     except Exception as exc:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)

@@ -1,159 +1,171 @@
 # CodeAgent 运维手册
 
-## 本地启动
+## 启动前检查
 
-```bash
-docker compose up --build
+1. 复制 `.env.example`，设置 PostgreSQL、JWT、confirmation、alert 和模型凭据。
+2. 生产只读 SQL 必须配置独立 `READONLY_DATABASE_URL`，不可复用应用主角色。
+3. 确认新任务版本是 `dynamic-agent-v1`；切换前排空旧版本任务（见“迁移与切换”）。
+4. 若启用文件写入/执行，先准备每任务隔离 worktree 和 Sandbox 镜像。
+
+```powershell
+docker compose config --quiet
+docker compose --profile sandbox build sandbox-image
+docker compose up --build -d
+docker compose ps
+Invoke-RestMethod http://localhost:8000/api/v1/health
 ```
 
-启动后检查：
+## 基本运行检查
 
-```bash
-curl http://localhost:8000/api/v1/health
-curl http://localhost:8000/metrics
+```powershell
+docker compose logs --tail 100 api
+docker compose logs --tail 100 worker
+Invoke-WebRequest http://localhost:8000/metrics | Select-Object -ExpandProperty Content
 ```
 
-## 登录
+重点观察：任务 stream 长度/pending、DLQ、MCP pending/拒绝/截断、任务耗时、失败数，以及 PostgreSQL 中 task/event/tool-call/outbox 状态是否一致。
 
-```bash
-curl -X POST http://localhost:8000/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d "{\"username\":\"admin\",\"password\":\"admin123456\"}"
+## 任务积压或 Worker 无消费
+
+1. `docker compose ps` 确认 PostgreSQL、Redis、API 和 Worker 都健康。
+2. 查看 Worker 日志是否出现数据库连接、模型、MCP 启动或 consumer group 错误。
+3. 检查 `codeagent_task_stream_pending_total`、`codeagent_task_dlq_total` 指标。
+4. Worker 会周期执行 scheduled retry、stale running recovery、overdue retry recovery、`XAUTOCLAIM` 和 outbox flush；不要因为单条 pending 就手工复制消息。
+5. 只有确认原消费者已退出后再重启 Worker；Ledger 和事件 sequence 会阻止重复副作用/事件漂移。
+
+```powershell
+docker compose restart worker
+docker compose logs --tail 200 worker
 ```
 
-生产环境不能使用默认账号。`APP_ENV=production` 时系统会拒绝默认密钥和默认演示凭据。
+## MCP 进程异常或超时
 
-## 入队一个任务
+MCP stdio server 由 Worker 内的 client 管理。先检查日志中的 startup timeout、call timeout、result truncation 和 pending limit；不要绕过 MCP 直接调用本地 helper。
 
-```bash
-curl -X POST http://localhost:8000/api/v1/code-agent/tasks \
-  -H "Authorization: Bearer ${TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d "{\"query\":\"接口 /api/v1/code-agent/tasks 报错 422，帮我排查\"}"
+安全恢复顺序：
+
+1. 暂停新任务或缩小流量。
+2. 等待正在执行的低风险调用结束；对 `executing` Ledger 记录核对外部系统事实。
+3. 重启 Worker，使 MCP 子进程重新创建。
+4. 观察同一 `tool_call_id` 是否从 Ledger 返回既有 Observation；不得换 call id 盲目重试。
+
+```powershell
+docker compose restart worker
+docker compose logs --since 5m worker
 ```
 
-查询任务：
+如果错误持续，验证 `python -m app.mcp.codeagent_server` 能在与 Worker 相同的镜像/环境启动，并检查 `CODEAGENT_MCP_*` 上限与工作目录。诊断完成后恢复流量。
 
-```bash
-curl http://localhost:8000/api/v1/code-agent/tasks/${TASK_ID} \
-  -H "Authorization: Bearer ${TOKEN}"
+## ToolCall 卡住
+
+先只读查询任务、最近事件、Ledger 和 checkpoint：
+
+```sql
+SELECT id, status, runtime_version, retry_count, updated_at
+FROM codeagent_tasks WHERE id = '<task_id>';
+
+SELECT sequence, payload->>'event' AS event, created_at
+FROM codeagent_task_events WHERE task_id = '<task_id>' ORDER BY sequence;
+
+SELECT tool_call_id, tool_name, status, permission_action,
+       confirmation_expires_at, updated_at
+FROM codeagent_tool_calls WHERE task_id = '<task_id>' ORDER BY created_at;
+
+SELECT checkpoint_version, pending_tool_call_id, created_at
+FROM codeagent_task_checkpoints WHERE task_id = '<task_id>'
+ORDER BY checkpoint_version DESC;
 ```
 
-## 常用排查
+判断方式：
 
-### API 5xx
+- `waiting_confirmation`：不是故障。确认卡仍有效时让原用户批准/拒绝；过期 token 不得续用，应让任务按产品流程重新产生确认。
+- `approved` 且 task 为 `queued`：检查 Redis 入队与 Worker；恢复周期会重新派发持久化 queued marker。
+- `executing`：先核对 MCP/外部系统是否已产生副作用，再决定人工处置。不要直接把状态改成 `received`。
+- `succeeded/failed/canceled` 但任务未推进：检查 checkpoint、事件 sequence 和 Worker 异常；同一 canonical call id 恢复时会复用终态。
 
-检查：
+禁止直接 SQL 改 Ledger、token hash 或 checkpoint。若现有恢复逻辑无法安全处理，冻结任务并保留数据库、Redis 和日志证据后升级处理。
 
-- API 日志中的 `trace_id`。
-- PostgreSQL 是否可连接。
-- Redis 是否可连接。
-- `/metrics` 中 HTTP 错误和延迟。
-- `codeagent_task_status_total` 是否有大量 failed。
+## Confirmation 异常
 
-### 任务积压
+- `403`：核对 owner、tenant、permission tags、token 过期/签名；不要把 token 写进工单。
+- `409`：通常代表已经消费或状态已迁移；刷新任务与事件，不应再次提交。
+- 批准后 `500`：Ledger 可能已是 `approved` 而重新入队失败；保留状态，Worker 的 queued recovery marker 会重派发，不能再次确认。
+- 拒绝后应看到 `canceled` 且 MCP 无调用；若出现副作用，按安全事故处理。
 
-检查指标：
+## AuditOutbox 积压
 
-- `codeagent_task_stream_length`
-- `codeagent_task_stream_pending_total`
-- `codeagent_task_retry_schedule_total`
-- `codeagent_task_status_total{status="queued"}`
+Gateway 同事务写 `codeagent_audit_outbox`，Worker recovery cycle 批量发布。积压不会授权工具，但会降低审计时效。
 
-处理方向：
-
-- 查看 Worker 是否运行。
-- 查看 Redis consumer group pending 消息。
-- 检查任务是否在等待重试。
-- 增加 Worker 副本或降低单任务耗时。
-
-### DLQ 非空
-
-查看 DLQ 数量：
-
-```bash
-curl http://localhost:8000/metrics | grep codeagent_task_dlq_total
+```sql
+SELECT status, count(*) FROM codeagent_audit_outbox GROUP BY status;
+SELECT id, aggregate_id, event_type, attempt_count, available_at, created_at
+FROM codeagent_audit_outbox
+WHERE status = 'pending'
+ORDER BY created_at
+LIMIT 100;
 ```
 
-列出记录：
+检查 Worker 的 `Published tool audit outbox` 日志、数据库锁/容量和事务失败。修复基础设施后让 Worker 自然 flush；不要先删 pending 行。高危工具事件若超过组织审计 SLO，应暂停相关工具流量。
 
-```bash
-docker compose exec api python -m app.cli.replay_dlq --limit 20
+## Checkpoint 恢复
+
+`checkpoint_saved` 必须先于 `human_confirm_required`。Worker 恢复时读取最新 checkpoint，并核对 `pending_tool_call_id`：
+
+- pending call 仍 waiting：保持暂停，不 retry、不 DLQ。
+- 已批准：从 Ledger 读取原始工具名、参数和 canonical tool call id，直接恢复执行；不要求模型重放原调用。
+- 已拒绝/取消：形成安全终态，不执行 MCP。
+
+恢复成功时应先出现 `checkpoint_resumed`。Runtime 会把已完成的 Ledger Observation 恢复成标准 assistant tool-call/tool 消息，再从下一轮模型决策继续；同一调用不会重新规划或生成新 id。
+
+若事件显示等待确认但没有 checkpoint，或 checkpoint 指向其他 task 的 call，立即冻结任务；这是状态完整性故障，不能靠重放 Redis 消息修复。
+
+## DLQ
+
+```powershell
+python -m app.cli.replay_dlq --limit 20
+python -m app.cli.replay_dlq --entry-id <redis-entry-id>
 ```
 
-修复根因后重放：
+只在根因修复并确认工具 Ledger 状态后重放。`waiting_confirmation` 不应出现在 DLQ；若出现，优先排查 Worker 终态分类。
 
-```bash
-docker compose exec api python -m app.cli.replay_dlq --entry-id "${ENTRY_ID}" --delete-after-replay
+## Sandbox 部署与故障
+
+- 生产 mutation/execution 必须使用 Docker backend、隔离 task worktree、非 root、禁网、只读 rootfs、cap drop、no-new-privileges 和资源限额。
+- 不得挂载 Docker socket、宿主 home、SSH/云凭据或工作区外目录。
+- Worker 需要调用容器 runtime；应通过受限基础设施接口部署，不能把 Docker socket 暴露给 Sandbox 容器。
+- `sandbox_blocked` 表示边界成功生效，不应自动降级成本地执行。
+- 容器 daemon 不可用时关闭 mutation/execution 工具或暂停相关任务；不能切换 `local` backend 继续生产写入。
+
+## 迁移与动态 Runtime 切换
+
+迁移 `20260716_0005` 只改变新行的 server default，不改写既有任务；`20260716_0006` 将 `codeagent_tasks.topic` 从 300 扩为 4000 字符，与 API query 上限一致。执行前：
+
+```sql
+SELECT runtime_version, status, count(*)
+FROM codeagent_tasks
+WHERE status IN ('queued','running','waiting_confirmation')
+GROUP BY runtime_version, status;
 ```
 
-### SQL 工具被阻断
+必须排空 `planner-executor-v1` 的 queued/running/waiting_confirmation 任务，再部署删除旧模块的版本。备份数据库后执行：
 
-常见原因：
-
-- 非 SELECT 语句。
-- 多条 SQL。
-- 包含 DML/DDL/Admin 关键字。
-- 包含 SQL 注释。
-- 执行接口未传 `human_confirmed=true`。
-
-处理方式：
-
-- 使用 `readonly-sql/validate` 先查看阻断原因。
-- 确认业务确实只需要只读查询。
-- 对写操作走人工变更流程，不通过 Agent 自动执行。
-
-生产环境的建号、`GRANT SELECT`、写入失败验证和密码轮换步骤见
-[CodeAgent 只读数据库边界 Runbook](runbook-readonly-database.md)。应用层 SQL 扫描只是 Border Guard；
-`READONLY_DATABASE_URL` 的专用角色权限和 `SET TRANSACTION READ ONLY` 才是数据库侧物理边界。
-
-### Qwen 不可用
-
-系统应继续返回本地降级报告。检查：
-
-- `GET /api/v1/code-agent/llm/status`
-- `MODEL_API_KEY` 或 `QWEN_API_KEY`
-- `MODEL_BASE_URL`
-- `MODEL_CHAT_MODEL`
-- `QWEN_ENABLE_WRITER`
-- API 超时和重试配置
-
-### 远端 vLLM 模型服务
-
-CodeAgent 通过通用 OpenAI-compatible 模型网关调用模型。后续如果模型部署在其他机器，可以在 `.env` 中配置：
-
-```env
-MODEL_PROVIDER=vllm
-MODEL_API_KEY=replace-with-vllm-api-key
-MODEL_BASE_URL=http://model-gateway.internal:8000/v1
-MODEL_CHAT_MODEL=Qwen/Qwen3-8B-Instruct
-MODEL_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
-MODEL_RERANK_MODEL=Qwen/Qwen3-Reranker-0.6B
-MODEL_ENABLE_EMBEDDINGS=false
-MODEL_ENABLE_RERANK=false
-QWEN_API_KEY=
-QWEN_ENABLE_WRITER=true
+```powershell
+alembic upgrade head
+alembic current
 ```
 
-检查步骤：
+回滚演练使用测试数据库执行 `alembic downgrade 20260711_0004` 再 `alembic upgrade head`。`0006` 降级会把列缩回 300 字符，必须先检查超长数据。迁移回滚只恢复默认值/列宽，不会恢复已删除的旧 Runtime 代码；应用回滚必须与相应版本镜像协调。
 
-```bash
-curl http://localhost:8000/api/v1/code-agent/llm/status \
-  -H "Authorization: Bearer ${TOKEN}"
+## 发布准入
+
+```powershell
+python -m compileall app tests alembic
+python -m pytest -q
+$env:CODEAGENT_GOLDEN_OFFLINE='1'
+python -m app.cli.evaluate_golden_scenarios --catalog tests/fixtures/codeagent_golden_scenarios.json --output-dir build/golden --min-coverage 0.80 --require-p0 1.0
+Set-Location frontend/console
+npm.cmd ci
+npm.cmd run build
 ```
 
-当前实际接入工作流的是直接问答和 Planner 最终报告生成阶段的 chat completion。embedding 和 rerank 客户端接口已经预留，默认关闭；接入真实检索链路前不要打开。
-
-## 生产启动检查
-
-生产前确认：
-
-- `JWT_SECRET_KEY` 已替换且长度充足。
-- `POSTGRES_PASSWORD` 已替换。
-- `ALERT_WEBHOOK_TOKEN` 已替换。
-- 默认 `admin/admin123456` 不再可用。
-- 模型生成功能开启时必须配置 `MODEL_API_KEY` 或 `QWEN_API_KEY`。
-- `READONLY_DATABASE_URL` 使用专用 PostgreSQL 只读角色，且已完成查询成功、DML/DDL/TEMP 失败验收。
-- PostgreSQL 和 Redis 保留常规备份恢复方案；当前项目门禁以 DeepResearch 检索质量、RBAC、只读 SQL 安全和模型治理为主。
-- Prometheus/Grafana/Alertmanager 已接入目标环境。
-- Worker 副本数和重试参数符合任务量。
+此外必须完成 PostgreSQL + Redis + API + Worker 的真实异步成功、deny、ask/approve、ask/reject、恢复、重复确认和 Sandbox 场景，并核对 DB、Redis、SSE 三方状态一致。

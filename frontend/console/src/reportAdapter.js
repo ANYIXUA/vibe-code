@@ -1,6 +1,18 @@
 const FALLBACK_PROCESS_TEXT = "当前任务尚未形成可展示的处理过程。提交任务并等待事件流更新后，系统会整理为正式文本。";
 const FALLBACK_RESULT_TEXT = "当前任务尚未生成最终结果。请在任务完成后查看结论、影响范围和建议动作。";
 
+const TASK_STATES = {
+  analyzing: { key: "analyzing", label: "正在分析", tone: "running" },
+  calling_tool: { key: "calling_tool", label: "调用工具", tone: "running" },
+  waiting_confirmation: { key: "waiting_confirmation", label: "等待确认", tone: "waiting" },
+  modifying: { key: "modifying", label: "正在修改", tone: "running" },
+  verifying: { key: "verifying", label: "正在验证", tone: "running" },
+  completed: { key: "completed", label: "已完成", tone: "success" },
+  failed: { key: "failed", label: "失败", tone: "danger" },
+};
+
+const SENSITIVE_ARGUMENT = /(api[_-]?key|authorization|credential|password|private[_-]?key|secret|token)/i;
+
 const INTERNAL_REPLACEMENTS = [
   [/```[\s\S]*?```/g, "已省略内部结构化片段。"],
   [/\bjson\b/gi, "结构化片段"],
@@ -48,6 +60,157 @@ function toSentence(value) {
 
 function eventMessage(event) {
   return firstText(event?.customer_message, event?.public_message, event?.message, event?.summary);
+}
+
+function eventErrorCode(event) {
+  return firstText(
+    event?.error_code,
+    event?.observation?.error_code,
+    event?.result?.error_code,
+    event?.result?.stop_reason,
+    event?.stop_reason,
+  );
+}
+
+function friendlyFailure(event) {
+  const code = eventErrorCode(event).toLowerCase();
+  if (code.includes("sandbox")) {
+    return "操作触及工作区安全边界，已阻止且未修改工作区外文件。";
+  }
+  if (code.includes("invalid") || code.includes("argument")) {
+    return "工具参数未通过安全校验，未执行任何操作。";
+  }
+  if (code.includes("permission") || code.includes("policy_deny") || code.includes("human_rejected")) {
+    return "该操作未获授权，任务已安全停止。";
+  }
+  if (code.includes("timeout") || code.includes("deadline")) {
+    return "执行超过安全时限，任务已停止，可稍后重试。";
+  }
+  return "任务未能完成，请查看安全提示后重试。";
+}
+
+function safeArgumentSummary(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(value)
+      .slice(0, 8)
+      .map(([key, rawValue]) => {
+        if (SENSITIVE_ARGUMENT.test(key)) {
+          return [key, "[已隐藏]"];
+        }
+        if (["string", "number", "boolean"].includes(typeof rawValue)) {
+          return [key, String(rawValue).slice(0, 160)];
+        }
+        return [key, "[结构化参数]"];
+      }),
+  );
+}
+
+function publicEventMessage(event) {
+  const name = String(event?.event || "");
+  if (name === "failed" || name === "connection_error") {
+    return friendlyFailure(event);
+  }
+  if (name === "human_confirm_required" || name === "waiting_confirmation") {
+    return "高风险操作等待你的确认。";
+  }
+  if (name === "checkpoint_saved") {
+    return "任务进度已保存，可在刷新或重启后安全恢复。";
+  }
+  if (name === "tool_policy_decided") {
+    const action = event?.permission_action;
+    if (action === "deny") return "安全策略已拒绝该工具调用。";
+    if (action === "ask") return "安全策略要求人工确认后再执行。";
+    return "安全策略已允许该工具调用。";
+  }
+  if (name === "tool_call_started" || name === "mcp_tool_call_started") {
+    return `正在调用 ${event?.tool || "受控工具"}。`;
+  }
+  if (name === "tool_call_completed" || name === "mcp_tool_call_completed") {
+    const observation = event?.observation || {};
+    if (["permission_denied", "invalid_arguments", "failed"].includes(observation.status)) {
+      return friendlyFailure(observation);
+    }
+    return `${observation.tool_name || event?.tool || "工具"} 已返回受控结果。`;
+  }
+  if (name === "verification_failed") return "完成条件尚未满足，正在补充必要证据。";
+  if (name === "verification_passed") return "修改与证据校验已通过。";
+  if (name === "answer_generated") return "已生成经过验证的结果。";
+  if (name === "completed") return "任务已完成。";
+  if (name === "model_decision" || name === "dynamic_loop_started" || name === "workflow_started") {
+    return "正在进行受控分析并选择下一步。";
+  }
+  return toSentence(firstText(event?.customer_message, event?.public_message)) || "任务状态已更新。";
+}
+
+function stateFromEvent(event) {
+  const name = String(event?.event || "");
+  const toolName = firstText(event?.tool, event?.observation?.tool_name);
+  if (name === "failed" || name === "connection_error") return TASK_STATES.failed;
+  if (name === "completed") return TASK_STATES.completed;
+  if (name === "human_confirm_required" || name === "waiting_confirmation") return TASK_STATES.waiting_confirmation;
+  if (name.startsWith("verification_") || ["run_test", "run_build", "git_diff"].includes(toolName)) {
+    return TASK_STATES.verifying;
+  }
+  if (toolName === "apply_patch") return TASK_STATES.modifying;
+  if (name.includes("tool_call") || name === "tool_policy_decided") return TASK_STATES.calling_tool;
+  return TASK_STATES.analyzing;
+}
+
+function pendingConfirmation(events, task) {
+  const eventList = Array.isArray(events) ? events : [];
+  const waiting = [...eventList]
+    .reverse()
+    .find((event) => ["human_confirm_required", "waiting_confirmation"].includes(event?.event));
+  if (!waiting || (task?.status && task.status !== "waiting_confirmation")) {
+    return null;
+  }
+  const toolCallId = String(waiting.tool_call_id || "");
+  const policy = [...eventList]
+    .reverse()
+    .find((event) => event?.event === "tool_policy_decided" && String(event?.tool_call_id || "") === toolCallId);
+  const observation = [...eventList]
+    .reverse()
+    .find((event) => String(event?.observation?.tool_call_id || "") === toolCallId)?.observation;
+  return {
+    toolCallId,
+    confirmationToken: String(waiting.confirmation_token || ""),
+    card: {
+      toolName: firstText(policy?.tool, observation?.tool_name, "受控工具"),
+      riskTier: firstText(policy?.risk_tier, "待评估"),
+      reason: firstText(policy?.reason, observation?.reason, "该操作需要你明确批准。"),
+      arguments: safeArgumentSummary(policy?.arguments_summary),
+      expiresAt: waiting.confirmation_expires_at || null,
+    },
+  };
+}
+
+export function createTaskPresentation({ events = [], task = null } = {}) {
+  const eventList = Array.isArray(events) ? events : [];
+  const timeline = eventList.map((event, index) => ({
+    event: String(event?.event || "status"),
+    sequence: Number(event?.sequence || index + 1),
+    stage: String(event?.stage || "runtime"),
+    state: stateFromEvent(event).key,
+    message: publicEventMessage(event),
+    toolName: firstText(event?.tool, event?.observation?.tool_name),
+  }));
+  const state = eventList.length
+    ? stateFromEvent(eventList[eventList.length - 1])
+    : task?.status === "completed"
+      ? TASK_STATES.completed
+      : task?.status === "failed"
+        ? TASK_STATES.failed
+        : task?.status === "waiting_confirmation"
+          ? TASK_STATES.waiting_confirmation
+          : TASK_STATES.analyzing;
+  return {
+    state,
+    timeline,
+    pendingConfirmation: pendingConfirmation(eventList, task),
+  };
 }
 
 function collectEventSentences(events) {

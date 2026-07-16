@@ -1,16 +1,30 @@
 from __future__ import annotations
 
-from dataclasses import replace
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
-from app.core.config import Settings
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
+from app.services.model_gateway import AgentDecision, ModelAgentResponse
+
+
+class FinishModel:
+    def chat_with_tools(self, *, messages, tools, model=None):
+        return ModelAgentResponse(
+            decision=AgentDecision(
+                action="finish",
+                reason_codes=("DIRECT_ANSWER",),
+                evidence_refs=(),
+                decision_summary="Direct answer is sufficient.",
+                tool_call=None,
+                final_answer="dynamic answer",
+            ),
+            model="fake",
+            raw={},
+        )
 
 
 def _runtime_context(topic: str = "HTTP 是什么意思"):
@@ -42,7 +56,10 @@ def _runtime_context(topic: str = "HTTP 是什么意思"):
         user_role="user",
         agent_name=task.agent_name,
     )
-    return db, task, request, AgentRuntime(gateway=ToolPolicyGateway(db=db))
+    return db, task, request, AgentRuntime(
+        gateway=ToolPolicyGateway(db=db),
+        model=FinishModel(),
+    )
 
 
 def test_runtime_execute_consumes_the_same_run_contract() -> None:
@@ -88,36 +105,11 @@ def test_database_event_sink_rejects_changed_event_at_same_sequence() -> None:
         )
 
 
-def test_runtime_version_pins_fixed_or_dynamic_path(monkeypatch) -> None:
-    from app.services.model_gateway import AgentDecision, ModelAgentResponse
-
-    class FinishModel:
-        def chat_with_tools(self, *, messages, tools, model=None):
-            return ModelAgentResponse(
-                decision=AgentDecision(
-                    action="finish",
-                    reason_codes=("DIRECT_ANSWER",),
-                    evidence_refs=(),
-                    decision_summary="Direct answer is sufficient.",
-                    tool_call=None,
-                    final_answer="dynamic answer",
-                ),
-                model="fake",
-                raw={},
-            )
-
+def test_current_runtime_executes_dynamic_path_only() -> None:
     _, _, request, runtime = _runtime_context()
-    settings = Settings(codeagent_dynamic_loop_enabled=True)
-    monkeypatch.setattr(
-        "app.services.codeagent_agent_runtime.get_model_gateway",
-        lambda: FinishModel(),
-    )
 
-    fixed = AgentRuntime(gateway=runtime.gateway, settings=settings).execute(request)
-    dynamic = AgentRuntime(gateway=runtime.gateway, settings=settings).execute(
-        replace(request, runtime_version="dynamic-agent-v1")
-    )
+    result = runtime.execute(request)
 
-    assert fixed.state["route_type"] == "direct_llm"
-    assert dynamic.state["route_type"] == "dynamic_agent"
-    assert dynamic.final_report == "dynamic answer"
+    assert request.runtime_version == "dynamic-agent-v1"
+    assert result.state["route_type"] == "dynamic_agent"
+    assert result.final_report == "dynamic answer"

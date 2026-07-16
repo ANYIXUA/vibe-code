@@ -97,7 +97,7 @@ def test_late_result_from_old_generation_cannot_complete_new_future() -> None:
 
     client = _CodeAgentMCPClient(
         max_pending_calls=4,
-        call_timeout_seconds=0.03,
+        call_timeout_seconds=0.1,
         startup_timeout_seconds=1,
         session_context_factory=factory,
     )

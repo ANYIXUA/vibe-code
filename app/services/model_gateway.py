@@ -150,8 +150,20 @@ class ModelGateway:
             if not isinstance(raw_tool_calls, list) or len(raw_tool_calls) != 1:
                 raise ModelGatewayError("Model must request exactly one tool per turn.")
             raw_call = raw_tool_calls[0]
-            if not isinstance(raw_call, dict) or set(raw_call) - {"id", "type", "function"}:
+            if not isinstance(raw_call, dict) or set(raw_call) - {
+                "id",
+                "index",
+                "type",
+                "function",
+            }:
                 raise ModelGatewayError("Model tool call contains unknown fields.")
+            call_index = raw_call.get("index")
+            if call_index is not None and (
+                isinstance(call_index, bool)
+                or not isinstance(call_index, int)
+                or call_index < 0
+            ):
+                raise ModelGatewayError("Model tool call index must be a non-negative integer.")
             function = raw_call.get("function")
             if raw_call.get("type") not in {None, "function"}:
                 raise ModelGatewayError("Model tool call type must be function.")
@@ -177,11 +189,24 @@ class ModelGateway:
             raise ModelGatewayError("Model response has neither a tool call nor a decision.")
         try:
             raw_decision = json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise ModelGatewayError("Model decision content is not valid JSON.") from exc
+        except json.JSONDecodeError:
+            # Native OpenAI-compatible tool calling uses ``tool_calls`` for an
+            # action and ordinary assistant content for a direct answer.  A
+            # plain answer is safe to interpret as ``finish`` because it can
+            # never trigger a side effect and still passes through the Runtime
+            # verifier before becoming a terminal result.
+            return ModelAgentDecision(
+                action="finish",
+                reason_codes=("MODEL_DIRECT_ANSWER",),
+                evidence_refs=(),
+                decision_summary="Model returned a direct final answer.",
+                tool_call=None,
+                final_answer=content.strip(),
+            )
         if not isinstance(raw_decision, dict):
             raise ModelGatewayError("Model decision must be a JSON object.")
         allowed = {
+            "turn",
             "action",
             "reason_codes",
             "evidence_refs",
@@ -192,6 +217,11 @@ class ModelGateway:
         unknown = set(raw_decision) - allowed
         if unknown:
             raise ModelGatewayError(f"Model decision contains unknown fields: {sorted(unknown)}")
+        turn = raw_decision.get("turn")
+        if turn is not None and (
+            isinstance(turn, bool) or not isinstance(turn, int) or not 1 <= turn <= 50
+        ):
+            raise ModelGatewayError("Model decision turn must be an integer from 1 to 50.")
         action = str(raw_decision.get("action") or "")
         if action not in {"call_tool", "finish", "request_confirmation", "fail"}:
             raise ModelGatewayError("Model decision action is invalid.")

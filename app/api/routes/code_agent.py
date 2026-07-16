@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.auth import AuthenticatedUser, get_current_user
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.db.models import CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
 from app.services.codeagent_confirmation import (
     InvalidConfirmationToken,
     validate_persisted_confirmation,
@@ -52,7 +52,6 @@ from app.services.codeagent_tool_runtime import (
     runtime_result_to_dict,
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
-from app.services.codeagent_workflow import stream_codeagent_workflow_events
 from app.services.opencode_agent_config import (
     get_agent_profile,
     list_agent_profiles,
@@ -640,11 +639,7 @@ def queue_codeagent_task(
         agent_name=agent.name,
         tenant_id=current_user["tenant_id"],
         permission_tags=current_user["permission_tags"],
-        runtime_version=(
-            "dynamic-agent-v1"
-            if get_settings().codeagent_dynamic_loop_enabled
-            else "planner-executor-v1"
-        ),
+        runtime_version=CURRENT_RUNTIME_VERSION,
     )
     #写入会话消息
     create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"])
@@ -663,52 +658,6 @@ def queue_codeagent_task(
         "intent": intent_to_dict(intent),
         "context": payload.context,
     }
-
-
-# @router.get("/tasks/stream")
-def stream_codeagent_task(
-    query: str = Query(..., min_length=1, max_length=4000),
-    agent: str = Query(default="general", min_length=1, max_length=80),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> StreamingResponse:
-    """
-    CodeAgent SSE 流式执行入口。
-
-    该接口会在当前 HTTP 请求内直接执行 CodeAgent workflow，并将 planner、
-    executor ReAct、MCP tool observation、Planner finalization 等阶段事件实时推送给前端。
-
-    注意：
-    1. 该接口不会创建持久化 task；
-    2. 不会写入 Redis 队列；
-    3. 工具审计记录不会绑定 task_id/session_id；
-    4. 更适合调试和演示，不建议作为生产主链路。
-    生产主链路建议使用 POST /tasks 创建任务，再通过 /tasks/{task_id}/events/stream 订阅事件。
-    """
-    def event_stream():
-        """
-
-        :return:
-        """
-        for event in stream_codeagent_workflow_events(
-            query,
-            current_user["username"],
-            agent_name=agent,
-            user_role=current_user["role"],
-            tenant_id=current_user["tenant_id"],
-            permission_tags=list(current_user["permission_tags"]),
-        ):
-            yield format_sse_event(event)
-
-    return StreamingResponse(
-        event_stream(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
 
 
 @router.post("/tasks/{task_id}/confirm")

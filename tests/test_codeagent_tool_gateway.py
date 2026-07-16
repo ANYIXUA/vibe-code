@@ -105,6 +105,9 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     ledger = db.query(CodeAgentToolCall).one()
     outbox_events = db.query(CodeAgentAuditOutbox).all()
     outbox = next(event for event in outbox_events if event.event_type == "tool_policy.decided")
+    execution_outbox = next(
+        event for event in outbox_events if event.event_type == "tool_execution.completed"
+    )
     assert observation.status == "succeeded"
     assert observation.permission_action == "allow"
     assert fake_mcp.calls == [("search_code", {"query": "planner"})]
@@ -117,6 +120,7 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     }
     assert outbox.event_type == "tool_policy.decided"
     assert outbox.payload["permission_action"] == "allow"
+    assert execution_outbox.payload["status"] == "succeeded"
 
 
 def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) -> None:

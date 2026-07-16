@@ -1,5 +1,7 @@
 # CodeAgent Critical Reliability Fixes Implementation Plan
 
+> **历史归档（2026-07-16）：** 本文记录 `dynamic-agent-v1` 切换前的可靠性修复过程，所列固定 Planner/Executor 模块和部分测试文件已删除，命令不可再作为当前实施或发布依据。当前架构、验收与运维入口分别以 `docs/codeagent-architecture.md`、`README.md` 和 `docs/runbook.md` 为准。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 修复等待确认、重试事件、Worker 租约、SSE 资源占用、MCP 背压和仓库工具沙盒六类严重问题，并创建代码讲解/审计双模式个人 Skill `explaining-auditing-agent-backends`。

@@ -290,6 +290,9 @@ def test_local_backend_uses_hidden_window_on_windows(tmp_path: Path) -> None:
     result = backend.execute([sys.executable, "-c", "print('ok')"], cwd=".", timeout=5, env={})
 
     assert result.returncode == 0
+    assert runner.calls[0][1]["encoding"] == "utf-8"
+    assert runner.calls[0][1]["errors"] == "replace"
+    assert runner.calls[0][1]["stdin"] is subprocess.DEVNULL
     if sys.platform == "win32":
         assert runner.calls[0][1]["creationflags"] & subprocess.CREATE_NO_WINDOW
 

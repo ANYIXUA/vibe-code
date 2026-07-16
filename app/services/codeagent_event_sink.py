@@ -51,7 +51,7 @@ def _without_volatile_fields(value):
             for key, item in value.items()
             if key not in {"sequence", "timestamp", "duration_ms"}
         }
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         return [_without_volatile_fields(item) for item in value]
     return value
 

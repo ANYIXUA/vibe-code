@@ -292,6 +292,7 @@ class ToolPolicyGateway:
             except ToolCallStateConflict:
                 return self._state_conflict_observation(request, decision)
 
+        was_human_approved = ledger.status == "approved" and decision.permission_action == "ask"
         expected_status = "approved" if ledger.status == "approved" else "received"
         try:
             ledger = transition_tool_call(
@@ -305,8 +306,11 @@ class ToolPolicyGateway:
         except ToolCallStateConflict:
             return self._state_conflict_observation(request, decision)
 
+        execution_arguments = dict(normalized_arguments)
+        if request.tool_name == "readonly_sql_query" and was_human_approved:
+            execution_arguments["human_confirmed"] = True
         try:
-            mcp_result = self.mcp_call(request.tool_name, normalized_arguments)
+            mcp_result = self.mcp_call(request.tool_name, execution_arguments)
         except Exception as exc:
             raw_result = {"status": "failed", "summary": str(exc)}
             final_status = "failed"
@@ -339,7 +343,7 @@ class ToolPolicyGateway:
                 request,
                 decision,
                 ledger,
-                normalized_arguments=normalized_arguments,
+                normalized_arguments=execution_arguments,
                 result=result,
                 duration_ms=duration_ms,
                 error_code=error_code,

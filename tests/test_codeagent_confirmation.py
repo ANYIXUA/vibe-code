@@ -19,6 +19,7 @@ from app.services.codeagent_confirmation import (
 from app.services.codeagent_mcp_tools import MCPToolResult
 from app.services.codeagent_mcp_tools import execute_mcp_tool
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
+from app.services.model_gateway import AgentDecision, ModelAgentResponse, ModelToolCall
 from app.services.task_queue import CodeAgentQueueMessage
 
 
@@ -156,6 +157,78 @@ def test_waiting_confirmation_is_not_retried_or_dead_lettered(monkeypatch) -> No
 
 
 @pytest.mark.parametrize(
+    "stop_reason",
+    ["permission_denied", "unsupported_runtime_version"],
+)
+def test_governed_failure_is_terminal_without_retry_or_dead_letter(
+    monkeypatch,
+    stop_reason: str,
+) -> None:
+    from app.services.codeagent_agent_runtime import AgentEvent
+    from app.workers import codeagent_worker
+
+    factory, db = _make_test_db()
+    user = UserAccount(
+        username="reviewer-user",
+        password_hash="hash",
+        role="auditor",
+        tenant_id="tenant-a",
+        permission_tags=["public"],
+    )
+    session = ChatSession(owner_username=user.username, tenant_id=user.tenant_id)
+    db.add_all([user, session])
+    db.commit()
+    db.refresh(session)
+    task = CodeAgentTask(
+        session_id=session.id,
+        requested_by=user.username,
+        topic="attempt a denied readonly SQL call",
+        agent_name="reviewer",
+        tenant_id=user.tenant_id,
+        permission_tags=list(user.permission_tags),
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+
+    class DeniedRuntime:
+        def __init__(self, **kwargs):
+            pass
+
+        def run(self, request):
+            yield AgentEvent("workflow_started", "workflow", "started", {})
+            yield AgentEvent(
+                "failed",
+                "agent_runtime",
+                "denied",
+                {
+                    "stop_reason": stop_reason,
+                    "error": f"Dynamic Agent stopped: {stop_reason}.",
+                },
+            )
+
+    monkeypatch.setattr(codeagent_worker, "SessionLocal", factory)
+    monkeypatch.setattr(codeagent_worker, "AgentRuntime", DeniedRuntime)
+    monkeypatch.setattr(
+        codeagent_worker,
+        "_schedule_retry_or_dead_letter",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not retry")),
+    )
+
+    processed = codeagent_worker.process_queue_message(
+        CodeAgentQueueMessage(message_id="deny-1", task_id=task.id, source="test")
+    )
+    verify = factory()
+    persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
+
+    assert processed is True
+    assert persisted.status == "failed"
+    assert persisted.retry_count == 0
+    assert persisted.next_retry_at is None
+    assert persisted.last_error == f"Dynamic Agent stopped: {stop_reason}."
+
+
+@pytest.mark.parametrize(
     ("decision", "expected_sql_calls"),
     [("approve", 1), ("reject", 0)],
 )
@@ -216,10 +289,57 @@ def test_runtime_persists_checkpoint_and_resumes_confirmed_call_once(
         user_role=user.role,
         agent_name=task.agent_name,
     )
+    sql_arguments = {
+        "sql": "select id, username from user_accounts",
+        "max_rows": 100,
+    }
+
+    def sql_tool_decision() -> ModelAgentResponse:
+        return ModelAgentResponse(
+            decision=AgentDecision(
+                action="call_tool",
+                reason_codes=("NEED_SQL_EVIDENCE",),
+                evidence_refs=(),
+                decision_summary="Need governed readonly SQL evidence.",
+                tool_call=ModelToolCall(
+                    id="model-call-sql",
+                    name="readonly_sql_query",
+                    arguments=dict(sql_arguments),
+                ),
+                final_answer=None,
+            ),
+            model="fake",
+            raw={},
+        )
+
+    def finish_decision() -> ModelAgentResponse:
+        return ModelAgentResponse(
+            decision=AgentDecision(
+                action="finish",
+                reason_codes=("TOOL_SUCCESS",),
+                evidence_refs=("tool:model-call-sql",),
+                decision_summary="The governed observation is sufficient.",
+                tool_call=None,
+                final_answer="The approved readonly SQL call completed.",
+            ),
+            model="fake",
+            raw={},
+        )
+
+    class SequenceModel:
+        def __init__(self, responses):
+            self.responses = list(responses)
+
+        def chat_with_tools(self, *, messages, tools, model=None):
+            return self.responses.pop(0)
+
     first_result = _run_workflow_with_event_persistence(
         db,
         task,
-        runtime=AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp)),
+        runtime=AgentRuntime(
+            model=SequenceModel([sql_tool_decision()]),
+            gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp),
+        ),
     )
     from app.db.models import CodeAgentTaskEvent
 
@@ -261,13 +381,22 @@ def test_runtime_persists_checkpoint_and_resumes_confirmed_call_once(
     resumed = _run_workflow_with_event_persistence(
         db,
         task,
-        runtime=AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp)),
+        runtime=AgentRuntime(
+            model=SequenceModel([finish_decision()]),
+            gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp),
+        ),
     )
-    replayed = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp)).execute(request)
+    replayed = AgentRuntime(
+        model=SequenceModel([finish_decision()]),
+        gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp),
+    )
+    replayed = replayed.execute(request)
 
     assert resumed["stop_reason"] == "completed"
     assert replayed.stop_reason == "completed"
     assert len(sql_calls) == expected_sql_calls
+    if decision == "approve":
+        assert sql_calls[0]["human_confirmed"] is True
     expected_status = "succeeded" if decision == "approve" else "canceled"
     assert (
         db.query(CodeAgentToolCall)

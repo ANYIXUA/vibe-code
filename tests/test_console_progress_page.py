@@ -27,7 +27,7 @@ def test_progress_data_defines_status_groups_and_evidence() -> None:
     assert "completed" in source
     assert "in_progress" in source
     assert "todo" in source
-    assert "python -m pytest --basetemp .tmp/pytest-run -q" in source
+    assert "python -m pytest -q" in source
     assert "npm run build" in source
 
 
@@ -209,3 +209,15 @@ def test_progress_page_matches_current_deepresearch_structure() -> None:
     assert "research_rounds" in combined
     assert "evidence_score" in combined
     assert "retrieval_quality" in combined
+
+
+def test_progress_page_describes_dynamic_runtime_cutover_and_sandbox_gate() -> None:
+    source = (CONSOLE_DIR / "src" / "projectProgress.js").read_text(encoding="utf-8")
+
+    assert "dynamic-agent-v1" in source
+    assert "ToolPolicyGateway" in source
+    assert "ToolCallLedger" in source
+    assert "Verifier" in source
+    assert "Sandbox" in source
+    assert "Golden 27/27" in source
+    assert "2026-07-16" in source

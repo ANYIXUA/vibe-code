@@ -80,3 +80,27 @@ def test_console_frontend_is_react_vite_app() -> None:
     assert "createRoot" in entry
     assert "useState" in app_source
     assert "useEffect" in app_source
+
+
+def test_console_confirmation_is_authorized_idempotent_and_hides_internal_reasoning() -> None:
+    source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
+
+    assert "createTaskPresentation" in source
+    assert "pendingConfirmation" in source
+    assert "handleConfirmation" in source
+    assert "confirmationSubmitting" in source
+    assert "`/api/v1/code-agent/tasks/${activeTask.task_id}/confirm`" in source
+    assert 'handleConfirmation("approve")' in source
+    assert 'handleConfirmation("reject")' in source
+    assert "批准执行" in source
+    assert "拒绝操作" in source
+    assert "disabled={confirmationSubmitting" in source
+    assert "Authorization" in source
+
+    timeline_block = source.split("function TimelineItem", 1)[1].split(
+        "function EvidenceSummary",
+        1,
+    )[0]
+    assert "safeJson(payload)" not in timeline_block
+    assert "chain_of_thought" not in timeline_block
+    assert "confirmation_token" not in timeline_block

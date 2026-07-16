@@ -1,6 +1,6 @@
 # opencode 风格 Agent Profile 改造
 
-本项目借鉴 opencode 的项目配置、Agent Profile 和工具权限模型，把原本固定的 CodeAgent 工作流改造成“可配置 Agent 平台”。
+本项目借鉴 opencode 的项目配置、Agent Profile 和工具权限模型，为动态 Agent Runtime 提供服务端可验证的能力边界。Profile 约束的是工具权限，不只是提示词风格。
 
 ## 配置入口
 
@@ -10,7 +10,7 @@
 - `default_agent`：默认使用 `general`。
 - `instructions`：全局工程回答约束。
 - `mcp`：当前启用 `codeagent-tools` stdio MCP 服务，用于把 DeepResearch 检索、知识库检索、代码索引、日志、工单和只读 SQL 等工具统一暴露给 Agent。
-  CodeAgent 工作流只通过 `app/services/codeagent_mcp_client.py` 调用这个服务；本地工具函数只允许作为 MCP server 的内部实现存在。
+  CodeAgent Runtime 只通过 `ToolPolicyGateway -> app/services/codeagent_mcp_client.py` 调用这个服务；本地工具函数只允许作为 MCP server 的内部实现存在。
 - `agents`：不同 Agent Profile 的说明、模型和工具权限。
 
 ## 权限语义
@@ -35,8 +35,9 @@
 ## 后端落地
 
 - `app/services/opencode_agent_config.py`：加载 `opencode.json`，解析 Agent Profile，计算工具权限。
-- `app/services/codeagent_workflow.py`：在 Planner、Executor(ReAct) 和 SSE 事件中透传 active agent。
-- `app/services/codeagent_plan_executor.py`：在 ReAct Action 执行前叠加 RBAC 与 Agent Profile，生成 Observation 和 ExecutorReport。
+- `app/services/codeagent_agent_runtime.py`：在 `dynamic-agent-v1` 决策、工具请求、checkpoint 和公开事件中保持 active agent 边界。
+- `app/services/codeagent_tool_gateway.py`：在每次 MCP 执行前叠加 RBAC、Agent Profile、permission tags、风险等级和 Ledger 状态，生成可审计 Observation。
+- `app/services/codeagent_mcp_client.py`：唯一工具执行出口，Runtime 不直接调用本地 RAG、代码、日志、SQL 或 Sandbox helper。
 - `app/api/routes/code_agent.py`：任务提交和流式执行支持 `agent` 参数，并新增 `/api/v1/code-agent/agents`。
 - `app/db/models.py`：`codeagent_tasks.agent_name` 保存异步任务选择的 Agent，Worker 重放时仍使用同一个权限边界。
 
@@ -44,4 +45,4 @@
 
 可以这样讲：
 
-“我参考 opencode 的思路，把 Agent 从单一工作流改造成可配置 Profile。不同 Profile 不是提示词不同而已，关键是工具权限不同。比如 debugger 可以查错误码，日志要确认；reviewer 只能做只读代码审查，日志和 SQL 直接 deny；sql_analyst 可以分析表结构，但 readonly SQL 必须 ask。这样就把 Agent 的能力和企业内网权限边界绑定起来了。”
+“我参考 opencode 的思路，把动态 Agent 的能力做成可配置 Profile。模型可以决定下一步查什么，但 ToolPolicyGateway 会把用户 RBAC、Profile、permission tags 和风险等级取交集。比如 debugger 可以查错误码，日志要确认；reviewer 只能做只读代码审查；sql_analyst 的 readonly SQL 必须 ask。这样动态性留在推理层，授权和副作用仍由服务端状态机决定。”

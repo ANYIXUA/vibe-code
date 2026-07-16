@@ -1,127 +1,107 @@
-# CodeAgent DeepResearch 工作流后端
+# CodeAgent 混合 Agent Runtime
 
-CodeAgent 是一个本地优先的研发智能助手后端。当前版本保留 API、任务队列、SSE、工具治理和控制台结构，核心执行切换为 `Planner -> Executor(ReAct) -> Planner`：Planner 拆解 PlanStep，Executor 只通过 MCP 工具执行 `Thought -> Action -> Observation`，Planner 汇总 ExecutorReport 后生成证据驱动的最终报告。
+CodeAgent 是一个本地优先、策略先行的研发智能助手后端。当前生产执行路径只有 `dynamic-agent-v1`：模型在受限轮次内动态选择工具，但每一次调用都必须经过 `ToolPolicyGateway`、持久化 `ToolCallLedger`、异步 `AuditOutbox` 和 MCP 边界；写文件、应用补丁、运行测试或构建还必须进入隔离 Sandbox。旧的固定 Planner/Executor 工作流已移除，历史任务不会被静默改写或回退执行。
 
 ## 核心能力
 
-- LangGraph 主工作流：`planner -> executor_react -> planner`，Executor 对每个 PlanStep 执行 `Thought -> Action -> Observation`。
-- DeepResearch 检索子图：`initial_search -> reader -> gap_analyzer -> replanner/next_search -> conflict_verification_search -> complete`。
-- 证据质量门控：返回 `research_evidence`、`research_rounds`、`evidence_score`、`gaps`、`conflicts` 和 `retrieval_quality`。
-- 本地 RAG：检索 `app/`、`docs/`、`README.md`、运维配置和代码索引，保留离线 RAG 质量评估。
-- 代码索引：基于 Python AST 提取函数、类、FastAPI 路由和调用关系。
-- 受控工具：通过 Agent Profile 和工具注册表控制 `allow`、`ask`、`deny`。
-- SQL 风控：只允许单条只读 `SELECT`，带 LIMIT、脱敏和审计。
-- SSE 事件流：异步任务可回放并持续 follow 工作流事件。
-- React 控制台：`frontend/console` 构建后由 FastAPI 托管到 `/console/`。
+- 动态 Agent Loop：模型只输出结构化 `call_tool` 或 `finish` 决策，并受轮次、总时限、单次模型时限、上下文和 Observation 大小限制。
+- 硬策略网关：Schema、租户/用户/角色/Agent Profile、permission tags、risk `allow/ask/deny`、参数边界和幂等状态统一在 MCP 前检查。
+- 可恢复人工确认：`ask` 工具先写 Ledger、审计决策和 checkpoint，再进入 `waiting_confirmation`；批准/拒绝只消费一次 token，并从同一 canonical `tool_call_id` 恢复。
+- 证据门禁：Verifier 在回答前检查工具事实、代码引用以及修改任务的 `patch -> diff -> test/build` 证据，不允许“未执行却声称成功”。
+- 隔离 Coding Tools：工作区边界校验后提供文件读取、补丁、diff、测试和构建；容器执行禁网、非 root、只读根文件系统、最小权限和资源限额。
+- DeepResearch、本地 RAG 与代码索引：全部作为 MCP 工具暴露，Runtime 不直连本地 helper。
+- 异步控制面：PostgreSQL 保存任务、事件、Ledger、checkpoint 与 outbox，Redis Streams 承载任务、恢复和 DLQ，SSE 支持历史回放与实时 follow。
+- 安全控制台：展示公开决策摘要、风险和确认卡片，不渲染 confirmation token、密钥或隐藏推理。
 
-## 主链路
+## 唯一执行链路
 
 ```text
-User / Console
-  -> FastAPI API Gateway
-  -> PostgreSQL tasks/events/audits
-  -> Redis Streams task queue
-  -> Worker
-  -> LangGraph main workflow
-  -> Planner / Executor(ReAct)
-  -> MCP tools: DeepResearch / Code index / Controlled runtime tools
-  -> Evidence-grounded report
-  -> Prometheus / Grafana / Alertmanager
+Console / API
+  -> PostgreSQL task + Redis Streams
+  -> Worker -> AgentRuntime(dynamic-agent-v1)
+  -> structured model decision
+  -> ToolPolicyGateway
+       -> ToolCallLedger + AuditOutbox
+       -> allow | waiting_confirmation | deny
+  -> MCP Client -> MCP Server
+       -> retrieval/index/read-only tools
+       -> Sandbox coding tools
+  -> Verifier -> answer_generated -> completed
+  -> persisted events -> SSE / Console
 ```
 
 ## 关键文档
 
+- [架构说明](docs/codeagent-architecture.md)
 - [架构图](ARCHITECTURE_DIAGRAM.md)
 - [时序图](SEQUENCE_DIAGRAM.md)
-- [架构说明](docs/codeagent-architecture.md)
 - [API 参考](docs/api-reference.md)
-- [RAG 检索](docs/codeagent-rag-retrieval.md)
-- [RAG 质量门禁](docs/rag-quality-gate.md)
-- [代码索引](docs/codeagent-code-index.md)
-- [opencode 风格 Agent Profile](docs/opencode-agent-profiles.md)
-- [用户级 RBAC 策略](docs/rbac-policy.md)
-- [模型网关与 Qwen 集成](docs/model-gateway-qwen.md)
-- [模型治理策略](docs/model-governance.md)
 - [运维手册](docs/runbook.md)
+- [Agent Profile](docs/opencode-agent-profiles.md)
+- [RBAC 策略](docs/rbac-policy.md)
+- [模型治理](docs/model-governance.md)
+- [RAG 质量门禁](docs/rag-quality-gate.md)
 
 ## 本地运行
 
-复制默认环境变量：
+PowerShell：
 
-```bash
-cp .env.example .env
-```
-
-启动整套服务：
-
-```bash
+```powershell
+Copy-Item .env.example .env
 docker compose up --build
 ```
 
 常用入口：
 
 - API 健康检查：`GET http://localhost:8000/api/v1/health`
-- Prometheus 指标：`GET http://localhost:8000/metrics`
-- 控制台：`http://localhost:8000/console`
-- 进展页：`http://localhost:8000/console/progress.html`
+- Prometheus：`GET http://localhost:8000/metrics`
+- 控制台：`http://localhost:8000/console/`
+- 工程进展：`http://localhost:8000/console/progress.html`
 
-如果修改控制台前端：
-
-```bash
-cd frontend/console
-npm install
-npm run build
-```
-
-## 演示流程
-
-1. 登录获取 JWT。
-2. 在控制台提交异步任务。
-3. Worker 消费 Redis Streams 任务并执行 LangGraph 工作流。
-4. Planner 创建 PlanStep 后派发给 Executor，Executor 通过 ReAct 循环调用 MCP 工具并返回 ExecutorReport。
-5. 通过 `/api/v1/code-agent/tasks/{task_id}/events/stream` 查看实时 SSE 事件。
-6. 查询任务详情，查看 plan、findings、retrieval_quality、tool_results、review 和 final_report。
-
-## 常用命令
-
-运行本地 RAG baseline：
-
-```bash
-python -m app.cli.evaluate_rag --top-k 5 --pretty
-```
-
-运行 RAG 质量门禁：
-
-```bash
-python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_gate.json
-```
-
-创建或更新运维账号：
-
-```bash
-python -m app.cli.create_user --username operator --role operator --update-existing
-```
-
-查看死信队列：
-
-```bash
-python -m app.cli.replay_dlq --limit 20
-```
-
-## 测试
-
-使用仓库虚拟环境运行完整测试：
+启用修改/执行类工具前，必须先构建 Sandbox 镜像并为每个任务提供隔离工作区：
 
 ```powershell
-New-Item -ItemType Directory -Force .tmp\pytest | Out-Null
-$tmp = (Resolve-Path .tmp\pytest).Path
-$env:TEMP=$tmp
-$env:TMP=$tmp
-.\.venv\Scripts\python.exe -m pytest --basetemp .tmp\pytest-run -q
+docker compose --profile sandbox build sandbox-image
 ```
 
-项目内 `.tmp/` 用来绕开 Windows 用户临时目录权限问题。
+生产环境还必须设置 `MODEL_API_KEY` 或 `QWEN_API_KEY`。仅设置 coding-tool 开关不够；`CODEAGENT_SANDBOX_BACKEND=docker` 和 `CODEAGENT_SANDBOX_WORKSPACE_ISOLATED=true` 是生产写入/执行的强制条件。
 
-## 当前边界
+## 控制台构建
 
-当前仓库保留核心研发助手链路、DeepResearch 多轮检索、RAG baseline、代码索引、受控工具、SQL 风控、异步任务、SSE 回放、RBAC、模型网关、审计和监控。早期商业化试点交付包、readiness 证据文档和对应测试脚本已经清理，只保留对当前主链路有直接价值的关键资料。
+```powershell
+Set-Location frontend/console
+npm.cmd ci
+npm.cmd run build
+```
+
+构建产物由 FastAPI 从 `app/static/console` 托管。
+
+## 测试与准入
+
+完整后端测试：
+
+```powershell
+python -m compileall app tests alembic
+python -m pytest -q
+```
+
+Golden Gate 必须离线运行，场景自动化覆盖率不得低于 80%，P0 必须 100% 通过：
+
+```powershell
+$env:CODEAGENT_GOLDEN_OFFLINE='1'
+python -m app.cli.evaluate_golden_scenarios `
+  --catalog tests/fixtures/codeagent_golden_scenarios.json `
+  --output-dir build/golden `
+  --min-coverage 0.80 `
+  --require-p0 1.0
+```
+
+失败时会生成 Markdown Diff Report；任何真实外网访问都会使 Golden 失败。自然语言正文不被简单忽略：稳定断言与语义 Judge 共同保护业务事实、理由和披露质量。
+
+## 切换边界
+
+- 新任务固定写入 `runtime_version=dynamic-agent-v1`。
+- 旧 `planner-executor-v1` 任务必须在迁移前排空；迁移只改变数据库默认值，不批量改写既有行。
+- `20260716_0006` 将任务 query 存储列扩为 4000 字符，与 API 合约一致；降级到 300 字符前必须确认没有超长存量数据。
+- Runtime 遇到旧版本会以 `unsupported_runtime_version` fail closed，不存在静默 fallback。
+- 所有工具执行都以 `app/services/codeagent_mcp_client.py` 为边界；任何绕过 Gateway/MCP 的调用都属于发布阻断项。

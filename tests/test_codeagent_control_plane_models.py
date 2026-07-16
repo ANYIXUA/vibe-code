@@ -174,11 +174,11 @@ def test_queue_task_copies_authenticated_boundary_to_session_and_task(
 
     session = db.query(ChatSession).one()
     task = db.query(CodeAgentTask).one()
-    assert response["task"]["runtime_version"] == "planner-executor-v1"
+    assert response["task"]["runtime_version"] == "dynamic-agent-v1"
     assert session.tenant_id == "tenant-a"
     assert task.tenant_id == "tenant-a"
     assert task.permission_tags == ["public", "OPS_L2"]
-    assert task.runtime_version == "planner-executor-v1"
+    assert task.runtime_version == "dynamic-agent-v1"
 
 
 def test_queue_task_preserves_explicit_empty_permission_tags(

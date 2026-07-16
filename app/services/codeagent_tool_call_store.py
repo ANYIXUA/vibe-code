@@ -161,7 +161,7 @@ def transition_tool_call(
             CodeAgentToolCall.tool_call_id == tool_call_id,
             CodeAgentToolCall.status == expected_status,
         )
-        .update({"status": next_status, **fields}, synchronize_session=False)
+        .update({"status": next_status, **fields}, synchronize_session="fetch")
     )
     if updated != 1:
         db.rollback()

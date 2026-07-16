@@ -29,7 +29,7 @@ def json_column_type():
 
 DEFAULT_TENANT_ID = "default"
 DEFAULT_PERMISSION_TAGS = ["public"]
-CURRENT_RUNTIME_VERSION = "planner-executor-v1"
+CURRENT_RUNTIME_VERSION = "dynamic-agent-v1"
 TOOL_CALL_STATUSES = (
     "received",
     "denied",
@@ -132,7 +132,7 @@ class CodeAgentTask(Base):
     permission_tags: Mapped[list[str]] = mapped_column(
         json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
     )
-    topic: Mapped[str] = mapped_column(String(300))
+    topic: Mapped[str] = mapped_column(String(4000))
     agent_name: Mapped[str] = mapped_column(String(80), default="general", index=True)
     runtime_version: Mapped[str] = mapped_column(
         String(80), default=CURRENT_RUNTIME_VERSION, nullable=False, index=True

@@ -51,6 +51,7 @@ def test_chat_with_tools_parses_native_openai_tool_call(monkeypatch) -> None:
                             "tool_calls": [
                                 {
                                     "id": "call-1",
+                                    "index": 0,
                                     "type": "function",
                                     "function": {
                                         "name": "grep_search_pattern",
@@ -109,6 +110,83 @@ def test_chat_with_tools_parses_structured_finish_decision(monkeypatch) -> None:
     assert response.decision.action == "finish"
     assert response.decision.reason_codes == ("SOURCE_VERIFIED",)
     assert response.decision.final_answer == "Verified answer."
+
+
+def test_chat_with_tools_accepts_valid_turn_metadata_without_weakening_unknown_field_guard(
+    monkeypatch,
+) -> None:
+    content = json.dumps(
+        {
+            "turn": 2,
+            "action": "finish",
+            "reason_codes": ["TOOL_SUCCESS"],
+            "evidence_refs": ["tool:call-1"],
+            "decision_summary": "The requested tool returned a successful observation.",
+            "tool_call": None,
+            "final_answer": "The log query completed successfully.",
+        }
+    )
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda request, timeout: _FakeHttpResponse(
+            {"model": "agent-model", "choices": [{"message": {"content": content}}]}
+        ),
+    )
+
+    response = _gateway().chat_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
+
+    assert response.decision.action == "finish"
+    assert response.decision.reason_codes == ("TOOL_SUCCESS",)
+
+
+@pytest.mark.parametrize("turn", [-1, True, "2", 51])
+def test_chat_with_tools_rejects_invalid_turn_metadata(monkeypatch, turn) -> None:
+    content = json.dumps(
+        {
+            "turn": turn,
+            "action": "finish",
+            "reason_codes": ["DONE"],
+            "evidence_refs": [],
+            "decision_summary": "done",
+            "tool_call": None,
+            "final_answer": "answer",
+        }
+    )
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda request, timeout: _FakeHttpResponse(
+            {"model": "agent-model", "choices": [{"message": {"content": content}}]}
+        ),
+    )
+
+    with pytest.raises(ModelGatewayError, match="turn"):
+        _gateway().chat_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
+
+
+def test_chat_with_tools_treats_plain_assistant_content_as_a_safe_finish(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda request, timeout: _FakeHttpResponse(
+            {
+                "model": "agent-model",
+                "choices": [
+                    {
+                        "message": {
+                            "content": "HTTP stands for Hypertext Transfer Protocol."
+                        }
+                    }
+                ],
+            }
+        ),
+    )
+
+    response = _gateway().chat_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
+
+    assert response.decision.action == "finish"
+    assert response.decision.reason_codes == ("MODEL_DIRECT_ANSWER",)
+    assert response.decision.evidence_refs == ()
+    assert response.decision.decision_summary == "Model returned a direct final answer."
+    assert response.decision.final_answer == "HTTP stands for Hypertext Transfer Protocol."
 
 
 @pytest.mark.parametrize(

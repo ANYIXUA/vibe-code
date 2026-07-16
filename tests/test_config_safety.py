@@ -15,6 +15,7 @@ def _hardened_production_settings(**overrides) -> Settings:
         "readonly_database_url": (
             "postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent"
         ),
+        "model_api_key": "production-model-token",
         "qwen_api_key": "",
         "qwen_enable_intent_router": False,
         "qwen_enable_query_rewrite": False,
@@ -51,7 +52,7 @@ def test_production_rejects_default_secrets() -> None:
     assert "READONLY_DATABASE_URL must be set for production readonly SQL execution." in error
 
 
-def test_production_accepts_hardened_required_secrets_without_qwen() -> None:
+def test_production_accepts_hardened_secrets_with_generic_model_credentials() -> None:
     settings = Settings(
         app_env="production",
         postgres_password="prod-postgres-password",
@@ -61,6 +62,7 @@ def test_production_accepts_hardened_required_secrets_without_qwen() -> None:
         auth_demo_username="disabled-admin",
         auth_demo_password="disabled-password",
         readonly_database_url="postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent",
+        model_api_key="production-model-token",
         qwen_api_key="",
         qwen_enable_intent_router=False,
         qwen_enable_query_rewrite=False,
@@ -112,7 +114,7 @@ def test_readonly_sql_settings_have_safe_defaults() -> None:
     assert settings.sql_tool_policy_path == "config/sql_tool_policy.json"
 
 
-def test_production_dynamic_loop_requires_model_credentials() -> None:
+def test_production_dynamic_runtime_requires_model_credentials() -> None:
     settings = Settings(
         app_env="production",
         postgres_password="prod-postgres-password",
@@ -122,14 +124,13 @@ def test_production_dynamic_loop_requires_model_credentials() -> None:
         auth_demo_username="disabled-admin",
         auth_demo_password="disabled-password",
         readonly_database_url="postgresql+psycopg://readonly:pass@postgres/codeagent",
-        codeagent_dynamic_loop_enabled=True,
         model_api_key="",
         qwen_api_key="",
         qwen_enable_intent_router=False,
         qwen_enable_writer=False,
     )
 
-    with pytest.raises(RuntimeError, match="dynamic Agent Loop"):
+    with pytest.raises(RuntimeError, match="dynamic Agent Runtime"):
         settings.validate_production_safety()
 
 

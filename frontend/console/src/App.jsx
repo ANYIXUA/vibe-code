@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createCustomerReport } from "./reportAdapter.js";
+import { createCustomerReport, createTaskPresentation } from "./reportAdapter.js";
 
 const DEFAULT_QUERY = "接口 /api/v1/code-agent/tasks 报错 422，帮我排查并说明上线风险。";
 const RECENT_TASKS_KEY = "codeagent.recentTasks";
@@ -201,8 +201,11 @@ export default function App() {
   const [runtimeStatus, setRuntimeStatus] = useState(null);
   const [runtimeState, setRuntimeState] = useState({ text: "未加载", state: "idle" });
   const [highlightedStep, setHighlightedStep] = useState("");
+  const [confirmationSubmitting, setConfirmationSubmitting] = useState(false);
+  const [confirmationOutcome, setConfirmationOutcome] = useState("");
   const activeStream = useRef(null);
   const highlightTimer = useRef(null);
+  const confirmationInFlight = useRef(false);
 
   const activeAgent = useMemo(
     () => agents.find((agent) => agent.name === selectedAgentName(agentName)) || agents[0] || FALLBACK_AGENTS[0],
@@ -217,7 +220,15 @@ export default function App() {
   const finalResult = completedEvent?.result || output || {};
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
-  const stepCards = useMemo(() => buildStepCards(events, finalResult), [events, finalResult]);
+  const taskPresentation = useMemo(
+    () => createTaskPresentation({ events, task: activeTask }),
+    [activeTask, events],
+  );
+  const pendingConfirmation = taskPresentation.pendingConfirmation;
+  const stepCards = useMemo(
+    () => buildStepCards(taskPresentation.timeline, finalResult),
+    [finalResult, taskPresentation.timeline],
+  );
   const customerReport = useMemo(
     () =>
       createCustomerReport({
@@ -330,6 +341,8 @@ export default function App() {
     setActiveTask(null);
     setStreamState({ text: "Idle", state: "idle" });
     setHighlightedStep("");
+    setConfirmationOutcome("");
+    setConfirmationSubmitting(false);
   }
 
   function saveRecentTask(task) {
@@ -385,6 +398,7 @@ export default function App() {
       setActiveTask(task);
       setEvents([]);
       setOutput(body);
+      setConfirmationOutcome("");
       saveRecentTask({
         task_id: task.task_id,
         query,
@@ -436,6 +450,7 @@ export default function App() {
       setActiveTask(task);
       setEvents(restoredEvents);
       setOutput(snapshot);
+      setConfirmationOutcome("");
       const lastSequence = restoredEvents.reduce((max, item) => Math.max(max, Number(item.sequence) || 0), 0);
       if (task.status === "queued" || task.status === "running") {
         autoStartTaskStream(taskId, auth.token, lastSequence);
@@ -488,6 +503,12 @@ export default function App() {
     appendEvent(payload);
     if (payload.event === "answer_generated") {
       setOutput({ final_answer: payload.final_answer });
+    }
+    if (["human_confirm_required", "waiting_confirmation"].includes(payload.event)) {
+      setActiveTask((current) => ({ ...(current || {}), status: "waiting_confirmation" }));
+      setStreamState({ text: "等待确认", state: "waiting" });
+      finishActiveStream();
+      updateRecentTaskStatus("waiting_confirmation");
     }
     if (payload.event === "completed") {
       setOutput(payload.result || payload);
@@ -542,6 +563,46 @@ export default function App() {
 
   function appendEvent(payload) {
     setEvents((current) => [...current, payload]);
+  }
+
+  async function handleConfirmation(decision) {
+    if (
+      !pendingConfirmation ||
+      !activeTask?.task_id ||
+      confirmationSubmitting ||
+      confirmationInFlight.current ||
+      confirmationOutcome
+    ) {
+      return;
+    }
+    confirmationInFlight.current = true;
+    setConfirmationSubmitting(true);
+    try {
+      const body = await request(`/api/v1/code-agent/tasks/${activeTask.task_id}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({
+          tool_call_id: pendingConfirmation.toolCallId,
+          decision,
+          confirmation_token: pendingConfirmation.confirmationToken,
+        }),
+      });
+      setConfirmationOutcome(decision);
+      setActiveTask((current) => ({ ...(current || {}), status: body.task_status || "queued" }));
+      appendEvent({
+        event: "confirmation_submitted",
+        stage: "confirmation",
+        message: decision === "approve" ? "已批准执行，任务正在恢复。" : "已拒绝操作，任务正在安全收尾。",
+        tool_call_id: pendingConfirmation.toolCallId,
+      });
+      setStreamState({ text: "恢复执行", state: "running" });
+      autoStartTaskStream(activeTask.task_id, auth.token);
+    } catch (error) {
+      setOutput({ error: "确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。" });
+      setStreamState({ text: "确认失败", state: "error" });
+    } finally {
+      confirmationInFlight.current = false;
+      setConfirmationSubmitting(false);
+    }
   }
 
   function revealStepEvents(stepId) {
@@ -718,11 +779,20 @@ export default function App() {
                     </span>
                   ))}
                 </div>
+                <ExecutionStateRail activeState={taskPresentation.state} />
+                {pendingConfirmation && !confirmationOutcome ? (
+                  <ConfirmationCard
+                    pending={pendingConfirmation.card}
+                    confirmationSubmitting={confirmationSubmitting}
+                    onApprove={() => handleConfirmation("approve")}
+                    onReject={() => handleConfirmation("reject")}
+                  />
+                ) : null}
                 <ol className="timeline">
-                  {events.length === 0 ? (
+                  {taskPresentation.timeline.length === 0 ? (
                     <li className="timeline-empty">还没有事件。提交任务后，这里会实时显示 planner、executor 和 retrieval 等步骤。</li>
                   ) : null}
-                  {events.map((item, index) => {
+                  {taskPresentation.timeline.map((item, index) => {
                     const stepId = stepIdForEvent(item);
                     return (
                       <TimelineItem
@@ -780,6 +850,71 @@ export default function App() {
         </aside>
       </section>
     </main>
+  );
+}
+
+function ExecutionStateRail({ activeState }) {
+  const states = [
+    ["analyzing", "分析"],
+    ["calling_tool", "工具"],
+    ["waiting_confirmation", "确认"],
+    ["modifying", "修改"],
+    ["verifying", "验证"],
+    ["completed", "完成"],
+  ];
+  const activeIndex = Math.max(0, states.findIndex(([key]) => key === activeState?.key));
+  return (
+    <div className={`execution-state-rail ${activeState?.tone || "running"}`} aria-label={`当前状态：${activeState?.label || "正在分析"}`}>
+      <strong>{activeState?.label || "正在分析"}</strong>
+      <div>
+        {states.map(([key, label], index) => (
+          <span className={index <= activeIndex ? "reached" : ""} data-state={key} key={key}>
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ConfirmationCard({ pending, confirmationSubmitting, onApprove, onReject }) {
+  const argumentsList = Object.entries(pending.arguments || {});
+  return (
+    <section className="confirmation-permit" aria-labelledby="confirmation-title">
+      <div className="confirmation-permit-header">
+        <div>
+          <span>Execution permit · {pending.riskTier}</span>
+          <h3 id="confirmation-title">需要你确认这次操作</h3>
+        </div>
+        <strong>{pending.toolName}</strong>
+      </div>
+      <p>{pending.reason}</p>
+      <dl>
+        {argumentsList.length ? argumentsList.map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        )) : (
+          <div>
+            <dt>参数</dt>
+            <dd>参数已由安全网关校验并脱敏。</dd>
+          </div>
+        )}
+        <div>
+          <dt>有效期</dt>
+          <dd>{pending.expiresAt ? new Date(pending.expiresAt).toLocaleString("zh-CN") : "短时有效"}</dd>
+        </div>
+      </dl>
+      <div className="confirmation-actions">
+        <button type="button" className="reject-action" onClick={onReject} disabled={confirmationSubmitting}>
+          拒绝操作
+        </button>
+        <button type="button" className="approve-action" onClick={onApprove} disabled={confirmationSubmitting}>
+          {confirmationSubmitting ? "正在提交" : "批准执行"}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -1166,11 +1301,8 @@ function TimelineItem({ payload, stepId, highlighted }) {
         <div className="timeline-meta">
           #{payload.sequence || "-"} {payload.stage || "workflow"} · {payload.event || "message"}
         </div>
-        <div className="timeline-message">{payload.message || payload.summary || ""}</div>
-        <details className="timeline-detail">
-          <summary>Payload</summary>
-          <pre>{safeJson(payload)}</pre>
-        </details>
+        <div className="timeline-message">{payload.message || "任务状态已更新。"}</div>
+        {payload.toolName ? <span className="timeline-tool">{payload.toolName}</span> : null}
       </div>
     </li>
   );
