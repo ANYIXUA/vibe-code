@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -116,6 +117,45 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     }
     assert outbox.event_type == "tool_policy.decided"
     assert outbox.payload["permission_action"] == "allow"
+
+
+def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    monkeypatch.setattr(
+        "app.services.codeagent_tool_gateway.get_settings",
+        lambda: SimpleNamespace(codeagent_mcp_max_result_bytes=512),
+    )
+
+    def large_sensitive_result(tool_name, arguments):
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=dict(arguments),
+            status="success",
+            result={
+                "status": "success",
+                "summary": "large search result",
+                "api_key": "never-persist-this-key",
+                "items": [{"value": "x" * 2000} for _ in range(2)],
+            },
+        )
+
+    observation = ToolPolicyGateway(db=db, mcp_call=large_sensitive_result).execute(_request(task))
+
+    ledger = db.query(CodeAgentToolCall).one()
+    execution_outbox = (
+        db.query(CodeAgentAuditOutbox)
+        .filter_by(event_type="tool_execution.completed")
+        .one()
+    )
+    persisted = str({
+        "observation": observation.result,
+        "ledger": ledger.result_summary,
+        "outbox": execution_outbox.payload,
+    })
+    assert "never-persist-this-key" not in persisted
+    assert observation.result["result_truncated"] is True
+    assert ledger.result_summary["result_truncated"] is True
 
 
 def test_cached_decision_keeps_each_public_tool_call_id() -> None:

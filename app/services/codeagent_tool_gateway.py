@@ -10,12 +10,16 @@ from datetime import datetime, timezone
 from jsonschema import Draft202012Validator
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.codeagent_mcp_tools import (
     MCPToolDefinition,
     MCPToolResult,
+    bound_mcp_result_payload,
     get_mcp_tool_definition,
+    redact_sensitive_data,
 )
 from app.services.codeagent_rbac import (
     RbacPolicy,
@@ -304,13 +308,20 @@ class ToolPolicyGateway:
         try:
             mcp_result = self.mcp_call(request.tool_name, normalized_arguments)
         except Exception as exc:
-            result = {"status": "failed", "summary": str(exc)}
+            raw_result = {"status": "failed", "summary": str(exc)}
             final_status = "failed"
             error_code = "MCP_EXECUTION_FAILED"
         else:
-            result = dict(mcp_result.result)
+            raw_result = dict(mcp_result.result)
             final_status = "succeeded" if mcp_result.status == "success" else "failed"
             error_code = None if final_status == "succeeded" else "MCP_EXECUTION_FAILED"
+        definition = get_mcp_tool_definition(request.tool_name)
+        configured_limit = get_settings().codeagent_mcp_max_result_bytes
+        tool_limit = definition.max_result_bytes if definition is not None else configured_limit
+        max_result_bytes = min(tool_limit, configured_limit)
+        result = bound_mcp_result_payload(raw_result, max_bytes=max_result_bytes)
+        if result.get("result_truncated") is True and raw_result.get("result_truncated") is not True:
+            record_mcp_result_truncation(request.tool_name)
         ledger = transition_tool_call(
             self.db,
             tenant_id=request.context.tenant_id,
@@ -451,6 +462,8 @@ class ToolPolicyGateway:
         decision: ToolPolicyDecision,
         ledger: CodeAgentToolCall,
     ) -> CodeAgentAuditOutbox:
+        safe_arguments = redact_sensitive_data(request.arguments)
+        assert isinstance(safe_arguments, dict)
         return CodeAgentAuditOutbox(
             tenant_id=request.context.tenant_id,
             permission_tags=list(request.context.permission_tags),
@@ -471,7 +484,7 @@ class ToolPolicyGateway:
                 "policy_version": decision.policy_version,
                 "input_summary": {
                     "tool_call_id": request.tool_call_id,
-                    "arguments": request.arguments,
+                    "arguments": safe_arguments,
                 },
                 "output_summary": {
                     "permission_action": decision.permission_action,
@@ -495,6 +508,10 @@ class ToolPolicyGateway:
         duration_ms: int,
         error_code: str | None,
     ) -> CodeAgentAuditOutbox:
+        safe_arguments = redact_sensitive_data(normalized_arguments)
+        safe_result = redact_sensitive_data(result)
+        assert isinstance(safe_arguments, dict)
+        assert isinstance(safe_result, dict)
         return CodeAgentAuditOutbox(
             tenant_id=request.context.tenant_id,
             permission_tags=list(request.context.permission_tags),
@@ -513,10 +530,10 @@ class ToolPolicyGateway:
                 "error_message": str(result.get("summary") or "") if error_code else None,
                 "input_summary": {
                     "tool_call_id": request.tool_call_id,
-                    "arguments": normalized_arguments,
+                    "arguments": safe_arguments,
                 },
                 "output_summary": {
-                    "result": result,
+                    "result": safe_result,
                     "error_code": error_code,
                 },
             },

@@ -74,6 +74,41 @@ CODEAGENT_ANSWER_CITATION_RATIO = Gauge(
     "codeagent_answer_citation_ratio",
     "Latest CodeAgent answer citation ratio.",
 )
+CODEAGENT_MCP_QUEUE_DEPTH = Gauge(
+    "codeagent_mcp_queue_depth",
+    "Current number of pending CodeAgent MCP calls.",
+)
+CODEAGENT_MCP_BACKPRESSURE_TOTAL = Counter(
+    "codeagent_mcp_backpressure_total",
+    "Total CodeAgent MCP calls rejected because the bounded queue was full.",
+)
+CODEAGENT_MCP_STARTUP_TIMEOUTS_TOTAL = Counter(
+    "codeagent_mcp_startup_timeouts_total",
+    "Total CodeAgent MCP session startup timeouts.",
+)
+CODEAGENT_MCP_CALL_TIMEOUTS_TOTAL = Counter(
+    "codeagent_mcp_call_timeouts_total",
+    "Total CodeAgent MCP call deadline expirations.",
+    ["tool_name"],
+)
+CODEAGENT_MCP_SESSION_RESTARTS_TOTAL = Counter(
+    "codeagent_mcp_session_restarts_total",
+    "Total CodeAgent MCP session restarts after invalidation.",
+)
+CODEAGENT_MCP_STALE_RESULTS_TOTAL = Counter(
+    "codeagent_mcp_stale_results_total",
+    "Total late MCP results discarded from invalid session generations.",
+)
+CODEAGENT_MCP_RESULT_TRUNCATIONS_TOTAL = Counter(
+    "codeagent_mcp_result_truncations_total",
+    "Total CodeAgent MCP results truncated at the result boundary.",
+    ["tool_name"],
+)
+CODEAGENT_MCP_CALL_DURATION_SECONDS = Histogram(
+    "codeagent_mcp_call_duration_seconds",
+    "CodeAgent MCP session call latency in seconds.",
+    ["tool_name", "status"],
+)
 
 
 def get_trace_id() -> str | None:
@@ -104,6 +139,41 @@ def record_retrieval_results(hits: list[dict[str, object]]) -> None:
 
 def record_answer_citation_ratio(cited_count: int, total_count: int) -> None:
     CODEAGENT_ANSWER_CITATION_RATIO.set(0 if total_count <= 0 else cited_count / total_count)
+
+
+def record_mcp_queue_depth(depth: int) -> None:
+    CODEAGENT_MCP_QUEUE_DEPTH.set(max(0, depth))
+
+
+def record_mcp_backpressure() -> None:
+    CODEAGENT_MCP_BACKPRESSURE_TOTAL.inc()
+
+
+def record_mcp_startup_timeout() -> None:
+    CODEAGENT_MCP_STARTUP_TIMEOUTS_TOTAL.inc()
+
+
+def record_mcp_call_timeout(tool_name: str) -> None:
+    CODEAGENT_MCP_CALL_TIMEOUTS_TOTAL.labels(tool_name=tool_name).inc()
+
+
+def record_mcp_session_restart() -> None:
+    CODEAGENT_MCP_SESSION_RESTARTS_TOTAL.inc()
+
+
+def record_mcp_stale_result() -> None:
+    CODEAGENT_MCP_STALE_RESULTS_TOTAL.inc()
+
+
+def record_mcp_result_truncation(tool_name: str) -> None:
+    CODEAGENT_MCP_RESULT_TRUNCATIONS_TOTAL.labels(tool_name=tool_name).inc()
+
+
+def record_mcp_call_duration(tool_name: str, status: str, duration_seconds: float) -> None:
+    CODEAGENT_MCP_CALL_DURATION_SECONDS.labels(
+        tool_name=tool_name,
+        status=status,
+    ).observe(max(0.0, duration_seconds))
 
 
 def _route_path(request: Request) -> str:
@@ -204,4 +274,3 @@ def metrics_response() -> Response:
     except Exception:
         logger.exception("Failed to refresh operational metrics")
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
-

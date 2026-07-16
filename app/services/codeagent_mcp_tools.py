@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import urllib.parse
 import urllib.request
@@ -104,6 +106,7 @@ class MCPToolDefinition:
     description: str
     input_schema: dict[str, object]
     risk_tier: str = "T1"
+    max_result_bytes: int = 65536
 
 
 @dataclass(frozen=True)
@@ -304,6 +307,7 @@ MCP_TOOL_DEFINITIONS = [
         description=tool.description,
         input_schema=_strict_object_schema(tool.input_schema),
         risk_tier=_risk_tier(tool.name),
+        max_result_bytes={"T1": 65536, "T2": 32768, "T3": 16384}[_risk_tier(tool.name)],
     )
     for tool in _RAW_MCP_TOOL_DEFINITIONS
 ]
@@ -323,6 +327,103 @@ def mcp_tool_definitions_as_dicts() -> list[dict[str, object]]:
 
 def mcp_tool_result_to_dict(result: MCPToolResult) -> dict[str, object]:
     return asdict(result)
+
+
+SENSITIVE_RESULT_KEYS = {
+    "access_token",
+    "api_key",
+    "apikey",
+    "authorization",
+    "client_secret",
+    "credential",
+    "password",
+    "secret",
+    "token",
+}
+SENSITIVE_TEXT_PATTERNS = (
+    re.compile(r"(?i)\b(authorization\s*[:=]\s*(?:bearer\s+)?)([^\s,;]+)"),
+    re.compile(
+        r"(?i)\b((?:api[_-]?key|access[_-]?token|client[_-]?secret|credential|password|secret|token)"
+        r"\s*[:=]\s*)([^\s,;]+)"
+    ),
+)
+
+
+def _is_sensitive_result_key(key: object) -> bool:
+    normalized = str(key).strip().lower().replace("-", "_")
+    return normalized in SENSITIVE_RESULT_KEYS or normalized.endswith(
+        ("_api_key", "_credential", "_password", "_secret", "_token")
+    )
+
+
+def _redact_sensitive_text(value: str) -> str:
+    redacted = value
+    for pattern in SENSITIVE_TEXT_PATTERNS:
+        redacted = pattern.sub(lambda match: match.group(1) + "[REDACTED]", redacted)
+    return redacted
+
+
+def redact_sensitive_data(value: object) -> object:
+    if isinstance(value, dict):
+        return {
+            str(key): (
+                "[REDACTED]"
+                if _is_sensitive_result_key(key)
+                else redact_sensitive_data(item)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_sensitive_data(item) for item in value]
+    if isinstance(value, tuple):
+        return [redact_sensitive_data(item) for item in value]
+    if isinstance(value, str):
+        return _redact_sensitive_text(value)
+    return value
+
+
+def bound_mcp_result_payload(
+    payload: dict[str, object],
+    *,
+    max_bytes: int,
+) -> dict[str, object]:
+    if max_bytes < 256:
+        raise ValueError("MCP result boundary must be at least 256 bytes.")
+    redacted = redact_sensitive_data(payload)
+    assert isinstance(redacted, dict)
+    encoded = json.dumps(redacted, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return redacted
+    items = redacted.get("items") or redacted.get("results") or redacted.get("data")
+    item_count = len(items) if isinstance(items, (list, dict)) else 0
+    source_summary = str(
+        redacted.get("summary") or "MCP result exceeded the response boundary."
+    )[:500]
+    bounded: dict[str, object] = {
+        "status": str(redacted.get("status") or "success"),
+        "summary": "",
+        "result_truncated": True,
+        "original_bytes": len(encoded),
+        "item_count": item_count,
+        "pagination_ref": "sha256:" + hashlib.sha256(encoded).hexdigest(),
+    }
+    low = 0
+    high = len(source_summary)
+    while low < high:
+        midpoint = (low + high + 1) // 2
+        bounded["summary"] = source_summary[:midpoint]
+        candidate = json.dumps(
+            bounded,
+            ensure_ascii=False,
+            sort_keys=True,
+            default=str,
+        ).encode("utf-8")
+        if len(candidate) <= max_bytes:
+            low = midpoint
+        else:
+            high = midpoint - 1
+    bounded["summary"] = source_summary[:low]
+    return bounded
 
 
 def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
