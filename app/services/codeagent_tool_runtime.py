@@ -165,6 +165,14 @@ def _apply_statement_timeout(connection: Connection, settings: Settings) -> None
     connection.exec_driver_sql(f"SET LOCAL statement_timeout = {timeout_ms}")
 
 
+def _apply_readonly_transaction(connection: Connection, settings: Settings) -> None:
+    """Enforce the database-side boundary before any SQL text is executed."""
+    if connection.dialect.name != "postgresql":
+        return
+    connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+    _apply_statement_timeout(connection, settings)
+
+
 def execute_readonly_sql(
     sql: str,
     max_rows: int = 100,
@@ -196,7 +204,7 @@ def execute_readonly_sql(
     try:
         engine = _readonly_engine(readonly_database_url)
         with engine.begin() as connection:
-            _apply_statement_timeout(connection, active_settings)
+            _apply_readonly_transaction(connection, active_settings)
             result = connection.execute(text(validation.normalized_sql))
             rows = result.fetchmany(validation.effective_max_rows)
             raw_rows = [dict(row._mapping) for row in rows]

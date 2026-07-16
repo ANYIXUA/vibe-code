@@ -1,7 +1,10 @@
 from functools import lru_cache
+from typing import NamedTuple
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 
 DEFAULT_JWT_SECRET_KEY = "change-me-in-production"
@@ -11,6 +14,27 @@ DEFAULT_AUTH_DEMO_PASSWORD = "admin123456"
 DEFAULT_ALERT_WEBHOOK_TOKEN = "local-alertmanager-token"
 DEFAULT_CODEAGENT_CONFIRMATION_SECRET = "local-codeagent-confirmation-secret"
 MIN_PRODUCTION_SECRET_LENGTH = 32
+
+
+class _DatabaseRoleIdentity(NamedTuple):
+    backend: str
+    host: str
+    port: int | None
+    database: str
+    username: str
+
+
+def _database_role_identity(database_url: str) -> _DatabaseRoleIdentity:
+    url = make_url(database_url)
+    backend = url.get_backend_name()
+    default_port = 5432 if backend == "postgresql" else None
+    return _DatabaseRoleIdentity(
+        backend=backend,
+        host=(url.host or "").lower(),
+        port=url.port or default_port,
+        database=url.database or "",
+        username=url.username or "",
+    )
 
 
 class Settings(BaseSettings):
@@ -255,8 +279,26 @@ class Settings(BaseSettings):
             errors.append(
                 f"CODEAGENT_CONFIRMATION_SECRET must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters."
             )
-        if not self.readonly_database_url.strip():
+        readonly_database_url = self.readonly_database_url.strip()
+        if not readonly_database_url:
             errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
+        else:
+            try:
+                readonly_identity = _database_role_identity(readonly_database_url)
+                primary_identity = _database_role_identity(self.database_url)
+            except ArgumentError:
+                errors.append("DATABASE_URL and READONLY_DATABASE_URL must be valid database DSNs.")
+            else:
+                if readonly_identity.backend != "postgresql":
+                    errors.append("READONLY_DATABASE_URL must use PostgreSQL in production.")
+                if (
+                    readonly_identity == primary_identity
+                    or readonly_identity.username == primary_identity.username
+                ):
+                    errors.append(
+                        "READONLY_DATABASE_URL must use a dedicated readonly database role, "
+                        "not the primary application role."
+                    )
         if self.qwen_any_generation_enabled and not self.model_has_api_key:
             errors.append("MODEL_API_KEY or QWEN_API_KEY must be set when model generation is enabled.")
         if self.codeagent_dynamic_loop_enabled and not self.model_has_api_key:

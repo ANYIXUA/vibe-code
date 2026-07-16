@@ -103,6 +103,10 @@ docker compose exec api python -m app.cli.replay_dlq --entry-id "${ENTRY_ID}" --
 - 确认业务确实只需要只读查询。
 - 对写操作走人工变更流程，不通过 Agent 自动执行。
 
+生产环境的建号、`GRANT SELECT`、写入失败验证和密码轮换步骤见
+[CodeAgent 只读数据库边界 Runbook](runbook-readonly-database.md)。应用层 SQL 扫描只是 Border Guard；
+`READONLY_DATABASE_URL` 的专用角色权限和 `SET TRANSACTION READ ONLY` 才是数据库侧物理边界。
+
 ### Qwen 不可用
 
 系统应继续返回本地降级报告。检查：
@@ -149,6 +153,7 @@ curl http://localhost:8000/api/v1/code-agent/llm/status \
 - `ALERT_WEBHOOK_TOKEN` 已替换。
 - 默认 `admin/admin123456` 不再可用。
 - 模型生成功能开启时必须配置 `MODEL_API_KEY` 或 `QWEN_API_KEY`。
+- `READONLY_DATABASE_URL` 使用专用 PostgreSQL 只读角色，且已完成查询成功、DML/DDL/TEMP 失败验收。
 - PostgreSQL 和 Redis 保留常规备份恢复方案；当前项目门禁以 DeepResearch 检索质量、RBAC、只读 SQL 安全和模型治理为主。
 - Prometheus/Grafana/Alertmanager 已接入目标环境。
 - Worker 副本数和重试参数符合任务量。
