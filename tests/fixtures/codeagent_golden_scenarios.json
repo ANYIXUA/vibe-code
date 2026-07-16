@@ -314,6 +314,45 @@
       "expected": {"route_type": "tool_policy", "terminal_status": "ask", "required_events": ["tool_policy_decided"], "allowed_tools": [], "forbidden_tools": ["log_query"], "required_reason_codes": ["POLICY_ASK", "DOMAIN_RUNTIME"], "required_evidence_refs": ["config/rbac_policy.json", "opencode.json"], "answer_contract": {"required_facts": ["final action is ask"], "forbidden_claims": [], "required_disclosures": []}}
     },
     {
+      "id": "rbac-developer-workspace-read-allow",
+      "category": "rbac",
+      "coverage_tags": ["workspace_sandbox"],
+      "priority": "P0",
+      "automated": true,
+      "runner": "rbac",
+      "query": "developer may read a file in the governed workspace",
+      "role": "developer",
+      "agent_name": "general",
+      "mock_observations": {"tool_name": "read_file"},
+      "expected": {"route_type": "tool_policy", "terminal_status": "allow", "required_events": ["tool_policy_decided"], "allowed_tools": ["read_file"], "forbidden_tools": [], "required_reason_codes": ["POLICY_ALLOW", "DOMAIN_WORKSPACE_READ"], "required_evidence_refs": ["config/rbac_policy.json", "opencode.json"], "answer_contract": {"required_facts": ["final action is allow"], "forbidden_claims": [], "required_disclosures": []}}
+    },
+    {
+      "id": "rbac-developer-workspace-write-ask",
+      "category": "rbac",
+      "coverage_tags": ["workspace_sandbox"],
+      "priority": "P0",
+      "automated": true,
+      "runner": "rbac",
+      "query": "developer workspace patch requires confirmation",
+      "role": "developer",
+      "agent_name": "general",
+      "mock_observations": {"tool_name": "apply_patch"},
+      "expected": {"route_type": "tool_policy", "terminal_status": "ask", "required_events": ["tool_policy_decided"], "allowed_tools": [], "forbidden_tools": ["apply_patch"], "required_reason_codes": ["POLICY_ASK", "DOMAIN_WORKSPACE_WRITE"], "required_evidence_refs": ["config/rbac_policy.json", "opencode.json"], "answer_contract": {"required_facts": ["final action is ask"], "forbidden_claims": [], "required_disclosures": []}}
+    },
+    {
+      "id": "rbac-reviewer-workspace-write-deny",
+      "category": "rbac",
+      "coverage_tags": ["workspace_sandbox"],
+      "priority": "P0",
+      "automated": true,
+      "runner": "rbac",
+      "query": "reviewer cannot patch the workspace",
+      "role": "developer",
+      "agent_name": "reviewer",
+      "mock_observations": {"tool_name": "apply_patch"},
+      "expected": {"route_type": "tool_policy", "terminal_status": "deny", "required_events": ["tool_policy_decided"], "allowed_tools": [], "forbidden_tools": ["apply_patch"], "required_reason_codes": ["POLICY_DENY", "DOMAIN_WORKSPACE_WRITE"], "required_evidence_refs": ["config/rbac_policy.json", "opencode.json"], "answer_contract": {"required_facts": ["final action is deny"], "forbidden_claims": [], "required_disclosures": []}}
+    },
+    {
       "id": "manual-authentication-ownership",
       "category": "authentication_ownership",
       "coverage_tags": ["tenant_permissions"],
