@@ -30,6 +30,42 @@ def verify_completion(
     contradictions: list[str] = []
     actions: list[str] = []
 
+    observations = list(context.recent_observations)
+    successful_statuses = {"success", "succeeded"}
+    successful_patch_indexes = [
+        index
+        for index, item in enumerate(observations)
+        if item.get("tool_name") == "apply_patch"
+        and str(item.get("status") or "") in successful_statuses
+    ]
+    if successful_patch_indexes:
+        after_patch = observations[successful_patch_indexes[-1] + 1 :]
+        diff_verified = any(
+            item.get("tool_name") == "git_diff"
+            and str(item.get("status") or "") in successful_statuses
+            for item in after_patch
+        )
+        verification_runs = [
+            item
+            for item in after_patch
+            if item.get("tool_name") in {"run_test", "run_build"}
+        ]
+        successful_verification = any(
+            str(item.get("status") or "") in successful_statuses
+            for item in verification_runs
+        )
+
+        if not diff_verified:
+            reasons.append("PATCH_DIFF_NOT_VERIFIED")
+            missing.append("successful git_diff Observation after apply_patch")
+            actions.append("git_diff")
+        if not successful_verification:
+            reasons.append(
+                "PATCH_TEST_FAILED" if verification_runs else "PATCH_TEST_NOT_VERIFIED"
+            )
+            missing.append("successful run_test or run_build Observation after apply_patch")
+            actions.append("run_test_or_build")
+
     unobserved_refs = sorted(
         set(context.claimed_evidence_refs) - set(context.observed_evidence_refs)
     )
@@ -49,7 +85,7 @@ def verify_completion(
         )
     )
     successful_test = any(
-        str(item.get("status") or "") in {"success", "succeeded"}
+        str(item.get("status") or "") in successful_statuses
         for item in context.test_results
     )
     if claims_test_success and not successful_test:

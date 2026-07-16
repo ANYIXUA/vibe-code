@@ -82,6 +82,21 @@ class Settings(BaseSettings):
     codeagent_mcp_call_timeout_seconds: int = Field(default=90, ge=1, le=3600)
     codeagent_mcp_startup_timeout_seconds: int = Field(default=30, ge=1, le=300)
     codeagent_mcp_max_result_bytes: int = Field(default=65536, ge=256, le=1048576)
+    codeagent_workspace_root: str = "."
+    codeagent_sandbox_backend: str = "local"
+    codeagent_sandbox_container_runtime: str = "docker"
+    codeagent_sandbox_image: str = "codeagent-sandbox:local"
+    codeagent_sandbox_user: str = "65532:65532"
+    codeagent_sandbox_timeout_seconds: int = Field(default=120, ge=1, le=1800)
+    codeagent_sandbox_max_output_bytes: int = Field(default=65536, ge=256, le=1048576)
+    codeagent_sandbox_max_file_bytes: int = Field(default=262144, ge=1024, le=4194304)
+    codeagent_sandbox_max_patch_bytes: int = Field(default=131072, ge=1024, le=1048576)
+    codeagent_sandbox_memory_limit: str = "512m"
+    codeagent_sandbox_cpu_limit: str = "1.0"
+    codeagent_sandbox_pids_limit: int = Field(default=64, ge=1, le=1024)
+    codeagent_sandbox_write_enabled: bool = False
+    codeagent_sandbox_execution_enabled: bool = False
+    codeagent_sandbox_workspace_isolated: bool = False
 
     readonly_database_url: str = Field(
         default="",
@@ -303,6 +318,13 @@ class Settings(BaseSettings):
             errors.append("MODEL_API_KEY or QWEN_API_KEY must be set when model generation is enabled.")
         if self.codeagent_dynamic_loop_enabled and not self.model_has_api_key:
             errors.append("MODEL_API_KEY or QWEN_API_KEY must be set for the dynamic Agent Loop.")
+        sandbox_mutation_enabled = (
+            self.codeagent_sandbox_write_enabled or self.codeagent_sandbox_execution_enabled
+        )
+        if sandbox_mutation_enabled and self.codeagent_sandbox_backend.strip().lower() != "docker":
+            errors.append("Production sandbox mutation and execution tools require the docker backend.")
+        if sandbox_mutation_enabled and not self.codeagent_sandbox_workspace_isolated:
+            errors.append("Production sandbox tools require an isolated task workspace.")
 
         if errors:
             raise RuntimeError("Unsafe production configuration: " + " ".join(errors))

@@ -13,6 +13,7 @@ from typing import Callable
 from app.services.codeagent_code_index import build_call_graph, search_symbols
 from app.services.codeagent_retrieval import retrieve_context_for_scopes
 from app.services.codeagent_retrieval import search_api_docs, search_code, search_docs
+from app.services.codeagent_sandbox_tools import execute_sandbox_tool
 from app.services.deepresearch_retrieval import run_deepresearch_retrieval
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
@@ -85,6 +86,11 @@ Available MCP tools:
 - log_query(trace_id: str | None, keyword: str | None, api_path: str | None, limit: int): query logs.
 - ticket_query(keyword: str, limit: int): query historical ticket samples.
 - readonly_sql_query(sql: str, max_rows: int, human_confirmed: bool): validate and execute governed readonly SQL.
+- read_file(file_path: str, ...): read a bounded non-sensitive file inside the workspace.
+- git_diff(file_path: str | None): inspect the current workspace diff without external diff drivers.
+- apply_patch(file_path: str, old_text: str, new_text: str): perform one governed text replacement.
+- run_test(test_target: str): run one repository test target inside the isolated sandbox.
+- run_build(profile: str): run a predefined build profile inside the isolated sandbox.
 
 Decision rules:
 1. Start with search_knowledge_base for project-specific questions.
@@ -224,11 +230,66 @@ _RAW_MCP_TOOL_DEFINITIONS = [
             "required": ["service_name", "lines"],
         },
     ),
+    MCPToolDefinition(
+        name="read_file",
+        description="Read a bounded, non-sensitive text file inside the canonical workspace.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "file_path": {"type": "string"},
+                "line_start": {"type": "integer"},
+                "line_end": {"type": "integer"},
+            },
+            "required": ["file_path"],
+        },
+    ),
+    MCPToolDefinition(
+        name="git_diff",
+        description="Inspect a bounded git diff without hooks, textconv, or external diff drivers.",
+        input_schema={
+            "type": "object",
+            "properties": {"file_path": {"type": ["string", "null"]}},
+            "required": [],
+        },
+    ),
+    MCPToolDefinition(
+        name="apply_patch",
+        description="Replace one exact text occurrence in an existing workspace file.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "file_path": {"type": "string"},
+                "old_text": {"type": "string"},
+                "new_text": {"type": "string", "minLength": 0},
+            },
+            "required": ["file_path", "old_text", "new_text"],
+        },
+    ),
+    MCPToolDefinition(
+        name="run_test",
+        description="Run one validated pytest target in the credential-free networkless sandbox.",
+        input_schema={
+            "type": "object",
+            "properties": {"test_target": {"type": "string"}},
+            "required": ["test_target"],
+        },
+    ),
+    MCPToolDefinition(
+        name="run_build",
+        description="Run a predefined build profile in the credential-free networkless sandbox.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "profile": {"type": "string", "enum": ["python_compile", "console"]}
+            },
+            "required": ["profile"],
+        },
+    ),
 ]
 
 
 T2_TOOLS = {"web_search_engine", "fetch_latest_logs", "log_query", "ticket_query"}
-T3_TOOLS = {"readonly_sql_query"}
+T3_TOOLS = {"readonly_sql_query", "apply_patch", "run_test", "run_build"}
 _STRING_MAX_LENGTHS = {
     "sql": 5000,
     "query": 4000,
@@ -236,6 +297,10 @@ _STRING_MAX_LENGTHS = {
     "normalized_query": 4000,
     "pattern": 1000,
     "file_path": 500,
+    "old_text": 20000,
+    "new_text": 20000,
+    "test_target": 500,
+    "profile": 50,
     "api_path": 500,
     "trace_id": 200,
     "keyword": 500,
@@ -905,4 +970,9 @@ _TOOL_HANDLERS: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
     "grep_search_pattern": _grep_search_pattern,
     "view_source_code": _view_source_code,
     "fetch_latest_logs": _fetch_latest_logs,
+    "read_file": lambda payload: execute_sandbox_tool("read_file", payload),
+    "git_diff": lambda payload: execute_sandbox_tool("git_diff", payload),
+    "apply_patch": lambda payload: execute_sandbox_tool("apply_patch", payload),
+    "run_test": lambda payload: execute_sandbox_tool("run_test", payload),
+    "run_build": lambda payload: execute_sandbox_tool("run_build", payload),
 }

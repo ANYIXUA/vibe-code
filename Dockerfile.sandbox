@@ -1,0 +1,27 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PATH=/opt/codeagent-console/node_modules/.bin:${PATH} \
+    NODE_PATH=/opt/codeagent-console/node_modules
+
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes git nodejs npm \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 65532 sandbox \
+    && useradd --uid 65532 --gid 65532 --no-create-home --shell /usr/sbin/nologin sandbox
+
+COPY requirements.txt requirements-dev.txt /tmp/codeagent-requirements/
+RUN pip install --no-cache-dir -r /tmp/codeagent-requirements/requirements-dev.txt \
+    && rm -rf /tmp/codeagent-requirements
+
+WORKDIR /opt/codeagent-console
+COPY frontend/console/package.json frontend/console/package-lock.json ./
+RUN npm ci \
+    && npm cache clean --force
+
+WORKDIR /workspace
+USER 65532:65532
+
+CMD ["python", "--version"]

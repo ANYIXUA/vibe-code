@@ -43,3 +43,14 @@ def test_unknown_agent_falls_back_to_general_profile() -> None:
     profile = get_agent_profile("missing-agent")
 
     assert profile.name == "general"
+
+
+def test_coding_tools_follow_staged_read_then_write_policy() -> None:
+    general = get_agent_profile("general")
+    reviewer = get_agent_profile("reviewer")
+
+    assert evaluate_tool_permission(general, "read_file").action == "allow"
+    assert evaluate_tool_permission(general, "git_diff").action == "allow"
+    assert evaluate_tool_permission(general, "apply_patch").action == "ask"
+    assert evaluate_tool_permission(general, "run_test").action == "ask"
+    assert evaluate_tool_permission(reviewer, "apply_patch").action == "deny"

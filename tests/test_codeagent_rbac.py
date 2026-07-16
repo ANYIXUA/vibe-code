@@ -149,3 +149,21 @@ def test_invalid_domain_permission_tag_shape_is_reported_not_crashed(tmp_path: P
     errors = validate_rbac_policy(policy)
 
     assert any(error.startswith("missing domain permission tags:") for error in errors)
+
+
+def test_developer_coding_tools_use_workspace_domains_and_staged_actions() -> None:
+    policy = load_rbac_policy()
+    general = get_agent_profile("general")
+    reviewer = get_agent_profile("reviewer")
+
+    read_access = resolve_role_tool_access(policy, "developer", general, "read_file")
+    write_access = resolve_role_tool_access(policy, "developer", general, "apply_patch")
+    reviewer_write = resolve_role_tool_access(policy, "developer", reviewer, "apply_patch")
+
+    assert read_access.action == "allow"
+    assert read_access.domain == "workspace_read"
+    assert policy.domain_permission_tags[read_access.domain] == ("public",)
+    assert write_access.action == "ask"
+    assert write_access.domain == "workspace_write"
+    assert policy.domain_permission_tags[write_access.domain] == ("workspace:write",)
+    assert reviewer_write.action == "deny"

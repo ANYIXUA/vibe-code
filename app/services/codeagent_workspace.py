@@ -1,0 +1,279 @@
+from __future__ import annotations
+
+import hashlib
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+SENSITIVE_PATH_PARTS = {".git", ".ssh", ".aws", ".azure", ".kube", "secrets"}
+SENSITIVE_FILE_NAMES = {
+    ".env",
+    ".env.local",
+    ".env.production",
+    ".npmrc",
+    ".pypirc",
+    "credentials",
+    "id_dsa",
+    "id_ed25519",
+    "id_rsa",
+    "known_hosts",
+}
+WINDOWS_RESERVED_NAMES = {
+    "AUX",
+    "CLOCK$",
+    "CON",
+    "NUL",
+    "PRN",
+    *(f"COM{number}" for number in range(1, 10)),
+    *(f"LPT{number}" for number in range(1, 10)),
+}
+
+
+class WorkspaceViolation(ValueError):
+    """A requested path or operation escaped the canonical workspace boundary."""
+
+
+class WorkspaceEditConflict(WorkspaceViolation):
+    """The requested deterministic text replacement could not be applied safely."""
+
+
+@dataclass(frozen=True)
+class WorkspaceEditResult:
+    relative_path: str
+    changed: bool
+    before_sha256: str
+    after_sha256: str
+    bytes_written: int
+
+
+def _is_junction(path: Path) -> bool:
+    checker = getattr(os.path, "isjunction", None)
+    return bool(checker(path)) if checker is not None else False
+
+
+def _identity(stat_result: os.stat_result) -> tuple[int, int]:
+    return int(stat_result.st_dev), int(stat_result.st_ino)
+
+
+class WorkspaceBoundary:
+    """Resolve and open repository paths without trusting lexical path prefixes."""
+
+    def __init__(self, root: str | Path) -> None:
+        configured_root = Path(root).expanduser()
+        if configured_root.is_symlink() or _is_junction(configured_root):
+            raise WorkspaceViolation("workspace root cannot be a symlink or junction")
+        try:
+            canonical_root = configured_root.resolve(strict=True)
+        except OSError as exc:
+            raise WorkspaceViolation("workspace root must exist") from exc
+        if not canonical_root.is_dir():
+            raise WorkspaceViolation("workspace root must be a directory")
+        self.root = canonical_root
+        self._root_key = self._path_key(canonical_root)
+
+    def resolve(self, path: str | Path, *, must_exist: bool = True) -> Path:
+        raw = os.fspath(path)
+        if not raw or "\x00" in raw:
+            raise WorkspaceViolation("workspace path is empty or contains NUL")
+        candidate_path = Path(raw)
+        if candidate_path.is_absolute() or candidate_path.drive or raw.startswith(("//", "\\\\")):
+            raise WorkspaceViolation("workspace path must be relative")
+        if any(part == ".." for part in candidate_path.parts):
+            raise WorkspaceViolation("workspace path cannot contain parent traversal")
+        for part in candidate_path.parts:
+            if ":" in part or part.endswith((" ", ".")):
+                raise WorkspaceViolation("workspace path contains an unsafe platform-specific name")
+            reserved_stem = part.split(".", 1)[0].upper()
+            if reserved_stem in WINDOWS_RESERVED_NAMES:
+                raise WorkspaceViolation("workspace path contains a reserved device name")
+
+        lexical = self.root.joinpath(candidate_path)
+        self._reject_reparse_points(lexical)
+        try:
+            resolved = lexical.resolve(strict=must_exist)
+        except OSError as exc:
+            raise WorkspaceViolation("workspace path does not exist") from exc
+        self._ensure_within_root(resolved)
+        self._reject_reparse_points(resolved)
+        if must_exist and not resolved.exists():
+            raise WorkspaceViolation("workspace path does not exist")
+        return resolved
+
+    def relative_path(self, path: str | Path) -> str:
+        candidate = Path(path).resolve(strict=False)
+        self._ensure_within_root(candidate)
+        return candidate.relative_to(self.root).as_posix()
+
+    def is_sensitive(self, path: str | Path) -> bool:
+        raw_parts = [part.casefold() for part in Path(os.fspath(path)).parts]
+        if any(part in SENSITIVE_PATH_PARTS for part in raw_parts):
+            return True
+        if not raw_parts:
+            return False
+        name = raw_parts[-1]
+        return name in SENSITIVE_FILE_NAMES or (
+            name.startswith(".env.") and name not in {".env.example", ".env.production.example"}
+        )
+
+    def require_isolated_worktree(self) -> None:
+        """Require a clean linked worktree before enabling model-controlled mutation."""
+
+        marker = self.root / ".git"
+        if marker.is_symlink() or _is_junction(marker) or not marker.is_file():
+            raise WorkspaceViolation("sandbox workspace must be a linked git worktree")
+        try:
+            marker_text = marker.read_text(encoding="utf-8", errors="strict")
+        except (OSError, UnicodeError) as exc:
+            raise WorkspaceViolation("linked git worktree marker is unreadable") from exc
+        prefix, separator, target = marker_text.strip().partition(":")
+        if separator != ":" or prefix.casefold() != "gitdir" or not target.strip():
+            raise WorkspaceViolation("sandbox workspace must be a linked git worktree")
+        metadata = Path(target.strip())
+        if not metadata.is_absolute():
+            metadata = marker.parent / metadata
+        try:
+            metadata = metadata.resolve(strict=True)
+        except OSError as exc:
+            raise WorkspaceViolation("linked git worktree metadata does not exist") from exc
+        if not metadata.is_dir() or metadata.is_symlink() or _is_junction(metadata):
+            raise WorkspaceViolation("linked git worktree metadata is unsafe")
+
+        sensitive_entries = sorted(
+            child.name
+            for child in self.root.iterdir()
+            if child.name != ".git" and self.is_sensitive(child.name)
+        )
+        if sensitive_entries:
+            raise WorkspaceViolation(
+                "sandbox workspace contains sensitive root entry: "
+                + ", ".join(sensitive_entries)
+            )
+
+    def read_text(self, path: str | Path, *, max_bytes: int) -> str:
+        if max_bytes < 1:
+            raise ValueError("max_bytes must be positive")
+        resolved = self.resolve(path, must_exist=True)
+        relative = self.relative_path(resolved)
+        if self.is_sensitive(relative):
+            raise WorkspaceViolation("sensitive workspace path is not readable")
+        if not resolved.is_file():
+            raise WorkspaceViolation("workspace path must be a file")
+
+        before = os.stat(resolved, follow_symlinks=False)
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(resolved, flags)
+        except OSError as exc:
+            raise WorkspaceViolation("workspace file could not be opened safely") from exc
+        try:
+            if _identity(os.fstat(descriptor)) != _identity(before):
+                raise WorkspaceViolation("workspace file changed while opening")
+            if self.resolve(relative, must_exist=True) != resolved:
+                raise WorkspaceViolation("workspace path changed while opening")
+            payload = self._read_descriptor(descriptor, max_bytes=max_bytes)
+        finally:
+            os.close(descriptor)
+        return payload.decode("utf-8", errors="replace")
+
+    def replace_text(
+        self,
+        path: str | Path,
+        *,
+        old_text: str,
+        new_text: str,
+        max_bytes: int,
+    ) -> WorkspaceEditResult:
+        if not old_text:
+            raise WorkspaceEditConflict("old_text must not be empty")
+        resolved = self.resolve(path, must_exist=True)
+        relative = self.relative_path(resolved)
+        if self.is_sensitive(relative):
+            raise WorkspaceViolation("sensitive workspace path is not writable")
+        if not resolved.is_file():
+            raise WorkspaceViolation("workspace path must be an existing file")
+
+        before = os.stat(resolved, follow_symlinks=False)
+        flags = os.O_RDWR | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(resolved, flags)
+        except OSError as exc:
+            raise WorkspaceViolation("workspace file could not be opened safely") from exc
+        try:
+            if _identity(os.fstat(descriptor)) != _identity(before):
+                raise WorkspaceViolation("workspace file changed while opening")
+            payload = self._read_descriptor(descriptor, max_bytes=max_bytes)
+            source = payload.decode("utf-8")
+            occurrences = source.count(old_text)
+            if occurrences != 1:
+                raise WorkspaceEditConflict(
+                    f"old_text must match exactly once; matched {occurrences} times"
+                )
+            updated = source.replace(old_text, new_text, 1)
+            encoded = updated.encode("utf-8")
+            if len(encoded) > max_bytes:
+                raise WorkspaceEditConflict("patched file exceeds workspace byte limit")
+            if self.resolve(relative, must_exist=True) != resolved:
+                raise WorkspaceViolation("workspace path changed before write")
+            if _identity(os.stat(resolved, follow_symlinks=False)) != _identity(before):
+                raise WorkspaceViolation("workspace file changed before write")
+            os.lseek(descriptor, 0, os.SEEK_SET)
+            os.write(descriptor, encoded)
+            os.ftruncate(descriptor, len(encoded))
+            os.fsync(descriptor)
+        except UnicodeDecodeError as exc:
+            raise WorkspaceEditConflict("workspace file must be UTF-8 text") from exc
+        finally:
+            os.close(descriptor)
+
+        before_hash = hashlib.sha256(payload).hexdigest()
+        after_hash = hashlib.sha256(encoded).hexdigest()
+        return WorkspaceEditResult(
+            relative_path=relative,
+            changed=before_hash != after_hash,
+            before_sha256=before_hash,
+            after_sha256=after_hash,
+            bytes_written=len(encoded),
+        )
+
+    def _reject_reparse_points(self, candidate: Path) -> None:
+        try:
+            relative = candidate.relative_to(self.root)
+        except ValueError as exc:
+            raise WorkspaceViolation("workspace path escaped the canonical root") from exc
+        current = self.root
+        for part in relative.parts:
+            current = current / part
+            if not os.path.lexists(current):
+                break
+            if current.is_symlink() or _is_junction(current):
+                raise WorkspaceViolation("workspace path cannot cross symlinks or junctions")
+
+    def _ensure_within_root(self, candidate: Path) -> None:
+        candidate_key = self._path_key(candidate)
+        try:
+            common = os.path.commonpath([self._root_key, candidate_key])
+        except ValueError as exc:
+            raise WorkspaceViolation("workspace path is on another drive") from exc
+        if common != self._root_key:
+            raise WorkspaceViolation("workspace path escaped the canonical root")
+
+    @staticmethod
+    def _path_key(path: Path) -> str:
+        return os.path.normcase(os.path.abspath(os.fspath(path)))
+
+    @staticmethod
+    def _read_descriptor(descriptor: int, *, max_bytes: int) -> bytes:
+        chunks: list[bytes] = []
+        remaining = max_bytes + 1
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        while remaining > 0:
+            chunk = os.read(descriptor, min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        payload = b"".join(chunks)
+        if len(payload) > max_bytes:
+            raise WorkspaceViolation("workspace file exceeds byte limit")
+        return payload

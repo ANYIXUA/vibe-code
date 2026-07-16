@@ -3,6 +3,30 @@ import pytest
 from app.core.config import Settings
 
 
+def _hardened_production_settings(**overrides) -> Settings:
+    values = {
+        "app_env": "production",
+        "postgres_password": "prod-postgres-password",
+        "jwt_secret_key": "x" * 32,
+        "alert_webhook_token": "y" * 32,
+        "codeagent_confirmation_secret": "c" * 32,
+        "auth_demo_username": "disabled-admin",
+        "auth_demo_password": "disabled-password",
+        "readonly_database_url": (
+            "postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent"
+        ),
+        "qwen_api_key": "",
+        "qwen_enable_intent_router": False,
+        "qwen_enable_query_rewrite": False,
+        "qwen_enable_writer": False,
+        "qwen_enable_code_analyst": False,
+        "qwen_enable_reviewer": False,
+        "qwen_enable_text2sql": False,
+    }
+    values.update(overrides)
+    return Settings(**values)
+
+
 def test_production_rejects_default_secrets() -> None:
     settings = Settings(
         app_env="production",
@@ -107,3 +131,36 @@ def test_production_dynamic_loop_requires_model_credentials() -> None:
 
     with pytest.raises(RuntimeError, match="dynamic Agent Loop"):
         settings.validate_production_safety()
+
+
+def test_production_sandbox_mutation_rejects_local_backend() -> None:
+    settings = _hardened_production_settings(
+        codeagent_sandbox_write_enabled=True,
+        codeagent_sandbox_backend="local",
+        codeagent_sandbox_workspace_isolated=True,
+    )
+
+    with pytest.raises(RuntimeError, match="require the docker backend"):
+        settings.validate_production_safety()
+
+
+def test_production_sandbox_mutation_requires_isolated_task_workspace() -> None:
+    settings = _hardened_production_settings(
+        codeagent_sandbox_execution_enabled=True,
+        codeagent_sandbox_backend="docker",
+        codeagent_sandbox_workspace_isolated=False,
+    )
+
+    with pytest.raises(RuntimeError, match="isolated task workspace"):
+        settings.validate_production_safety()
+
+
+def test_production_sandbox_mutation_accepts_docker_with_isolated_workspace() -> None:
+    settings = _hardened_production_settings(
+        codeagent_sandbox_write_enabled=True,
+        codeagent_sandbox_execution_enabled=True,
+        codeagent_sandbox_backend="docker",
+        codeagent_sandbox_workspace_isolated=True,
+    )
+
+    settings.validate_production_safety()

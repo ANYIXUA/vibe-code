@@ -75,6 +75,14 @@ services:
       QWEN_API_KEY: ${QWEN_API_KEY:-}
       QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       QWEN_MODEL: ${QWEN_MODEL:-qwen-plus}
+      CODEAGENT_WORKSPACE_ROOT: ${CODEAGENT_WORKSPACE_ROOT:-/workspace}
+      CODEAGENT_SANDBOX_BACKEND: ${CODEAGENT_SANDBOX_BACKEND:-local}
+      CODEAGENT_SANDBOX_CONTAINER_RUNTIME: ${CODEAGENT_SANDBOX_CONTAINER_RUNTIME:-docker}
+      CODEAGENT_SANDBOX_IMAGE: ${CODEAGENT_SANDBOX_IMAGE:-codeagent-sandbox:local}
+      CODEAGENT_SANDBOX_USER: ${CODEAGENT_SANDBOX_USER:-65532:65532}
+      CODEAGENT_SANDBOX_WRITE_ENABLED: ${CODEAGENT_SANDBOX_WRITE_ENABLED:-false}
+      CODEAGENT_SANDBOX_EXECUTION_ENABLED: ${CODEAGENT_SANDBOX_EXECUTION_ENABLED:-false}
+      CODEAGENT_SANDBOX_WORKSPACE_ISOLATED: ${CODEAGENT_SANDBOX_WORKSPACE_ISOLATED:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -129,12 +137,49 @@ services:
       QWEN_API_KEY: ${QWEN_API_KEY:-}
       QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       QWEN_MODEL: ${QWEN_MODEL:-qwen-plus}
+      CODEAGENT_WORKSPACE_ROOT: ${CODEAGENT_WORKSPACE_ROOT:-/workspace}
+      CODEAGENT_SANDBOX_BACKEND: ${CODEAGENT_SANDBOX_BACKEND:-local}
+      CODEAGENT_SANDBOX_CONTAINER_RUNTIME: ${CODEAGENT_SANDBOX_CONTAINER_RUNTIME:-docker}
+      CODEAGENT_SANDBOX_IMAGE: ${CODEAGENT_SANDBOX_IMAGE:-codeagent-sandbox:local}
+      CODEAGENT_SANDBOX_USER: ${CODEAGENT_SANDBOX_USER:-65532:65532}
+      CODEAGENT_SANDBOX_WRITE_ENABLED: ${CODEAGENT_SANDBOX_WRITE_ENABLED:-false}
+      CODEAGENT_SANDBOX_EXECUTION_ENABLED: ${CODEAGENT_SANDBOX_EXECUTION_ENABLED:-false}
+      CODEAGENT_SANDBOX_WORKSPACE_ISOLATED: ${CODEAGENT_SANDBOX_WORKSPACE_ISOLATED:-false}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     command: ["python", "-m", "app.workers.codeagent_worker"]
+
+  sandbox-image:
+    profiles: ["sandbox"]
+    build:
+      context: .
+      dockerfile: Dockerfile.sandbox
+    image: ${CODEAGENT_SANDBOX_IMAGE:-codeagent-sandbox:local}
+    network_mode: none
+    read_only: true
+    user: "65532:65532"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: ${CODEAGENT_SANDBOX_PIDS_LIMIT:-64}
+    mem_limit: ${CODEAGENT_SANDBOX_MEMORY_LIMIT:-512m}
+    cpus: ${CODEAGENT_SANDBOX_CPU_LIMIT:-1.0}
+    volumes:
+      - type: bind
+        source: ${CODEAGENT_SANDBOX_WORKSPACE:-./.sandbox-workspace}
+        target: /workspace
+        read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      CI: "1"
+      CODEAGENT_GOLDEN_OFFLINE: "1"
+      HOME: /tmp
+    command: ["python", "--version"]
 
   prometheus:
     image: prom/prometheus:v2.53.0
