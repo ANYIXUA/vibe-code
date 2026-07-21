@@ -1,4 +1,6 @@
-from app.services import codeagent_mcp_tools
+import pytest
+
+from app.services import codeagent_mcp_tools, codeagent_retrieval
 from app.services.codeagent_mcp_tools import (
     execute_mcp_tool,
     list_mcp_tools,
@@ -18,8 +20,12 @@ def test_registers_required_mcp_tools() -> None:
     }.issubset(names)
 
 
-def test_search_knowledge_base_wraps_existing_retrieval(monkeypatch) -> None:
-    def fake_retrieve(query: str, retrieval_scopes: list[str], top_k: int = 5) -> list[dict[str, object]]:
+def test_search_knowledge_base_wraps_local_only_retrieval(monkeypatch) -> None:
+    def fake_retrieve(
+        query: str,
+        retrieval_scopes: list[str],
+        top_k: int = 5,
+    ):
         return [
             {
                 "citation": "docs/example.md:1",
@@ -31,7 +37,11 @@ def test_search_knowledge_base_wraps_existing_retrieval(monkeypatch) -> None:
             }
         ]
 
-    monkeypatch.setattr(codeagent_mcp_tools, "retrieve_context_for_scopes", fake_retrieve)
+    monkeypatch.setattr(
+        codeagent_mcp_tools,
+        "retrieve_local_context_for_scopes",
+        fake_retrieve,
+    )
 
     result = execute_mcp_tool("search_knowledge_base", {"query": "422 validation"})
 
@@ -40,6 +50,62 @@ def test_search_knowledge_base_wraps_existing_retrieval(monkeypatch) -> None:
     assert result.result["hit_count"] == 1
     assert result.result["hits"][0]["content"] == "422 validation"
     assert "code" in result.result["hits"][0]["scopes"]
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "payload"),
+    [
+        ("search_knowledge_base", {"query": "architecture guidance"}),
+        ("knowledge_search", {"query": "architecture guidance", "top_k": 2}),
+        ("coding_standard_search", {"query": "style guidance", "top_k": 2}),
+        ("table_schema_search", {"table": "codeagent_tasks"}),
+        ("api_doc_search", {"query": "task endpoint", "top_k": 2}),
+        ("error_code_query", {"error_code": "404"}),
+    ],
+)
+def test_legacy_knowledge_tools_are_local_only_during_external_rag_outage(
+    monkeypatch,
+    tool_name: str,
+    payload: dict[str, object],
+) -> None:
+    def unexpected_external_client():
+        raise AssertionError(f"{tool_name} must not resolve the external RAG client")
+
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", unexpected_external_client)
+
+    result = execute_mcp_tool(tool_name, payload)
+
+    assert result.status == "success"
+    definition = next(tool for tool in list_mcp_tools() if tool.name == tool_name)
+    assert "local-only" in definition.description
+
+
+def test_agent_prompt_routes_external_rag_only_through_deepresearch() -> None:
+    assert "External RAG may be requested only through deepresearch_retrieval" in (
+        codeagent_mcp_tools.AGENT_CORE_SYSTEM_PROMPT
+    )
+    assert "Start with search_knowledge_base" not in codeagent_mcp_tools.AGENT_CORE_SYSTEM_PROMPT
+
+
+def test_deepresearch_schema_requires_retrieval_scopes() -> None:
+    definition = next(
+        tool for tool in list_mcp_tools() if tool.name == "deepresearch_retrieval"
+    )
+
+    assert set(definition.input_schema["required"]) == {
+        "user_query",
+        "retrieval_scopes",
+    }
+    scope_items = definition.input_schema["properties"]["retrieval_scopes"]["items"]
+    assert set(scope_items["enum"]) == {
+        "docs",
+        "standards",
+        "schema",
+        "api_docs",
+        "code",
+        "code_symbols",
+        "call_graph",
+    }
 
 
 def test_web_search_engine_scores_external_technical_results(monkeypatch) -> None:
@@ -140,6 +206,31 @@ def test_deepresearch_mcp_result_exposes_rag_degradation(monkeypatch) -> None:
     assert result.status == "success"
     assert result.result["rag_status"] == "unavailable"
     assert "RAG unavailable" in result.result["summary"]
+
+
+def test_deepresearch_mcp_discloses_fail_closed_outage(monkeypatch) -> None:
+    monkeypatch.setattr(
+        codeagent_mcp_tools,
+        "run_deepresearch_retrieval",
+        lambda **kwargs: {
+            "rag_status": "unavailable",
+            "rag_degradation_reason": "Authorization: Bearer must-not-leak",
+            "rag_trace": {},
+            "rag_attempted": True,
+            "fallback_strategy": "fail_closed",
+            "workflow_status": "context_retrieved",
+        },
+    )
+
+    result = execute_mcp_tool(
+        "deepresearch_retrieval",
+        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+    )
+
+    assert result.status == "success"
+    assert result.result["fallback_strategy"] == "fail_closed"
+    assert "no local knowledge fallback" in result.result["summary"]
+    assert "must-not-leak" not in result.result["summary"]
 
 
 def test_deepresearch_mcp_result_summarizes_usable_degraded_rag(monkeypatch) -> None:

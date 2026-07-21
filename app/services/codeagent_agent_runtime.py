@@ -1005,12 +1005,15 @@ class AgentRuntime:
         if not prefix:
             return answer
         normalized = answer.strip()
-        if normalized.startswith(prefix):
-            return normalized
-        for stale_prefix in (RAG_UNAVAILABLE_DISCLOSURE, RAG_DEGRADED_DISCLOSURE):
-            if normalized.startswith(stale_prefix):
-                normalized = normalized[len(stale_prefix) :].lstrip()
-                break
+        known_prefixes = (RAG_UNAVAILABLE_DISCLOSURE, RAG_DEGRADED_DISCLOSURE)
+        stripped_prefix = True
+        while stripped_prefix:
+            stripped_prefix = False
+            for stale_prefix in known_prefixes:
+                if normalized.startswith(stale_prefix):
+                    normalized = normalized[len(stale_prefix) :].lstrip()
+                    stripped_prefix = True
+                    break
         return f"{prefix}\n\n{normalized}" if normalized else prefix
 
     def _dynamic_terminal(

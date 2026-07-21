@@ -11,10 +11,13 @@ from pathlib import Path
 from typing import Callable
 
 from app.services.codeagent_code_index import build_call_graph, search_symbols
-from app.services.codeagent_retrieval import retrieve_context_for_scopes
+from app.services.codeagent_retrieval import retrieve_local_context_for_scopes
 from app.services.codeagent_retrieval import search_api_docs, search_code, search_docs
 from app.services.codeagent_sandbox_tools import execute_sandbox_tool
-from app.services.deepresearch_retrieval import run_deepresearch_retrieval
+from app.services.deepresearch_retrieval import (
+    ALLOWED_RETRIEVAL_SCOPES,
+    run_deepresearch_retrieval,
+)
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
     query_api_reference,
@@ -69,20 +72,20 @@ Use the registered MCP tools only when the user asks about a concrete project,
 API path, stack trace, code behavior, runtime error, or online incident.
 
 Available MCP tools:
-- search_knowledge_base(query: str): search existing RAG and local knowledge.
-- deepresearch_retrieval(user_query: str, ...): run the evidence quality retrieval gate.
+- search_knowledge_base(query: str): search local-only repository and documentation knowledge.
+- deepresearch_retrieval(user_query: str, retrieval_scopes: list[str], ...): run the evidence quality retrieval gate; this is the only tool that may request external RAG.
 - web_search_engine(query: str): search public web, GitHub, and StackOverflow technical knowledge.
 - grep_search_pattern(pattern: str): search repository files for routes, symbols, or keywords.
 - view_source_code(file_path: str, line_start: int, line_end: int): inspect a bounded source snippet.
 - fetch_latest_logs(service_name: str, lines: int, filter_keyword: str | None = None): fetch latest runtime logs.
 - search_code(query: str, top_k: int): search repository code snippets.
-- api_doc_search(query: str, top_k: int): search API references.
+- api_doc_search(query: str, top_k: int): search local-only API references.
 - code_symbol_search(query: str, top_k: int): search symbols and route handlers.
 - call_graph_query(query: str, top_k: int, max_related: int): inspect local call graph edges.
-- knowledge_search(query: str, top_k: int): search docs and README knowledge.
-- table_schema_search(table: str): search schema references.
-- coding_standard_search(query: str, top_k: int): search coding standards.
-- error_code_query(error_code: str): explain known HTTP/runtime error codes.
+- knowledge_search(query: str, top_k: int): search local-only docs and README knowledge.
+- table_schema_search(table: str): search local-only schema references.
+- coding_standard_search(query: str, top_k: int): search local-only coding standards.
+- error_code_query(error_code: str): query local-only HTTP/runtime error-code knowledge.
 - log_query(trace_id: str | None, keyword: str | None, api_path: str | None, limit: int): query logs.
 - ticket_query(keyword: str, limit: int): query historical ticket samples.
 - readonly_sql_query(sql: str, max_rows: int, human_confirmed: bool): validate and execute governed readonly SQL.
@@ -93,13 +96,14 @@ Available MCP tools:
 - run_build(profile: str): run a predefined build profile inside the isolated sandbox.
 
 Decision rules:
-1. Start with search_knowledge_base for project-specific questions.
-2. Use grep_search_pattern when the question includes a route, class, function, table, or code keyword.
-3. Use view_source_code after grep returns a promising file and line.
-4. Use fetch_latest_logs for errors, traces, incidents, API failures, or production symptoms.
-5. Use the governed project tools when they fit better than generic grep/log helpers.
-6. Stop calling tools when there is enough evidence to explain root cause, evidence, and next steps.
-7. Never expose secrets or raw credentials. Summarize sensitive runtime data.
+1. External RAG may be requested only through deepresearch_retrieval. Supply the exact retrieval_scopes when possible; the server infers them only for compatibility.
+2. Legacy knowledge tools are local-only and must not be treated as an external RAG path.
+3. Use grep_search_pattern when the question includes a route, class, function, table, or code keyword.
+4. Use view_source_code after grep returns a promising file and line.
+5. Use fetch_latest_logs for errors, traces, incidents, API failures, or production symptoms.
+6. Use the governed project tools when they fit better than generic grep/log helpers.
+7. Stop calling tools when there is enough evidence to explain root cause, evidence, and next steps.
+8. Never expose secrets or raw credentials. Summarize sensitive runtime data.
 
 Every tool call must be recorded in state with tool_name, payload, status, and result
 so the frontend can render the Execution Trace.
@@ -164,7 +168,7 @@ _RAW_MCP_TOOL_DEFINITIONS = [
     ],
     MCPToolDefinition(
         name="search_knowledge_base",
-        description="Search the existing RAG and local knowledge base.",
+        description="Search the local-only repository and documentation knowledge base; never calls external RAG.",
         input_schema={
             "type": "object",
             "properties": {"query": {"type": "string"}},
@@ -173,17 +177,26 @@ _RAW_MCP_TOOL_DEFINITIONS = [
     ),
     MCPToolDefinition(
         name="deepresearch_retrieval",
-        description="Run the CodeAgent DeepResearch retrieval gate and return evidence quality.",
+        description=(
+            "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. "
+            "This is the only external RAG path; choose only the declared retrieval scopes."
+        ),
         input_schema={
             "type": "object",
             "properties": {
                 "user_query": {"type": "string"},
                 "intent": {"type": ["string", "null"]},
                 "normalized_query": {"type": ["string", "null"]},
-                "retrieval_scopes": {"type": "array", "items": {"type": "string"}},
+                "retrieval_scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": sorted(ALLOWED_RETRIEVAL_SCOPES),
+                    },
+                },
                 "task_plan": {"type": "array", "items": {"type": "string"}},
             },
-            "required": ["user_query"],
+            "required": ["user_query", "retrieval_scopes"],
         },
     ),
     MCPToolDefinition(
@@ -525,7 +538,7 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
 
 def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
-    hits = retrieve_context_for_scopes(
+    hits = retrieve_local_context_for_scopes(
         query,
         ["code", "api_docs", "docs", "code_symbols", "call_graph"],
         top_k=8,
@@ -550,7 +563,10 @@ def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
     )
     status = str(result.get("rag_status") or "not_applicable")
     if status in {"unavailable", "disabled", "bad_response"}:
-        result["summary"] = "RAG unavailable; local keyword fallback used."
+        if result.get("fallback_strategy") == "local_keyword":
+            result["summary"] = "RAG unavailable; local keyword fallback used."
+        else:
+            result["summary"] = "RAG unavailable; fail-closed with no local knowledge fallback."
     elif status == "degraded":
         result["summary"] = "RAG vector or rerank stage degraded."
     else:
@@ -705,7 +721,7 @@ def _knowledge_search(payload: dict[str, object]) -> dict[str, object]:
 def _coding_standard_search(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
-    hits = retrieve_context_for_scopes(query, ["standards", "docs"], top_k=top_k)
+    hits = retrieve_local_context_for_scopes(query, ["standards", "docs"], top_k=top_k)
     return {
         "status": "success",
         "summary": f"Matched {len(hits)} coding-standard entries.",
@@ -722,7 +738,7 @@ def _api_doc_search(payload: dict[str, object]) -> dict[str, object]:
 
 def _table_schema_search(payload: dict[str, object]) -> dict[str, object]:
     table = _required_string(payload, "table")
-    hits = retrieve_context_for_scopes(table, ["schema", "docs"], top_k=5)
+    hits = retrieve_local_context_for_scopes(table, ["schema", "docs"], top_k=5)
     return {
         "status": "success",
         "summary": f"Matched {len(hits)} schema references.",

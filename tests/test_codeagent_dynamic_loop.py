@@ -268,6 +268,23 @@ def test_rag_disclosure_is_degraded_specific_idempotent_and_noop_without_status(
     assert AgentRuntime._apply_rag_disclosure(" 普通结果。 ", []) == " 普通结果。 "
 
 
+def test_rag_disclosure_canonicalizes_any_number_of_mixed_known_prefixes() -> None:
+    degraded_prefix = "[检索降级] RAG 服务可用，但向量检索或重排未完整执行，本次结果使用了降级召回。"
+    unavailable_prefix = "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    prefixed_answer = (
+        f"{degraded_prefix}\n\n{unavailable_prefix}\n"
+        f"{degraded_prefix}\n\n{unavailable_prefix}\n\n结果。"
+    )
+
+    result = AgentRuntime._apply_rag_disclosure(
+        prefixed_answer,
+        [{"result": {"rag_status": "degraded"}}],
+    )
+
+    assert result == f"{degraded_prefix}\n\n结果。"
+    assert result.count("[检索降级]") == 1
+
+
 def test_verification_failure_terminal_still_discloses_rag_outage() -> None:
     events = list(
         AgentRuntime(

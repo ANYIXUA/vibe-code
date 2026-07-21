@@ -38,16 +38,16 @@ RAG_NODE_PERMISSION_TAGS=public
 RAG_NODE_FAIL_OPEN=true
 ```
 
-启用后，`retrieve_context_for_scopes()` 会调用 RAG 服务的 `POST /query`，请求中传递 `question`、`top_k`、`session_id`、`user_id`、`tenant_id` 和 `permission_tags`。RAG 返回的 sources 会被映射为 `source_type=external_rag` 的 retrieval hit，并保留稳定 citation，例如 `rag:<collection>:<chunk_id>`。
+启用后，只有 `deepresearch_retrieval` MCP 工具内部的知识 scope 会调用 RAG 服务的 `POST /query`，请求中传递 `question`、`top_k`、`session_id`、`user_id`、`tenant_id` 和 `permission_tags`。RAG 返回的 sources 会被映射为 `source_type=external_rag` 的 retrieval hit，并保留稳定 citation，例如 `rag:<collection>:<chunk_id>`。`search_knowledge_base`、`knowledge_search`、`coding_standard_search`、`table_schema_search`、`api_doc_search` 和 `error_code_query` 都是 local-only 工具，不会解析或调用外部 RAG client。
 
 外部 RAG 不拥有 `vibe-code` 的任务、审计、RBAC 或 SSE 边界。`vibe-code` 仍负责：
 
 - 创建任务和写入事件。
 - 根据当前用户和角色决定允许访问的上下文。
 - 把外部 RAG hit 送入 DeepResearch reader 和 gap analyzer。
-- 在证据不足时通过 `context_evaluator` 发出 `evidence_insufficient` 事件，并进入三层降级管道：先尝试联网博查，再视情况进入源码/日志现场排查。
+- 把 DeepResearch 的结构化 Observation 返回给动态 Agent，由模型基于当前证据决定继续调用本地代码、日志、Web 工具还是结束。
 
-如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地关键词检索。该路径不能静默伪装成正常知识检索：用户回复必须以固定的 `[检索降级]` 前缀开头；当前不可用提示是 `[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。`。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
+如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地关键词检索。该路径不能静默伪装成正常知识检索：Observation 保留 outage status 和 `fallback_strategy=local_keyword`，用户回复带固定的 `[检索降级]` 前缀。设置 `RAG_NODE_FAIL_OPEN=false` 时不加入本地文档命中，Observation 使用 `fallback_strategy=fail_closed`，同时仍保留原始 outage status。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
 
 ## 离线评测
 
@@ -76,18 +76,27 @@ python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_
 
 ## 与 Agent 工作流的关系
 
-Planner 会先识别意图和工具需求，并创建 PlanStep。Executor 在证据收集步骤中通过 ReAct Action 调用 `deepresearch_retrieval` 和相关检索工具：
+当前唯一运行时是 `dynamic-agent-v1`。它不是固定 Planner/Executor 节点图，也不会预先创建固定步骤；`AgentRuntime` 每一轮把 MCP tool definitions 与已有 Observation 交给模型，模型选择调用一个工具或结束。所有工具调用先经过 `ToolPolicyGateway` 的权限、风险、确认、审计与结果投影，再由 MCP server 执行。
 
-- 代码排查：优先检索代码、符号和 API 文档。
-- 文档问答：优先检索 README、docs 和 API 参考。
-- SQL/数据问题：保留只读 SQL 工具边界，同时检索表结构和相关文档。
-- 代码评审：检索代码、调用图和编码规范。
+```text
+Task API -> Redis Stream -> Worker -> AgentRuntime(dynamic-agent-v1)
+                                      |
+                                      v
+                         model chooses tool or finish
+                                      |
+                                      v
+AgentRuntime -> ToolPolicyGateway -> MCP server -> deepresearch_retrieval -> RAG POST /query
+                                      |
+                                      +-> local-only code/docs/log/SQL/sandbox tools
+```
 
-代码索引由 Executor 在代码检查 PlanStep 中调用 `code_symbol_search`、`call_graph_query`、`grep_search_pattern` 或 `view_source_code` 得到 Observation。
+外部 RAG 只允许通过 `deepresearch_retrieval` 请求。模型调用它时应显式给出 `retrieval_scopes`；为了兼容旧 MCP 调用，server 会在 scope 缺失或为空时根据 query 与 intent 确定性推断：普通知识问题使用 `docs`，代码、schema、standards 与 API 线索映射到对应的精确 scope。任何未知 scope 都会在进入检索图前被拒绝。
+
+代码、符号、调用图、README、schema 和编码规范等 legacy MCP 工具继续提供本地证据。它们可被模型独立选择，但不能成为外部 RAG 的旁路。只读 SQL、日志和 sandbox 工具仍保持各自的 Gateway 策略边界。
 
 ## DeepResearch 检索子图
 
-主 LangGraph 工作流现在是 `planner -> executor_react -> context_evaluator -> web_search/runtime_exploration -> planner`。DeepResearch 检索子图作为 Executor 的 `deepresearch_retrieval` Action 运行，对外不改变 API、任务表、Worker、SSE 路径和控制台入口。
+DeepResearch 是一个 MCP 工具内部的检索子图，不是主运行时的固定阶段。它对外返回一次 Tool Observation，不改变任务 API、任务表、Worker、SSE 或控制台边界。
 
 子图运行顺序为：
 
@@ -100,11 +109,11 @@ initial_search -> reader -> gap_analyzer -> replanner/next_search -> conflict_ve
 - `gap_analyzer` 计算证据质量，检查有效证据数、citation 覆盖数、平均置信度、缺口分析和冲突验证需求。
 - `replanner` 在证据不足时生成下一轮更聚焦的检索问题，`next_search` 继续检索并合并去重。
 - `conflict_verification_search` 在发现资料结论不一致时补充支持或反驳证据。
-- `complete` 返回 `retrieved_context`、`research_evidence`、`research_rounds`、`evidence_score`、`gaps`、`conflicts` 和 `retrieval_quality`。
+- `complete` 返回 `retrieved_context`、`research_evidence`、`research_rounds`、`evidence_score`、`gaps`、`conflicts`、`retrieval_quality`，以及同一严重度 bundle 中的 `rag_status`、trace、fallback strategy。
 
-默认质量阈值保守设置在代码中：单条资料置信度不低于 0.45 才能进入支持证据集合，最终至少需要 3 条有效证据、至少 2 个 citation、平均证据置信度不低于 0.55，最多 3 轮检索。Context Evaluator 会额外维护 `rerank_score`、`context_quality`、`is_hallucination_risk` 和 `search_source`：内网 RAG 最高重排分数不低于 0.75 时直接走 Agent 分析；低于 0.75 时先调用 `web_search_engine` 联网博查；外网也不足时再进入 `runtime_exploration`，通过 `grep_search_pattern`、`fetch_latest_logs` 等 MCP 工具获取现场证据。最终仍无证据时，系统返回标准拒绝响应并建议一键转人工或呼叫专家。
+DeepResearch 自己负责证据去重、缺口分析、冲突复核和有限轮次的补充检索。它不会规定主 Agent 下一步必须调用 Web、源码或日志工具；下一步仍由模型根据 Observation 动态选择，并由 Verifier 在结束前检查证据与声明是否匹配。
 
-SSE 的 `context_retrieved` 事件保持不变，但 payload 会带上 `research_rounds`、`evidence_score`、`retrieval_quality`、`gaps`、`conflicts` 和 `evidence_count`。低质量场景还会出现 `context_evaluated`、`web_search_started`、`web_search_completed` 和 `runtime_exploration_started`，前端刷新或回放时仍能看到完整降级路径。
+SSE 展示动态运行时实际产生的工具调用、策略判定、Observation、验证与终态事件；不存在由检索分数强制触发的一组固定阶段事件。
 
 ## 防护规则
 

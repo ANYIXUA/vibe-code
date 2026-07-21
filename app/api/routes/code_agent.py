@@ -72,6 +72,11 @@ from app.services.persistence import (
     update_codeagent_task_queued_after_confirmation,
 )
 from app.services.qwen_client import qwen_status
+from app.services.rag_knowledge_client import (
+    normalize_public_fallback_strategy,
+    normalize_public_rag_status,
+    project_public_rag_trace,
+)
 from app.services.task_queue import enqueue_codeagent_task, get_redis_client
 
 
@@ -418,10 +423,9 @@ def retrieve_codeagent_context(
         "retrieval_strategy": _retrieval_strategy(),
         "intent": intent_to_dict(intent),
         "hits": batch.hits,
-        "rag_status": batch.rag_status,
-        "rag_degradation_reason": batch.rag_degradation_reason,
-        "rag_trace": batch.rag_trace,
-        "fallback_strategy": batch.fallback_strategy,
+        "rag_status": normalize_public_rag_status(batch.rag_status),
+        "rag_trace": project_public_rag_trace(batch.rag_trace),
+        "fallback_strategy": normalize_public_fallback_strategy(batch.fallback_strategy),
     }
 
 

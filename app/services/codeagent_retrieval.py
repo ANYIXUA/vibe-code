@@ -329,21 +329,27 @@ def retrieve_context_batch_for_scopes(
     rag_reason: str | None = None
     rag_trace: dict[str, object] = {}
     rag_hits: list[dict[str, object]] = []
-    if knowledge_active and allow_external_rag:
-        rag_result = get_rag_knowledge_client().query(query, top_k=normalized_top_k)
-        rag_status = rag_result.status
-        rag_reason = rag_result.degradation_reason
-        rag_trace = dict(rag_result.trace)
-        rag_hits = list(rag_result.hits)
+    rag_fail_open = True
+    if knowledge_active:
+        rag_client = get_rag_knowledge_client()
+        rag_fail_open = bool(getattr(rag_client.settings, "fail_open", True))
+        if allow_external_rag:
+            rag_result = rag_client.query(query, top_k=normalized_top_k)
+            rag_status = rag_result.status
+            rag_reason = rag_result.degradation_reason
+            rag_trace = dict(rag_result.trace)
+            rag_hits = list(rag_result.hits)
 
     local_hits: list[dict[str, object]] = []
     if scopes & {"code", "code_symbols", "call_graph"}:
         local_hits.extend(search_code(query, normalized_top_k))
     if "api_docs" in scopes:
         local_hits.extend(search_api_docs(query, normalized_top_k))
-    fallback = knowledge_active and (
+    outage_or_suppressed = knowledge_active and (
         not allow_external_rag or rag_status in RAG_FAIL_OPEN_STATUSES
     )
+    fallback = outage_or_suppressed and rag_fail_open
+    fail_closed = outage_or_suppressed and not rag_fail_open
     if fallback:
         local_hits.extend(search_docs(query, normalized_top_k))
     if not knowledge_active and not local_active:
@@ -361,8 +367,38 @@ def retrieve_context_batch_for_scopes(
         rag_status=rag_status,
         rag_degradation_reason=rag_reason,
         rag_trace=rag_trace,
-        fallback_strategy="local_keyword" if fallback else None,
+        fallback_strategy=(
+            "local_keyword" if fallback else "fail_closed" if fail_closed else None
+        ),
     )
+
+
+def retrieve_local_context_for_scopes(
+    query: str,
+    retrieval_scopes: list[str],
+    top_k: int = 5,
+) -> list[dict[str, object]]:
+    """Resolve legacy MCP retrieval scopes without resolving or calling external RAG."""
+    normalized_top_k = max(1, int(top_k))
+    scopes = set(retrieval_scopes)
+    if _has_code_hint(query):
+        scopes |= {"code", "code_symbols"}
+
+    hits: list[dict[str, object]] = []
+    if scopes & {"code", "code_symbols", "call_graph"}:
+        hits.extend(search_code(query, normalized_top_k))
+    if "api_docs" in scopes:
+        hits.extend(search_api_docs(query, normalized_top_k))
+    if scopes & RAG_KNOWLEDGE_SCOPES:
+        hits.extend(search_docs(query, normalized_top_k))
+    if not scopes & (RAG_KNOWLEDGE_SCOPES | LOCAL_RETRIEVAL_SCOPES):
+        hits.extend(search_code(query, normalized_top_k))
+        hits.extend(search_docs(query, normalized_top_k))
+    return sorted(
+        _dedupe_hits(hits),
+        key=lambda item: float(item.get("score", 0.0)),
+        reverse=True,
+    )[:normalized_top_k]
 
 
 def retrieve_context_for_scopes(

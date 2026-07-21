@@ -22,6 +22,45 @@ RAG_STATUS_SEVERITY = {
     "bad_response": 3,
     "unavailable": 3,
 }
+ALLOWED_RETRIEVAL_SCOPES = frozenset(
+    {"docs", "standards", "schema", "api_docs", "code", "code_symbols", "call_graph"}
+)
+INFERRED_SCOPE_ORDER = (
+    "code",
+    "code_symbols",
+    "call_graph",
+    "schema",
+    "standards",
+    "api_docs",
+)
+SCOPE_CUES = {
+    "code": (
+        "source code",
+        "implementation",
+        "function",
+        "class",
+        "stack trace",
+        "traceback",
+        "源码",
+        "代码",
+        "函数",
+        "类",
+        "调用链",
+    ),
+    "schema": ("schema", "table", "column", "database", "sql", "表结构", "数据库", "字段"),
+    "standards": ("coding standard", "coding standards", "style guide", "convention", "编码规范", "代码规范"),
+    "api_docs": ("api", "endpoint", "swagger", "openapi", "接口", "路由"),
+}
+INTENT_SCOPE_GROUPS = {
+    "incident_data_query": ("schema",),
+    "data_query": ("schema",),
+    "sql_dba": ("schema",),
+    "code_debug": ("code",),
+    "code_explain": ("code",),
+    "code_generation": ("code", "standards"),
+    "code_review": ("code", "standards"),
+    "doc_qa": ("api_docs",),
+}
 
 
 class DeepResearchState(TypedDict, total=False):
@@ -53,22 +92,62 @@ class DeepResearchState(TypedDict, total=False):
 
 def _merge_rag_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[str, object]:
     current = str(state.get("rag_status") or "not_applicable")
-    selected = (
-        batch.rag_status
-        if RAG_STATUS_SEVERITY.get(batch.rag_status, 0) >= RAG_STATUS_SEVERITY.get(current, 0)
-        else current
-    )
+    current_severity = RAG_STATUS_SEVERITY.get(current, 0)
+    batch_severity = RAG_STATUS_SEVERITY.get(batch.rag_status, 0)
+    if batch_severity > current_severity:
+        selected = batch.rag_status
+        reason = batch.rag_degradation_reason
+        trace = dict(batch.rag_trace)
+        fallback = batch.fallback_strategy
+    elif batch_severity < current_severity:
+        selected = current
+        reason = state.get("rag_degradation_reason")
+        trace = dict(state.get("rag_trace") or {})
+        fallback = state.get("fallback_strategy")
+    else:
+        incoming_meaningful = bool(
+            batch.rag_degradation_reason
+            or batch.rag_trace
+            or batch.fallback_strategy
+        )
+        selected = batch.rag_status if incoming_meaningful else current
+        reason = batch.rag_degradation_reason or state.get("rag_degradation_reason")
+        trace = dict(batch.rag_trace or state.get("rag_trace") or {})
+        fallback = batch.fallback_strategy or state.get("fallback_strategy")
     return {
         "rag_status": selected,
-        "rag_degradation_reason": (
-            batch.rag_degradation_reason
-            if selected == batch.rag_status and batch.rag_degradation_reason
-            else state.get("rag_degradation_reason")
-        ),
-        "rag_trace": dict(batch.rag_trace or state.get("rag_trace") or {}),
+        "rag_degradation_reason": reason,
+        "rag_trace": trace,
         "rag_attempted": bool(state.get("rag_attempted")) or batch.rag_status != "not_applicable",
-        "fallback_strategy": batch.fallback_strategy or state.get("fallback_strategy"),
+        "fallback_strategy": fallback,
     }
+
+
+def resolve_retrieval_scopes(
+    user_query: str,
+    intent: str | None,
+    retrieval_scopes: list[str] | None,
+) -> list[str]:
+    supplied = [str(scope).strip() for scope in retrieval_scopes or [] if str(scope).strip()]
+    unknown = sorted(set(supplied) - ALLOWED_RETRIEVAL_SCOPES)
+    if unknown:
+        raise ValueError(f"Unsupported retrieval scope: {unknown[0]}")
+    if supplied:
+        return supplied
+
+    normalized = user_query.casefold()
+    groups = set(INTENT_SCOPE_GROUPS.get(str(intent or "").casefold(), ()))
+    for group, cues in SCOPE_CUES.items():
+        if any(cue in normalized for cue in cues):
+            groups.add(group)
+    inferred: list[str] = []
+    for scope in INFERRED_SCOPE_ORDER:
+        if scope in {"code", "code_symbols", "call_graph"}:
+            if "code" in groups:
+                inferred.append(scope)
+        elif scope in groups:
+            inferred.append(scope)
+    return inferred or ["docs"]
 
 
 def _allow_external_rag(state: DeepResearchState) -> bool:
@@ -325,11 +404,12 @@ def run_deepresearch_retrieval(
     retrieval_scopes: list[str] | None = None,
     task_plan: list[str] | None = None,
 ) -> dict[str, object]:
+    resolved_scopes = resolve_retrieval_scopes(user_query, intent, retrieval_scopes)
     initial_state: DeepResearchState = {
         "user_query": user_query,
         "intent": intent or "unknown",
         "normalized_query": normalized_query or user_query,
-        "retrieval_scopes": retrieval_scopes or [],
+        "retrieval_scopes": resolved_scopes,
         "task_plan": task_plan or [],
         "max_rounds": MAX_RESEARCH_ROUNDS,
     }

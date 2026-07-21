@@ -98,7 +98,7 @@ TOOL_REGISTRY = [
     ),
     ToolSpec(
         "api_doc_search",
-        "Search API documentation and route metadata.",
+        "Search local-only API documentation and route metadata; never calls external RAG.",
         "low",
         True,
         False,
@@ -128,7 +128,7 @@ TOOL_REGISTRY = [
     ),
     ToolSpec(
         "knowledge_search",
-        "Search README and docs knowledge.",
+        "Search local-only README and docs knowledge; never calls external RAG.",
         "low",
         True,
         False,
@@ -138,7 +138,7 @@ TOOL_REGISTRY = [
     ),
     ToolSpec(
         "table_schema_search",
-        "Search database schema metadata.",
+        "Search local-only database schema metadata; never calls external RAG.",
         "medium",
         True,
         False,
@@ -148,7 +148,7 @@ TOOL_REGISTRY = [
     ),
     ToolSpec(
         "coding_standard_search",
-        "Search coding standards.",
+        "Search local-only coding standards; never calls external RAG.",
         "low",
         True,
         False,
@@ -158,7 +158,7 @@ TOOL_REGISTRY = [
     ),
     ToolSpec(
         "error_code_query",
-        "Query error code knowledge.",
+        "Query local-only error code knowledge; never calls external RAG.",
         "low",
         True,
         False,

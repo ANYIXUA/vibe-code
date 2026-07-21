@@ -1,10 +1,15 @@
+from types import SimpleNamespace
+
+import pytest
+
 from app.services import codeagent_retrieval
 
 
 class FakeRAGClient:
-    def __init__(self, result):
+    def __init__(self, result, *, fail_open=True):
         self.result = result
         self.calls = []
+        self.settings = SimpleNamespace(fail_open=fail_open)
 
     def query(self, question, *, session_id=None, user_id=None, top_k=None):
         self.calls.append((question, top_k))
@@ -219,6 +224,46 @@ def test_retrieve_context_falls_back_to_local_hits_when_rag_unavailable(monkeypa
     assert all(item["source_type"] != "external_rag" for item in batch.hits)
 
 
+@pytest.mark.parametrize("status", ["unavailable", "disabled", "bad_response"])
+@pytest.mark.parametrize(
+    ("fail_open", "expected_strategy", "expected_citations"),
+    [
+        (True, "local_keyword", ["local-doc"]),
+        (False, "fail_closed", []),
+    ],
+)
+def test_rag_outage_honors_fail_open_setting(
+    monkeypatch,
+    status: str,
+    fail_open: bool,
+    expected_strategy: str,
+    expected_citations: list[str],
+):
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    fake_client = FakeRAGClient(
+        RAGQueryResult(status=status, hits=[], degradation_reason="upstream outage"),
+        fail_open=fail_open,
+    )
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+    monkeypatch.setattr(
+        codeagent_retrieval,
+        "search_docs",
+        lambda query, top_k: [_hit("knowledge_doc", "local-doc", 0.9)],
+    )
+
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "architecture guidance",
+        ["docs"],
+        top_k=3,
+    )
+
+    assert batch.rag_status == status
+    assert batch.rag_degradation_reason == "upstream outage"
+    assert batch.fallback_strategy == expected_strategy
+    assert [item["citation"] for item in batch.hits] == expected_citations
+
+
 def test_deepresearch_accepts_external_rag_citations(monkeypatch):
     from app.services.deepresearch_retrieval import run_deepresearch_retrieval
     from app.services.rag_knowledge_client import RAGQueryResult
@@ -342,7 +387,7 @@ def test_deepresearch_conflict_round_outage_stops_later_rag_attempts(monkeypatch
     assert result["rag_trace"] == {"request_id": "outage-round"}
 
 
-def test_deepresearch_aggregates_degraded_status_without_stopping_rag(monkeypatch):
+def test_deepresearch_retains_degraded_bundle_when_later_rounds_are_ok(monkeypatch):
     from app.services import deepresearch_retrieval
     from app.services.codeagent_retrieval import RetrievalBatch
 
@@ -378,8 +423,123 @@ def test_deepresearch_aggregates_degraded_status_without_stopping_rag(monkeypatc
     assert all(calls)
     assert result["rag_status"] == "degraded"
     assert result["rag_degradation_reason"] == "rerank_failed"
-    assert result["rag_trace"] == {"retrieval_mode": "hybrid", "rerank_applied": True}
+    assert result["rag_trace"] == {"retrieval_mode": "bm25", "rerank_applied": False}
     assert result["rag_attempted"] is True
+
+
+def test_deepresearch_retains_outage_bundle_over_later_healthier_rounds(monkeypatch):
+    from app.services import deepresearch_retrieval
+    from app.services.codeagent_retrieval import RetrievalBatch
+
+    batches = iter(
+        [
+            RetrievalBatch(
+                hits=[],
+                rag_status="unavailable",
+                rag_degradation_reason="timeout",
+                rag_trace={"request_id": "outage"},
+                fallback_strategy="fail_closed",
+            ),
+            RetrievalBatch(
+                hits=[],
+                rag_status="degraded",
+                rag_degradation_reason="rerank_failed",
+                rag_trace={"request_id": "degraded"},
+            ),
+            RetrievalBatch(
+                hits=[],
+                rag_status="ok",
+                rag_trace={"request_id": "ok"},
+            ),
+        ]
+    )
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "retrieve_context_batch_for_scopes",
+        lambda *args, **kwargs: next(batches),
+    )
+
+    result = deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="outage evidence",
+        retrieval_scopes=["docs"],
+    )
+
+    assert result["rag_status"] == "unavailable"
+    assert result["rag_degradation_reason"] == "timeout"
+    assert result["rag_trace"] == {"request_id": "outage"}
+    assert result["fallback_strategy"] == "fail_closed"
+
+
+def test_deepresearch_equal_severity_uses_new_evidence_without_erasing_bundle(monkeypatch):
+    from app.services import deepresearch_retrieval
+    from app.services.codeagent_retrieval import RetrievalBatch
+
+    batches = iter(
+        [
+            RetrievalBatch(
+                hits=[],
+                rag_status="degraded",
+                rag_degradation_reason="embedding_failed",
+                rag_trace={"request_id": "old"},
+                fallback_strategy="local_keyword",
+            ),
+            RetrievalBatch(
+                hits=[],
+                rag_status="degraded",
+                rag_trace={"request_id": "new"},
+            ),
+            RetrievalBatch(hits=[], rag_status="degraded"),
+        ]
+    )
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "retrieve_context_batch_for_scopes",
+        lambda *args, **kwargs: next(batches),
+    )
+
+    result = deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="degraded evidence",
+        retrieval_scopes=["docs"],
+    )
+
+    assert result["rag_status"] == "degraded"
+    assert result["rag_degradation_reason"] == "embedding_failed"
+    assert result["rag_trace"] == {"request_id": "new"}
+    assert result["fallback_strategy"] == "local_keyword"
+
+
+def test_deepresearch_equal_severity_empty_rounds_do_not_replace_outage_status(monkeypatch):
+    from app.services import deepresearch_retrieval
+    from app.services.codeagent_retrieval import RetrievalBatch
+
+    batches = iter(
+        [
+            RetrievalBatch(
+                hits=[],
+                rag_status="unavailable",
+                rag_degradation_reason="timeout",
+                rag_trace={"request_id": "outage"},
+                fallback_strategy="local_keyword",
+            ),
+            RetrievalBatch(hits=[], rag_status="bad_response"),
+            RetrievalBatch(hits=[], rag_status="disabled"),
+        ]
+    )
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "retrieve_context_batch_for_scopes",
+        lambda *args, **kwargs: next(batches),
+    )
+
+    result = deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="outage evidence",
+        retrieval_scopes=["docs"],
+    )
+
+    assert result["rag_status"] == "unavailable"
+    assert result["rag_degradation_reason"] == "timeout"
+    assert result["rag_trace"] == {"request_id": "outage"}
+    assert result["fallback_strategy"] == "local_keyword"
 
 
 def test_retrieval_strategy_mentions_external_rag_when_configured(monkeypatch):
@@ -390,13 +550,28 @@ def test_retrieval_strategy_mentions_external_rag_when_configured(monkeypatch):
     assert code_agent._retrieval_strategy() == "local_keyword+external_rag"
 
 
-def test_retrieval_context_api_returns_rag_trace(monkeypatch):
+def test_retrieval_context_api_returns_safe_rag_trace(monkeypatch):
     from app.api.routes import code_agent
 
     batch = codeagent_retrieval.RetrievalBatch(
         hits=[],
         rag_status="ok",
-        rag_trace={"retrieval_mode": "hybrid", "rerank_applied": True},
+        rag_degradation_reason="prompt copied-secret-must-not-leak",
+        rag_trace={
+            "request_id": "req-1",
+            "retrieval_mode": "hybrid",
+            "vector_store_provider": "postgresql",
+            "query_embedding_dimensions": 1024,
+            "rerank_provider": "cross-encoder",
+            "rerank_model": "test-reranker",
+            "rerank_applied": True,
+            "rerank_skip_reason": None,
+            "embedding_latency_ms": 1.0,
+            "vector_search_latency_ms": 2.0,
+            "rerank_latency_ms": 3.0,
+            "degradation_reason": "Authorization: Bearer must-not-leak",
+            "internal_reason": "api key copied-secret-must-not-leak",
+        },
     )
     monkeypatch.setattr(
         code_agent,
@@ -411,4 +586,48 @@ def test_retrieval_context_api_returns_rag_trace(monkeypatch):
 
     assert result["rag_status"] == "ok"
     assert result["rag_trace"]["rerank_applied"] is True
+    assert "rag_degradation_reason" not in result
+    assert "degradation_reason" not in result["rag_trace"]
+    serialized = repr(result)
+    assert "must-not-leak" not in serialized
+    assert "internal_reason" not in serialized
     assert "raw" not in result
+
+
+def test_retrieval_context_api_normalizes_unsafe_status_and_trace_values(monkeypatch):
+    from app.api.routes import code_agent
+
+    batch = codeagent_retrieval.RetrievalBatch(
+        hits=[],
+        rag_status="ok\nAuthorization: Bearer status-must-not-leak",
+        rag_degradation_reason="copied-secret-must-not-leak",
+        rag_trace={
+            "request_id": "prompt: copied-secret-must-not-leak",
+            "retrieval_mode": "hybrid",
+            "vector_store_provider": "Authorization: Bearer provider-must-not-leak",
+            "query_embedding_dimensions": 1024,
+            "rerank_provider": "cross-encoder",
+            "rerank_model": "api key: model-must-not-leak",
+            "rerank_applied": True,
+            "rerank_skip_reason": None,
+            "embedding_latency_ms": 1.0,
+            "vector_search_latency_ms": 2.0,
+            "rerank_latency_ms": 3.0,
+            "degradation_reason": "copied-secret-must-not-leak",
+        },
+        fallback_strategy="local_keyword",
+    )
+    monkeypatch.setattr(
+        code_agent,
+        "retrieve_context_batch_for_scopes",
+        lambda query, scopes, top_k: batch,
+    )
+
+    result = code_agent.retrieve_codeagent_context(
+        code_agent.RetrievalSearchRequest(query="SSE documentation", top_k=3),
+        current_user={"username": "alice"},
+    )
+
+    assert result["rag_status"] == "bad_response"
+    assert result["fallback_strategy"] == "local_keyword"
+    assert "must-not-leak" not in repr(result)

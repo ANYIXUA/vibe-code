@@ -215,7 +215,19 @@ class NestedChunkTransport:
                     "retrieval_score": 0.77,
                 }
             ],
-            "trace": {"retrieval_mode": "hybrid"},
+            "trace": {
+                "request_id": "req-nested",
+                "retrieval_mode": "hybrid",
+                "vector_store_provider": "postgresql",
+                "query_embedding_dimensions": 1024,
+                "rerank_provider": "cross-encoder",
+                "rerank_model": "test-reranker",
+                "rerank_applied": False,
+                "rerank_skip_reason": "not_enough_candidates",
+                "embedding_latency_ms": 1.0,
+                "vector_search_latency_ms": 2.0,
+                "rerank_latency_ms": 0.0,
+            },
         }
 
 
@@ -284,6 +296,115 @@ def test_client_classifies_non_object_trace_as_bad_response():
     assert result.hits == []
     assert result.trace == {}
     assert result.degradation_reason == "RAG response trace must be an object."
+
+
+def test_client_classifies_partial_trace_as_bad_response():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def partial_trace(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"] = {"retrieval_mode": "hybrid"}
+        return raw
+
+    transport.post_json = partial_trace
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+    assert "missing required field" in str(result.degradation_reason)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "invalid_value"),
+    [
+        ("request_id", ""),
+        ("query_embedding_dimensions", 0),
+        ("rerank_applied", None),
+        ("embedding_latency_ms", -1),
+        ("vector_search_latency_ms", float("nan")),
+    ],
+)
+def test_client_classifies_invalid_required_trace_values_as_bad_response(
+    field_name,
+    invalid_value,
+):
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def invalid_trace(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"][field_name] = invalid_value
+        return raw
+
+    transport.post_json = invalid_trace
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+
+
+@pytest.mark.parametrize(
+    ("rerank_applied", "rerank_skip_reason"),
+    [
+        (True, "rerank_failed"),
+        (False, None),
+    ],
+)
+def test_client_classifies_contradictory_rerank_trace_as_bad_response(
+    rerank_applied,
+    rerank_skip_reason,
+):
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def contradictory_trace(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["rerank_applied"] = rerank_applied
+        raw["trace"]["rerank_skip_reason"] = rerank_skip_reason
+        return raw
+
+    transport.post_json = contradictory_trace
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+
+
+def test_client_rejects_applied_rerank_with_disabled_provider():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def contradictory_provider(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["rerank_provider"] = "disabled"
+        return raw
+
+    transport.post_json = contradictory_provider
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
 
 
 def test_client_classifies_malformed_rerank_score_as_bad_response():

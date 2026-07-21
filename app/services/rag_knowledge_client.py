@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ class RAGKnowledgeError(RuntimeError):
     pass
 
 
-RAG_TRACE_FIELDS = (
+RAG_PUBLIC_TRACE_FIELDS = (
     "request_id",
     "retrieval_mode",
     "vector_store_provider",
@@ -25,8 +26,12 @@ RAG_TRACE_FIELDS = (
     "embedding_latency_ms",
     "vector_search_latency_ms",
     "rerank_latency_ms",
+)
+RAG_TRACE_FIELDS = (
+    *RAG_PUBLIC_TRACE_FIELDS,
     "degradation_reason",
 )
+RAG_REQUIRED_TRACE_FIELDS = frozenset(RAG_PUBLIC_TRACE_FIELDS)
 RAG_TRACE_FIELD_TYPES: dict[str, tuple[type, ...]] = {
     "request_id": (str,),
     "retrieval_mode": (str,),
@@ -54,6 +59,10 @@ RAG_SENSITIVE_TRACE_MARKERS = (
     "response_body",
 )
 RAG_MAX_DIAGNOSTIC_LENGTH = 256
+RAG_PUBLIC_STATUSES = frozenset(
+    {"not_applicable", "ok", "degraded", "disabled", "bad_response", "unavailable"}
+)
+RAG_PUBLIC_FALLBACK_STRATEGIES = frozenset({"local_keyword", "fail_closed"})
 
 
 @dataclass(frozen=True)
@@ -136,8 +145,9 @@ class RAGKnowledgeClient:
         try:
             if not isinstance(raw, dict):
                 raise RAGKnowledgeError("RAG response must be an object.")
+            sources = _extract_sources(raw)
             trace = _extract_trace(raw)
-            hits = [_source_to_hit(source, trace) for source in _extract_sources(raw)]
+            hits = [_source_to_hit(source, trace) for source in sources]
         except RAGKnowledgeError as exc:
             return RAGQueryResult(
                 status="bad_response",
@@ -171,9 +181,22 @@ def _extract_trace(raw: dict[str, Any]) -> dict[str, object]:
         raw_trace = {}
     if not isinstance(raw_trace, dict):
         raise RAGKnowledgeError("RAG response trace must be an object.")
+    for field_name in RAG_PUBLIC_TRACE_FIELDS:
+        if field_name not in raw_trace:
+            raise RAGKnowledgeError(
+                f"RAG response trace is missing required field '{field_name}'."
+            )
     trace: dict[str, object] = {}
     for field_name in RAG_TRACE_FIELDS:
         value = raw_trace.get(field_name)
+        if (
+            field_name in RAG_REQUIRED_TRACE_FIELDS
+            and field_name != "rerank_skip_reason"
+            and value is None
+        ):
+            raise RAGKnowledgeError(
+                f"RAG response trace field '{field_name}' cannot be null."
+            )
         if value is not None and type(value) not in RAG_TRACE_FIELD_TYPES[field_name]:
             raise RAGKnowledgeError(
                 f"RAG response trace field '{field_name}' has invalid type."
@@ -181,7 +204,89 @@ def _extract_trace(raw: dict[str, Any]) -> dict[str, object]:
         if isinstance(value, str):
             value = _sanitize_trace_string(field_name, value)
         trace[field_name] = value
+    _validate_trace_invariants(trace)
     return trace
+
+
+def _validate_trace_invariants(trace: dict[str, object]) -> None:
+    for field_name in (
+        "request_id",
+        "retrieval_mode",
+        "vector_store_provider",
+        "rerank_provider",
+        "rerank_model",
+    ):
+        if not str(trace.get(field_name) or "").strip():
+            raise RAGKnowledgeError(
+                f"RAG response trace field '{field_name}' must be a non-empty string."
+            )
+
+    dimensions = trace.get("query_embedding_dimensions")
+    if type(dimensions) is not int or dimensions < 1:
+        raise RAGKnowledgeError(
+            "RAG response trace field 'query_embedding_dimensions' must be a positive integer."
+        )
+    for field_name in (
+        "embedding_latency_ms",
+        "vector_search_latency_ms",
+        "rerank_latency_ms",
+    ):
+        value = trace.get(field_name)
+        if type(value) not in (int, float) or not math.isfinite(float(value)) or value < 0:
+            raise RAGKnowledgeError(
+                f"RAG response trace field '{field_name}' must be a finite non-negative number."
+            )
+
+    rerank_applied = trace.get("rerank_applied")
+    skip_reason = str(trace.get("rerank_skip_reason") or "").strip()
+    rerank_provider = str(trace.get("rerank_provider") or "").casefold()
+    rerank_model = str(trace.get("rerank_model") or "").casefold()
+    if rerank_applied is True and (
+        rerank_provider in {"none", "off", "disabled"}
+        or rerank_model in {"none", "off", "disabled"}
+    ):
+        raise RAGKnowledgeError(
+            "RAG response trace cannot apply rerank with a disabled provider or model."
+        )
+    if rerank_applied is True and skip_reason:
+        raise RAGKnowledgeError(
+            "RAG response trace cannot include rerank_skip_reason when rerank_applied is true."
+        )
+    if rerank_applied is False and not skip_reason:
+        raise RAGKnowledgeError(
+            "RAG response trace requires rerank_skip_reason when rerank_applied is false."
+        )
+
+
+def project_public_rag_trace(trace: dict[str, object]) -> dict[str, object]:
+    public: dict[str, object] = {}
+    for field_name in RAG_PUBLIC_TRACE_FIELDS:
+        value = trace.get(field_name)
+        if value is None:
+            public[field_name] = None
+            continue
+        if type(value) not in RAG_TRACE_FIELD_TYPES[field_name]:
+            continue
+        if isinstance(value, str):
+            value = _sanitize_trace_string(field_name, value)
+        if field_name == "query_embedding_dimensions" and int(value) < 1:
+            continue
+        if field_name.endswith("_latency_ms") and (
+            not math.isfinite(float(value)) or float(value) < 0
+        ):
+            continue
+        public[field_name] = value
+    return public
+
+
+def normalize_public_rag_status(status: object) -> str:
+    normalized = str(status or "not_applicable")
+    return normalized if normalized in RAG_PUBLIC_STATUSES else "bad_response"
+
+
+def normalize_public_fallback_strategy(strategy: object) -> str | None:
+    normalized = str(strategy or "")
+    return normalized if normalized in RAG_PUBLIC_FALLBACK_STRATEGIES else None
 
 
 def _sanitize_trace_string(field_name: str, value: str) -> str:
