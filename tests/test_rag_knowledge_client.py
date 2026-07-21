@@ -280,3 +280,100 @@ def test_client_classifies_non_object_trace_as_bad_response():
     assert result.hits == []
     assert result.trace == {}
     assert result.degradation_reason == "RAG response trace must be an object."
+
+
+def test_client_classifies_malformed_rerank_score_as_bad_response():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def malformed_score(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["sources"][0]["rerank_score"] = "not-a-number"
+        return raw
+
+    transport.post_json = malformed_score
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+    assert result.degradation_reason == "RAG response source scores must be numeric."
+
+
+def test_client_rejects_container_values_in_allowlisted_trace_fields():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def nested_sensitive_value(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["degradation_reason"] = {
+            "Authorization": "Bearer must-not-leak",
+            "prompt": "must-not-leak",
+        }
+        return raw
+
+    transport.post_json = nested_sensitive_value
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.trace == {}
+    assert result.degradation_reason == "RAG response trace field 'degradation_reason' has invalid type."
+
+
+def test_client_redacts_sensitive_degradation_reason_details():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def sensitive_reason(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["rerank_applied"] = False
+        raw["trace"]["rerank_skip_reason"] = "rerank_failed"
+        raw["trace"]["degradation_reason"] = (
+            "rerank_failed: Authorization: Bearer must-not-leak; prompt=must-not-leak"
+        )
+        return raw
+
+    transport.post_json = sensitive_reason
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "degraded"
+    assert result.degradation_reason == "rerank_failed: sensitive details redacted"
+    assert result.trace["degradation_reason"] == "rerank_failed: sensitive details redacted"
+
+
+def test_client_truncates_long_degradation_reason_details():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def long_reason(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["rerank_applied"] = False
+        raw["trace"]["rerank_skip_reason"] = "rerank_failed"
+        raw["trace"]["degradation_reason"] = "rerank_failed: " + ("x" * 400)
+        return raw
+
+    transport.post_json = long_reason
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "degraded"
+    assert len(result.degradation_reason) == 256
+    assert result.trace["degradation_reason"] == result.degradation_reason

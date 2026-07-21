@@ -27,6 +27,31 @@ RAG_TRACE_FIELDS = (
     "rerank_latency_ms",
     "degradation_reason",
 )
+RAG_TRACE_FIELD_TYPES: dict[str, tuple[type, ...]] = {
+    "request_id": (str,),
+    "retrieval_mode": (str,),
+    "vector_store_provider": (str,),
+    "query_embedding_dimensions": (int,),
+    "rerank_provider": (str,),
+    "rerank_model": (str,),
+    "rerank_applied": (bool,),
+    "rerank_skip_reason": (str,),
+    "embedding_latency_ms": (int, float),
+    "vector_search_latency_ms": (int, float),
+    "rerank_latency_ms": (int, float),
+    "degradation_reason": (str,),
+}
+RAG_SENSITIVE_DIAGNOSTIC_MARKERS = (
+    "authorization",
+    "api_key",
+    "api-key",
+    "bearer ",
+    "access_token",
+    "prompt",
+    "raw_response",
+    "response_body",
+)
+RAG_MAX_DIAGNOSTIC_LENGTH = 256
 
 
 @dataclass(frozen=True)
@@ -131,7 +156,29 @@ def _extract_trace(raw: dict[str, Any]) -> dict[str, object]:
         raw_trace = {}
     if not isinstance(raw_trace, dict):
         raise RAGKnowledgeError("RAG response trace must be an object.")
-    return {field: raw_trace.get(field) for field in RAG_TRACE_FIELDS}
+    trace: dict[str, object] = {}
+    for field_name in RAG_TRACE_FIELDS:
+        value = raw_trace.get(field_name)
+        if value is not None and type(value) not in RAG_TRACE_FIELD_TYPES[field_name]:
+            raise RAGKnowledgeError(
+                f"RAG response trace field '{field_name}' has invalid type."
+            )
+        if field_name == "degradation_reason" and isinstance(value, str):
+            value = _sanitize_degradation_reason(value)
+        trace[field_name] = value
+    return trace
+
+
+def _sanitize_degradation_reason(reason: str) -> str:
+    normalized = reason.strip()
+    folded = normalized.casefold()
+    if any(marker in folded for marker in RAG_SENSITIVE_DIAGNOSTIC_MARKERS):
+        if "embedding_failed" in folded:
+            return "embedding_failed: sensitive details redacted"
+        if "rerank_failed" in folded:
+            return "rerank_failed: sensitive details redacted"
+        return "sensitive diagnostic redacted"
+    return normalized[:RAG_MAX_DIAGNOSTIC_LENGTH]
 
 
 def _trace_status(trace: dict[str, object]) -> tuple[str, str | None]:
@@ -163,6 +210,16 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
     chunk = _chunk(source)
     metadata = _metadata(source)
     trace = raw.get("trace") if isinstance(raw.get("trace"), dict) else {}
+    try:
+        score = float(source.get("score") or source.get("retrieval_score") or 0.0)
+        retrieval_score = float(source.get("retrieval_score") or source.get("score") or 0.0)
+        rerank_score = (
+            float(source["rerank_score"])
+            if source.get("rerank_score") is not None
+            else None
+        )
+    except (TypeError, ValueError) as exc:
+        raise RAGKnowledgeError("RAG response source scores must be numeric.") from exc
     collection = str(
         metadata.get("collection_name")
         or trace.get("collection")
@@ -189,13 +246,9 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
         "path": path,
         "title": str(source.get("title") or metadata.get("title") or path),
         "content": str(source.get("text") or chunk.get("text") or source.get("content") or source.get("chunk_text") or ""),
-        "score": float(source.get("score") or source.get("retrieval_score") or 0.0),
-        "retrieval_score": float(source.get("retrieval_score") or source.get("score") or 0.0),
-        "rerank_score": (
-            float(source["rerank_score"])
-            if source.get("rerank_score") is not None
-            else None
-        ),
+        "score": score,
+        "retrieval_score": retrieval_score,
+        "rerank_score": rerank_score,
         "line_start": int(source.get("line_start") or 1),
         "line_end": int(source.get("line_end") or source.get("line_start") or 1),
         "symbol": None,
