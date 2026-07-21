@@ -414,8 +414,12 @@ SENSITIVE_TEXT_PATTERNS = (
 )
 
 
-def _is_sensitive_result_key(key: object) -> bool:
-    normalized = str(key).strip().lower().replace("-", "_")
+def normalize_result_key(key: object) -> str:
+    return str(key).strip().casefold().replace("-", "_")
+
+
+def is_sensitive_result_key(key: object) -> bool:
+    normalized = normalize_result_key(key)
     return normalized in SENSITIVE_RESULT_KEYS or normalized.endswith(
         ("_api_key", "_credential", "_password", "_secret", "_token")
     )
@@ -433,7 +437,7 @@ def redact_sensitive_data(value: object) -> object:
         return {
             str(key): (
                 "[REDACTED]"
-                if _is_sensitive_result_key(key)
+                if is_sensitive_result_key(key)
                 else redact_sensitive_data(item)
             )
             for key, item in value.items()

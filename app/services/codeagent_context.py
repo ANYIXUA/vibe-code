@@ -315,5 +315,37 @@ def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
     if _estimate(working) > budget and not working.recent_observations:
         working = replace(working, source_types=())
         compacted = True
+    if _estimate(working) > budget and working.retrieval_degradations:
+        latest = working.retrieval_degradations[-1]
+        status = str(latest.get("status") or "")
+        reason = str(latest.get("reason") or "")
+        fallback_strategy = str(latest.get("fallback_strategy") or "")
+        for metadata_limit in (64, 32, 16, 8, 0):
+            if _estimate(working) <= budget:
+                break
+            working = replace(
+                working,
+                retrieval_degradations=(
+                    {
+                        "status": status,
+                        "reason": reason[:metadata_limit],
+                        "fallback_strategy": fallback_strategy[:metadata_limit],
+                    },
+                ),
+            )
+            compacted = True
+        if _estimate(working) > budget:
+            working = replace(
+                working,
+                retrieval_degradations=({"status": status},),
+            )
+            compacted = True
+        while _estimate(working) > budget and working.user_goal:
+            next_length = len(working.user_goal) // 2
+            working = replace(
+                working,
+                user_goal=working.user_goal[:next_length],
+            )
+            compacted = True
     estimate = _estimate(working)
     return replace(working, compacted=compacted, estimated_tokens=estimate)

@@ -11,7 +11,12 @@ from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolC
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
-from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts, redact_sensitive_data
+from app.services.codeagent_mcp_tools import (
+    is_sensitive_result_key,
+    mcp_tool_definitions_as_dicts,
+    normalize_result_key,
+    redact_sensitive_data,
+)
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
     ToolCallRequest,
@@ -797,12 +802,12 @@ class AgentRuntime:
         cls,
         observation: dict[str, object],
     ) -> dict[str, object]:
-        private_reason_texts = cls._private_reason_texts(observation)
+        private_texts = cls._private_observation_texts(observation)
         projected = cls._safe_observation_value(observation)
         assert isinstance(projected, dict)
         redacted = redact_sensitive_data(projected)
         assert isinstance(redacted, dict)
-        safe = cls._redact_private_reason_texts(redacted, private_reason_texts)
+        safe = cls._redact_private_observation_texts(redacted, private_texts)
         assert isinstance(safe, dict)
         return safe
 
@@ -822,7 +827,7 @@ class AgentRuntime:
 
     @staticmethod
     def _private_observation_key(key: object) -> bool:
-        normalized = str(key).strip().casefold().replace("-", "_")
+        normalized = normalize_result_key(key)
         return (
             AgentRuntime._reason_observation_key(normalized)
             or normalized in {"raw", "response_body"}
@@ -831,41 +836,59 @@ class AgentRuntime:
 
     @staticmethod
     def _reason_observation_key(key: object) -> bool:
-        normalized = str(key).strip().casefold().replace("-", "_")
+        normalized = normalize_result_key(key)
         return normalized == "reason" or normalized.endswith("_reason")
 
     @classmethod
-    def _private_reason_texts(cls, value: object) -> tuple[str, ...]:
+    def _private_observation_texts(cls, value: object) -> tuple[str, ...]:
         texts: list[str] = []
         if isinstance(value, dict):
             for key, item in value.items():
-                if cls._reason_observation_key(key) and isinstance(item, str) and item:
-                    texts.append(item)
-                texts.extend(cls._private_reason_texts(item))
+                if cls._private_observation_key(key) or is_sensitive_result_key(key):
+                    texts.extend(cls._nonempty_string_values(item))
+                texts.extend(cls._private_observation_texts(item))
         elif isinstance(value, (list, tuple)):
             for item in value:
-                texts.extend(cls._private_reason_texts(item))
+                texts.extend(cls._private_observation_texts(item))
         return tuple(dict.fromkeys(texts))
 
     @classmethod
-    def _redact_private_reason_texts(
+    def _nonempty_string_values(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            return [value] if value else []
+        if isinstance(value, dict):
+            return [
+                text
+                for item in value.values()
+                for text in cls._nonempty_string_values(item)
+            ]
+        if isinstance(value, (list, tuple)):
+            return [
+                text
+                for item in value
+                for text in cls._nonempty_string_values(item)
+            ]
+        return []
+
+    @classmethod
+    def _redact_private_observation_texts(
         cls,
         value: object,
-        private_reason_texts: tuple[str, ...],
+        private_texts: tuple[str, ...],
     ) -> object:
         if isinstance(value, dict):
             return {
-                str(key): cls._redact_private_reason_texts(item, private_reason_texts)
+                str(key): cls._redact_private_observation_texts(item, private_texts)
                 for key, item in value.items()
             }
         if isinstance(value, list):
             return [
-                cls._redact_private_reason_texts(item, private_reason_texts)
+                cls._redact_private_observation_texts(item, private_texts)
                 for item in value
             ]
         if isinstance(value, str):
             safe = value
-            for private_text in private_reason_texts:
+            for private_text in private_texts:
                 safe = safe.replace(private_text, "[REDACTED]")
             return safe
         return value

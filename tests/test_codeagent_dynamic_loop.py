@@ -102,11 +102,20 @@ class RagUnavailableGateway(RecordingGateway):
             result={
                 "summary": (
                     "RAG unavailable after internal-timeout-detail; "
-                    "local keyword fallback used."
+                    "local keyword fallback used with copied-secret-value."
                 ),
                 "rag_status": "unavailable",
                 "rag_degradation_reason": "internal-timeout-detail",
                 "fallback_strategy": "local_keyword",
+                "api_key": "copied-secret-value",
+                "research_evidence": [
+                    {
+                        "content": (
+                            "harmless evidence; copied-secret-value; "
+                            "raw-rag-response-body; upstream-internal-detail"
+                        )
+                    }
+                ],
                 "rag_trace": {
                     "retrieval_mode": "local_keyword",
                     "internal_reason": "trace-internal-detail",
@@ -208,6 +217,9 @@ def test_dynamic_loop_discloses_rag_outage_in_events_and_final_report() -> None:
         "retrieval_mode": "local_keyword",
         "api_key": "[REDACTED]",
     }
+    assert "harmless evidence" in str(
+        public_observation["result"]["research_evidence"]
+    )
     for exposed in (
         public_observation,
         terminal_result["tool_results"],
@@ -221,6 +233,7 @@ def test_dynamic_loop_discloses_rag_outage_in_events_and_final_report() -> None:
         assert "raw-rag-response-body" not in serialized
         assert "upstream-internal-detail" not in serialized
         assert "rag-secret-api-key" not in serialized
+        assert "copied-secret-value" not in serialized
     assert str(answer_event.payload["final_answer"]).startswith(prefix)
     assert final_report.startswith(prefix)
     assert final_report.count("[检索降级]") == 1

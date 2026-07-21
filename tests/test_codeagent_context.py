@@ -1,3 +1,5 @@
+import pytest
+
 from app.services.codeagent_context import assemble_context
 
 
@@ -164,3 +166,35 @@ def test_context_bounds_final_rag_degradation_metadata_under_budget() -> None:
     assert context.retrieval_degradations[0]["status"] == "unavailable"
     assert len(context.retrieval_degradations[0]["reason"]) <= 128
     assert len(context.retrieval_degradations[0]["fallback_strategy"]) <= 128
+
+
+@pytest.mark.parametrize("budget", [64, 80, 96, 112, 128])
+def test_context_adaptively_compacts_rag_metadata_and_keeps_final_status(
+    budget: int,
+) -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "result": {
+                        "rag_status": "degraded",
+                        "rag_degradation_reason": "old-" + "r" * 20_000,
+                        "fallback_strategy": "vector-" + "f" * 20_000,
+                    }
+                },
+                {
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "final-" + "r" * 20_000,
+                        "fallback_strategy": "local-" + "f" * 20_000,
+                    }
+                },
+            ],
+        },
+        budget=budget,
+    )
+
+    assert context.estimated_tokens <= budget
+    assert len(context.retrieval_degradations) == 1
+    assert context.retrieval_degradations[0]["status"] == "unavailable"
