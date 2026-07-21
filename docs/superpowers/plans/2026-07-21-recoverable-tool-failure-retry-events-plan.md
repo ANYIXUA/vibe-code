@@ -182,7 +182,133 @@ python -m pytest tests/test_codeagent_dynamic_loop.py -q
 
 Expected: PASS。
 
-- [ ] **Step 6: Commit Task 1**
+- [ ] **Step 6: Cover duplicate protection after a recovered failure**
+
+增加：
+
+```python
+def test_dynamic_loop_rejects_repeated_low_risk_failure_arguments() -> None:
+    gateway = RecordingGateway(statuses=["failed"])
+    repeated = {
+        "file_path": "app/routers/codeagent.py",
+        "line_start": 1,
+        "line_end": 200,
+    }
+    result = AgentRuntime(
+        model=FakeModel(
+            [
+                tool_call("call-wrong-1", "view_source_code", repeated),
+                tool_call("call-wrong-2", "view_source_code", repeated),
+            ]
+        ),
+        gateway=gateway,
+    ).execute(REQUEST)
+
+    assert result.stop_reason == "duplicate_tool_call"
+    assert len(gateway.calls) == 1
+```
+
+Run:
+
+```powershell
+python -m pytest tests/test_codeagent_dynamic_loop.py::test_dynamic_loop_rejects_repeated_low_risk_failure_arguments -q
+```
+
+Expected: PASS after Step 3；第二次相同 fingerprint 在执行 Gateway 前终止。
+
+- [ ] **Step 7: Cover the checkpoint branch with the same predicate**
+
+在测试文件 import 区增加 `from types import SimpleNamespace`，并增加：
+
+```python
+def test_dynamic_loop_recovers_low_risk_failure_after_checkpoint_resume() -> None:
+    wrong_arguments = {
+        "file_path": "app/routers/codeagent.py",
+        "line_start": 1,
+        "line_end": 200,
+    }
+
+    class ResumeFailureThenSuccessGateway(RecordingGateway):
+        def execute(self, request):
+            self.calls.append(request)
+            if len(self.calls) == 1:
+                return ToolObservation(
+                    tool_call_id=request.tool_call_id,
+                    tool_name=request.tool_name,
+                    status="failed",
+                    permission_action="allow",
+                    requires_human_confirm=False,
+                    result={"summary": "file_path does not exist: app/routers/codeagent.py"},
+                    error_code="MCP_EXECUTION_FAILED",
+                    reason="mcp execution failed",
+                )
+            return ToolObservation(
+                tool_call_id=request.tool_call_id,
+                tool_name=request.tool_name,
+                status="succeeded",
+                permission_action="allow",
+                requires_human_confirm=False,
+                result={"summary": "source loaded", "path": "app/api/routes/code_agent.py"},
+                error_code=None,
+                reason="test policy",
+            )
+
+    class ResumeRuntime(AgentRuntime):
+        def _load_resumable_checkpoint(self, request):
+            return (
+                SimpleNamespace(checkpoint_version=1),
+                SimpleNamespace(
+                    tool_call_id="ledger-call",
+                    tool_name="view_source_code",
+                    normalized_arguments=wrong_arguments,
+                    status="succeeded",
+                ),
+                {
+                    "dynamic_decisions": [{"turn": 1}],
+                    "dynamic_observations": [
+                        {
+                            "tool_call_id": "ledger-call",
+                            "tool_name": "view_source_code",
+                            "model_tool_call_id": "model-call-original",
+                        }
+                    ],
+                },
+            )
+
+        def _ledger_arguments(self, request, tool_call_id):
+            return dict(wrong_arguments) if tool_call_id == "ledger-call" else None
+
+    model = FakeModel(
+        [
+            tool_call(
+                "call-correct",
+                "view_source_code",
+                {"file_path": "app/api/routes/code_agent.py", "line_start": 600, "line_end": 680},
+            ),
+            finish(evidence_refs=("tool:call-correct",)),
+        ]
+    )
+    gateway = ResumeFailureThenSuccessGateway()
+
+    result = ResumeRuntime(model=model, gateway=gateway).execute(REQUEST)
+
+    assert result.stop_reason == "completed"
+    assert [call.arguments["file_path"] for call in gateway.calls] == [
+        "app/routers/codeagent.py",
+        "app/api/routes/code_agent.py",
+    ]
+    assert "file_path does not exist" in str(model.messages[0][-1]["content"])
+```
+
+测试通过公开的 `AgentRuntime.execute(...)` 行为验证，不直接断言源码字符串。Run:
+
+```powershell
+python -m pytest tests/test_codeagent_dynamic_loop.py -q
+```
+
+Expected: PASS；普通路径与 checkpoint 路径均从 T1 普通执行失败中恢复。
+
+- [ ] **Step 8: Commit Task 1**
 
 ```powershell
 git add app/services/codeagent_agent_runtime.py tests/test_codeagent_dynamic_loop.py
@@ -434,4 +560,3 @@ Expected:
 - `docker logs codeagent-worker` contains no new `EventSequenceConflict`；
 - console message for the missing path is “请求的源码路径不存在，该次读取未修改任何文件。”；
 - RAG unavailable/degraded disclosure behavior remains unchanged。
-
