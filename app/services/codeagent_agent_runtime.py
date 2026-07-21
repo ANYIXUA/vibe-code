@@ -25,7 +25,11 @@ from app.services.model_gateway import (
     ModelGatewayError,
     get_model_gateway,
 )
-from app.services.codeagent_verifier import verify_completion
+from app.services.codeagent_verifier import (
+    RAG_DEGRADED_DISCLOSURE,
+    RAG_UNAVAILABLE_DISCLOSURE,
+    verify_completion,
+)
 from app.services.persistence import update_codeagent_task_waiting_confirmation
 
 
@@ -357,11 +361,15 @@ class AgentRuntime:
                         decisions,
                     )
                     return
+                final_answer = self._apply_rag_disclosure(
+                    str(decision.final_answer or ""),
+                    observations,
+                )
                 verification = self._verify_dynamic_completion(
                     request,
                     observations,
                     decisions,
-                    str(decision.final_answer or ""),
+                    final_answer,
                 )
                 verification_payload = asdict(verification)
                 if not verification.accepted:
@@ -424,7 +432,7 @@ class AgentRuntime:
                     "answer_generated",
                     "answer",
                     "A grounded final answer is ready.",
-                    final_answer=str(decision.final_answer or ""),
+                    final_answer=final_answer,
                     reason_codes=list(decision.reason_codes),
                     evidence_refs=list(decision.evidence_refs),
                 )
@@ -434,7 +442,7 @@ class AgentRuntime:
                     "completed",
                     observations,
                     decisions,
-                    final_answer=str(decision.final_answer or ""),
+                    final_answer=final_answer,
                     reason_codes=decision.reason_codes,
                     verification=verification_payload,
                 )
@@ -873,6 +881,30 @@ class AgentRuntime:
             "verification": dict(verification or {}),
         }
 
+    @staticmethod
+    def _apply_rag_disclosure(
+        answer: str,
+        observations: list[dict[str, object]],
+    ) -> str:
+        statuses = {
+            str(observation.get("result", {}).get("rag_status") or "")
+            for observation in observations
+            if isinstance(observation.get("result"), dict)
+        }
+        prefix = ""
+        if statuses & {"unavailable", "disabled", "bad_response"}:
+            prefix = RAG_UNAVAILABLE_DISCLOSURE
+        elif "degraded" in statuses:
+            prefix = RAG_DEGRADED_DISCLOSURE
+        normalized = answer.strip()
+        if not prefix or normalized.startswith(prefix):
+            return normalized
+        for stale_prefix in (RAG_UNAVAILABLE_DISCLOSURE, RAG_DEGRADED_DISCLOSURE):
+            if normalized.startswith(stale_prefix):
+                normalized = normalized[len(stale_prefix) :].lstrip()
+                break
+        return f"{prefix}\n\n{normalized}" if normalized else prefix
+
     def _dynamic_terminal(
         self,
         request: AgentRunRequest,
@@ -886,6 +918,7 @@ class AgentRuntime:
         verification: dict[str, object] | None = None,
         error: str | None = None,
     ) -> AgentEvent:
+        final_answer = self._apply_rag_disclosure(final_answer, observations)
         result = self._dynamic_result(
             request,
             status,

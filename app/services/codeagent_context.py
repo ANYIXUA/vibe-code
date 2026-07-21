@@ -22,6 +22,7 @@ class AgentContext:
     test_results: tuple[dict[str, object], ...]
     unresolved_risks: tuple[str, ...]
     source_types: tuple[str, ...]
+    retrieval_degradations: tuple[dict[str, str], ...]
     compacted: bool
     estimated_tokens: int
 
@@ -107,6 +108,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
             str(item)[:500] for item in list(state.get("unresolved_risks") or [])
         ),
         source_types=tuple(source_types),
+        retrieval_degradations=tuple(_retrieval_degradations(raw_observations)),
         compacted=len(observations) > 12 or len(str(state.get("user_query") or "")) > 4000,
         estimated_tokens=0,
     )
@@ -197,6 +199,27 @@ def _changed_files(value: object) -> list[str]:
     return _ordered_unique(files)
 
 
+def _retrieval_degradations(
+    observations: list[dict[str, object]],
+) -> list[dict[str, str]]:
+    degradations: list[dict[str, str]] = []
+    for observation in observations:
+        result = observation.get("result")
+        if not isinstance(result, dict):
+            continue
+        status = str(result.get("rag_status") or "")
+        if status not in {"unavailable", "disabled", "bad_response", "degraded"}:
+            continue
+        degradations.append(
+            {
+                "status": status,
+                "reason": str(result.get("rag_degradation_reason") or ""),
+                "fallback_strategy": str(result.get("fallback_strategy") or ""),
+            }
+        )
+    return degradations
+
+
 def _ordered_unique(values) -> list[str]:
     seen: set[str] = set()
     result: list[str] = []
@@ -225,6 +248,8 @@ def _estimate(context: AgentContext) -> int:
         "risks": context.unresolved_risks,
         "sources": context.source_types,
     }
+    if context.retrieval_degradations:
+        values["retrieval_degradations"] = context.retrieval_degradations
     return max(1, math.ceil(len(json.dumps(values, ensure_ascii=False, default=str)) / 4))
 
 
@@ -254,6 +279,12 @@ def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
         compacted = True
     while _estimate(working) > budget and len(working.changed_files) > 1:
         working = replace(working, changed_files=working.changed_files[-1:])
+        compacted = True
+    while _estimate(working) > budget and len(working.retrieval_degradations) > 1:
+        working = replace(
+            working,
+            retrieval_degradations=working.retrieval_degradations[-1:],
+        )
         compacted = True
     while _estimate(working) > budget and len(working.observed_evidence_refs) > 1:
         observed = working.observed_evidence_refs[-1:]

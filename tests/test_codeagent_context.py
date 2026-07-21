@@ -56,3 +56,88 @@ def test_context_never_drops_tenant_or_permission_tags_at_tiny_budget() -> None:
     assert context.tenant_id == "tenant-critical"
     assert context.permission_tags == ("public", "database:read")
     assert context.estimated_tokens <= 64
+
+
+def test_context_extracts_structured_rag_retrieval_degradation() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_call_id": "call-rag",
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "summary": "RAG unavailable; local keyword fallback used.",
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "timeout",
+                        "fallback_strategy": "local_keyword",
+                    },
+                }
+            ],
+        },
+        budget=500,
+    )
+
+    assert context.retrieval_degradations == (
+        {
+            "status": "unavailable",
+            "reason": "timeout",
+            "fallback_strategy": "local_keyword",
+        },
+    )
+
+
+def test_context_does_not_infer_rag_degradation_from_summary_text() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_call_id": "call-rag",
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "summary": "RAG unavailable; local keyword fallback used.",
+                    },
+                }
+            ],
+        },
+        budget=500,
+    )
+
+    assert context.retrieval_degradations == ()
+
+
+def test_context_budget_compaction_preserves_latest_rag_degradation() -> None:
+    context = assemble_context(
+        {
+            "user_query": "x" * 2000,
+            "dynamic_observations": [
+                {
+                    "result": {
+                        "rag_status": "degraded",
+                        "rag_degradation_reason": "first",
+                        "fallback_strategy": "vector_only",
+                    }
+                },
+                {
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "last",
+                        "fallback_strategy": "local_keyword",
+                    }
+                },
+            ],
+        },
+        budget=100,
+    )
+
+    assert context.estimated_tokens <= 100
+    assert context.retrieval_degradations == (
+        {
+            "status": "unavailable",
+            "reason": "last",
+            "fallback_strategy": "local_keyword",
+        },
+    )

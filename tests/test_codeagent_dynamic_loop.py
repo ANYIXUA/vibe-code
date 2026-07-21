@@ -90,6 +90,26 @@ class RecordingGateway:
         )
 
 
+class RagUnavailableGateway(RecordingGateway):
+    def execute(self, request):
+        self.calls.append(request)
+        return ToolObservation(
+            tool_call_id=request.tool_call_id,
+            tool_name=request.tool_name,
+            status="succeeded",
+            permission_action="allow",
+            requires_human_confirm=False,
+            result={
+                "summary": "RAG unavailable; local keyword fallback used.",
+                "rag_status": "unavailable",
+                "rag_degradation_reason": "timeout",
+                "fallback_strategy": "local_keyword",
+            },
+            error_code=None,
+            reason="test policy",
+        )
+
+
 def test_dynamic_loop_changes_next_action_after_observation() -> None:
     model = FakeModel(
         [
@@ -141,6 +161,91 @@ def test_dynamic_loop_emits_public_policy_verification_and_answer_events() -> No
     assert policy_event.payload["risk_tier"] == "T1"
     assert policy_event.payload["arguments_summary"] == {"pattern": "Index"}
     assert "confirmation_token" not in policy_event.payload
+
+
+def test_dynamic_loop_discloses_rag_outage_in_events_and_final_report() -> None:
+    events = list(
+        AgentRuntime(
+            model=FakeModel(
+                [
+                    tool_call(
+                        "call-rag",
+                        "deepresearch_retrieval",
+                        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+                    ),
+                    finish(
+                        answer="这里是本地检索结果。",
+                        evidence_refs=("tool:call-rag",),
+                    ),
+                ]
+            ),
+            gateway=RagUnavailableGateway(),
+        ).run(REQUEST)
+    )
+
+    prefix = "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    tool_event = next(event for event in events if event.event == "tool_call_completed")
+    answer_event = next(event for event in events if event.event == "answer_generated")
+    final_report = str(events[-1].payload["result"]["final_report"])
+    assert tool_event.payload["observation"]["result"]["rag_status"] == "unavailable"
+    assert str(answer_event.payload["final_answer"]).startswith(prefix)
+    assert final_report.startswith(prefix)
+    assert final_report.count("[检索降级]") == 1
+    assert "timeout" not in final_report
+    assert "RAG unavailable" not in final_report
+
+
+@pytest.mark.parametrize("status", ["disabled", "bad_response"])
+def test_rag_fail_open_statuses_use_unavailable_disclosure(status: str) -> None:
+    prefix = "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    observations = [{"result": {"rag_status": status}}]
+
+    answer = AgentRuntime._apply_rag_disclosure("本地结果。", observations)
+
+    assert answer == f"{prefix}\n\n本地结果。"
+
+
+def test_rag_disclosure_is_degraded_specific_idempotent_and_noop_without_status() -> None:
+    degraded_prefix = "[检索降级] RAG 服务可用，但向量检索或重排未完整执行，本次结果使用了降级召回。"
+    unavailable_prefix = "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    observations = [{"result": {"rag_status": "degraded"}}]
+    decorated = AgentRuntime._apply_rag_disclosure("结果。", observations)
+    escalated = AgentRuntime._apply_rag_disclosure(
+        decorated,
+        [{"result": {"rag_status": "unavailable"}}],
+    )
+
+    assert decorated == f"{degraded_prefix}\n\n结果。"
+    assert AgentRuntime._apply_rag_disclosure(decorated, observations) == decorated
+    assert escalated == f"{unavailable_prefix}\n\n结果。"
+    assert escalated.count("[检索降级]") == 1
+    assert AgentRuntime._apply_rag_disclosure(" 普通结果。 ", []) == "普通结果。"
+
+
+def test_verification_failure_terminal_still_discloses_rag_outage() -> None:
+    events = list(
+        AgentRuntime(
+            model=FakeModel(
+                [
+                    tool_call(
+                        "call-rag",
+                        "deepresearch_retrieval",
+                        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+                    ),
+                    finish(
+                        answer="All tests passed.",
+                        evidence_refs=("tool:call-rag",),
+                    ),
+                ]
+            ),
+            gateway=RagUnavailableGateway(),
+            max_turns=2,
+        ).run(REQUEST)
+    )
+
+    prefix = "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    assert events[-1].event == "failed"
+    assert str(events[-1].payload["result"]["final_report"]).startswith(prefix)
 
 
 @dataclass

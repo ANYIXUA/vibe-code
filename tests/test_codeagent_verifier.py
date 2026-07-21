@@ -148,6 +148,95 @@ def test_grounded_answer_passes_when_semantic_judge_is_unavailable() -> None:
     assert "semantic_judge_unavailable" in result.notes
 
 
+def test_verifier_requires_rag_unavailable_disclosure() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_call_id": "call-rag",
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "timeout",
+                        "fallback_strategy": "local_keyword",
+                    },
+                }
+            ],
+        },
+        budget=500,
+    )
+
+    result = verify_completion(context, "这里是本地检索结果。")
+
+    assert result.accepted is False
+    assert "RAG_DEGRADATION_NOT_DISCLOSED" in result.reason_codes
+    assert "explicit RAG degradation disclosure" in result.missing_evidence
+    assert "disclose_rag_degradation" in result.required_next_actions
+
+
+def test_verifier_accepts_explicit_rag_unavailable_disclosure() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_call_id": "call-rag",
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "timeout",
+                        "fallback_strategy": "local_keyword",
+                    },
+                }
+            ],
+        },
+        budget=500,
+    )
+
+    result = verify_completion(
+        context,
+        "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。",
+    )
+
+    assert result.accepted is True
+
+
+def test_verifier_requires_internal_degraded_disclosure() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_call_id": "call-rag",
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "degraded",
+                        "rag_degradation_reason": "rerank_failed",
+                        "fallback_strategy": "vector_only",
+                    },
+                }
+            ],
+        },
+        budget=500,
+    )
+
+    wrong = verify_completion(
+        context,
+        "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。",
+    )
+    correct = verify_completion(
+        context,
+        "[检索降级] RAG 服务可用，但向量检索或重排未完整执行，本次结果使用了降级召回。",
+    )
+
+    assert "RAG_DEGRADATION_NOT_DISCLOSED" in wrong.reason_codes
+    assert correct.accepted is True
+
+
 def test_in_process_semantic_judge_uses_fixed_rubric_and_zero_temperature() -> None:
     calls = []
 

@@ -6,6 +6,14 @@ from app.services.codeagent_context import AgentContext
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
 
 
+RAG_UNAVAILABLE_DISCLOSURE = (
+    "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+)
+RAG_DEGRADED_DISCLOSURE = (
+    "[检索降级] RAG 服务可用，但向量检索或重排未完整执行，本次结果使用了降级召回。"
+)
+
+
 @dataclass(frozen=True)
 class VerificationResult:
     accepted: bool
@@ -133,6 +141,19 @@ def verify_completion(
             reasons.append("EXTERNAL_SOURCE_AS_PROJECT_FACT")
             missing.append("external source disclosure")
             actions.append("collect_project_evidence")
+
+    degradation_statuses = {
+        item.get("status", "") for item in context.retrieval_degradations
+    }
+    required_disclosure = ""
+    if degradation_statuses & {"unavailable", "disabled", "bad_response"}:
+        required_disclosure = RAG_UNAVAILABLE_DISCLOSURE
+    elif "degraded" in degradation_statuses:
+        required_disclosure = RAG_DEGRADED_DISCLOSURE
+    if required_disclosure and not answer.startswith(required_disclosure):
+        reasons.append("RAG_DEGRADATION_NOT_DISCLOSED")
+        missing.append("explicit RAG degradation disclosure")
+        actions.append("disclose_rag_degradation")
 
     for fact in context.verified_facts:
         if fact.get("fact") and not list(fact.get("evidence_refs") or []):
