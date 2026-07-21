@@ -12,12 +12,11 @@ from sqlalchemy import func
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.session import SessionLocal, init_db
-from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent, CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
-from app.services.codeagent_tool_call_store import get_latest_task_checkpoint
 from app.services.persistence import (
     clear_codeagent_task_next_retry_at_by_task_ids,
     create_message,
@@ -151,19 +150,6 @@ def _resolve_task_user_role(db, task) -> str:
 
 
 def _event_sink_start_sequence(db, task) -> int:
-    checkpoint = get_latest_task_checkpoint(db, task.id)
-    if checkpoint is None or checkpoint.pending_tool_call_id is None:
-        return 1
-    pending_call = (
-        db.query(CodeAgentToolCall)
-        .filter(
-            CodeAgentToolCall.id == checkpoint.pending_tool_call_id,
-            CodeAgentToolCall.task_id == task.id,
-        )
-        .one_or_none()
-    )
-    if pending_call is None or pending_call.status == "waiting_confirmation":
-        return 1
     latest_sequence = (
         db.query(func.max(CodeAgentTaskEvent.sequence))
         .filter(CodeAgentTaskEvent.task_id == task.id)

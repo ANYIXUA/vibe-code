@@ -34,6 +34,34 @@ def _make_task(db, requested_by: str = "alice") -> CodeAgentTask:
     return task
 
 
+def test_worker_appends_events_after_existing_attempt() -> None:
+    from app.workers.codeagent_worker import _event_sink_start_sequence
+
+    db = _make_test_db()
+    task = _make_task(db)
+    create_codeagent_task_event(
+        db,
+        task,
+        {"sequence": 1, "event": "workflow_started", "stage": "workflow", "message": "started"},
+    )
+    create_codeagent_task_event(
+        db,
+        task,
+        {"sequence": 23, "event": "failed", "stage": "agent_runtime", "message": "failed"},
+    )
+
+    assert _event_sink_start_sequence(db, task) == 24
+
+
+def test_worker_starts_first_event_at_sequence_one() -> None:
+    from app.workers.codeagent_worker import _event_sink_start_sequence
+
+    db = _make_test_db()
+    task = _make_task(db)
+
+    assert _event_sink_start_sequence(db, task) == 1
+
+
 def test_create_task_event_is_idempotent_by_task_and_sequence() -> None:
     db = _make_test_db()
     task = _make_task(db)
