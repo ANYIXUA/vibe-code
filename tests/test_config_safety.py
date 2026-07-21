@@ -11,7 +11,7 @@ def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
     required = (
         "RAG_NODE_ENABLED: ${RAG_NODE_ENABLED:-false}",
         "RAG_NODE_BASE_URL: ${RAG_NODE_BASE_URL:-}",
-        "RAG_NODE_TIMEOUT_SECONDS: ${RAG_NODE_TIMEOUT_SECONDS:-5}",
+        "RAG_NODE_TIMEOUT_SECONDS: ${RAG_NODE_TIMEOUT_SECONDS:-30}",
         "RAG_NODE_TOP_K: ${RAG_NODE_TOP_K:-5}",
         "RAG_NODE_TENANT_ID: ${RAG_NODE_TENANT_ID:-default}",
         "RAG_NODE_PERMISSION_TAGS: ${RAG_NODE_PERMISSION_TAGS:-public}",
@@ -19,6 +19,12 @@ def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
     )
     for setting in required:
         assert compose.count(setting) == 2
+
+
+def test_rag_node_timeout_default_covers_the_live_rerank_path(monkeypatch) -> None:
+    monkeypatch.delenv("RAG_NODE_TIMEOUT_SECONDS", raising=False)
+
+    assert Settings(_env_file=None).rag_node_timeout_seconds == 30
 
 
 def _hardened_production_settings(**overrides) -> Settings:

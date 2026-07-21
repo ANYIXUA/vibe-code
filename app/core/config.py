@@ -116,7 +116,7 @@ class Settings(BaseSettings):
 
     rag_node_enabled: bool = False
     rag_node_base_url: str = ""
-    rag_node_timeout_seconds: int = 5
+    rag_node_timeout_seconds: int = 30
     rag_node_top_k: int = 5
     rag_node_tenant_id: str = "default"
     rag_node_permission_tags: str = "public"

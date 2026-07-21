@@ -31,12 +31,14 @@
 ```dotenv
 RAG_NODE_ENABLED=false
 RAG_NODE_BASE_URL=http://rag-api:8000
-RAG_NODE_TIMEOUT_SECONDS=5
+RAG_NODE_TIMEOUT_SECONDS=30
 RAG_NODE_TOP_K=5
 RAG_NODE_TENANT_ID=default
 RAG_NODE_PERMISSION_TAGS=public
 RAG_NODE_FAIL_OPEN=true
 ```
+
+超时覆盖完整的 `/query` 链路（embedding、混合召回、cross-encoder 重排和回答生成）；生产默认值为 30 秒，避免真实重排请求被较短的客户端超时误判为 RAG 不可用。
 
 启用后，只有 `deepresearch_retrieval` MCP 工具内部的知识 scope 会调用 RAG 服务的 `POST /query`，请求中传递 `question`、`top_k`、`session_id`、`user_id`、`tenant_id` 和 `permission_tags`。RAG 返回的 sources 会被映射为 `source_type=external_rag` 的 retrieval hit，并保留稳定 citation，例如 `rag:<collection>:<chunk_id>`。`search_knowledge_base`、`knowledge_search`、`coding_standard_search`、`table_schema_search`、`api_doc_search` 和 `error_code_query` 都是 local-only 工具，不会解析或调用外部 RAG client。
 
