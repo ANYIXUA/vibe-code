@@ -41,7 +41,8 @@
 - 未配置 `MODEL_API_KEY` / `QWEN_API_KEY` 或最终答案生成关闭时，工作流使用本地降级报告。
 - 生产模式如果启用了任一模型生成能力但没有配置 API key，服务启动会失败。
 - 当前只在直接问答和 Planner 最终报告生成阶段调用 chat completion。
-- embedding 和 rerank 已预留客户端接口，默认关闭，尚未接入检索链路。
+- 知识 scope 的有效检索链路是 `RAG POST /query -> embedding -> PostgreSQL/pgvector + BM25 -> cross-encoder rerank`；代码 scope 继续使用 `vibe-code` 本地代码索引。`MODEL_ENABLE_EMBEDDINGS` 和 `MODEL_ENABLE_RERANK` 不代表本地代码命中经过了向量召回或重排。
+- RAG 不可用且 `RAG_NODE_FAIL_OPEN=true` 时，工作流退回本地关键词检索，用户回复必须显示固定的 `[检索降级]` 前缀；健康 RAG 请求不得带该前缀。
 - 模型治理策略已抽象为配置门禁，覆盖脱敏、token 上限、预算、熔断、审计和降级。详细说明见 [模型治理策略](model-governance.md)。
 
 ## vLLM 接入示例
@@ -66,7 +67,7 @@ QWEN_API_KEY=
 QWEN_ENABLE_WRITER=true
 ```
 
-如果 vLLM 的 rerank 服务不是 `/v1/rerank`，通过 `MODEL_RERANK_PATH` 覆盖即可。
+`MODEL_RERANK_PATH` 仅用于通用模型网关兼容；当前知识检索的 cross-encoder 由独立 RAG 服务拥有并通过 `/query` trace 暴露。
 
 ## 生产前仍需增强
 
@@ -77,4 +78,4 @@ QWEN_ENABLE_WRITER=true
 - Qwen 超时、重试和 API 错误的 mock 测试。
 - 明确哪些工作流节点允许调用模型。
 - 对 Text-to-SQL 能力增加更严格的人工确认和 SQL 风险评估。
-- 将 embedding / rerank 接口接入 `codeagent_retrieval.py` 的候选召回和排序流程。
+- 为外部 RAG 的 embedding、混合召回和 cross-encoder trace 增加持续验收与告警。

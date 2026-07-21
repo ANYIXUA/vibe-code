@@ -1,6 +1,24 @@
+from pathlib import Path
+
 import pytest
 
 from app.core.config import Settings
+
+
+def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    compose = (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
+    required = (
+        "RAG_NODE_ENABLED: ${RAG_NODE_ENABLED:-false}",
+        "RAG_NODE_BASE_URL: ${RAG_NODE_BASE_URL:-}",
+        "RAG_NODE_TIMEOUT_SECONDS: ${RAG_NODE_TIMEOUT_SECONDS:-5}",
+        "RAG_NODE_TOP_K: ${RAG_NODE_TOP_K:-5}",
+        "RAG_NODE_TENANT_ID: ${RAG_NODE_TENANT_ID:-default}",
+        "RAG_NODE_PERMISSION_TAGS: ${RAG_NODE_PERMISSION_TAGS:-public}",
+        "RAG_NODE_FAIL_OPEN: ${RAG_NODE_FAIL_OPEN:-true}",
+    )
+    for setting in required:
+        assert compose.count(setting) == 2
 
 
 def _hardened_production_settings(**overrides) -> Settings:

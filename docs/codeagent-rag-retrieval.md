@@ -1,8 +1,11 @@
 # CodeAgent RAG 检索
 
-检索层采用“本地优先、引用可追踪”的策略。当前仓库重点实现可解释检索、代码/文档引用和离线评测 baseline；同时可以通过可选 HTTP 节点调用独立的 `D:\AgentAIProgect\RAG` 服务。真实 embedding、Milvus 和在线 rerank 的生命周期由 RAG 服务负责，`vibe-code` 不直接读写向量库。
+检索层按 scope 分工并保持引用可追踪：知识 scope 通过独立的 `D:\AgentAIProgect\RAG` 服务完成，代码 scope 由 `vibe-code` 本地代码索引完成。知识链路的真实路径是 `RAG POST /query -> embedding -> PostgreSQL/pgvector + BM25 -> cross-encoder rerank`；`vibe-code` 只消费 HTTP sources 和 trace，不直接读写知识向量库。
 
 ## 数据来源
+
+- 知识 scope：RAG `/query` 中的 PostgreSQL/pgvector 与 BM25 混合召回结果，经 cross-encoder 重排后返回。
+- 代码 scope：`vibe-code` 本地代码索引。
 
 - `app/`、`alembic/`、`ops/` 下的代码和配置。
 - `README.md` 和 `docs/` 下的 Markdown 文档。
@@ -19,7 +22,7 @@
 - 返回 `path`、`line_start`、`line_end`、`citation`、`score` 和 `match_reason`。
 - 根据意图选择代码检索、文档检索或混合上下文检索。
 
-文档中的 `retrieval_strategy` 使用 `bm25+local_vector+rerank` 表示本地检索目标架构方向。外部 RAG 节点启用时，API 会在策略名后追加 `+external_rag`，表示 retrieval 阶段会先消费 RAG HTTP 返回的 sources，再用本地检索补齐上下文。
+本地命中使用 `local_keyword`，不表示 `vibe-code` 本地执行了向量召回或重排。外部 RAG 节点启用时，API 的策略名会追加 `+external_rag`；是否真实使用 embedding、pgvector 和 cross-encoder，以 RAG 响应中的 `rag_trace` 为准。
 
 ## 外部 RAG HTTP 节点
 
@@ -44,7 +47,7 @@ RAG_NODE_FAIL_OPEN=true
 - 把外部 RAG hit 送入 DeepResearch reader 和 gap analyzer。
 - 在证据不足时通过 `context_evaluator` 发出 `evidence_insufficient` 事件，并进入三层降级管道：先尝试联网博查，再视情况进入源码/日志现场排查。
 
-如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地检索。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
+如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地关键词检索。该路径不能静默伪装成正常知识检索：用户回复必须以固定的 `[检索降级]` 前缀开头；当前不可用提示是 `[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。`。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
 
 ## 离线评测
 
@@ -69,7 +72,7 @@ python -m app.cli.evaluate_rag --top-k 5 --pretty
 python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_gate.json
 ```
 
-第一版阈值是 MVP 防退化门槛，不代表真实向量检索质量已经达到最终生产水平。后续在 RAG 服务内迁移 Milvus、接入 embedding、BM25 混合召回或 rerank 后，可以用同一批 case 对比检索质量变化，并逐步提高阈值。
+第一版阈值是 `vibe-code` 本地检索的 MVP 防退化门槛，不替代外部 RAG 的线上 trace 验收。RAG 的 embedding、PostgreSQL/pgvector + BM25 混合召回和 cross-encoder 重排应通过真实 `/query` 验证；同一批 case 可以继续用于对比质量变化并逐步提高阈值。
 
 ## 与 Agent 工作流的关系
 
@@ -113,9 +116,7 @@ SSE 的 `context_retrieved` 事件保持不变，但 payload 会带上 `research
 
 ## 后续增强
 
-- 在 `D:\AgentAIProgect\RAG` 内部实现 Milvus vector store provider。
-- 接入 embedding 模型和向量库质量对比。
-- 增加 BM25 + 向量混合召回。
-- 增加 rerank。
+- 为外部 RAG trace 增加持续质量和延迟看板。
+- 扩充 embedding、混合召回和 cross-encoder 重排的离线对比集。
 - 增量索引代码和文档变化。
 - 补充 NDCG、分意图统计和人工标注集。
