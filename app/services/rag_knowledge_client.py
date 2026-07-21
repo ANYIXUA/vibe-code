@@ -73,7 +73,7 @@ RAG_NORMAL_NON_VECTOR_MODES = frozenset({"answer_override", "exact_error_code"})
 class RAGNodeSettings:
     enabled: bool = False
     base_url: str = ""
-    timeout_seconds: int = 5
+    timeout_seconds: int = 30
     top_k: int = 5
     tenant_id: str = "default"
     permission_tags: tuple[str, ...] = ("public",)

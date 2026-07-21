@@ -7,6 +7,10 @@ from app.core.config import Settings
 from app.services.rag_knowledge_client import RAGKnowledgeError
 
 
+def test_rag_node_settings_default_timeout_covers_live_rerank_latency():
+    assert RAGNodeSettings().timeout_seconds == 30
+
+
 class FakeTransport:
     def __init__(self):
         self.requests = []
