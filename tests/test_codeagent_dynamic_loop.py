@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import pytest
 
@@ -501,6 +502,215 @@ def test_dynamic_loop_stops_when_gateway_denies_model_requested_tool() -> None:
 
     assert result.stop_reason == "permission_denied"
     assert len(gateway.calls) == 1
+
+
+def test_dynamic_loop_recovers_after_low_risk_source_path_failure() -> None:
+    class ReadFailureThenSuccessGateway(RecordingGateway):
+        def execute(self, request):
+            self.calls.append(request)
+            if len(self.calls) == 1:
+                return ToolObservation(
+                    tool_call_id=request.tool_call_id,
+                    tool_name=request.tool_name,
+                    status="failed",
+                    permission_action="allow",
+                    requires_human_confirm=False,
+                    result={"summary": "file_path does not exist: app/routers/codeagent.py"},
+                    error_code="MCP_EXECUTION_FAILED",
+                    reason="mcp execution failed",
+                )
+            return ToolObservation(
+                tool_call_id=request.tool_call_id,
+                tool_name=request.tool_name,
+                status="succeeded",
+                permission_action="allow",
+                requires_human_confirm=False,
+                result={"summary": "source loaded", "path": "app/api/routes/code_agent.py"},
+                error_code=None,
+                reason="test policy",
+            )
+
+    model = FakeModel(
+        [
+            tool_call(
+                "call-wrong",
+                "view_source_code",
+                {"file_path": "app/routers/codeagent.py", "line_start": 1, "line_end": 200},
+            ),
+            tool_call(
+                "call-correct",
+                "view_source_code",
+                {"file_path": "app/api/routes/code_agent.py", "line_start": 600, "line_end": 680},
+            ),
+            finish(evidence_refs=("tool:call-correct",)),
+        ]
+    )
+    gateway = ReadFailureThenSuccessGateway()
+
+    result = AgentRuntime(model=model, gateway=gateway).execute(REQUEST)
+
+    assert result.stop_reason == "completed"
+    assert [call.arguments["file_path"] for call in gateway.calls] == [
+        "app/routers/codeagent.py",
+        "app/api/routes/code_agent.py",
+    ]
+    assert "file_path does not exist" in str(model.messages[1][-1]["content"])
+    assert [item["status"] for item in result.state["tool_results"]] == [
+        "failed",
+        "succeeded",
+    ]
+    assert [item["status"] for item in result.state["mcp_tool_calls"]] == [
+        "failed",
+        "succeeded",
+    ]
+
+
+def test_dynamic_loop_keeps_unrecovered_low_risk_failure_in_verifier_input() -> None:
+    result = AgentRuntime(
+        model=FakeModel(
+            [
+                tool_call(
+                    "call-wrong",
+                    "view_source_code",
+                    {
+                        "file_path": "app/routers/codeagent.py",
+                        "line_start": 1,
+                        "line_end": 200,
+                    },
+                ),
+                finish(evidence_refs=("tool:call-wrong",)),
+            ]
+        ),
+        gateway=RecordingGateway(statuses=["failed"]),
+    ).execute(REQUEST)
+
+    assert result.stop_reason == "verification_failed"
+    assert result.state["verification"]["reason_codes"] == (
+        "UNDISCLOSED_TOOL_FAILURE",
+    )
+    assert [item["status"] for item in result.state["tool_results"]] == ["failed"]
+
+
+def test_dynamic_loop_keeps_t2_execution_failure_terminal() -> None:
+    result = AgentRuntime(
+        model=FakeModel(
+            [tool_call("call-logs", "fetch_latest_logs", {"service_name": "api", "lines": 20})]
+        ),
+        gateway=RecordingGateway(statuses=["failed"]),
+    ).execute(REQUEST)
+
+    assert result.stop_reason == "failed"
+
+
+def test_dynamic_loop_keeps_t3_execution_failure_terminal() -> None:
+    result = AgentRuntime(
+        model=FakeModel(
+            [tool_call("call-sql", "readonly_sql_query", {"sql": "select 1"})]
+        ),
+        gateway=RecordingGateway(statuses=["failed"]),
+    ).execute(REQUEST)
+
+    assert result.stop_reason == "failed"
+
+
+def test_dynamic_loop_rejects_repeated_low_risk_failure_arguments() -> None:
+    gateway = RecordingGateway(statuses=["failed"])
+    repeated = {
+        "file_path": "app/routers/codeagent.py",
+        "line_start": 1,
+        "line_end": 200,
+    }
+    result = AgentRuntime(
+        model=FakeModel(
+            [
+                tool_call("call-wrong-1", "view_source_code", repeated),
+                tool_call("call-wrong-2", "view_source_code", repeated),
+            ]
+        ),
+        gateway=gateway,
+    ).execute(REQUEST)
+
+    assert result.stop_reason == "duplicate_tool_call"
+    assert len(gateway.calls) == 1
+
+
+def test_dynamic_loop_recovers_low_risk_failure_after_checkpoint_resume() -> None:
+    wrong_arguments = {
+        "file_path": "app/routers/codeagent.py",
+        "line_start": 1,
+        "line_end": 200,
+    }
+
+    class ResumeFailureThenSuccessGateway(RecordingGateway):
+        def execute(self, request):
+            self.calls.append(request)
+            if len(self.calls) == 1:
+                return ToolObservation(
+                    tool_call_id=request.tool_call_id,
+                    tool_name=request.tool_name,
+                    status="failed",
+                    permission_action="allow",
+                    requires_human_confirm=False,
+                    result={"summary": "file_path does not exist: app/routers/codeagent.py"},
+                    error_code="MCP_EXECUTION_FAILED",
+                    reason="mcp execution failed",
+                )
+            return ToolObservation(
+                tool_call_id=request.tool_call_id,
+                tool_name=request.tool_name,
+                status="succeeded",
+                permission_action="allow",
+                requires_human_confirm=False,
+                result={"summary": "source loaded", "path": "app/api/routes/code_agent.py"},
+                error_code=None,
+                reason="test policy",
+            )
+
+    class ResumeRuntime(AgentRuntime):
+        def _load_resumable_checkpoint(self, request):
+            return (
+                SimpleNamespace(checkpoint_version=1),
+                SimpleNamespace(
+                    tool_call_id="ledger-call",
+                    tool_name="view_source_code",
+                    normalized_arguments=wrong_arguments,
+                    status="succeeded",
+                ),
+                {
+                    "dynamic_decisions": [{"turn": 1}],
+                    "dynamic_observations": [
+                        {
+                            "tool_call_id": "ledger-call",
+                            "tool_name": "view_source_code",
+                            "model_tool_call_id": "model-call-original",
+                        }
+                    ],
+                },
+            )
+
+        def _ledger_arguments(self, request, tool_call_id):
+            return dict(wrong_arguments) if tool_call_id == "ledger-call" else None
+
+    model = FakeModel(
+        [
+            tool_call(
+                "call-correct",
+                "view_source_code",
+                {"file_path": "app/api/routes/code_agent.py", "line_start": 600, "line_end": 680},
+            ),
+            finish(evidence_refs=("tool:call-correct",)),
+        ]
+    )
+    gateway = ResumeFailureThenSuccessGateway()
+
+    result = ResumeRuntime(model=model, gateway=gateway).execute(REQUEST)
+
+    assert result.stop_reason == "completed"
+    assert [call.arguments["file_path"] for call in gateway.calls] == [
+        "app/routers/codeagent.py",
+        "app/api/routes/code_agent.py",
+    ]
+    assert "file_path does not exist" in str(model.messages[0][-1]["content"])
 
 
 def test_dynamic_loop_marks_deterministic_sandbox_failure_non_retryable() -> None:

@@ -267,7 +267,7 @@ class AgentRuntime:
                 "invalid_request",
                 "conflict",
                 "failed",
-            }:
+            } and not self._is_recoverable_tool_failure(observation):
                 stop_reason = self._observation_stop_reason(observation)
                 yield self._dynamic_terminal(
                     request,
@@ -591,7 +591,7 @@ class AgentRuntime:
                 "invalid_request",
                 "conflict",
                 "failed",
-            }:
+            } and not self._is_recoverable_tool_failure(observation):
                 stop_reason = self._observation_stop_reason(observation)
                 yield self._dynamic_terminal(
                     request,
@@ -895,6 +895,15 @@ class AgentRuntime:
             return safe
         return value
 
+    @classmethod
+    def _is_recoverable_tool_failure(cls, observation: ToolObservation) -> bool:
+        return (
+            observation.status == "failed"
+            and observation.permission_action == "allow"
+            and get_tool_risk_tier(observation.tool_name) in {"T0", "T1"}
+            and cls._observation_stop_reason(observation) == "failed"
+        )
+
     @staticmethod
     def _observation_stop_reason(observation: ToolObservation) -> str:
         if observation.status == "permission_denied":
@@ -1064,9 +1073,10 @@ class AgentRuntime:
         decisions: list[dict[str, object]],
         proposed_answer: str,
     ):
+        verifier_observations = self._completion_verifier_observations(observations)
         conflicts = [
             conflict
-            for observation in observations
+            for observation in verifier_observations
             for conflict in (
                 list(observation.get("result", {}).get("conflicts") or [])
                 if isinstance(observation.get("result"), dict)
@@ -1079,7 +1089,7 @@ class AgentRuntime:
                 "user_query": request.query,
                 "tenant_id": request.tenant_id,
                 "permission_tags": list(request.permission_tags),
-                "dynamic_observations": observations,
+                "dynamic_observations": verifier_observations,
                 "dynamic_decisions": decisions[-1:],
                 "conflicts": conflicts,
             },
@@ -1090,6 +1100,39 @@ class AgentRuntime:
             proposed_answer,
             semantic_judge=self.semantic_judge,  # type: ignore[arg-type]
         )
+
+    @classmethod
+    def _completion_verifier_observations(
+        cls,
+        observations: list[dict[str, object]],
+    ) -> list[dict[str, object]]:
+        projected: list[dict[str, object]] = []
+        has_succeeded_after = False
+        for observation in reversed(observations):
+            result = observation.get("result")
+            candidate = ToolObservation(
+                tool_call_id=str(observation.get("tool_call_id") or ""),
+                tool_name=str(observation.get("tool_name") or ""),
+                status=str(observation.get("status") or ""),
+                permission_action=str(observation.get("permission_action") or ""),
+                requires_human_confirm=bool(
+                    observation.get("requires_human_confirm")
+                ),
+                result=dict(result) if isinstance(result, dict) else {},
+                error_code=(
+                    str(observation["error_code"])
+                    if observation.get("error_code") is not None
+                    else None
+                ),
+                reason=str(observation.get("reason") or ""),
+            )
+            if has_succeeded_after and cls._is_recoverable_tool_failure(candidate):
+                continue
+            projected.append(observation)
+            if candidate.status == "succeeded":
+                has_succeeded_after = True
+        projected.reverse()
+        return projected
 
     def _prepare_confirmation(
         self,
