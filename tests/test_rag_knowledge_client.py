@@ -1,3 +1,7 @@
+import json
+
+import pytest
+
 from app.services.rag_knowledge_client import RAGKnowledgeClient, RAGNodeSettings
 from app.core.config import Settings
 from app.services.rag_knowledge_client import RAGKnowledgeError
@@ -377,3 +381,144 @@ def test_client_truncates_long_degradation_reason_details():
     assert result.status == "degraded"
     assert len(result.degradation_reason) == 256
     assert result.trace["degradation_reason"] == result.degradation_reason
+
+
+@pytest.mark.parametrize(
+    ("field_name", "unsafe_value"),
+    [
+        ("request_id", "Authorization: Bearer must-not-leak"),
+        ("rerank_model", "prompt contents: must-not-leak"),
+        ("degradation_reason", "api key: must-not-leak"),
+        ("degradation_reason", "raw response body: must-not-leak"),
+    ],
+)
+def test_client_redacts_sensitive_values_from_every_string_trace_field(field_name, unsafe_value):
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def sensitive_trace_value(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"][field_name] = unsafe_value
+        return raw
+
+    transport.post_json = sensitive_trace_value
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "ok"
+    assert result.trace[field_name] == "sensitive trace value redacted"
+    assert "must-not-leak" not in repr(result.trace)
+
+
+class NonObjectResponseTransport:
+    def post_json(self, url, payload, timeout_seconds):
+        return ["not", "an", "object"]
+
+
+def test_client_classifies_non_object_top_level_response_as_bad_response():
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=NonObjectResponseTransport(),
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+    assert result.trace == {}
+    assert result.raw is None
+    assert result.degradation_reason == "RAG response must be an object."
+
+
+@pytest.mark.parametrize(
+    ("field_name", "malformed_value"),
+    [("line_start", "not-an-integer"), ("line_end", {"not": "an integer"})],
+)
+def test_client_classifies_malformed_source_line_numbers_as_bad_response(field_name, malformed_value):
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def malformed_line(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["sources"][0][field_name] = malformed_value
+        return raw
+
+    transport.post_json = malformed_line
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+    assert result.degradation_reason == "RAG response source line numbers must be integers."
+
+
+def test_client_preserves_explicit_zero_retrieval_score():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def zero_retrieval_score(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["sources"][0]["score"] = 0.91
+        raw["sources"][0]["retrieval_score"] = 0.0
+        return raw
+
+    transport.post_json = zero_retrieval_score
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "ok"
+    assert result.hits[0]["score"] == 0.91
+    assert result.hits[0]["retrieval_score"] == 0.0
+
+
+def test_client_classifies_embedding_failure_reason_case_insensitively():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def mixed_case_failure(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["degradation_reason"] = "Embedding_Failed: model unavailable"
+        return raw
+
+    transport.post_json = mixed_case_failure
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "degraded"
+    assert result.degradation_reason == "Embedding_Failed: model unavailable"
+
+
+class InvalidJSONTransport:
+    def post_json(self, url, payload, timeout_seconds):
+        raise json.JSONDecodeError("Expecting value", "not-json", 0)
+
+
+def test_client_classifies_invalid_json_response_as_bad_response():
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=InvalidJSONTransport(),
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+    assert result.trace == {}
+    assert result.raw is None
+    assert result.degradation_reason == "RAG response must be valid JSON."

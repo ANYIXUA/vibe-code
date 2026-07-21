@@ -41,14 +41,16 @@ RAG_TRACE_FIELD_TYPES: dict[str, tuple[type, ...]] = {
     "rerank_latency_ms": (int, float),
     "degradation_reason": (str,),
 }
-RAG_SENSITIVE_DIAGNOSTIC_MARKERS = (
+RAG_SENSITIVE_TRACE_MARKERS = (
     "authorization",
     "api_key",
     "api-key",
+    "api key",
     "bearer ",
     "access_token",
     "prompt",
     "raw_response",
+    "raw response body",
     "response_body",
 )
 RAG_MAX_DIAGNOSTIC_LENGTH = 256
@@ -123,13 +125,26 @@ class RAGKnowledgeClient:
         }
         try:
             raw = self.transport.post_json(self._query_url(), payload, self.settings.timeout_seconds)
+        except json.JSONDecodeError:
+            return RAGQueryResult(
+                status="bad_response",
+                hits=[],
+                degradation_reason="RAG response must be valid JSON.",
+            )
         except RAGKnowledgeError as exc:
             return RAGQueryResult(status="unavailable", hits=[], degradation_reason=str(exc))
         try:
+            if not isinstance(raw, dict):
+                raise RAGKnowledgeError("RAG response must be an object.")
             trace = _extract_trace(raw)
             hits = [_source_to_hit(source, raw) for source in _extract_sources(raw)]
         except RAGKnowledgeError as exc:
-            return RAGQueryResult(status="bad_response", hits=[], degradation_reason=str(exc), raw=raw)
+            return RAGQueryResult(
+                status="bad_response",
+                hits=[],
+                degradation_reason=str(exc),
+                raw=raw if isinstance(raw, dict) else None,
+            )
         status, degradation_reason = _trace_status(trace)
         return RAGQueryResult(
             status=status,
@@ -163,26 +178,28 @@ def _extract_trace(raw: dict[str, Any]) -> dict[str, object]:
             raise RAGKnowledgeError(
                 f"RAG response trace field '{field_name}' has invalid type."
             )
-        if field_name == "degradation_reason" and isinstance(value, str):
-            value = _sanitize_degradation_reason(value)
+        if isinstance(value, str):
+            value = _sanitize_trace_string(field_name, value)
         trace[field_name] = value
     return trace
 
 
-def _sanitize_degradation_reason(reason: str) -> str:
-    normalized = reason.strip()
+def _sanitize_trace_string(field_name: str, value: str) -> str:
+    normalized = value.strip()
     folded = normalized.casefold()
-    if any(marker in folded for marker in RAG_SENSITIVE_DIAGNOSTIC_MARKERS):
-        if "embedding_failed" in folded:
-            return "embedding_failed: sensitive details redacted"
-        if "rerank_failed" in folded:
-            return "rerank_failed: sensitive details redacted"
-        return "sensitive diagnostic redacted"
+    if any(marker in folded for marker in RAG_SENSITIVE_TRACE_MARKERS):
+        if field_name == "degradation_reason":
+            if "embedding_failed" in folded:
+                return "embedding_failed: sensitive details redacted"
+            if "rerank_failed" in folded:
+                return "rerank_failed: sensitive details redacted"
+        return "sensitive trace value redacted"
     return normalized[:RAG_MAX_DIAGNOSTIC_LENGTH]
 
 
 def _trace_status(trace: dict[str, object]) -> tuple[str, str | None]:
     reason = str(trace.get("degradation_reason") or "").strip() or None
+    reason_folded = reason.casefold() if reason else ""
     retrieval_mode = str(trace.get("retrieval_mode") or "").casefold()
     rerank_provider = str(trace.get("rerank_provider") or "").casefold()
     rerank_skip_reason = str(trace.get("rerank_skip_reason") or "").casefold()
@@ -190,7 +207,8 @@ def _trace_status(trace: dict[str, object]) -> tuple[str, str | None]:
         retrieval_mode == "bm25"
         or rerank_provider in {"none", "off", "disabled"}
         or rerank_skip_reason == "rerank_failed"
-        or bool(reason and ("embedding_failed" in reason or "rerank_failed" in reason))
+        or "embedding_failed" in reason_folded
+        or "rerank_failed" in reason_folded
     )
     return ("degraded", reason or "vector_or_rerank_degraded") if degraded else ("ok", None)
 
@@ -210,9 +228,19 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
     chunk = _chunk(source)
     metadata = _metadata(source)
     trace = raw.get("trace") if isinstance(raw.get("trace"), dict) else {}
+    source_score = source.get("score")
+    source_retrieval_score = source.get("retrieval_score")
+    score_value = source_score if source_score is not None else source_retrieval_score
+    retrieval_score_value = (
+        source_retrieval_score
+        if source_retrieval_score is not None
+        else source_score
+    )
     try:
-        score = float(source.get("score") or source.get("retrieval_score") or 0.0)
-        retrieval_score = float(source.get("retrieval_score") or source.get("score") or 0.0)
+        score = float(score_value if score_value is not None else 0.0)
+        retrieval_score = float(
+            retrieval_score_value if retrieval_score_value is not None else 0.0
+        )
         rerank_score = (
             float(source["rerank_score"])
             if source.get("rerank_score") is not None
@@ -220,6 +248,13 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
         )
     except (TypeError, ValueError) as exc:
         raise RAGKnowledgeError("RAG response source scores must be numeric.") from exc
+    try:
+        line_start = int(source.get("line_start") or 1)
+        line_end = int(source.get("line_end") or source.get("line_start") or 1)
+    except (TypeError, ValueError) as exc:
+        raise RAGKnowledgeError(
+            "RAG response source line numbers must be integers."
+        ) from exc
     collection = str(
         metadata.get("collection_name")
         or trace.get("collection")
@@ -249,8 +284,8 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
         "score": score,
         "retrieval_score": retrieval_score,
         "rerank_score": rerank_score,
-        "line_start": int(source.get("line_start") or 1),
-        "line_end": int(source.get("line_end") or source.get("line_start") or 1),
+        "line_start": line_start,
+        "line_end": line_end,
         "symbol": None,
         "citation": f"rag:{collection}:{chunk_id}",
         "retrieval_strategy": f"external_rag+{provider}",
