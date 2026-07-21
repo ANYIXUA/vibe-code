@@ -78,12 +78,20 @@ test("prefers a nested invalid-arguments code over the generic MCP code", () => 
   );
 });
 
-test("prefers a nested permission denial over the generic MCP code", () => {
-  assert.equal(
-    productionToolFailure({
-      status: "permission_denied",
-      result: { data: { error_code: "POLICY_DENY" } },
-    }),
-    "该操作未获授权，任务已安全停止。",
-  );
+test("uses the real observation status when permission denial has no error code", () => {
+  const message = createTaskPresentation({
+    events: [
+      {
+        event: "tool_call_completed",
+        observation: {
+          status: "permission_denied",
+          tool_name: "readonly_sql_query",
+          error_code: null,
+          result: {},
+        },
+      },
+    ],
+  }).timeline[0].message;
+
+  assert.equal(message, "该操作未获授权，任务已安全停止。");
 });

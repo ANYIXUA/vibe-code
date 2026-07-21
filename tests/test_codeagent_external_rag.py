@@ -564,6 +564,7 @@ def test_retrieval_context_api_never_calls_external_rag(monkeypatch):
 
     fake_client = FakeRAGClient(RAGQueryResult(status="ok", hits=[]))
     monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+    monkeypatch.setattr(code_agent, "_external_rag_strategy_suffix", lambda: "+external_rag")
 
     result = code_agent.retrieve_codeagent_context(
         code_agent.RetrievalSearchRequest(query="SSE documentation", top_k=3),
@@ -571,6 +572,7 @@ def test_retrieval_context_api_never_calls_external_rag(monkeypatch):
     )
 
     assert fake_client.calls == []
+    assert result["retrieval_strategy"] == "local_keyword"
     assert result["rag_status"] == "not_applicable"
     assert all(hit.get("source_type") != "external_rag" for hit in result["hits"])
 

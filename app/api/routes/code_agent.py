@@ -421,7 +421,7 @@ def retrieve_codeagent_context(
     return {
         "requested_by": current_user["username"],
         "query": payload.query,
-        "retrieval_strategy": _retrieval_strategy(),
+        "retrieval_strategy": RETRIEVAL_STRATEGY,
         "intent": intent_to_dict(intent),
         "hits": batch.hits,
         "rag_status": normalize_public_rag_status(batch.rag_status),

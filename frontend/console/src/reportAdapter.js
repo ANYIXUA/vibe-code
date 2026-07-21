@@ -72,6 +72,8 @@ function eventErrorCode(event) {
     event?.observation?.error_code,
     event?.result?.stop_reason,
     event?.stop_reason,
+    event?.observation?.status,
+    event?.status,
   );
 }
 
