@@ -522,3 +522,54 @@ def test_client_classifies_invalid_json_response_as_bad_response():
     assert result.trace == {}
     assert result.raw is None
     assert result.degradation_reason == "RAG response must be valid JSON."
+
+
+def test_client_uses_sanitized_trace_provider_in_public_hit_strategy():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def sensitive_provider(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["vector_store_provider"] = (
+            "Authorization: Bearer provider-must-not-leak"
+        )
+        return raw
+
+    transport.post_json = sensitive_provider
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "ok"
+    assert result.trace["vector_store_provider"] == "sensitive trace value redacted"
+    assert result.hits[0]["retrieval_strategy"] == "external_rag+sensitive trace value redacted"
+    assert "provider-must-not-leak" not in repr(result.hits)
+
+
+def test_client_never_uses_unallowlisted_raw_trace_fields_in_public_hits():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def raw_trace_bypass(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["sources"][0]["metadata"].pop("collection_name")
+        raw["trace"]["collection"] = "raw-trace-collection-must-not-leak"
+        raw["trace"]["prompt"] = "raw-trace-prompt-must-not-leak"
+        raw["collection"] = "raw-top-level-collection-must-not-leak"
+        return raw
+
+    transport.post_json = raw_trace_bypass
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "ok"
+    assert result.hits[0]["citation"] == "rag:default:chunk-1"
+    assert "raw-trace" not in repr(result.hits)
+    assert "raw-top-level" not in repr(result.hits)

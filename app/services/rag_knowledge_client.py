@@ -137,7 +137,7 @@ class RAGKnowledgeClient:
             if not isinstance(raw, dict):
                 raise RAGKnowledgeError("RAG response must be an object.")
             trace = _extract_trace(raw)
-            hits = [_source_to_hit(source, raw) for source in _extract_sources(raw)]
+            hits = [_source_to_hit(source, trace) for source in _extract_sources(raw)]
         except RAGKnowledgeError as exc:
             return RAGQueryResult(
                 status="bad_response",
@@ -224,10 +224,12 @@ def _chunk(source: dict[str, Any]) -> dict[str, Any]:
     return chunk if isinstance(chunk, dict) else {}
 
 
-def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, object]:
+def _source_to_hit(
+    source: dict[str, Any],
+    trace: dict[str, object],
+) -> dict[str, object]:
     chunk = _chunk(source)
     metadata = _metadata(source)
-    trace = raw.get("trace") if isinstance(raw.get("trace"), dict) else {}
     source_score = source.get("score")
     source_retrieval_score = source.get("retrieval_score")
     score_value = source_score if source_score is not None else source_retrieval_score
@@ -257,8 +259,6 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
         ) from exc
     collection = str(
         metadata.get("collection_name")
-        or trace.get("collection")
-        or raw.get("collection")
         or "default"
     )
     chunk_id = str(
@@ -275,7 +275,7 @@ def _source_to_hit(source: dict[str, Any], raw: dict[str, Any]) -> dict[str, obj
         or chunk.get("document_id")
         or chunk_id
     )
-    provider = str(trace.get("vector_store_provider") or metadata.get("vector_store_provider") or "rag")
+    provider = str(trace.get("vector_store_provider") or "rag")
     return {
         "source_type": "external_rag",
         "path": path,
