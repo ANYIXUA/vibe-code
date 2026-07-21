@@ -72,6 +72,13 @@ function eventErrorCode(event) {
   );
 }
 
+function eventFailureSummary(event) {
+  return firstText(
+    event?.result?.summary,
+    event?.observation?.result?.summary,
+  );
+}
+
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
   if (code.includes("sandbox")) {
@@ -85,6 +92,13 @@ function friendlyFailure(event) {
   }
   if (code.includes("timeout") || code.includes("deadline")) {
     return "执行超过安全时限，任务已停止，可稍后重试。";
+  }
+  if (code.includes("mcp_execution_failed")) {
+    const summary = eventFailureSummary(event).toLowerCase();
+    if (summary.includes("file_path does not exist")) {
+      return "请求的源码路径不存在，该次读取未修改任何文件。";
+    }
+    return "工具未能返回结果，请查看该步骤的公开错误摘要。";
   }
   return "任务未能完成，请查看安全提示后重试。";
 }
