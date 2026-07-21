@@ -87,15 +87,14 @@ def test_agent_prompt_routes_external_rag_only_through_deepresearch() -> None:
     assert "Start with search_knowledge_base" not in codeagent_mcp_tools.AGENT_CORE_SYSTEM_PROMPT
 
 
-def test_deepresearch_schema_requires_retrieval_scopes() -> None:
+def test_deepresearch_schema_allows_inferred_scopes_and_rejects_unknown_values() -> None:
     definition = next(
         tool for tool in list_mcp_tools() if tool.name == "deepresearch_retrieval"
     )
 
-    assert set(definition.input_schema["required"]) == {
-        "user_query",
-        "retrieval_scopes",
-    }
+    assert definition.input_schema["required"] == ["user_query"]
+    assert "retrieval_scopes is optional" in definition.description
+    assert "exact declared scopes are preferred" in definition.description
     scope_items = definition.input_schema["properties"]["retrieval_scopes"]["items"]
     assert set(scope_items["enum"]) == {
         "docs",

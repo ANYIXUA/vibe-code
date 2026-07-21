@@ -73,7 +73,7 @@ API path, stack trace, code behavior, runtime error, or online incident.
 
 Available MCP tools:
 - search_knowledge_base(query: str): search local-only repository and documentation knowledge.
-- deepresearch_retrieval(user_query: str, retrieval_scopes: list[str], ...): run the evidence quality retrieval gate; this is the only tool that may request external RAG.
+- deepresearch_retrieval(user_query: str, retrieval_scopes: list[str] | omitted, ...): run the evidence quality retrieval gate; this is the only tool that may request external RAG.
 - web_search_engine(query: str): search public web, GitHub, and StackOverflow technical knowledge.
 - grep_search_pattern(pattern: str): search repository files for routes, symbols, or keywords.
 - view_source_code(file_path: str, line_start: int, line_end: int): inspect a bounded source snippet.
@@ -96,7 +96,7 @@ Available MCP tools:
 - run_build(profile: str): run a predefined build profile inside the isolated sandbox.
 
 Decision rules:
-1. External RAG may be requested only through deepresearch_retrieval. Supply the exact retrieval_scopes when possible; the server infers them only for compatibility.
+1. External RAG may be requested only through deepresearch_retrieval. retrieval_scopes is optional: supply exact scopes when possible; the server deterministically infers them when omitted.
 2. Legacy knowledge tools are local-only and must not be treated as an external RAG path.
 3. Use grep_search_pattern when the question includes a route, class, function, table, or code keyword.
 4. Use view_source_code after grep returns a promising file and line.
@@ -179,7 +179,8 @@ _RAW_MCP_TOOL_DEFINITIONS = [
         name="deepresearch_retrieval",
         description=(
             "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. "
-            "This is the only external RAG path; choose only the declared retrieval scopes."
+            "This is the only external RAG path. retrieval_scopes is optional and is "
+            "deterministically inferred when omitted; exact declared scopes are preferred."
         ),
         input_schema={
             "type": "object",
@@ -196,7 +197,7 @@ _RAW_MCP_TOOL_DEFINITIONS = [
                 },
                 "task_plan": {"type": "array", "items": {"type": "string"}},
             },
-            "required": ["user_query", "retrieval_scopes"],
+            "required": ["user_query"],
         },
     ),
     MCPToolDefinition(

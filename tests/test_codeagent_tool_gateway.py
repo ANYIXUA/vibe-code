@@ -13,7 +13,8 @@ from app.db.models import (
     CodeAgentToolCall,
     ChatSession,
 )
-from app.services.codeagent_mcp_tools import MCPToolResult
+from app.services import deepresearch_retrieval
+from app.services.codeagent_mcp_tools import MCPToolResult, execute_mcp_tool
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
     ToolCallRequest,
@@ -34,6 +35,15 @@ class FakeMCP:
             status=self.status,
             result={"status": self.status, "summary": f"{tool_name} executed"},
         )
+
+
+class RecordingGraph:
+    def __init__(self) -> None:
+        self.states: list[dict[str, object]] = []
+
+    def invoke(self, state: dict[str, object]) -> dict[str, object]:
+        self.states.append(state)
+        return state
 
 
 def _make_test_db():
@@ -121,6 +131,35 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     assert outbox.event_type == "tool_policy.decided"
     assert outbox.payload["permission_action"] == "allow"
     assert execution_outbox.payload["status"] == "succeeded"
+
+
+def test_deepresearch_without_scopes_passes_gateway_and_reaches_handler_inference(
+    monkeypatch,
+) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    graph = RecordingGraph()
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "build_deepresearch_retrieval_graph",
+        lambda: graph,
+    )
+    gateway = ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool)
+
+    observation = gateway.execute(
+        _request(
+            task,
+            tool_name="deepresearch_retrieval",
+            arguments={"user_query": "Find the AgentRuntime class implementation"},
+        )
+    )
+
+    assert observation.status == "succeeded"
+    assert graph.states[0]["retrieval_scopes"] == [
+        "code",
+        "code_symbols",
+        "call_graph",
+    ]
 
 
 def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) -> None:
