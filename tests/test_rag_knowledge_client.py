@@ -18,7 +18,9 @@ class FakeTransport:
                     "document_id": "doc-1",
                     "title": "External Runbook",
                     "text": "SSE progress events executor evidence",
-                    "score": 0.86,
+                    "score": 0.91,
+                    "retrieval_score": 0.72,
+                    "rerank_score": 0.91,
                     "metadata": {
                         "source_path": "kb/runbook.md",
                         "collection_name": "ops_default",
@@ -28,8 +30,21 @@ class FakeTransport:
                 }
             ],
             "trace": {
-                "vector_store_provider": "milvus",
+                "request_id": "req-1",
+                "retrieval_mode": "hybrid",
+                "vector_store_provider": "postgresql",
+                "query_embedding_dimensions": 1024,
+                "rerank_provider": "cross-encoder",
+                "rerank_model": "test-reranker",
+                "rerank_applied": True,
+                "rerank_skip_reason": None,
+                "embedding_latency_ms": 1.2,
+                "vector_search_latency_ms": 2.3,
+                "rerank_latency_ms": 3.4,
+                "degradation_reason": None,
                 "collection": "ops_default",
+                "augmented_context": "must not leave the RAG client",
+                "Authorization": "Bearer must-not-leak",
             },
         }
 
@@ -70,7 +85,69 @@ def test_client_posts_rag_query_and_maps_sources_to_retrieval_hits():
     assert result.hits[0]["source_type"] == "external_rag"
     assert result.hits[0]["path"] == "kb/runbook.md"
     assert result.hits[0]["citation"] == "rag:ops_default:chunk-1"
-    assert result.hits[0]["retrieval_strategy"] == "external_rag+milvus"
+    assert result.hits[0]["retrieval_strategy"] == "external_rag+postgresql"
+    assert result.hits[0]["retrieval_score"] == 0.72
+    assert result.hits[0]["rerank_score"] == 0.91
+    assert result.trace == {
+        "request_id": "req-1",
+        "retrieval_mode": "hybrid",
+        "vector_store_provider": "postgresql",
+        "query_embedding_dimensions": 1024,
+        "rerank_provider": "cross-encoder",
+        "rerank_model": "test-reranker",
+        "rerank_applied": True,
+        "rerank_skip_reason": None,
+        "embedding_latency_ms": 1.2,
+        "vector_search_latency_ms": 2.3,
+        "rerank_latency_ms": 3.4,
+        "degradation_reason": None,
+    }
+    assert "augmented_context" not in result.trace
+    assert "Authorization" not in result.trace
+
+
+def test_client_marks_embedding_or_rerank_failure_as_degraded():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def degraded(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["rerank_applied"] = False
+        raw["trace"]["rerank_skip_reason"] = "rerank_failed"
+        raw["trace"]["degradation_reason"] = "rerank_failed: model unavailable"
+        return raw
+
+    transport.post_json = degraded
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "degraded"
+    assert result.degradation_reason == "rerank_failed: model unavailable"
+
+
+def test_client_does_not_treat_not_enough_candidates_as_degraded():
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def skipped(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["rerank_applied"] = False
+        raw["trace"]["rerank_skip_reason"] = "not_enough_candidates"
+        return raw
+
+    transport.post_json = skipped
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "ok"
 
 
 class FailingTransport:
@@ -184,3 +261,22 @@ def test_client_classifies_bad_response_shape():
     assert result.status == "bad_response"
     assert result.hits == []
     assert result.degradation_reason == "RAG response sources must be a list."
+
+
+class BadTraceTransport:
+    def post_json(self, url, payload, timeout_seconds):
+        return {"sources": [], "trace": "raw trace must not pass through"}
+
+
+def test_client_classifies_non_object_trace_as_bad_response():
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=BadTraceTransport(),
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+    assert result.trace == {}
+    assert result.degradation_reason == "RAG response trace must be an object."
