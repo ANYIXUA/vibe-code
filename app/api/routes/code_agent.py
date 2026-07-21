@@ -416,6 +416,7 @@ def retrieve_codeagent_context(
         payload.query,
         intent.retrieval_scopes,
         payload.top_k,
+        allow_external_rag=False,
     )
     return {
         "requested_by": current_user["username"],

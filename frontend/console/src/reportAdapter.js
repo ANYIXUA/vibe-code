@@ -64,9 +64,12 @@ function eventMessage(event) {
 
 function eventErrorCode(event) {
   return firstText(
+    event?.result?.error_code,
+    event?.result?.data?.error_code,
+    event?.observation?.result?.error_code,
+    event?.observation?.result?.data?.error_code,
     event?.error_code,
     event?.observation?.error_code,
-    event?.result?.error_code,
     event?.result?.stop_reason,
     event?.stop_reason,
   );
@@ -81,6 +84,9 @@ function eventFailureSummary(event) {
 
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
+  if (code.includes("timeout") || code.includes("deadline")) {
+    return "执行超过安全时限，任务已停止，可稍后重试。";
+  }
   if (code.includes("sandbox")) {
     return "操作触及工作区安全边界，已阻止且未修改工作区外文件。";
   }
@@ -89,9 +95,6 @@ function friendlyFailure(event) {
   }
   if (code.includes("permission") || code.includes("policy_deny") || code.includes("human_rejected")) {
     return "该操作未获授权，任务已安全停止。";
-  }
-  if (code.includes("timeout") || code.includes("deadline")) {
-    return "执行超过安全时限，任务已停止，可稍后重试。";
   }
   if (code.includes("mcp_execution_failed")) {
     const summary = eventFailureSummary(event).toLowerCase();

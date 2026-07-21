@@ -314,11 +314,21 @@ class ToolPolicyGateway:
         except Exception as exc:
             raw_result = {"status": "failed", "summary": str(exc)}
             final_status = "failed"
+            observation_status = "failed"
             error_code = "MCP_EXECUTION_FAILED"
         else:
             raw_result = dict(mcp_result.result)
             final_status = "succeeded" if mcp_result.status == "success" else "failed"
-            error_code = None if final_status == "succeeded" else "MCP_EXECUTION_FAILED"
+            mcp_error_code = str(raw_result.get("error_code") or "").strip()
+            if final_status == "succeeded":
+                observation_status = "succeeded"
+                error_code = None
+            elif mcp_error_code == "MCP_INVALID_ARGUMENTS":
+                observation_status = "invalid_arguments"
+                error_code = mcp_error_code
+            else:
+                observation_status = "failed"
+                error_code = "MCP_EXECUTION_FAILED"
         definition = get_mcp_tool_definition(request.tool_name)
         configured_limit = get_settings().codeagent_mcp_max_result_bytes
         tool_limit = definition.max_result_bytes if definition is not None else configured_limit
@@ -354,7 +364,7 @@ class ToolPolicyGateway:
         return self._observation(
             request,
             decision,
-            status=ledger.status,
+            status=observation_status,
             result=dict(ledger.result_summary or {}),
             error_code=error_code,
         )
@@ -560,12 +570,22 @@ class ToolPolicyGateway:
                 result=dict(ledger.result_summary or {}),
             )
         if ledger.status == "failed":
+            result = dict(ledger.result_summary or {})
+            stored_error_code = str(result.get("error_code") or "").strip()
             return self._observation(
                 request,
                 decision,
-                status="failed",
-                result=dict(ledger.result_summary or {}),
-                error_code="MCP_EXECUTION_FAILED",
+                status=(
+                    "invalid_arguments"
+                    if stored_error_code == "MCP_INVALID_ARGUMENTS"
+                    else "failed"
+                ),
+                result=result,
+                error_code=(
+                    stored_error_code
+                    if stored_error_code == "MCP_INVALID_ARGUMENTS"
+                    else "MCP_EXECUTION_FAILED"
+                ),
             )
         if ledger.status == "denied":
             return self._observation(request, decision, status="permission_denied")

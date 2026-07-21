@@ -528,6 +528,17 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
             status=str(result.get("status") or "success"),
             result=result,
         )
+    except ValueError as exc:
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=normalized_payload,
+            status="failed",
+            result={
+                "status": "failed",
+                "summary": str(exc),
+                "error_code": "MCP_INVALID_ARGUMENTS",
+            },
+        )
     except Exception as exc:
         return MCPToolResult(
             tool_name=tool_name,
@@ -854,7 +865,7 @@ def _grep_search_pattern(payload: dict[str, object]) -> dict[str, object]:
 def _view_source_code(payload: dict[str, object]) -> dict[str, object]:
     file_path = _resolve_workspace_path(_required_string(payload, "file_path"))
     if not file_path.exists() or not file_path.is_file():
-        raise ValueError(f"file_path does not exist: {_relative_path(file_path)}")
+        raise FileNotFoundError(f"file_path does not exist: {_relative_path(file_path)}")
     line_start = _positive_int(payload, "line_start")
     line_end = _positive_int(payload, "line_end")
     if line_end < line_start:

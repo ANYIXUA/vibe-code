@@ -133,6 +133,28 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     assert execution_outbox.payload["status"] == "succeeded"
 
 
+def test_invalid_handler_arguments_remain_specific_on_ledger_replay() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    gateway = ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool)
+    request = _request(
+        task,
+        tool_name="view_source_code",
+        arguments={
+            "file_path": "app/core/config.py",
+            "line_start": 2,
+            "line_end": 1,
+        },
+    )
+
+    first = gateway.execute(request)
+    replay = gateway.execute(request)
+
+    assert first.status == replay.status == "invalid_arguments"
+    assert first.error_code == replay.error_code == "MCP_INVALID_ARGUMENTS"
+    assert first.result["error_code"] == replay.result["error_code"] == "MCP_INVALID_ARGUMENTS"
+
+
 def test_deepresearch_without_scopes_passes_gateway_and_reaches_handler_inference(
     monkeypatch,
 ) -> None:

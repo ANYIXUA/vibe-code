@@ -16,6 +16,14 @@ class FakeRAGClient:
         return self.result
 
 
+def _local_only_batch(batch):
+    def retrieve(query, scopes, top_k, *, allow_external_rag):
+        assert allow_external_rag is False
+        return batch
+
+    return retrieve
+
+
 def _hit(source_type, citation, score):
     return {
         "source_type": source_type,
@@ -550,6 +558,23 @@ def test_retrieval_strategy_mentions_external_rag_when_configured(monkeypatch):
     assert code_agent._retrieval_strategy() == "local_keyword+external_rag"
 
 
+def test_retrieval_context_api_never_calls_external_rag(monkeypatch):
+    from app.api.routes import code_agent
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    fake_client = FakeRAGClient(RAGQueryResult(status="ok", hits=[]))
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+
+    result = code_agent.retrieve_codeagent_context(
+        code_agent.RetrievalSearchRequest(query="SSE documentation", top_k=3),
+        current_user={"username": "alice"},
+    )
+
+    assert fake_client.calls == []
+    assert result["rag_status"] == "not_applicable"
+    assert all(hit.get("source_type") != "external_rag" for hit in result["hits"])
+
+
 def test_retrieval_context_api_returns_safe_rag_trace(monkeypatch):
     from app.api.routes import code_agent
 
@@ -576,7 +601,7 @@ def test_retrieval_context_api_returns_safe_rag_trace(monkeypatch):
     monkeypatch.setattr(
         code_agent,
         "retrieve_context_batch_for_scopes",
-        lambda query, scopes, top_k: batch,
+        _local_only_batch(batch),
     )
 
     result = code_agent.retrieve_codeagent_context(
@@ -620,7 +645,7 @@ def test_retrieval_context_api_normalizes_unsafe_status_and_trace_values(monkeyp
     monkeypatch.setattr(
         code_agent,
         "retrieve_context_batch_for_scopes",
-        lambda query, scopes, top_k: batch,
+        _local_only_batch(batch),
     )
 
     result = code_agent.retrieve_codeagent_context(

@@ -742,6 +742,115 @@ def test_dynamic_loop_marks_deterministic_sandbox_failure_non_retryable() -> Non
     assert result.stop_reason == "invalid_arguments"
 
 
+def _real_mcp_runtime_context():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db.base import Base
+    from app.db.models import ChatSession, CodeAgentTask
+    from app.services.codeagent_mcp_tools import execute_mcp_tool
+    from app.services.codeagent_tool_gateway import ToolPolicyGateway
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    session = ChatSession(owner_username="alice", tenant_id="tenant-a")
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    task = CodeAgentTask(
+        session_id=session.id,
+        requested_by="alice",
+        topic="inspect config source",
+        agent_name="general",
+        tenant_id="tenant-a",
+        permission_tags=["public"],
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    request = AgentRunRequest(
+        task_id=task.id,
+        session_id=task.session_id,
+        tenant_id=task.tenant_id,
+        permission_tags=tuple(task.permission_tags),
+        query=task.topic,
+        requested_by=task.requested_by,
+        user_role="developer",
+        agent_name=task.agent_name,
+    )
+    return db, ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool), request
+
+
+def test_dynamic_loop_real_mcp_invalid_range_terminates_immediately() -> None:
+    db, gateway, request = _real_mcp_runtime_context()
+    try:
+        result = AgentRuntime(
+            model=FakeModel(
+                [
+                    tool_call(
+                        "call-invalid-range",
+                        "view_source_code",
+                        {
+                            "file_path": "app/core/config.py",
+                            "line_start": 2,
+                            "line_end": 1,
+                        },
+                    ),
+                    finish(evidence_refs=("tool:call-invalid-range",)),
+                ]
+            ),
+            gateway=gateway,
+        ).execute(request)
+    finally:
+        db.close()
+
+    assert result.stop_reason == "invalid_arguments"
+    assert len(result.state["tool_results"]) == 1
+    observation = result.state["tool_results"][0]
+    assert observation["status"] == "invalid_arguments"
+    assert observation["error_code"] == "MCP_INVALID_ARGUMENTS"
+    assert observation["result"]["error_code"] == "MCP_INVALID_ARGUMENTS"
+
+
+def test_dynamic_loop_real_mcp_missing_path_remains_recoverable() -> None:
+    db, gateway, request = _real_mcp_runtime_context()
+    model = FakeModel(
+        [
+            tool_call(
+                "call-missing-path",
+                "view_source_code",
+                {
+                    "file_path": "app/routers/codeagent.py",
+                    "line_start": 1,
+                    "line_end": 20,
+                },
+            ),
+            tool_call(
+                "call-existing-path",
+                "view_source_code",
+                {
+                    "file_path": "app/core/config.py",
+                    "line_start": 1,
+                    "line_end": 20,
+                },
+            ),
+            finish(evidence_refs=("tool:call-existing-path",)),
+        ]
+    )
+    try:
+        result = AgentRuntime(model=model, gateway=gateway).execute(request)
+    finally:
+        db.close()
+
+    assert result.stop_reason == "completed"
+    assert [item["status"] for item in result.state["tool_results"]] == [
+        "failed",
+        "succeeded",
+    ]
+    assert result.state["tool_results"][0]["error_code"] == "MCP_EXECUTION_FAILED"
+
+
 def test_dynamic_loop_bounds_context_and_large_observations() -> None:
     class LargeGateway(RecordingGateway):
         def execute(self, request):

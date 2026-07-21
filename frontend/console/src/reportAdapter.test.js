@@ -21,6 +21,28 @@ function toolFailure(summary) {
   }).timeline[0].message;
 }
 
+function productionToolFailure({ status = "failed", result }) {
+  return createTaskPresentation({
+    events: [
+      {
+        event: "tool_call_completed",
+        sequence: 23,
+        stage: "tool_calling",
+        observation: {
+          status,
+          tool_name: "run_test",
+          error_code: "MCP_EXECUTION_FAILED",
+          result: {
+            status: "failed",
+            summary: "Traceback from C:\\Users\\runner with token=must-not-leak",
+            ...result,
+          },
+        },
+      },
+    ],
+  }).timeline[0].message;
+}
+
 test("explains a missing source path without calling it a policy failure", () => {
   assert.equal(
     toolFailure("file_path does not exist: app/routers/codeagent.py"),
@@ -32,5 +54,36 @@ test("uses a safe generic message for other MCP execution failures", () => {
   assert.equal(
     toolFailure("upstream process returned no result"),
     "工具未能返回结果，请查看该步骤的公开错误摘要。",
+  );
+});
+
+test("prefers a nested sandbox code over the generic MCP code", () => {
+  assert.equal(
+    productionToolFailure({ result: { error_code: "sandbox_path_blocked" } }),
+    "操作触及工作区安全边界，已阻止且未修改工作区外文件。",
+  );
+});
+
+test("prefers a deeply nested timeout code over the generic MCP code", () => {
+  assert.equal(
+    productionToolFailure({ result: { data: { error_code: "sandbox_timeout" } } }),
+    "执行超过安全时限，任务已停止，可稍后重试。",
+  );
+});
+
+test("prefers a nested invalid-arguments code over the generic MCP code", () => {
+  assert.equal(
+    productionToolFailure({ result: { error_code: "MCP_INVALID_ARGUMENTS" } }),
+    "工具参数未通过安全校验，未执行任何操作。",
+  );
+});
+
+test("prefers a nested permission denial over the generic MCP code", () => {
+  assert.equal(
+    productionToolFailure({
+      status: "permission_denied",
+      result: { data: { error_code: "POLICY_DENY" } },
+    }),
+    "该操作未获授权，任务已安全停止。",
   );
 });
