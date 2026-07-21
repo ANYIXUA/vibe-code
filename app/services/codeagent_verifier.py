@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Iterable, Mapping
 
 from app.services.codeagent_context import AgentContext
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
@@ -12,6 +13,32 @@ RAG_UNAVAILABLE_DISCLOSURE = (
 RAG_DEGRADED_DISCLOSURE = (
     "[检索降级] RAG 服务可用，但向量检索或重排未完整执行，本次结果使用了降级召回。"
 )
+RAG_FAIL_CLOSED_DISCLOSURE = (
+    "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
+)
+RAG_OUTAGE_STATUSES = frozenset({"unavailable", "disabled", "bad_response"})
+
+
+def required_rag_disclosure(
+    degradations: Iterable[Mapping[str, object]],
+) -> str:
+    structured = [
+        (
+            str(item.get("status") or item.get("rag_status") or ""),
+            str(item.get("fallback_strategy") or ""),
+        )
+        for item in degradations
+    ]
+    if any(
+        status in RAG_OUTAGE_STATUSES and fallback == "fail_closed"
+        for status, fallback in structured
+    ):
+        return RAG_FAIL_CLOSED_DISCLOSURE
+    if any(status in RAG_OUTAGE_STATUSES for status, _ in structured):
+        return RAG_UNAVAILABLE_DISCLOSURE
+    if any(status == "degraded" for status, _ in structured):
+        return RAG_DEGRADED_DISCLOSURE
+    return ""
 
 
 @dataclass(frozen=True)
@@ -142,14 +169,7 @@ def verify_completion(
             missing.append("external source disclosure")
             actions.append("collect_project_evidence")
 
-    degradation_statuses = {
-        item.get("status", "") for item in context.retrieval_degradations
-    }
-    required_disclosure = ""
-    if degradation_statuses & {"unavailable", "disabled", "bad_response"}:
-        required_disclosure = RAG_UNAVAILABLE_DISCLOSURE
-    elif "degraded" in degradation_statuses:
-        required_disclosure = RAG_DEGRADED_DISCLOSURE
+    required_disclosure = required_rag_disclosure(context.retrieval_degradations)
     if required_disclosure and not answer.startswith(required_disclosure):
         reasons.append("RAG_DEGRADATION_NOT_DISCLOSED")
         missing.append("explicit RAG degradation disclosure")

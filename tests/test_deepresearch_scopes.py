@@ -25,6 +25,11 @@ class RecordingGraph:
         ("Which coding standards apply?", None, ["standards"]),
         ("Which API endpoint handles /tasks?", None, ["api_docs"]),
         ("inspect this failure", "sql_dba", ["schema"]),
+        (
+            "Explain the available documentation",
+            "doc_qa",
+            ["api_docs", "docs"],
+        ),
     ],
 )
 def test_missing_deepresearch_scopes_are_inferred_deterministically(
@@ -47,6 +52,25 @@ def test_missing_deepresearch_scopes_are_inferred_deterministically(
     )
 
     assert graph.states[0]["retrieval_scopes"] == expected_scopes
+
+
+def test_missing_doc_qa_scopes_keep_external_docs_scope_active(monkeypatch) -> None:
+    graph = RecordingGraph()
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "build_deepresearch_retrieval_graph",
+        lambda: graph,
+    )
+
+    deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="Explain the available documentation",
+        intent="doc_qa",
+        retrieval_scopes=None,
+    )
+
+    scopes = graph.states[0]["retrieval_scopes"]
+    assert scopes == ["api_docs", "docs"]
+    assert set(scopes) & {"docs", "standards", "schema"} == {"docs"}
 
 
 def test_deepresearch_rejects_unknown_scope_before_graph_execution(monkeypatch) -> None:

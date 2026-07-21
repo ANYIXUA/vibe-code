@@ -131,6 +131,28 @@ class RagUnavailableGateway(RecordingGateway):
         )
 
 
+class RagFailClosedGateway(RecordingGateway):
+    def execute(self, request):
+        self.calls.append(request)
+        return ToolObservation(
+            tool_call_id=request.tool_call_id,
+            tool_name=request.tool_name,
+            status="succeeded",
+            permission_action="allow",
+            requires_human_confirm=False,
+            result={
+                "summary": "RAG unavailable; no local knowledge fallback used.",
+                "rag_status": "unavailable",
+                "rag_degradation_reason": "internal timeout must not leak",
+                "fallback_strategy": "fail_closed",
+                "research_evidence": [],
+                "rag_trace": {},
+            },
+            error_code=None,
+            reason="test policy",
+        )
+
+
 def test_dynamic_loop_changes_next_action_after_observation() -> None:
     model = FakeModel(
         [
@@ -283,6 +305,102 @@ def test_rag_disclosure_canonicalizes_any_number_of_mixed_known_prefixes() -> No
 
     assert result == f"{degraded_prefix}\n\n结果。"
     assert result.count("[检索降级]") == 1
+
+
+def test_rag_disclosure_selects_fail_closed_for_mixed_structured_observations() -> None:
+    fail_closed_prefix = (
+        "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
+    )
+    unavailable_prefix = (
+        "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    )
+    degraded_prefix = (
+        "[检索降级] RAG 服务可用，但向量检索或重排未完整执行，本次结果使用了降级召回。"
+    )
+    answer = f"{unavailable_prefix}\n{fail_closed_prefix}\n{degraded_prefix}\n结果。"
+    observations = [
+        {"result": {"rag_status": "degraded"}},
+        {
+            "result": {
+                "rag_status": "unavailable",
+                "fallback_strategy": "local_keyword",
+            }
+        },
+        {
+            "result": {
+                "rag_status": "bad_response",
+                "fallback_strategy": "fail_closed",
+            }
+        },
+    ]
+
+    result = AgentRuntime._apply_rag_disclosure(answer, observations)
+
+    assert result == f"{fail_closed_prefix}\n\n结果。"
+    assert result.count("[检索不可用]") == 1
+    assert "internal" not in result
+
+
+def test_dynamic_loop_repairs_fail_closed_prefix_before_verification() -> None:
+    fail_closed_prefix = (
+        "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
+    )
+    wrong_prefix = (
+        "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    )
+    events = list(
+        AgentRuntime(
+            model=FakeModel(
+                [
+                    tool_call(
+                        "call-rag",
+                        "deepresearch_retrieval",
+                        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+                    ),
+                    finish(
+                        answer=f"{wrong_prefix}\n\n结果。",
+                        evidence_refs=("tool:call-rag",),
+                    ),
+                ]
+            ),
+            gateway=RagFailClosedGateway(),
+        ).run(REQUEST)
+    )
+
+    assert events[-1].event == "completed"
+    final_report = str(events[-1].payload["result"]["final_report"])
+    assert final_report == f"{fail_closed_prefix}\n\n结果。"
+
+
+def test_fail_closed_terminal_failure_keeps_safe_fixed_prefix() -> None:
+    fail_closed_prefix = (
+        "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
+    )
+    events = list(
+        AgentRuntime(
+            model=FakeModel(
+                [
+                    tool_call(
+                        "call-rag",
+                        "deepresearch_retrieval",
+                        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+                    ),
+                    finish(
+                        answer="All tests passed.",
+                        evidence_refs=("tool:call-rag",),
+                    ),
+                ]
+            ),
+            gateway=RagFailClosedGateway(),
+            max_turns=2,
+        ).run(REQUEST)
+    )
+
+    assert events[-1].event == "failed"
+    final_report = str(events[-1].payload["result"]["final_report"])
+    assert final_report.startswith(fail_closed_prefix)
+    assert final_report.count("[检索不可用]") == 1
+    assert "internal timeout must not leak" not in final_report
 
 
 def test_verification_failure_terminal_still_discloses_rag_outage() -> None:

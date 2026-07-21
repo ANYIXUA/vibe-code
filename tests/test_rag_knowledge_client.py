@@ -154,6 +154,88 @@ def test_client_does_not_treat_not_enough_candidates_as_degraded():
     assert result.status == "ok"
 
 
+@pytest.mark.parametrize(
+    ("retrieval_mode", "expected_status"),
+    [
+        ("bm25", "degraded"),
+        ("answer_override", "ok"),
+        ("exact_error_code", "ok"),
+    ],
+)
+def test_client_accepts_zero_dimension_non_vector_producer_contract(
+    retrieval_mode,
+    expected_status,
+):
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def non_vector_response(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"].update(
+            {
+                "retrieval_mode": retrieval_mode,
+                "vector_store_provider": "none",
+                "query_embedding_dimensions": 0,
+                "rerank_provider": "none",
+                "rerank_model": "none",
+                "rerank_applied": False,
+                "rerank_skip_reason": retrieval_mode,
+                "embedding_latency_ms": 0.0,
+                "vector_search_latency_ms": 0.0,
+                "rerank_latency_ms": 0.0,
+                "degradation_reason": None,
+            }
+        )
+        return raw
+
+    transport.post_json = non_vector_response
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == expected_status
+    assert result.trace["query_embedding_dimensions"] == 0
+    assert result.hits[0]["citation"] == "rag:ops_default:chunk-1"
+
+
+@pytest.mark.parametrize("retrieval_mode", ["vector", "hybrid"])
+def test_client_rejects_zero_dimensions_for_vector_modes(retrieval_mode):
+    transport = FakeTransport()
+    original = transport.post_json
+
+    def invalid_vector_response(url, payload, timeout_seconds):
+        raw = original(url, payload, timeout_seconds)
+        raw["trace"]["retrieval_mode"] = retrieval_mode
+        raw["trace"]["query_embedding_dimensions"] = 0
+        return raw
+
+    transport.post_json = invalid_vector_response
+    client = RAGKnowledgeClient(
+        RAGNodeSettings(enabled=True, base_url="http://rag-api:8000"),
+        transport=transport,
+    )
+
+    result = client.query("SSE")
+
+    assert result.status == "bad_response"
+    assert result.hits == []
+
+
+def test_public_trace_projection_preserves_explicit_zero_dimensions():
+    from app.services.rag_knowledge_client import project_public_rag_trace
+
+    trace = FakeTransport().post_json("", {}, 0)["trace"]
+    trace["retrieval_mode"] = "exact_error_code"
+    trace["query_embedding_dimensions"] = 0
+
+    public = project_public_rag_trace(trace)
+
+    assert public["query_embedding_dimensions"] == 0
+
+
 class FailingTransport:
     def post_json(self, url, payload, timeout_seconds):
         raise RAGKnowledgeError("connection refused")

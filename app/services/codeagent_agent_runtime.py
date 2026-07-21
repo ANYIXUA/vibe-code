@@ -32,7 +32,9 @@ from app.services.model_gateway import (
 )
 from app.services.codeagent_verifier import (
     RAG_DEGRADED_DISCLOSURE,
+    RAG_FAIL_CLOSED_DISCLOSURE,
     RAG_UNAVAILABLE_DISCLOSURE,
+    required_rag_disclosure,
     verify_completion,
 )
 from app.services.persistence import update_codeagent_task_waiting_confirmation
@@ -992,20 +994,20 @@ class AgentRuntime:
         answer: str,
         observations: list[dict[str, object]],
     ) -> str:
-        statuses = {
-            str(observation.get("result", {}).get("rag_status") or "")
+        degradations = [
+            observation.get("result", {})
             for observation in observations
             if isinstance(observation.get("result"), dict)
-        }
-        prefix = ""
-        if statuses & {"unavailable", "disabled", "bad_response"}:
-            prefix = RAG_UNAVAILABLE_DISCLOSURE
-        elif "degraded" in statuses:
-            prefix = RAG_DEGRADED_DISCLOSURE
+        ]
+        prefix = required_rag_disclosure(degradations)
         if not prefix:
             return answer
         normalized = answer.strip()
-        known_prefixes = (RAG_UNAVAILABLE_DISCLOSURE, RAG_DEGRADED_DISCLOSURE)
+        known_prefixes = (
+            RAG_UNAVAILABLE_DISCLOSURE,
+            RAG_DEGRADED_DISCLOSURE,
+            RAG_FAIL_CLOSED_DISCLOSURE,
+        )
         stripped_prefix = True
         while stripped_prefix:
             stripped_prefix = False

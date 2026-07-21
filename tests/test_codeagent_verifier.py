@@ -204,6 +204,80 @@ def test_verifier_accepts_explicit_rag_unavailable_disclosure() -> None:
     assert result.accepted is True
 
 
+def test_verifier_requires_exact_fail_closed_disclosure() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_call_id": "call-rag",
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "internal timeout must not leak",
+                        "fallback_strategy": "fail_closed",
+                    },
+                }
+            ],
+        },
+        budget=500,
+    )
+    unavailable_prefix = (
+        "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
+    )
+    fail_closed_prefix = (
+        "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
+    )
+
+    wrong = verify_completion(context, unavailable_prefix)
+    correct = verify_completion(context, fail_closed_prefix)
+
+    assert "RAG_DEGRADATION_NOT_DISCLOSED" in wrong.reason_codes
+    assert correct.accepted is True
+    assert "internal timeout must not leak" not in fail_closed_prefix
+
+
+def test_verifier_mixed_outages_require_fail_closed_disclosure() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "degraded",
+                        "fallback_strategy": "vector_only",
+                    }
+                },
+                {
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "unavailable",
+                        "fallback_strategy": "local_keyword",
+                    }
+                },
+                {
+                    "tool_name": "deepresearch_retrieval",
+                    "status": "succeeded",
+                    "result": {
+                        "rag_status": "bad_response",
+                        "fallback_strategy": "fail_closed",
+                    }
+                },
+            ],
+        },
+        budget=500,
+    )
+    fail_closed_prefix = (
+        "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
+    )
+
+    assert verify_completion(context, fail_closed_prefix).accepted is True
+
+
 def test_verifier_requires_internal_degraded_disclosure() -> None:
     context = assemble_context(
         {

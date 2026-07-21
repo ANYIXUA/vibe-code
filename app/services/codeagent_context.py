@@ -320,6 +320,11 @@ def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
         status = str(latest.get("status") or "")
         reason = str(latest.get("reason") or "")
         fallback_strategy = str(latest.get("fallback_strategy") or "")
+        protected_fallback = (
+            fallback_strategy
+            if fallback_strategy == "fail_closed"
+            else ""
+        )
         for metadata_limit in (64, 32, 16, 8, 0):
             if _estimate(working) <= budget:
                 break
@@ -329,15 +334,21 @@ def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
                     {
                         "status": status,
                         "reason": reason[:metadata_limit],
-                        "fallback_strategy": fallback_strategy[:metadata_limit],
+                        "fallback_strategy": (
+                            protected_fallback
+                            or fallback_strategy[:metadata_limit]
+                        ),
                     },
                 ),
             )
             compacted = True
         if _estimate(working) > budget:
+            minimal_degradation = {"status": status}
+            if protected_fallback:
+                minimal_degradation["fallback_strategy"] = protected_fallback
             working = replace(
                 working,
-                retrieval_degradations=({"status": status},),
+                retrieval_degradations=(minimal_degradation,),
             )
             compacted = True
         while _estimate(working) > budget and working.user_goal:

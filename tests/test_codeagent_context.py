@@ -90,6 +90,55 @@ def test_context_extracts_structured_rag_retrieval_degradation() -> None:
     )
 
 
+def test_context_preserves_structured_fail_closed_fallback() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "internal timeout detail",
+                        "fallback_strategy": "fail_closed",
+                    }
+                }
+            ],
+        },
+        budget=500,
+    )
+
+    assert context.retrieval_degradations == (
+        {
+            "status": "unavailable",
+            "reason": "internal timeout detail",
+            "fallback_strategy": "fail_closed",
+        },
+    )
+
+
+@pytest.mark.parametrize("budget", [80, 96, 112])
+def test_context_compaction_never_drops_fail_closed_strategy(budget: int) -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge" * 1000,
+            "dynamic_observations": [
+                {
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "internal-" + "x" * 20_000,
+                        "fallback_strategy": "fail_closed",
+                    }
+                }
+            ],
+        },
+        budget=budget,
+    )
+
+    assert context.estimated_tokens <= budget
+    assert context.retrieval_degradations[0]["status"] == "unavailable"
+    assert context.retrieval_degradations[0]["fallback_strategy"] == "fail_closed"
+
+
 def test_context_does_not_infer_rag_degradation_from_summary_text() -> None:
     context = assemble_context(
         {

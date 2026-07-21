@@ -32,6 +32,7 @@ INFERRED_SCOPE_ORDER = (
     "schema",
     "standards",
     "api_docs",
+    "docs",
 )
 SCOPE_CUES = {
     "code": (
@@ -59,7 +60,7 @@ INTENT_SCOPE_GROUPS = {
     "code_explain": ("code",),
     "code_generation": ("code", "standards"),
     "code_review": ("code", "standards"),
-    "doc_qa": ("api_docs",),
+    "doc_qa": ("api_docs", "docs"),
 }
 
 

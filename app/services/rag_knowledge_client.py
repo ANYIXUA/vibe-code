@@ -63,6 +63,10 @@ RAG_PUBLIC_STATUSES = frozenset(
     {"not_applicable", "ok", "degraded", "disabled", "bad_response", "unavailable"}
 )
 RAG_PUBLIC_FALLBACK_STRATEGIES = frozenset({"local_keyword", "fail_closed"})
+RAG_ZERO_DIMENSION_MODES = frozenset(
+    {"bm25", "answer_override", "exact_error_code"}
+)
+RAG_NORMAL_NON_VECTOR_MODES = frozenset({"answer_override", "exact_error_code"})
 
 
 @dataclass(frozen=True)
@@ -221,10 +225,15 @@ def _validate_trace_invariants(trace: dict[str, object]) -> None:
                 f"RAG response trace field '{field_name}' must be a non-empty string."
             )
 
+    retrieval_mode = str(trace.get("retrieval_mode") or "").casefold()
     dimensions = trace.get("query_embedding_dimensions")
-    if type(dimensions) is not int or dimensions < 1:
+    if (
+        type(dimensions) is not int
+        or dimensions < 0
+        or (dimensions == 0 and retrieval_mode not in RAG_ZERO_DIMENSION_MODES)
+    ):
         raise RAGKnowledgeError(
-            "RAG response trace field 'query_embedding_dimensions' must be a positive integer."
+            "RAG response trace field 'query_embedding_dimensions' must be positive for vector modes; zero is allowed only for known non-vector modes."
         )
     for field_name in (
         "embedding_latency_ms",
@@ -269,7 +278,7 @@ def project_public_rag_trace(trace: dict[str, object]) -> dict[str, object]:
             continue
         if isinstance(value, str):
             value = _sanitize_trace_string(field_name, value)
-        if field_name == "query_embedding_dimensions" and int(value) < 1:
+        if field_name == "query_embedding_dimensions" and int(value) < 0:
             continue
         if field_name.endswith("_latency_ms") and (
             not math.isfinite(float(value)) or float(value) < 0
@@ -310,7 +319,10 @@ def _trace_status(trace: dict[str, object]) -> tuple[str, str | None]:
     rerank_skip_reason = str(trace.get("rerank_skip_reason") or "").casefold()
     degraded = (
         retrieval_mode == "bm25"
-        or rerank_provider in {"none", "off", "disabled"}
+        or (
+            retrieval_mode not in RAG_NORMAL_NON_VECTOR_MODES
+            and rerank_provider in {"none", "off", "disabled"}
+        )
         or rerank_skip_reason == "rerank_failed"
         or "embedding_failed" in reason_folded
         or "rerank_failed" in reason_folded
