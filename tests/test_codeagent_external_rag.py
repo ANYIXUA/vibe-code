@@ -253,6 +253,135 @@ def test_deepresearch_accepts_external_rag_citations(monkeypatch):
     assert any(item["citation"] == "rag:ops:chunk-sse" for item in result["research_evidence"])
 
 
+def test_deepresearch_propagates_rag_outage_and_does_not_retry(monkeypatch):
+    from app.services import deepresearch_retrieval
+    from app.services.codeagent_retrieval import RetrievalBatch
+
+    calls = []
+
+    def fake_batch(query, retrieval_scopes, top_k=5, *, allow_external_rag=True):
+        calls.append(allow_external_rag)
+        return RetrievalBatch(
+            hits=[],
+            rag_status="unavailable" if allow_external_rag else "not_applicable",
+            rag_degradation_reason="timeout" if allow_external_rag else None,
+            fallback_strategy="local_keyword" if allow_external_rag else None,
+        )
+
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "retrieve_context_batch_for_scopes",
+        fake_batch,
+    )
+
+    result = deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="missing knowledge evidence",
+        retrieval_scopes=["docs"],
+    )
+
+    assert calls[0] is True
+    assert all(value is False for value in calls[1:])
+    assert result["rag_status"] == "unavailable"
+    assert result["rag_degradation_reason"] == "timeout"
+    assert result["fallback_strategy"] == "local_keyword"
+
+
+def test_deepresearch_conflict_round_outage_stops_later_rag_attempts(monkeypatch):
+    from app.services import deepresearch_retrieval
+    from app.services.codeagent_retrieval import RetrievalBatch
+
+    calls = []
+    conflict_hit = {
+        "source_type": "external_rag",
+        "path": "kb/conflict.md",
+        "title": "service outage evidence",
+        "content": "conflict: service outage evidence architecture workflow citation",
+        "score": 0.99,
+        "line_start": 1,
+        "line_end": 1,
+        "symbol": None,
+        "citation": "rag:ops:conflict",
+        "retrieval_strategy": "external_rag+milvus",
+        "match_reason": "service outage evidence",
+    }
+
+    def fake_batch(query, retrieval_scopes, top_k=5, *, allow_external_rag=True):
+        calls.append(allow_external_rag)
+        if len(calls) == 1:
+            return RetrievalBatch(hits=[conflict_hit], rag_status="ok")
+        if len(calls) == 2:
+            return RetrievalBatch(
+                hits=[],
+                rag_status="unavailable",
+                rag_degradation_reason="timeout",
+                rag_trace={"request_id": "outage-round"},
+                fallback_strategy="local_keyword",
+            )
+        return RetrievalBatch(
+            hits=[],
+            rag_status="not_applicable",
+            fallback_strategy="local_keyword",
+        )
+
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "retrieve_context_batch_for_scopes",
+        fake_batch,
+    )
+
+    result = deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="service outage evidence",
+        retrieval_scopes=["docs"],
+    )
+
+    assert calls[:2] == [True, True]
+    assert calls[2:]
+    assert all(value is False for value in calls[2:])
+    assert result["rag_status"] == "unavailable"
+    assert result["rag_degradation_reason"] == "timeout"
+    assert result["rag_trace"] == {"request_id": "outage-round"}
+
+
+def test_deepresearch_aggregates_degraded_status_without_stopping_rag(monkeypatch):
+    from app.services import deepresearch_retrieval
+    from app.services.codeagent_retrieval import RetrievalBatch
+
+    calls = []
+
+    def fake_batch(query, retrieval_scopes, top_k=5, *, allow_external_rag=True):
+        calls.append(allow_external_rag)
+        if len(calls) == 1:
+            return RetrievalBatch(
+                hits=[],
+                rag_status="degraded",
+                rag_degradation_reason="rerank_failed",
+                rag_trace={"retrieval_mode": "bm25", "rerank_applied": False},
+            )
+        return RetrievalBatch(
+            hits=[],
+            rag_status="ok",
+            rag_trace={"retrieval_mode": "hybrid", "rerank_applied": True},
+        )
+
+    monkeypatch.setattr(
+        deepresearch_retrieval,
+        "retrieve_context_batch_for_scopes",
+        fake_batch,
+    )
+
+    result = deepresearch_retrieval.run_deepresearch_retrieval(
+        user_query="degraded knowledge evidence",
+        retrieval_scopes=["docs"],
+    )
+
+    assert len(calls) == 3
+    assert all(calls)
+    assert result["rag_status"] == "degraded"
+    assert result["rag_degradation_reason"] == "rerank_failed"
+    assert result["rag_trace"] == {"retrieval_mode": "hybrid", "rerank_applied": True}
+    assert result["rag_attempted"] is True
+
+
 def test_retrieval_strategy_mentions_external_rag_when_configured(monkeypatch):
     from app.api.routes import code_agent
 

@@ -537,13 +537,21 @@ def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
 def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
     # DeepResearch 返回 evidence quality 字段，供 Planner 判断是否允许生成最终答案。
     query = _required_string(payload, "user_query")
-    return run_deepresearch_retrieval(
+    result = run_deepresearch_retrieval(
         user_query=query,
         intent=_optional_string(payload, "intent"),
         normalized_query=_optional_string(payload, "normalized_query"),
         retrieval_scopes=_string_list(payload, "retrieval_scopes"),
         task_plan=_string_list(payload, "task_plan"),
     )
+    status = str(result.get("rag_status") or "not_applicable")
+    if status in {"unavailable", "disabled", "bad_response"}:
+        result["summary"] = "RAG unavailable; local keyword fallback used."
+    elif status == "degraded":
+        result["summary"] = "RAG vector or rerank stage degraded."
+    else:
+        result["summary"] = "DeepResearch retrieval completed."
+    return result
 
 
 def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:

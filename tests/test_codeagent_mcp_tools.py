@@ -113,3 +113,54 @@ def test_fetch_latest_logs_wraps_runtime_log_query(monkeypatch) -> None:
     assert result.status == "success"
     assert result.result["service_name"] == "api"
     assert result.result["logs"][0]["message"] == "Request validation failed"
+
+
+def test_deepresearch_mcp_result_exposes_rag_degradation(monkeypatch) -> None:
+    monkeypatch.setattr(
+        codeagent_mcp_tools,
+        "run_deepresearch_retrieval",
+        lambda **kwargs: {
+            "retrieved_context": [],
+            "research_evidence": [],
+            "retrieval_quality": {"status": "insufficient"},
+            "rag_status": "unavailable",
+            "rag_degradation_reason": "timeout",
+            "rag_trace": {},
+            "rag_attempted": True,
+            "fallback_strategy": "local_keyword",
+            "workflow_status": "context_retrieved",
+        },
+    )
+
+    result = execute_mcp_tool(
+        "deepresearch_retrieval",
+        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+    )
+
+    assert result.status == "success"
+    assert result.result["rag_status"] == "unavailable"
+    assert "RAG unavailable" in result.result["summary"]
+
+
+def test_deepresearch_mcp_result_summarizes_usable_degraded_rag(monkeypatch) -> None:
+    monkeypatch.setattr(
+        codeagent_mcp_tools,
+        "run_deepresearch_retrieval",
+        lambda **kwargs: {
+            "rag_status": "degraded",
+            "rag_degradation_reason": "rerank_failed",
+            "rag_trace": {"retrieval_mode": "bm25", "rerank_applied": False},
+            "rag_attempted": True,
+            "fallback_strategy": None,
+            "workflow_status": "context_retrieved",
+        },
+    )
+
+    result = execute_mcp_tool(
+        "deepresearch_retrieval",
+        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+    )
+
+    assert result.status == "success"
+    assert result.result["rag_status"] == "degraded"
+    assert "degraded" in result.result["summary"]

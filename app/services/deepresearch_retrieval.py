@@ -5,7 +5,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from app.services.codeagent_retrieval import retrieve_context_for_scopes
+from app.services.codeagent_retrieval import RetrievalBatch, retrieve_context_batch_for_scopes
 
 
 MIN_EVIDENCE_COUNT = 3
@@ -13,6 +13,15 @@ MIN_CITATION_COUNT = 2
 MIN_AVERAGE_CONFIDENCE = 0.55
 MIN_SUPPORT_CONFIDENCE = 0.45
 MAX_RESEARCH_ROUNDS = 3
+RAG_OUTAGE_STATUSES = {"unavailable", "disabled", "bad_response"}
+RAG_STATUS_SEVERITY = {
+    "not_applicable": 0,
+    "ok": 1,
+    "degraded": 2,
+    "disabled": 3,
+    "bad_response": 3,
+    "unavailable": 3,
+}
 
 
 class DeepResearchState(TypedDict, total=False):
@@ -35,6 +44,35 @@ class DeepResearchState(TypedDict, total=False):
     conflict_checked: bool
     next_action: str
     workflow_status: str
+    rag_status: str
+    rag_degradation_reason: str | None
+    rag_trace: dict[str, object]
+    rag_attempted: bool
+    fallback_strategy: str | None
+
+
+def _merge_rag_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[str, object]:
+    current = str(state.get("rag_status") or "not_applicable")
+    selected = (
+        batch.rag_status
+        if RAG_STATUS_SEVERITY.get(batch.rag_status, 0) >= RAG_STATUS_SEVERITY.get(current, 0)
+        else current
+    )
+    return {
+        "rag_status": selected,
+        "rag_degradation_reason": (
+            batch.rag_degradation_reason
+            if selected == batch.rag_status and batch.rag_degradation_reason
+            else state.get("rag_degradation_reason")
+        ),
+        "rag_trace": dict(batch.rag_trace or state.get("rag_trace") or {}),
+        "rag_attempted": bool(state.get("rag_attempted")) or batch.rag_status != "not_applicable",
+        "fallback_strategy": batch.fallback_strategy or state.get("fallback_strategy"),
+    }
+
+
+def _allow_external_rag(state: DeepResearchState) -> bool:
+    return str(state.get("rag_status") or "") not in RAG_OUTAGE_STATUSES
 
 
 def _dedupe_context(items: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -93,14 +131,20 @@ def _extract_conflict_key(item: dict[str, object]) -> str | None:
 
 def initial_search_node(state: DeepResearchState) -> DeepResearchState:
     query = state.get("normalized_query") or state["user_query"]
-    context = retrieve_context_for_scopes(query, state.get("retrieval_scopes", []), top_k=8)
+    batch = retrieve_context_batch_for_scopes(
+        query,
+        state.get("retrieval_scopes", []),
+        top_k=8,
+        allow_external_rag=_allow_external_rag(state),
+    )
     return {
         "current_query": query,
         "current_round": 1,
         "research_rounds": 1,
         "round_queries": [query],
-        "retrieved_context": _dedupe_context(context),
+        "retrieved_context": _dedupe_context(batch.hits),
         "max_rounds": state.get("max_rounds", MAX_RESEARCH_ROUNDS),
+        **_merge_rag_state(state, batch),
     }
 
 
@@ -195,24 +239,35 @@ def replanner_node(state: DeepResearchState) -> DeepResearchState:
 
 
 def next_search_node(state: DeepResearchState) -> DeepResearchState:
-    context = retrieve_context_for_scopes(state["current_query"], state.get("retrieval_scopes", []), top_k=8)
-    merged = _dedupe_context(list(state.get("retrieved_context", [])) + context)
-    return {"retrieved_context": merged}
+    batch = retrieve_context_batch_for_scopes(
+        state["current_query"],
+        state.get("retrieval_scopes", []),
+        top_k=8,
+        allow_external_rag=_allow_external_rag(state),
+    )
+    merged = _dedupe_context(list(state.get("retrieved_context", [])) + batch.hits)
+    return {"retrieved_context": merged, **_merge_rag_state(state, batch)}
 
 
 def conflict_verification_search_node(state: DeepResearchState) -> DeepResearchState:
     conflict_terms = " ".join(str(item.get("conflict_key") or "") for item in state.get("conflicts", []))
     query = f"{state['user_query']} {conflict_terms} conflict verification contradiction"
-    context = retrieve_context_for_scopes(query, state.get("retrieval_scopes", []), top_k=6)
+    batch = retrieve_context_batch_for_scopes(
+        query,
+        state.get("retrieval_scopes", []),
+        top_k=6,
+        allow_external_rag=_allow_external_rag(state),
+    )
     conflicts = [
-        {**item, "status": "verified" if context else "unverified"}
+        {**item, "status": "verified" if batch.hits else "unverified"}
         for item in state.get("conflicts", [])
     ]
     return {
         "current_query": query,
-        "retrieved_context": _dedupe_context(list(state.get("retrieved_context", [])) + context),
+        "retrieved_context": _dedupe_context(list(state.get("retrieved_context", [])) + batch.hits),
         "conflicts": conflicts,
         "conflict_checked": True,
+        **_merge_rag_state(state, batch),
     }
 
 
@@ -287,5 +342,10 @@ def run_deepresearch_retrieval(
         "gaps": final_state.get("gaps", []),
         "conflicts": final_state.get("conflicts", []),
         "retrieval_quality": final_state.get("retrieval_quality", {"status": "insufficient"}),
+        "rag_status": final_state.get("rag_status", "not_applicable"),
+        "rag_degradation_reason": final_state.get("rag_degradation_reason"),
+        "rag_trace": final_state.get("rag_trace", {}),
+        "rag_attempted": final_state.get("rag_attempted", False),
+        "fallback_strategy": final_state.get("fallback_strategy"),
         "workflow_status": final_state.get("workflow_status", "context_retrieved"),
     }
