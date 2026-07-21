@@ -6,6 +6,9 @@ from dataclasses import dataclass, replace
 from typing import Mapping
 
 
+RETRIEVAL_DEGRADATION_METADATA_LIMIT = 128
+
+
 @dataclass(frozen=True)
 class AgentContext:
     user_goal: str
@@ -213,8 +216,12 @@ def _retrieval_degradations(
         degradations.append(
             {
                 "status": status,
-                "reason": str(result.get("rag_degradation_reason") or ""),
-                "fallback_strategy": str(result.get("fallback_strategy") or ""),
+                "reason": str(result.get("rag_degradation_reason") or "")[
+                    :RETRIEVAL_DEGRADATION_METADATA_LIMIT
+                ],
+                "fallback_strategy": str(result.get("fallback_strategy") or "")[
+                    :RETRIEVAL_DEGRADATION_METADATA_LIMIT
+                ],
             }
         )
     return degradations

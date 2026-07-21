@@ -243,7 +243,7 @@ class AgentRuntime:
                 "tool_calling",
                 f"ToolPolicyGateway resumed result: {observation.status}.",
                 turn=turn,
-                observation=observation_record,
+                observation=self._safe_observation_projection(observation_record),
                 resumed_from_checkpoint=True,
             )
             if observation.error_code == "HUMAN_REJECTED_TOOL_CALL":
@@ -525,7 +525,7 @@ class AgentRuntime:
                 "tool_calling",
                 f"ToolPolicyGateway returned: {observation.status}.",
                 turn=turn,
-                observation=observation_record,
+                observation=self._safe_observation_projection(observation_record),
             )
             if observation.error_code == "HUMAN_REJECTED_TOOL_CALL":
                 yield from self._human_rejection_terminal(
@@ -792,6 +792,84 @@ class AgentRuntime:
             "reason": observation.reason,
         }
 
+    @classmethod
+    def _safe_observation_projection(
+        cls,
+        observation: dict[str, object],
+    ) -> dict[str, object]:
+        private_reason_texts = cls._private_reason_texts(observation)
+        projected = cls._safe_observation_value(observation)
+        assert isinstance(projected, dict)
+        redacted = redact_sensitive_data(projected)
+        assert isinstance(redacted, dict)
+        safe = cls._redact_private_reason_texts(redacted, private_reason_texts)
+        assert isinstance(safe, dict)
+        return safe
+
+    @classmethod
+    def _safe_observation_value(cls, value: object) -> object:
+        if isinstance(value, dict):
+            return {
+                str(key): cls._safe_observation_value(item)
+                for key, item in value.items()
+                if not cls._private_observation_key(key)
+            }
+        if isinstance(value, list):
+            return [cls._safe_observation_value(item) for item in value]
+        if isinstance(value, tuple):
+            return [cls._safe_observation_value(item) for item in value]
+        return value
+
+    @staticmethod
+    def _private_observation_key(key: object) -> bool:
+        normalized = str(key).strip().casefold().replace("-", "_")
+        return (
+            AgentRuntime._reason_observation_key(normalized)
+            or normalized in {"raw", "response_body"}
+            or normalized.startswith("raw_")
+        )
+
+    @staticmethod
+    def _reason_observation_key(key: object) -> bool:
+        normalized = str(key).strip().casefold().replace("-", "_")
+        return normalized == "reason" or normalized.endswith("_reason")
+
+    @classmethod
+    def _private_reason_texts(cls, value: object) -> tuple[str, ...]:
+        texts: list[str] = []
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if cls._reason_observation_key(key) and isinstance(item, str) and item:
+                    texts.append(item)
+                texts.extend(cls._private_reason_texts(item))
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                texts.extend(cls._private_reason_texts(item))
+        return tuple(dict.fromkeys(texts))
+
+    @classmethod
+    def _redact_private_reason_texts(
+        cls,
+        value: object,
+        private_reason_texts: tuple[str, ...],
+    ) -> object:
+        if isinstance(value, dict):
+            return {
+                str(key): cls._redact_private_reason_texts(item, private_reason_texts)
+                for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [
+                cls._redact_private_reason_texts(item, private_reason_texts)
+                for item in value
+            ]
+        if isinstance(value, str):
+            safe = value
+            for private_text in private_reason_texts:
+                safe = safe.replace(private_text, "[REDACTED]")
+            return safe
+        return value
+
     @staticmethod
     def _observation_stop_reason(observation: ToolObservation) -> str:
         if observation.status == "permission_denied":
@@ -818,15 +896,16 @@ class AgentRuntime:
         return "failed"
 
     def _observation_content(self, observation: dict[str, object]) -> str:
-        encoded = json.dumps(observation, ensure_ascii=False, sort_keys=True)
+        safe_observation = self._safe_observation_projection(observation)
+        encoded = json.dumps(safe_observation, ensure_ascii=False, sort_keys=True)
         limit = self.settings.codeagent_max_observation_bytes
         if len(encoded.encode("utf-8")) <= limit:
             return encoded
         summary = {
-            "tool_call_id": observation.get("tool_call_id"),
-            "tool_name": observation.get("tool_name"),
-            "status": observation.get("status"),
-            "error_code": observation.get("error_code"),
+            "tool_call_id": safe_observation.get("tool_call_id"),
+            "tool_name": safe_observation.get("tool_name"),
+            "status": safe_observation.get("status"),
+            "error_code": safe_observation.get("error_code"),
             "result_truncated": True,
         }
         return json.dumps(summary, ensure_ascii=False, sort_keys=True)
@@ -866,6 +945,10 @@ class AgentRuntime:
         reason_codes: tuple[str, ...] = (),
         verification: dict[str, object] | None = None,
     ) -> dict[str, object]:
+        public_observations = [
+            self._safe_observation_projection(observation)
+            for observation in observations
+        ]
         return {
             "topic": request.query,
             "requested_by": request.requested_by,
@@ -874,8 +957,8 @@ class AgentRuntime:
             "route_type": "dynamic_agent",
             "runtime_version": "dynamic-agent-v1",
             "final_report": final_answer,
-            "tool_results": list(observations),
-            "mcp_tool_calls": list(observations),
+            "tool_results": public_observations,
+            "mcp_tool_calls": list(public_observations),
             "decision_trace": list(decisions),
             "reason_codes": list(reason_codes),
             "verification": dict(verification or {}),
@@ -896,8 +979,10 @@ class AgentRuntime:
             prefix = RAG_UNAVAILABLE_DISCLOSURE
         elif "degraded" in statuses:
             prefix = RAG_DEGRADED_DISCLOSURE
+        if not prefix:
+            return answer
         normalized = answer.strip()
-        if not prefix or normalized.startswith(prefix):
+        if normalized.startswith(prefix):
             return normalized
         for stale_prefix in (RAG_UNAVAILABLE_DISCLOSURE, RAG_DEGRADED_DISCLOSURE):
             if normalized.startswith(stale_prefix):

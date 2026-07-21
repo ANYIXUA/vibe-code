@@ -100,10 +100,22 @@ class RagUnavailableGateway(RecordingGateway):
             permission_action="allow",
             requires_human_confirm=False,
             result={
-                "summary": "RAG unavailable; local keyword fallback used.",
+                "summary": (
+                    "RAG unavailable after internal-timeout-detail; "
+                    "local keyword fallback used."
+                ),
                 "rag_status": "unavailable",
-                "rag_degradation_reason": "timeout",
+                "rag_degradation_reason": "internal-timeout-detail",
                 "fallback_strategy": "local_keyword",
+                "rag_trace": {
+                    "retrieval_mode": "local_keyword",
+                    "internal_reason": "trace-internal-detail",
+                    "api_key": "rag-secret-api-key",
+                },
+                "raw_response": {
+                    "body": "raw-rag-response-body",
+                    "reason": "upstream-internal-detail",
+                },
             },
             error_code=None,
             reason="test policy",
@@ -164,21 +176,22 @@ def test_dynamic_loop_emits_public_policy_verification_and_answer_events() -> No
 
 
 def test_dynamic_loop_discloses_rag_outage_in_events_and_final_report() -> None:
+    model = FakeModel(
+        [
+            tool_call(
+                "call-rag",
+                "deepresearch_retrieval",
+                {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
+            ),
+            finish(
+                answer="这里是本地检索结果。",
+                evidence_refs=("tool:call-rag",),
+            ),
+        ]
+    )
     events = list(
         AgentRuntime(
-            model=FakeModel(
-                [
-                    tool_call(
-                        "call-rag",
-                        "deepresearch_retrieval",
-                        {"user_query": "knowledge", "retrieval_scopes": ["docs"]},
-                    ),
-                    finish(
-                        answer="这里是本地检索结果。",
-                        evidence_refs=("tool:call-rag",),
-                    ),
-                ]
-            ),
+            model=model,
             gateway=RagUnavailableGateway(),
         ).run(REQUEST)
     )
@@ -186,8 +199,28 @@ def test_dynamic_loop_discloses_rag_outage_in_events_and_final_report() -> None:
     prefix = "[检索降级] RAG 服务当前不可用，本次回答已降级为本地关键词检索，结果可能不完整。"
     tool_event = next(event for event in events if event.event == "tool_call_completed")
     answer_event = next(event for event in events if event.event == "answer_generated")
-    final_report = str(events[-1].payload["result"]["final_report"])
-    assert tool_event.payload["observation"]["result"]["rag_status"] == "unavailable"
+    terminal_result = events[-1].payload["result"]
+    final_report = str(terminal_result["final_report"])
+    public_observation = tool_event.payload["observation"]
+    assert public_observation["result"]["rag_status"] == "unavailable"
+    assert public_observation["result"]["fallback_strategy"] == "local_keyword"
+    assert public_observation["result"]["rag_trace"] == {
+        "retrieval_mode": "local_keyword",
+        "api_key": "[REDACTED]",
+    }
+    for exposed in (
+        public_observation,
+        terminal_result["tool_results"],
+        terminal_result["mcp_tool_calls"],
+        model.messages[1][-1]["content"],
+    ):
+        serialized = str(exposed)
+        assert "rag_degradation_reason" not in serialized
+        assert "internal-timeout-detail" not in serialized
+        assert "trace-internal-detail" not in serialized
+        assert "raw-rag-response-body" not in serialized
+        assert "upstream-internal-detail" not in serialized
+        assert "rag-secret-api-key" not in serialized
     assert str(answer_event.payload["final_answer"]).startswith(prefix)
     assert final_report.startswith(prefix)
     assert final_report.count("[检索降级]") == 1
@@ -219,7 +252,7 @@ def test_rag_disclosure_is_degraded_specific_idempotent_and_noop_without_status(
     assert AgentRuntime._apply_rag_disclosure(decorated, observations) == decorated
     assert escalated == f"{unavailable_prefix}\n\n结果。"
     assert escalated.count("[检索降级]") == 1
-    assert AgentRuntime._apply_rag_disclosure(" 普通结果。 ", []) == "普通结果。"
+    assert AgentRuntime._apply_rag_disclosure(" 普通结果。 ", []) == " 普通结果。 "
 
 
 def test_verification_failure_terminal_still_discloses_rag_outage() -> None:

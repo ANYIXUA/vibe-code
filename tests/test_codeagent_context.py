@@ -141,3 +141,26 @@ def test_context_budget_compaction_preserves_latest_rag_degradation() -> None:
             "fallback_strategy": "local_keyword",
         },
     )
+
+
+def test_context_bounds_final_rag_degradation_metadata_under_budget() -> None:
+    context = assemble_context(
+        {
+            "user_query": "knowledge",
+            "dynamic_observations": [
+                {
+                    "result": {
+                        "rag_status": "unavailable",
+                        "rag_degradation_reason": "internal-" + "r" * 20_000,
+                        "fallback_strategy": "local_keyword-" + "f" * 20_000,
+                    }
+                }
+            ],
+        },
+        budget=160,
+    )
+
+    assert context.estimated_tokens <= 160
+    assert context.retrieval_degradations[0]["status"] == "unavailable"
+    assert len(context.retrieval_degradations[0]["reason"]) <= 128
+    assert len(context.retrieval_degradations[0]["fallback_strategy"]) <= 128
