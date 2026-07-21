@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -45,6 +45,9 @@ CODE_HINT_TOKENS = {
 CODE_HINT_PHRASES = ("只读", "脱敏", "审计", "路由", "符号", "调用图", "代码索引", "进度流", "任务队列", "重试")
 RETRIEVAL_INFRA_PATHS = {"app/services/codeagent_retrieval.py", "app/services/codeagent_rag_eval.py"}
 RETRIEVAL_QUERY_MARKERS = ("retrieval", "rag", "检索", "召回", "rerank", "bm25")
+RAG_KNOWLEDGE_SCOPES = {"docs", "standards", "schema"}
+LOCAL_RETRIEVAL_SCOPES = {"code", "code_symbols", "call_graph", "api_docs"}
+RAG_FAIL_OPEN_STATUSES = {"unavailable", "disabled", "bad_response"}
 
 
 @dataclass(frozen=True)
@@ -63,8 +66,13 @@ class RetrievalHit:
     match_reason: str
 
 
-def _rag_node_enabled() -> bool:
-    return bool(get_settings().rag_node_enabled)
+@dataclass(frozen=True)
+class RetrievalBatch:
+    hits: list[dict[str, object]]
+    rag_status: str = "not_applicable"
+    rag_degradation_reason: str | None = None
+    rag_trace: dict[str, object] = field(default_factory=dict)
+    fallback_strategy: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -81,13 +89,6 @@ def get_rag_knowledge_client() -> RAGKnowledgeClient:
             fail_open=settings.rag_node_fail_open,
         )
     )
-
-
-def _external_rag_hits(query: str, top_k: int) -> list[dict[str, object]]:
-    if not _rag_node_enabled():
-        return []
-    result = get_rag_knowledge_client().query(query, top_k=top_k)
-    return result.hits if result.status == "ok" else []
 
 
 def _relative_path(path: Path) -> str:
@@ -157,7 +158,7 @@ def _build_chunks(path: Path, source_type: str) -> list[RetrievalHit]:
                         index,
                         current_symbol,
                         f"{relative_path}:{current_start + 1}-{index}",
-                        "bm25+local_vector+rerank",
+                        "local_keyword",
                         "chunk",
                     )
                 )
@@ -177,7 +178,7 @@ def _build_chunks(path: Path, source_type: str) -> list[RetrievalHit]:
                 len(lines),
                 current_symbol,
                 f"{relative_path}:{current_start + 1}-{len(lines)}",
-                "bm25+local_vector+rerank",
+                "local_keyword",
                 "chunk",
             )
         )
@@ -281,28 +282,95 @@ def _dedupe_hits(hits: list[dict[str, object]]) -> list[dict[str, object]]:
     return deduped
 
 
-def retrieve_context_for_scopes(query: str, retrieval_scopes: list[str], top_k: int = 5) -> list[dict[str, object]]:
-    # 根据 intent 的检索范围决定查代码、API 文档、知识文档还是 schema 说明。
-    external_hits = _external_rag_hits(query, top_k)
-    local_hits: list[dict[str, object]] = []
+def _merge_domain_hits(
+    rag_hits: list[dict[str, object]],
+    local_hits: list[dict[str, object]],
+    top_k: int,
+) -> list[dict[str, object]]:
+    rag = _dedupe_hits(rag_hits)
+    local = _dedupe_hits(local_hits)
+    if not rag:
+        return local[:top_k]
+    if not local:
+        return rag[:top_k]
+    rag_slots = (top_k + 1) // 2
+    local_slots = top_k // 2
+    selected = [*rag[:rag_slots], *local[:local_slots]]
+    selected_keys = {
+        str(item.get("citation") or f"{item.get('path')}:{item.get('line_start')}")
+        for item in selected
+    }
+    for item in [*rag[rag_slots:], *local[local_slots:]]:
+        key = str(item.get("citation") or f"{item.get('path')}:{item.get('line_start')}")
+        if key in selected_keys:
+            continue
+        selected.append(item)
+        selected_keys.add(key)
+        if len(selected) >= top_k:
+            break
+    return selected[:top_k]
+
+
+def retrieve_context_batch_for_scopes(
+    query: str,
+    retrieval_scopes: list[str],
+    top_k: int = 5,
+    *,
+    allow_external_rag: bool = True,
+) -> RetrievalBatch:
+    normalized_top_k = max(1, int(top_k))
     scopes = set(retrieval_scopes)
     if _has_code_hint(query):
         scopes |= {"code", "code_symbols"}
+    knowledge_active = bool(scopes & RAG_KNOWLEDGE_SCOPES)
+    local_active = bool(scopes & LOCAL_RETRIEVAL_SCOPES)
+
+    rag_status = "not_applicable"
+    rag_reason: str | None = None
+    rag_trace: dict[str, object] = {}
+    rag_hits: list[dict[str, object]] = []
+    if knowledge_active and allow_external_rag:
+        rag_result = get_rag_knowledge_client().query(query, top_k=normalized_top_k)
+        rag_status = rag_result.status
+        rag_reason = rag_result.degradation_reason
+        rag_trace = dict(rag_result.trace)
+        rag_hits = list(rag_result.hits)
+
+    local_hits: list[dict[str, object]] = []
     if scopes & {"code", "code_symbols", "call_graph"}:
-        local_hits.extend(search_code(query, top_k))
+        local_hits.extend(search_code(query, normalized_top_k))
     if "api_docs" in scopes:
-        local_hits.extend(search_api_docs(query, top_k))
-    if scopes & {"docs", "standards", "schema"}:
-        local_hits.extend(search_docs(query, top_k))
-    if not local_hits:
-        local_hits.extend(search_code(query, top_k))
-        local_hits.extend(search_docs(query, top_k))
+        local_hits.extend(search_api_docs(query, normalized_top_k))
+    fallback = knowledge_active and (
+        not allow_external_rag or rag_status in RAG_FAIL_OPEN_STATUSES
+    )
+    if fallback:
+        local_hits.extend(search_docs(query, normalized_top_k))
+    if not knowledge_active and not local_active:
+        local_hits.extend(search_code(query, normalized_top_k))
+        local_hits.extend(search_docs(query, normalized_top_k))
+
     sorted_local_hits = sorted(
         _dedupe_hits(local_hits),
-        key=lambda item: float(item.get("score", 0)),
+        key=lambda item: float(item.get("score", 0.0)),
         reverse=True,
     )
-    return _dedupe_hits(external_hits + sorted_local_hits)[:top_k]
+    hits = _merge_domain_hits(rag_hits, sorted_local_hits, normalized_top_k)
+    return RetrievalBatch(
+        hits=hits,
+        rag_status=rag_status,
+        rag_degradation_reason=rag_reason,
+        rag_trace=rag_trace,
+        fallback_strategy="local_keyword" if fallback else None,
+    )
+
+
+def retrieve_context_for_scopes(
+    query: str,
+    retrieval_scopes: list[str],
+    top_k: int = 5,
+) -> list[dict[str, object]]:
+    return retrieve_context_batch_for_scopes(query, retrieval_scopes, top_k).hits
 
 
 def retrieve_context_for_tools(query: str, tool_names: list[str], top_k: int = 5) -> list[dict[str, object]]:

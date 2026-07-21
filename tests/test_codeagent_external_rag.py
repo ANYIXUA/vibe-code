@@ -11,6 +11,162 @@ class FakeRAGClient:
         return self.result
 
 
+def _hit(source_type, citation, score):
+    return {
+        "source_type": source_type,
+        "path": f"{source_type}/{citation}.md",
+        "title": citation,
+        "content": citation,
+        "score": score,
+        "line_start": 1,
+        "line_end": 1,
+        "symbol": None,
+        "citation": citation,
+        "retrieval_strategy": "external_rag+postgresql" if source_type == "external_rag" else "local_keyword",
+        "match_reason": "test fixture",
+    }
+
+
+def test_code_only_scope_never_calls_external_rag(monkeypatch):
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    fake_client = FakeRAGClient(RAGQueryResult(status="ok", hits=[]))
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "AgentRuntime class",
+        ["code", "code_symbols"],
+        top_k=3,
+    )
+
+    assert fake_client.calls == []
+    assert batch.rag_status == "not_applicable"
+    assert batch.hits
+
+
+def test_disabled_rag_falls_back_for_knowledge_scope(monkeypatch):
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    fake_client = FakeRAGClient(
+        RAGQueryResult(status="disabled", hits=[], degradation_reason="rag_node_disabled")
+    )
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "SSE progress events",
+        ["docs"],
+        top_k=3,
+    )
+
+    assert fake_client.calls == [("SSE progress events", 3)]
+    assert batch.rag_status == "disabled"
+    assert batch.fallback_strategy == "local_keyword"
+    assert batch.hits
+
+
+def test_mixed_scopes_reserve_slots_for_both_domains(monkeypatch):
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    rag_hits = [
+        {
+            "source_type": "external_rag",
+            "path": f"kb/{index}.md",
+            "title": f"RAG {index}",
+            "content": "knowledge",
+            "score": 1.0 - index / 10,
+            "line_start": 1,
+            "line_end": 1,
+            "symbol": None,
+            "citation": f"rag:default:{index}",
+            "retrieval_strategy": "external_rag+postgresql",
+            "match_reason": "external RAG source",
+        }
+        for index in range(4)
+    ]
+    fake_client = FakeRAGClient(RAGQueryResult(status="ok", hits=rag_hits))
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "AgentRuntime retrieval documentation",
+        ["docs", "code"],
+        top_k=4,
+    )
+
+    assert len(batch.hits) == 4
+    assert len([hit for hit in batch.hits if hit["source_type"] == "external_rag"]) == 2
+    assert len([hit for hit in batch.hits if hit["source_type"] != "external_rag"]) == 2
+
+
+def test_mixed_scopes_use_odd_quota_and_fill_unused_slots_deterministically(monkeypatch):
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    rag_hits = [_hit("external_rag", f"rag-{index}", 1.0 - index / 10) for index in range(3)]
+    local_hits = [_hit("code_repo", f"local-{index}", 0.9 - index / 10) for index in range(4)]
+    fake_client = FakeRAGClient(RAGQueryResult(status="ok", hits=rag_hits))
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+    monkeypatch.setattr(codeagent_retrieval, "search_code", lambda query, top_k: local_hits)
+
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "runtime architecture",
+        ["docs", "code"],
+        top_k=5,
+    )
+
+    assert [hit["citation"] for hit in batch.hits] == [
+        "rag-0",
+        "rag-1",
+        "rag-2",
+        "local-0",
+        "local-1",
+    ]
+
+    one_rag_client = FakeRAGClient(RAGQueryResult(status="ok", hits=rag_hits[:1]))
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: one_rag_client)
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "runtime architecture",
+        ["docs", "code"],
+        top_k=4,
+    )
+
+    assert [hit["citation"] for hit in batch.hits] == [
+        "rag-0",
+        "local-0",
+        "local-1",
+        "local-2",
+    ]
+
+
+def test_degraded_rag_keeps_usable_hits_without_local_doc_fallback(monkeypatch):
+    from app.services.rag_knowledge_client import RAGQueryResult
+
+    fake_client = FakeRAGClient(
+        RAGQueryResult(
+            status="degraded",
+            hits=[_hit("external_rag", "rag-degraded", 0.8)],
+            degradation_reason="rerank_failed",
+            trace={"retrieval_mode": "bm25", "rerank_applied": False},
+        )
+    )
+    monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
+    monkeypatch.setattr(
+        codeagent_retrieval,
+        "search_docs",
+        lambda query, top_k: (_ for _ in ()).throw(AssertionError("unexpected local docs fallback")),
+    )
+
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
+        "architecture guidance",
+        ["docs"],
+        top_k=3,
+    )
+
+    assert [hit["citation"] for hit in batch.hits] == ["rag-degraded"]
+    assert batch.rag_status == "degraded"
+    assert batch.rag_degradation_reason == "rerank_failed"
+    assert batch.rag_trace == {"retrieval_mode": "bm25", "rerank_applied": False}
+    assert batch.fallback_strategy is None
+
+
 def test_retrieve_context_prefers_external_rag_hits_when_enabled(monkeypatch):
     from app.services.rag_knowledge_client import RAGQueryResult
 
@@ -35,7 +191,6 @@ def test_retrieve_context_prefers_external_rag_hits_when_enabled(monkeypatch):
         )
     )
     monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
-    monkeypatch.setattr(codeagent_retrieval, "_rag_node_enabled", lambda: True)
 
     hits = codeagent_retrieval.retrieve_context_for_scopes("SSE progress events", ["docs"], top_k=3)
 
@@ -49,17 +204,19 @@ def test_retrieve_context_falls_back_to_local_hits_when_rag_unavailable(monkeypa
 
     fake_client = FakeRAGClient(RAGQueryResult(status="unavailable", hits=[], degradation_reason="timeout"))
     monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
-    monkeypatch.setattr(codeagent_retrieval, "_rag_node_enabled", lambda: True)
 
-    hits = codeagent_retrieval.retrieve_context_for_scopes(
+    batch = codeagent_retrieval.retrieve_context_batch_for_scopes(
         "SSE progress events executor evidence",
         ["docs"],
         top_k=3,
     )
 
     assert fake_client.calls == [("SSE progress events executor evidence", 3)]
-    assert hits
-    assert all(item["source_type"] != "external_rag" for item in hits)
+    assert batch.rag_status == "unavailable"
+    assert batch.rag_degradation_reason == "timeout"
+    assert batch.fallback_strategy == "local_keyword"
+    assert batch.hits
+    assert all(item["source_type"] != "external_rag" for item in batch.hits)
 
 
 def test_deepresearch_accepts_external_rag_citations(monkeypatch):
@@ -87,7 +244,6 @@ def test_deepresearch_accepts_external_rag_citations(monkeypatch):
         )
     )
     monkeypatch.setattr(codeagent_retrieval, "get_rag_knowledge_client", lambda: fake_client)
-    monkeypatch.setattr(codeagent_retrieval, "_rag_node_enabled", lambda: True)
 
     result = run_deepresearch_retrieval(
         user_query="SSE progress events executor evidence",
@@ -102,4 +258,28 @@ def test_retrieval_strategy_mentions_external_rag_when_configured(monkeypatch):
 
     monkeypatch.setattr(code_agent, "_external_rag_strategy_suffix", lambda: "+external_rag")
 
-    assert code_agent._retrieval_strategy() == "bm25+local_vector+rerank+external_rag"
+    assert code_agent._retrieval_strategy() == "local_keyword+external_rag"
+
+
+def test_retrieval_context_api_returns_rag_trace(monkeypatch):
+    from app.api.routes import code_agent
+
+    batch = codeagent_retrieval.RetrievalBatch(
+        hits=[],
+        rag_status="ok",
+        rag_trace={"retrieval_mode": "hybrid", "rerank_applied": True},
+    )
+    monkeypatch.setattr(
+        code_agent,
+        "retrieve_context_batch_for_scopes",
+        lambda query, scopes, top_k: batch,
+    )
+
+    result = code_agent.retrieve_codeagent_context(
+        code_agent.RetrievalSearchRequest(query="SSE documentation", top_k=3),
+        current_user={"username": "alice"},
+    )
+
+    assert result["rag_status"] == "ok"
+    assert result["rag_trace"]["rerank_applied"] is True
+    assert "raw" not in result

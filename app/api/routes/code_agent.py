@@ -36,7 +36,7 @@ from app.services.codeagent_rbac import (
 )
 from app.services.codeagent_retrieval import (
     clear_retrieval_cache,
-    retrieve_context_for_scopes,
+    retrieve_context_batch_for_scopes,
     search_api_docs,
     search_code,
     search_docs,
@@ -76,7 +76,7 @@ from app.services.task_queue import enqueue_codeagent_task, get_redis_client
 
 
 router = APIRouter()
-RETRIEVAL_STRATEGY = "bm25+local_vector+rerank"
+RETRIEVAL_STRATEGY = "local_keyword"
 
 
 def _external_rag_strategy_suffix() -> str:
@@ -407,12 +407,21 @@ def retrieve_codeagent_context(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> dict[str, object]:
     intent = classify_codeagent_intent(payload.query)
+    batch = retrieve_context_batch_for_scopes(
+        payload.query,
+        intent.retrieval_scopes,
+        payload.top_k,
+    )
     return {
         "requested_by": current_user["username"],
         "query": payload.query,
         "retrieval_strategy": _retrieval_strategy(),
         "intent": intent_to_dict(intent),
-        "hits": retrieve_context_for_scopes(payload.query, intent.retrieval_scopes, payload.top_k),
+        "hits": batch.hits,
+        "rag_status": batch.rag_status,
+        "rag_degradation_reason": batch.rag_degradation_reason,
+        "rag_trace": batch.rag_trace,
+        "fallback_strategy": batch.fallback_strategy,
     }
 
 
