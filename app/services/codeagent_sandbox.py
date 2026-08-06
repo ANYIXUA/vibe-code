@@ -5,14 +5,15 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol, runtime_checkable
 
-from app.services.codeagent_sandbox_paths import SandboxResolvedPath
+from app.services.codeagent_sandbox_paths import SandboxMountTable, SandboxResolvedPath
 from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolation
 
 
@@ -260,6 +261,215 @@ def read_text_head(
         original_file_bytes=len(content),
         content_sha256=hashlib.sha256(content).hexdigest(),
     )
+
+
+SandboxSpecFactory = Callable[[SandboxExecutionContext], SandboxAcquireSpec]
+
+
+@dataclass
+class _SandboxLeaseState:
+    binding_id: str
+    tenant_id: str
+    lock: threading.RLock = field(default_factory=threading.RLock)
+    session: SandboxSession | None = None
+    mounts: SandboxMountTable | None = None
+    active_count: int = 0
+    last_used: float = field(default_factory=time.monotonic)
+
+
+class SandboxLease:
+    """A serialized, provider-neutral view of one task-tree sandbox."""
+
+    def __init__(
+        self,
+        *,
+        manager: "SandboxLeaseManager",
+        state: _SandboxLeaseState,
+        context: SandboxExecutionContext,
+    ) -> None:
+        self._manager = manager
+        self._state = state
+        self.context = context
+        self._closed = False
+
+    @property
+    def session(self) -> SandboxSession:
+        if self._closed or self._state.session is None:
+            raise RuntimeError("sandbox lease is not active")
+        return self._state.session
+
+    @property
+    def mounts(self) -> SandboxMountTable:
+        if self._closed or self._state.mounts is None:
+            raise RuntimeError("sandbox lease is not active")
+        return self._state.mounts
+
+    def execute(self, command: SandboxCommand) -> SandboxResult:
+        return self._manager.provider.execute(self.session, command)
+
+    def read_file(self, path: str | Path, *, max_bytes: int) -> SandboxFileRead:
+        resolved = self.mounts.resolve(path, must_exist=True)
+        return self._manager.provider.read_file(self.session, resolved, max_bytes)
+
+    def write_file(self, path: str | Path, content: bytes) -> SandboxFileWrite:
+        resolved = self.mounts.resolve(path, for_write=True, must_exist=False)
+        return self._manager.provider.write_file(self.session, resolved, bytes(content))
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self._manager._return_lease(self._state)
+
+    def __enter__(self) -> "SandboxLease":
+        if self._closed:
+            raise RuntimeError("sandbox lease is already closed")
+        return self
+
+    def __exit__(self, _exc_type, _exc, _traceback) -> None:
+        self.close()
+
+
+class SandboxLeaseManager:
+    """Lazily acquire and safely reuse one provider session per task tree."""
+
+    def __init__(
+        self,
+        *,
+        provider: SandboxProvider,
+        spec_factory: SandboxSpecFactory,
+        idle_ttl_seconds: float,
+        start_reaper: bool = True,
+        reap_interval_seconds: float | None = None,
+    ) -> None:
+        if idle_ttl_seconds <= 0:
+            raise ValueError("sandbox idle TTL must be positive")
+        self.provider = provider
+        self.spec_factory = spec_factory
+        self.idle_ttl_seconds = float(idle_ttl_seconds)
+        self._states: dict[str, _SandboxLeaseState] = {}
+        self._registry_lock = threading.RLock()
+        self._closed = False
+        self._stop = threading.Event()
+        self._reaper: threading.Thread | None = None
+        if start_reaper:
+            interval = (
+                float(reap_interval_seconds)
+                if reap_interval_seconds is not None
+                else min(30.0, max(0.1, self.idle_ttl_seconds / 2))
+            )
+            if interval <= 0:
+                raise ValueError("sandbox reap interval must be positive")
+            self._reaper = threading.Thread(
+                target=self._reap_loop,
+                args=(interval,),
+                name="codeagent-sandbox-reaper",
+                daemon=True,
+            )
+            self._reaper.start()
+
+    def acquire(self, context: SandboxExecutionContext) -> SandboxLease:
+        self._validate_context(context)
+        with self._registry_lock:
+            if self._closed:
+                raise RuntimeError("sandbox lease manager is closed")
+            state = self._states.get(context.sandbox_binding_id)
+            if state is None:
+                state = _SandboxLeaseState(
+                    binding_id=context.sandbox_binding_id,
+                    tenant_id=context.tenant_id,
+                )
+                self._states[context.sandbox_binding_id] = state
+            elif state.tenant_id != context.tenant_id:
+                raise WorkspaceViolation("sandbox binding cannot cross tenant boundaries")
+            state.active_count += 1
+        state.lock.acquire()
+        try:
+            if state.session is None:
+                spec = self.spec_factory(context)
+                if (
+                    spec.context.sandbox_binding_id != context.sandbox_binding_id
+                    or spec.context.tenant_id != context.tenant_id
+                ):
+                    raise WorkspaceViolation("sandbox acquire spec does not match task context")
+                session = self.provider.acquire(spec)
+                if session.binding_id != context.sandbox_binding_id:
+                    try:
+                        self.provider.release(session)
+                    finally:
+                        raise WorkspaceViolation("sandbox provider returned the wrong binding")
+                state.session = session
+                state.mounts = SandboxMountTable(
+                    user_data_root=session.user_data_root,
+                    skills_root=session.skills_root,
+                )
+            state.last_used = time.monotonic()
+            return SandboxLease(manager=self, state=state, context=context)
+        except Exception:
+            state.lock.release()
+            with self._registry_lock:
+                state.active_count -= 1
+                if state.active_count == 0 and state.session is None:
+                    self._states.pop(state.binding_id, None)
+            raise
+
+    def release_idle(self, *, now: float | None = None) -> int:
+        cutoff_now = time.monotonic() if now is None else float(now)
+        evicted: list[SandboxSession] = []
+        with self._registry_lock:
+            for binding_id, state in list(self._states.items()):
+                if (
+                    state.active_count == 0
+                    and state.session is not None
+                    and cutoff_now - state.last_used >= self.idle_ttl_seconds
+                ):
+                    evicted.append(state.session)
+                    state.session = None
+                    state.mounts = None
+                    self._states.pop(binding_id, None)
+        for session in evicted:
+            try:
+                self.provider.release(session)
+            except Exception:
+                pass
+        return len(evicted)
+
+    def close(self) -> None:
+        with self._registry_lock:
+            if self._closed:
+                return
+            self._closed = True
+        self._stop.set()
+        if self._reaper is not None and self._reaper is not threading.current_thread():
+            self._reaper.join(timeout=2)
+        sessions: list[SandboxSession] = []
+        with self._registry_lock:
+            for state in self._states.values():
+                if state.active_count == 0 and state.session is not None:
+                    sessions.append(state.session)
+            self._states.clear()
+        for session in sessions:
+            try:
+                self.provider.release(session)
+            except Exception:
+                pass
+
+    def _return_lease(self, state: _SandboxLeaseState) -> None:
+        state.last_used = time.monotonic()
+        with self._registry_lock:
+            state.active_count -= 1
+            if state.active_count < 0:
+                state.active_count = 0
+        state.lock.release()
+
+    def _reap_loop(self, interval: float) -> None:
+        while not self._stop.wait(interval):
+            self.release_idle()
+
+    @staticmethod
+    def _validate_context(context: SandboxExecutionContext) -> None:
+        if not context.task_id or not context.sandbox_binding_id or not context.tenant_id:
+            raise WorkspaceViolation("sandbox execution context is incomplete")
 
 
 class SandboxBackend:
