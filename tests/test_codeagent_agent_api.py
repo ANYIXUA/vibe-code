@@ -33,6 +33,19 @@ def test_task_persists_selected_agent() -> None:
     assert task.agent_name == "debugger"
 
 
+def test_root_task_owns_its_sandbox_binding() -> None:
+    db = _make_test_db()
+    session = ChatSession(owner_username="alice", title="sandbox root")
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+
+    task = create_codeagent_task(db, session.id, "alice", "inspect repository")
+
+    assert task.parent_task_id is None
+    assert task.sandbox_binding_id == task.id
+
+
 def test_agents_endpoint_returns_default_and_profiles_for_admin() -> None:
     response = list_codeagent_agents(current_user={"username": "alice", "role": "admin"})
 

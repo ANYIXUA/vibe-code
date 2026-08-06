@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -124,6 +125,13 @@ class CodeAgentTask(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    parent_task_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("codeagent_tasks.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    sandbox_binding_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     session_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True
     )
@@ -155,6 +163,14 @@ class CodeAgentTask(Base):
     events: Mapped[list["CodeAgentTaskEvent"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="CodeAgentTaskEvent.sequence"
     )
+
+
+@event.listens_for(CodeAgentTask, "before_insert")
+def _bind_root_codeagent_task_sandbox(_mapper, _connection, task: CodeAgentTask) -> None:
+    if not task.id:
+        task.id = str(uuid.uuid4())
+    if not task.sandbox_binding_id:
+        task.sandbox_binding_id = task.id
 
 
 class CodeAgentTaskEvent(Base):

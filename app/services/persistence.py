@@ -94,6 +94,8 @@ def create_codeagent_task(
     tenant_id: str = DEFAULT_TENANT_ID,
     permission_tags: list[str] | None = None,
     runtime_version: str = CURRENT_RUNTIME_VERSION,
+    parent_task_id: str | None = None,
+    sandbox_binding_id: str | None = None,
 ) -> CodeAgentTask:
     # 保存用户选择的 agent_name，确保异步 Worker 后续仍按同一权限边界执行。
     task = CodeAgentTask(
@@ -104,6 +106,8 @@ def create_codeagent_task(
         tenant_id=tenant_id,
         permission_tags=list(DEFAULT_PERMISSION_TAGS if permission_tags is None else permission_tags),
         runtime_version=runtime_version,
+        parent_task_id=parent_task_id,
+        sandbox_binding_id=sandbox_binding_id,
     )
     db.add(task)
     db.commit()

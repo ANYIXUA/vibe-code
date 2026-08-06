@@ -99,6 +99,12 @@ class CodeAgentTaskRequest(BaseModel):
     context: dict[str, object] = Field(default_factory=dict)
 
 
+class ForkCodeAgentTaskRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=4000)
+    agent: str | None = Field(default=None, min_length=1, max_length=80)
+    context: dict[str, object] = Field(default_factory=dict)
+
+
 class IntentPreviewRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=4000)
 
@@ -168,6 +174,7 @@ class ConfirmToolCallRequest(BaseModel):
 def _serialize_task(task) -> dict[str, object]:
     return {
         "task_id": task.id,
+        "parent_task_id": task.parent_task_id,
         "session_id": task.session_id,
         "requested_by": task.requested_by,
         "tenant_id": task.tenant_id,
@@ -668,6 +675,62 @@ def queue_codeagent_task(
     return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
         "message": "CodeAgent task queued.",
         "task": _serialize_task(task),
+        "agent": serialize_agent_profile(agent),
+        "intent": intent_to_dict(intent),
+        "context": payload.context,
+    }
+
+
+@router.post("/tasks/{parent_task_id}/fork")
+def fork_codeagent_task(
+    parent_task_id: str,
+    payload: ForkCodeAgentTaskRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    parent = get_owned_task(
+        db,
+        parent_task_id,
+        current_user["username"],
+        tenant_id=current_user["tenant_id"],
+    )
+    if parent is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent task not found")
+    if set(parent.permission_tags or []) != set(current_user["permission_tags"]):
+        raise _forbidden("Parent task permission tags do not match the active user boundary.")
+
+    agent_name = payload.agent or parent.agent_name
+    _require_agent_access(current_user, agent_name)
+    agent = get_agent_profile(agent_name)
+    intent = classify_codeagent_intent(payload.query)
+    child = persist_codeagent_task(
+        db,
+        parent.session_id,
+        parent.requested_by,
+        payload.query,
+        agent_name=agent.name,
+        tenant_id=parent.tenant_id,
+        permission_tags=list(parent.permission_tags or []),
+        runtime_version=parent.runtime_version,
+        parent_task_id=parent.id,
+        sandbox_binding_id=parent.sandbox_binding_id,
+    )
+    create_message(
+        db,
+        parent.session_id,
+        "user",
+        f"CodeAgent fork request: {payload.query}",
+        parent.requested_by,
+    )
+    try:
+        enqueue_codeagent_task(child.id, reason="codeagent_fork")
+    except Exception as exc:
+        update_codeagent_task_failed(db, child, str(exc))
+        raise HTTPException(status_code=500, detail="CodeAgent fork queueing failed") from exc
+
+    return {
+        "message": "CodeAgent child task queued.",
+        "task": _serialize_task(child),
         "agent": serialize_agent_profile(agent),
         "intent": intent_to_dict(intent),
         "context": payload.context,
