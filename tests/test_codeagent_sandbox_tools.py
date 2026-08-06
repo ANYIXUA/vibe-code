@@ -303,7 +303,7 @@ def test_sandbox_container_artifacts_are_fail_closed_and_non_root() -> None:
     dev_compose = (PROJECT_ROOT / "docker-compose.dev.yml").read_text(encoding="utf-8")
 
     assert "USER 65532:65532" in dockerfile
-    assert "WORKDIR /workspace" in dockerfile
+    assert "WORKDIR /mnt/user-data" in dockerfile
     assert "COPY . ." not in dockerfile
     assert "network_mode: none" in compose
     assert "read_only: true" in compose

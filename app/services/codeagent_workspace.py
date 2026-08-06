@@ -48,6 +48,14 @@ class WorkspaceEditResult:
     bytes_written: int
 
 
+@dataclass(frozen=True)
+class WorkspaceReadResult:
+    content: bytes
+    original_bytes: int
+    sha256: str
+    truncated: bool
+
+
 def _is_junction(path: Path) -> bool:
     checker = getattr(os.path, "isjunction", None)
     return bool(checker(path)) if checker is not None else False
@@ -176,6 +184,89 @@ class WorkspaceBoundary:
         finally:
             os.close(descriptor)
         return payload.decode("utf-8", errors="replace")
+
+    def read_bytes_head(self, path: str | Path, *, max_bytes: int) -> WorkspaceReadResult:
+        if max_bytes < 1:
+            raise ValueError("max_bytes must be positive")
+        resolved = self.resolve(path, must_exist=True)
+        relative = self.relative_path(resolved)
+        if self.is_sensitive(relative):
+            raise WorkspaceViolation("sensitive workspace path is not readable")
+        if not resolved.is_file():
+            raise WorkspaceViolation("workspace path must be a file")
+
+        before = os.stat(resolved, follow_symlinks=False)
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(resolved, flags)
+        except OSError as exc:
+            raise WorkspaceViolation("workspace file could not be opened safely") from exc
+        digest = hashlib.sha256()
+        head = bytearray()
+        total = 0
+        try:
+            if _identity(os.fstat(descriptor)) != _identity(before):
+                raise WorkspaceViolation("workspace file changed while opening")
+            while True:
+                chunk = os.read(descriptor, 65536)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                total += len(chunk)
+                if len(head) < max_bytes:
+                    head.extend(chunk[: max_bytes - len(head)])
+            if self.resolve(relative, must_exist=True) != resolved:
+                raise WorkspaceViolation("workspace path changed while reading")
+        finally:
+            os.close(descriptor)
+        return WorkspaceReadResult(
+            content=bytes(head),
+            original_bytes=total,
+            sha256=digest.hexdigest(),
+            truncated=total > max_bytes,
+        )
+
+    def write_bytes_atomic(self, path: str | Path, content: bytes) -> WorkspaceEditResult:
+        resolved = self.resolve(path, must_exist=False)
+        relative = self.relative_path(resolved)
+        if self.is_sensitive(relative):
+            raise WorkspaceViolation("sensitive workspace path is not writable")
+        parent = self.resolve(Path(relative).parent or ".", must_exist=True)
+        if not parent.is_dir():
+            raise WorkspaceViolation("workspace parent path must be a directory")
+        before_payload = b""
+        if resolved.exists():
+            before_payload = self.read_bytes_head(relative, max_bytes=max(1, resolved.stat().st_size)).content
+        temporary = parent / f".{resolved.name}.{os.getpid()}.{id(content)}.tmp"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        descriptor = -1
+        try:
+            descriptor = os.open(temporary, flags, 0o600)
+            view = memoryview(bytes(content))
+            while view:
+                written = os.write(descriptor, view[:65536])
+                view = view[written:]
+            os.fsync(descriptor)
+            os.close(descriptor)
+            descriptor = -1
+            self._reject_reparse_points(temporary)
+            os.replace(temporary, resolved)
+        except Exception:
+            if descriptor >= 0:
+                os.close(descriptor)
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
+        encoded = bytes(content)
+        return WorkspaceEditResult(
+            relative_path=relative,
+            changed=before_payload != encoded,
+            before_sha256=hashlib.sha256(before_payload).hexdigest(),
+            after_sha256=hashlib.sha256(encoded).hexdigest(),
+            bytes_written=len(encoded),
+        )
 
     def replace_text(
         self,
