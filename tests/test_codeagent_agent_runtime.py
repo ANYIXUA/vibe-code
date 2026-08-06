@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -7,7 +8,7 @@ from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
-from app.services.codeagent_tool_gateway import ToolPolicyGateway
+from app.services.codeagent_tool_gateway import ToolObservation, ToolPolicyGateway
 from app.services.model_gateway import AgentDecision, ModelAgentResponse
 
 
@@ -113,3 +114,27 @@ def test_current_runtime_executes_dynamic_path_only() -> None:
     assert request.runtime_version == "dynamic-agent-v1"
     assert result.state["route_type"] == "dynamic_agent"
     assert result.final_report == "dynamic answer"
+
+
+@pytest.mark.parametrize(
+    "error_code",
+    [
+        "sandbox_context_missing",
+        "sandbox_context_invalid",
+        "sandbox_path_readonly",
+    ],
+)
+def test_runtime_stops_retrying_deterministic_sandbox_contract_errors(
+    error_code: str,
+) -> None:
+    observation = ToolObservation(
+        tool_call_id="call-1",
+        tool_name="read_file",
+        status="failed",
+        permission_action="allow",
+        requires_human_confirm=False,
+        result={"error_code": error_code},
+        error_code=error_code,
+    )
+
+    assert AgentRuntime._observation_stop_reason(observation) == "invalid_arguments"

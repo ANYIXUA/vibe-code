@@ -5,6 +5,7 @@ from app.services.codeagent_mcp_tools import (
     execute_mcp_tool,
     list_mcp_tools,
 )
+from app.services.codeagent_sandbox import SandboxExecutionContext
 from app.services.codeagent_tool_runtime import RuntimeToolResult
 
 
@@ -18,6 +19,46 @@ def test_registers_required_mcp_tools() -> None:
         "view_source_code",
         "fetch_latest_logs",
     }.issubset(names)
+
+
+def test_sandbox_context_is_typed_and_removed_from_public_mcp_payload(monkeypatch) -> None:
+    observed: dict[str, object] = {}
+
+    def fake_sandbox(tool_name, payload, context):
+        observed.update(tool_name=tool_name, payload=payload, context=context)
+        return {"status": "success", "summary": "read"}
+
+    monkeypatch.setattr(codeagent_mcp_tools, "execute_sandbox_tool", fake_sandbox)
+    result = execute_mcp_tool(
+        "read_file",
+        {
+            "file_path": "app.py",
+            "__codeagent_execution_context": {
+                "task_id": "task-1",
+                "parent_task_id": None,
+                "sandbox_binding_id": "binding-1",
+                "tenant_id": "tenant-a",
+            },
+        },
+    )
+
+    assert result.status == "success"
+    assert result.payload == {"file_path": "app.py"}
+    assert observed["payload"] == {"file_path": "app.py"}
+    assert observed["context"] == SandboxExecutionContext(
+        task_id="task-1",
+        parent_task_id=None,
+        sandbox_binding_id="binding-1",
+        tenant_id="tenant-a",
+    )
+    assert "__codeagent_execution_context" not in str(result.result)
+
+
+def test_sandbox_tool_without_trusted_context_fails_closed() -> None:
+    result = execute_mcp_tool("read_file", {"file_path": "app.py"})
+
+    assert result.status == "failed"
+    assert result.result["error_code"] == "sandbox_context_missing"
 
 
 def test_search_knowledge_base_wraps_local_only_retrieval(monkeypatch) -> None:

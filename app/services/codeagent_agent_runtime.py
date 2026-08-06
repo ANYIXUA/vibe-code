@@ -921,7 +921,10 @@ class AgentRuntime:
             "sandbox_patch_conflict",
             "sandbox_sensitive_path",
             "sandbox_path_blocked",
+            "sandbox_path_readonly",
             "sandbox_invalid_arguments",
+            "sandbox_context_missing",
+            "sandbox_context_invalid",
             "sandbox_write_disabled",
             "sandbox_execution_disabled",
         }

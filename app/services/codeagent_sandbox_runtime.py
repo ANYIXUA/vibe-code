@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.services.codeagent_sandbox import (
+    SandboxAcquireSpec,
+    SandboxExecutionContext,
+    SandboxLeaseManager,
+)
+from app.services.codeagent_sandbox_paths import SandboxWorkspaceAllocator
+from app.services.codeagent_sandbox_providers import create_sandbox_provider
+from app.services.codeagent_workspace import WorkspaceBoundary
+
+
+def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeaseManager:
+    configured_root = Path(settings.codeagent_workspace_root)
+    source_root = configured_root if configured_root.is_absolute() else project_root / configured_root
+    source_boundary = WorkspaceBoundary(source_root)
+    mutation_enabled = (
+        settings.codeagent_sandbox_write_enabled
+        or settings.codeagent_sandbox_execution_enabled
+    )
+    if mutation_enabled:
+        if not settings.codeagent_sandbox_workspace_isolated:
+            raise RuntimeError("Sandbox mutation requires an isolated task workspace.")
+        source_boundary.require_isolated_worktree()
+
+    pool_setting = Path(
+        getattr(settings, "codeagent_sandbox_workspace_pool_root", ".codeagent-sandboxes")
+    )
+    pool_root = pool_setting if pool_setting.is_absolute() else project_root / pool_setting
+    allocator = SandboxWorkspaceAllocator(source_root=source_boundary.root, pool_root=pool_root)
+    skills_setting = str(getattr(settings, "codeagent_sandbox_skills_root", "") or "").strip()
+    if skills_setting:
+        configured_skills = Path(skills_setting)
+        skills_root = (
+            configured_skills if configured_skills.is_absolute() else project_root / configured_skills
+        )
+        WorkspaceBoundary(skills_root)
+    else:
+        skills_root = pool_root / "_empty-skills"
+        skills_root.mkdir(parents=True, exist_ok=True)
+
+    provider = create_sandbox_provider(
+        settings.codeagent_sandbox_backend,
+        image=settings.codeagent_sandbox_image,
+        container_runtime=settings.codeagent_sandbox_container_runtime,
+        max_output_bytes=settings.codeagent_sandbox_max_output_bytes,
+        memory_limit=settings.codeagent_sandbox_memory_limit,
+        cpu_limit=settings.codeagent_sandbox_cpu_limit,
+        pids_limit=settings.codeagent_sandbox_pids_limit,
+        run_as_user=settings.codeagent_sandbox_user,
+        transfer_chunk_bytes=int(
+            getattr(settings, "codeagent_sandbox_transfer_chunk_bytes", 16384)
+        ),
+    )
+    if settings.codeagent_sandbox_execution_enabled and provider.name == "local":
+        raise RuntimeError("Sandbox command execution requires an isolated provider.")
+
+    def spec_factory(context: SandboxExecutionContext) -> SandboxAcquireSpec:
+        return SandboxAcquireSpec(
+            context=context,
+            user_data_root=allocator.acquire(context.sandbox_binding_id),
+            skills_root=skills_root,
+        )
+
+    return SandboxLeaseManager(
+        provider=provider,
+        spec_factory=spec_factory,
+        idle_ttl_seconds=float(
+            getattr(settings, "codeagent_sandbox_idle_ttl_seconds", 300)
+        ),
+    )

@@ -15,8 +15,10 @@ from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.codeagent_mcp_tools import (
+    CODEAGENT_EXECUTION_CONTEXT_KEY,
     MCPToolDefinition,
     MCPToolResult,
+    SANDBOX_TOOL_NAMES,
     bound_mcp_result_payload,
     get_mcp_tool_definition,
     redact_sensitive_data,
@@ -309,6 +311,10 @@ class ToolPolicyGateway:
         execution_arguments = dict(normalized_arguments)
         if request.tool_name == "readonly_sql_query" and was_human_approved:
             execution_arguments["human_confirmed"] = True
+        if request.tool_name in SANDBOX_TOOL_NAMES:
+            execution_arguments[CODEAGENT_EXECUTION_CONTEXT_KEY] = (
+                self._sandbox_execution_context(request.context)
+            )
         try:
             mcp_result = self.mcp_call(request.tool_name, execution_arguments)
         except Exception as exc:
@@ -348,12 +354,14 @@ class ToolPolicyGateway:
             commit=False,
         )
         duration_ms = int((time.perf_counter() - started_at) * 1000)
+        audit_arguments = dict(execution_arguments)
+        audit_arguments.pop(CODEAGENT_EXECUTION_CONTEXT_KEY, None)
         self.db.add(
             self._execution_outbox(
                 request,
                 decision,
                 ledger,
-                normalized_arguments=execution_arguments,
+                normalized_arguments=audit_arguments,
                 result=result,
                 duration_ms=duration_ms,
                 error_code=error_code,
@@ -418,17 +426,30 @@ class ToolPolicyGateway:
                 task.requested_by,
                 task.agent_name,
                 frozenset(task.permission_tags or []),
+                task.parent_task_id,
+                task.sandbox_binding_id,
             ) if task is not None else None
             self._task_context_cache[context.task_id] = persisted
         if persisted is None:
             return False
-        return persisted == (
+        return persisted[:5] == (
             context.tenant_id,
             context.session_id,
             context.requested_by,
             context.agent_name,
             frozenset(context.permission_tags),
         )
+
+    def _sandbox_execution_context(self, context: ToolCallContext) -> dict[str, object]:
+        persisted = self._task_context_cache.get(context.task_id)
+        if persisted is None:
+            raise RuntimeError("Persisted sandbox task context is unavailable.")
+        return {
+            "task_id": context.task_id,
+            "parent_task_id": persisted[5],
+            "sandbox_binding_id": persisted[6],
+            "tenant_id": persisted[0],
+        }
 
     @staticmethod
     def _decision_cache_key(request: ToolCallRequest) -> tuple[object, ...]:

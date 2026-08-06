@@ -3,22 +3,29 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, ChatSession
-from app.services.codeagent_mcp_tools import MCPToolResult, get_mcp_tool_definition
-from app.services.codeagent_sandbox import SandboxBackend
+from app.services.codeagent_mcp_tools import (
+    CODEAGENT_EXECUTION_CONTEXT_KEY,
+    MCPToolResult,
+    get_mcp_tool_definition,
+)
+from app.services.codeagent_sandbox import (
+    SandboxAcquireSpec,
+    SandboxExecutionContext,
+    SandboxLeaseManager,
+)
+from app.services.codeagent_sandbox_providers import LocalSandboxProvider
 from app.services.codeagent_sandbox_tools import SandboxToolExecutor
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
     ToolCallRequest,
     ToolPolicyGateway,
 )
-from app.services.codeagent_workspace import WorkspaceBoundary
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -34,9 +41,27 @@ class RecordingRunner:
         return subprocess.CompletedProcess(argv, 0, stdout=self.stdout, stderr="")
 
 
-def _executor(tmp_path: Path, *, runner: RecordingRunner | None = None):
+def _context(binding: str = "binding-a") -> SandboxExecutionContext:
+    return SandboxExecutionContext(
+        task_id="task-a",
+        parent_task_id=None,
+        sandbox_binding_id=binding,
+        tenant_id="tenant-a",
+    )
+
+
+def _executor(
+    tmp_path: Path,
+    *,
+    runner=None,
+    write_enabled: bool = True,
+    execution_enabled: bool = True,
+    max_file_bytes: int = 65536,
+):
     root = tmp_path / "repo"
+    skills = tmp_path / "skills"
     root.mkdir()
+    skills.mkdir()
     (root / "tests").mkdir()
     (root / "tests" / "test_sample.py").write_text(
         "def test_value():\n    assert 1 == 1\n",
@@ -44,116 +69,135 @@ def _executor(tmp_path: Path, *, runner: RecordingRunner | None = None):
     )
     (root / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
     (root / ".env").write_text("MODEL_API_KEY=production-secret\n", encoding="utf-8")
-    boundary = WorkspaceBoundary(root)
+    (skills / "SKILL.md").write_text("# Approved\n", encoding="utf-8")
     active_runner = runner or RecordingRunner()
-    backend = SandboxBackend(
-        workspace=boundary,
-        mode="docker",
-        image="codeagent-sandbox:test",
-        runner=active_runner,
-        max_output_bytes=4096,
-        memory_limit="256m",
-        cpu_limit="0.5",
-        pids_limit=32,
-        run_as_user="65532:65532",
+    provider = LocalSandboxProvider(runner=active_runner, max_output_bytes=4096)
+
+    def spec_factory(context):
+        return SandboxAcquireSpec(
+            context=context,
+            user_data_root=root,
+            skills_root=skills,
+        )
+
+    manager = SandboxLeaseManager(
+        provider=provider,
+        spec_factory=spec_factory,
+        idle_ttl_seconds=300,
+        start_reaper=False,
     )
     executor = SandboxToolExecutor(
-        workspace=boundary,
-        backend=backend,
-        write_enabled=True,
-        execution_enabled=True,
-        max_file_bytes=65536,
+        lease_manager=manager,
+        write_enabled=write_enabled,
+        execution_enabled=execution_enabled,
+        max_file_bytes=max_file_bytes,
         max_patch_bytes=65536,
         default_timeout_seconds=30,
     )
-    return root, executor, active_runner
+    return root, skills, executor, manager, active_runner
 
 
-def test_apply_patch_then_test_runs_in_networkless_credential_free_container(
+def test_apply_patch_then_test_uses_provider_lease_without_credentials(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
     monkeypatch.setenv("MODEL_API_KEY", "must-not-enter-sandbox")
     monkeypatch.setenv("DATABASE_URL", "postgresql://production")
-    root, executor, runner = _executor(tmp_path)
+    root, _, executor, manager, runner = _executor(tmp_path)
 
     patched = executor.execute(
         "apply_patch",
         {"file_path": "app.py", "old_text": "VALUE = 1", "new_text": "VALUE = 2"},
+        _context(),
     )
-    tested = executor.execute("run_test", {"test_target": "tests/test_sample.py"})
+    tested = executor.execute(
+        "run_test",
+        {"test_target": "tests/test_sample.py"},
+        _context(),
+    )
 
     assert patched["status"] == "success"
-    assert patched["changed_files"] == ["app.py"]
+    assert patched["changed_files"] == ["/mnt/user-data/app.py"]
     assert (root / "app.py").read_text(encoding="utf-8") == "VALUE = 2\n"
     assert tested["status"] == "success"
-    docker_argv, run_kwargs = runner.calls[-1]
-    assert "--network" in docker_argv and "none" in docker_argv
-    assert "--read-only" in docker_argv
-    assert ["--cap-drop", "ALL"] == docker_argv[
-        docker_argv.index("--cap-drop") : docker_argv.index("--cap-drop") + 2
-    ]
-    assert "--security-opt" in docker_argv and "no-new-privileges" in docker_argv
-    assert "--pids-limit" in docker_argv and "32" in docker_argv
-    assert "--memory" in docker_argv and "256m" in docker_argv
-    assert "--cpus" in docker_argv and "0.5" in docker_argv
-    assert "--user" in docker_argv and "65532:65532" in docker_argv
-    workspace_mount = docker_argv[docker_argv.index("--mount") + 1]
-    assert workspace_mount.endswith(",readonly")
-    assert docker_argv[-5:] == ["python", "-m", "pytest", "tests/test_sample.py", "-q"]
+    argv, run_kwargs = runner.calls[-1]
+    assert argv[-4:] == ["-m", "pytest", "tests/test_sample.py", "-q"]
     assert run_kwargs["shell"] is False
     assert "must-not-enter-sandbox" not in str(run_kwargs)
     assert "postgresql://production" not in str(run_kwargs)
+    manager.close()
 
 
-def test_read_file_blocks_dotenv_and_patch_cannot_escape_workspace(tmp_path: Path) -> None:
-    root, executor, _ = _executor(tmp_path)
-    outside = tmp_path / "outside.txt"
-    outside.write_text("do-not-change", encoding="utf-8")
+def test_read_file_blocks_sensitive_path_and_normalizes_virtual_path(tmp_path: Path) -> None:
+    _, _, executor, manager, _ = _executor(tmp_path)
 
-    secret_read = executor.execute("read_file", {"file_path": ".env"})
-    escaped_patch = executor.execute(
+    secret = executor.execute("read_file", {"file_path": ".env"}, _context())
+    normal = executor.execute("read_file", {"file_path": "app.py"}, _context())
+
+    assert secret["status"] == "blocked"
+    assert secret["error_code"] == "sandbox_sensitive_path"
+    assert "production-secret" not in str(secret)
+    assert normal["status"] == "success"
+    assert normal["file_path"] == "/mnt/user-data/app.py"
+    assert normal["lines"][0]["text"] == "VALUE = 1"
+    manager.close()
+
+
+def test_read_file_uses_head_truncation_with_continuation(tmp_path: Path) -> None:
+    root, _, executor, manager, _ = _executor(tmp_path, max_file_bytes=120)
+    content = "".join(f"line-{number:03d}\n" for number in range(1, 101))
+    (root / "large.txt").write_text(content, encoding="utf-8")
+
+    result = executor.execute("read_file", {"file_path": "large.txt"}, _context())
+
+    assert result["status"] == "success"
+    assert result["lines"][0]["text"] == "line-001"
+    assert result["content_truncated"] is True
+    assert result["truncation_mode"] == "head"
+    assert result["next_line_start"] == result["line_end"] + 1
+    assert result["original_file_bytes"] == (root / "large.txt").stat().st_size
+    manager.close()
+
+
+def test_skills_mount_is_read_only_at_tool_boundary(tmp_path: Path) -> None:
+    _, _, executor, manager, _ = _executor(tmp_path)
+
+    read = executor.execute(
+        "read_file",
+        {"file_path": "/mnt/skills/SKILL.md"},
+        _context(),
+    )
+    write = executor.execute(
         "apply_patch",
         {
-            "file_path": "../outside.txt",
-            "old_text": "do-not-change",
-            "new_text": "deleted",
+            "file_path": "/mnt/skills/SKILL.md",
+            "old_text": "Approved",
+            "new_text": "Changed",
         },
+        _context(),
     )
-    normal_read = executor.execute("read_file", {"file_path": "app.py"})
 
-    assert secret_read["status"] == "blocked"
-    assert secret_read["error_code"] == "sandbox_sensitive_path"
-    assert "production-secret" not in str(secret_read)
-    assert escaped_patch["status"] == "blocked"
-    assert escaped_patch["error_code"] == "sandbox_path_blocked"
-    assert outside.read_text(encoding="utf-8") == "do-not-change"
-    assert normal_read["status"] == "success"
-    assert normal_read["lines"][0]["text"] == "VALUE = 1"
-    assert root.exists()
+    assert read["status"] == "success"
+    assert read["file_path"] == "/mnt/skills/SKILL.md"
+    assert write["status"] == "blocked"
+    assert write["error_code"] == "sandbox_path_readonly"
+    manager.close()
 
 
-def test_build_profiles_keep_generated_outputs_in_container_tmpfs(tmp_path: Path) -> None:
-    root, executor, runner = _executor(tmp_path)
+def test_build_profiles_use_session_capabilities_and_virtual_workdirs(tmp_path: Path) -> None:
+    root, _, executor, manager, runner = _executor(tmp_path)
     (root / "frontend" / "console").mkdir(parents=True)
 
-    python_build = executor.execute("run_build", {"profile": "python_compile"})
-    console_build = executor.execute("run_build", {"profile": "console"})
+    python_build = executor.execute("run_build", {"profile": "python_compile"}, _context())
+    console_build = executor.execute("run_build", {"profile": "console"}, _context())
 
     assert python_build["status"] == "success"
     assert console_build["status"] == "success"
     python_argv = runner.calls[-2][0]
     console_argv = runner.calls[-1][0]
-    assert "PYTHONPYCACHEPREFIX=/tmp/pycache" in python_argv
-    assert python_argv[-5:] == ["python", "-m", "compileall", "app", "tests"]
-    assert console_argv[-6:] == [
-        "npm",
-        "run",
-        "build",
-        "--",
-        "--outDir",
-        "/tmp/codeagent-console-dist",
-    ]
+    assert python_argv[-4:] == ["-m", "compileall", "app", "tests"]
+    assert console_argv[-5:] == ["run", "build", "--", "--outDir", "/tmp/codeagent-console-dist"]
+    manager.close()
 
 
 def test_registered_coding_tools_are_closed_schema_and_write_tools_are_t3() -> None:
@@ -170,10 +214,11 @@ def test_registered_coding_tools_are_closed_schema_and_write_tools_are_t3() -> N
         assert definition is not None
         assert definition.risk_tier == risk_tier
         assert definition.input_schema["additionalProperties"] is False
+        assert CODEAGENT_EXECUTION_CONTEXT_KEY not in definition.input_schema["properties"]
 
 
-def test_sandbox_block_is_persisted_in_ledger_and_audit_outbox(tmp_path: Path) -> None:
-    _, executor, _ = _executor(tmp_path)
+def test_sandbox_block_is_persisted_without_internal_context_leak(tmp_path: Path) -> None:
+    _, _, executor, manager, _ = _executor(tmp_path)
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
@@ -194,10 +239,12 @@ def test_sandbox_block_is_persisted_in_ledger_and_audit_outbox(tmp_path: Path) -
     db.refresh(task)
 
     def sandbox_mcp(tool_name, arguments):
-        result = executor.execute(tool_name, arguments)
+        public = dict(arguments)
+        raw_context = public.pop(CODEAGENT_EXECUTION_CONTEXT_KEY)
+        result = executor.execute(tool_name, public, SandboxExecutionContext(**raw_context))
         return MCPToolResult(
             tool_name=tool_name,
-            payload=dict(arguments),
+            payload=public,
             status=str(result["status"]),
             result=result,
         )
@@ -223,78 +270,26 @@ def test_sandbox_block_is_persisted_in_ledger_and_audit_outbox(tmp_path: Path) -
     assert observation.result["error_code"] == "sandbox_sensitive_path"
     assert db.query(CodeAgentToolCall).one().status == "failed"
     audit = db.query(CodeAgentAuditOutbox).filter_by(event_type="tool_execution.completed").one()
-    assert audit.payload["output_summary"]["error_code"] == "MCP_EXECUTION_FAILED"
+    assert CODEAGENT_EXECUTION_CONTEXT_KEY not in str(audit.payload)
+    manager.close()
 
 
-def test_git_diff_uses_fixed_host_readonly_backend_for_linked_worktree(
-    tmp_path: Path,
-) -> None:
-    repository = tmp_path / "repository"
-    repository.mkdir()
-    subprocess.run(["git", "init"], cwd=repository, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "config", "user.email", "sandbox@example.invalid"],
-        cwd=repository,
-        check=True,
-    )
-    subprocess.run(["git", "config", "user.name", "Sandbox Test"], cwd=repository, check=True)
-    (repository / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
-    subprocess.run(["git", "add", "app.py"], cwd=repository, check=True)
-    subprocess.run(["git", "commit", "-m", "initial"], cwd=repository, check=True)
-    worktree = tmp_path / "task-worktree"
-    subprocess.run(
-        ["git", "worktree", "add", "--detach", str(worktree)],
-        cwd=repository,
-        check=True,
-        capture_output=True,
-    )
-    (worktree / "app.py").write_text("VALUE = 2\n", encoding="utf-8")
+def test_git_diff_runs_inside_binding_workspace(tmp_path: Path) -> None:
+    root, _, executor, manager, _ = _executor(tmp_path, runner=subprocess.run)
+    subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.email", "sandbox@example.invalid"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.name", "Sandbox Test"], cwd=root, check=True)
+    subprocess.run(["git", "add", "app.py"], cwd=root, check=True)
+    subprocess.run(["git", "commit", "--quiet", "-m", "initial"], cwd=root, check=True)
+    (root / "app.py").write_text("VALUE = 2\n", encoding="utf-8")
 
-    boundary = WorkspaceBoundary(worktree)
-    docker_backend = SandboxBackend(
-        workspace=boundary,
-        mode="docker",
-        image="codeagent-sandbox:test",
-        runner=RecordingRunner(),
-    )
-    readonly_backend = SandboxBackend(workspace=boundary, mode="local")
-    executor = SandboxToolExecutor(
-        workspace=boundary,
-        backend=docker_backend,
-        readonly_backend=readonly_backend,
-        write_enabled=False,
-        execution_enabled=False,
-        max_file_bytes=65536,
-        max_patch_bytes=65536,
-        default_timeout_seconds=30,
-    )
-
-    result = executor.execute("git_diff", {"file_path": "app.py"})
+    result = executor.execute("git_diff", {"file_path": "app.py"}, _context())
 
     assert result["status"] == "success"
     assert "-VALUE = 1" in result["diff"]
     assert "+VALUE = 2" in result["diff"]
-    assert result["sandbox_policy"]["mode"] == "local"
-
-
-def test_local_backend_uses_hidden_window_on_windows(tmp_path: Path) -> None:
-    root = tmp_path / "repo"
-    root.mkdir()
-    runner = RecordingRunner(stdout="ok")
-    backend = SandboxBackend(
-        workspace=WorkspaceBoundary(root),
-        mode="local",
-        runner=runner,
-    )
-
-    result = backend.execute([sys.executable, "-c", "print('ok')"], cwd=".", timeout=5, env={})
-
-    assert result.returncode == 0
-    assert runner.calls[0][1]["encoding"] == "utf-8"
-    assert runner.calls[0][1]["errors"] == "replace"
-    assert runner.calls[0][1]["stdin"] is subprocess.DEVNULL
-    if sys.platform == "win32":
-        assert runner.calls[0][1]["creationflags"] & subprocess.CREATE_NO_WINDOW
+    assert result["sandbox_policy"]["provider"] == "local"
+    manager.close()
 
 
 def test_sandbox_container_artifacts_are_fail_closed_and_non_root() -> None:

@@ -14,6 +14,7 @@ from app.services.codeagent_code_index import build_call_graph, search_symbols
 from app.services.codeagent_retrieval import retrieve_local_context_for_scopes
 from app.services.codeagent_retrieval import search_api_docs, search_code, search_docs
 from app.services.codeagent_sandbox_tools import execute_sandbox_tool
+from app.services.codeagent_sandbox import SandboxExecutionContext
 from app.services.deepresearch_retrieval import (
     ALLOWED_RETRIEVAL_SCOPES,
     run_deepresearch_retrieval,
@@ -64,6 +65,8 @@ SKIP_DIRS = {
     "node_modules",
     "venv",
 }
+CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
+SANDBOX_TOOL_NAMES = frozenset({"read_file", "git_diff", "apply_patch", "run_test", "run_build"})
 
 
 AGENT_CORE_SYSTEM_PROMPT = """You are CodeAgent Agent Core in a LangGraph ReAct workloop.
@@ -512,6 +515,39 @@ def bound_mcp_result_payload(
 def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
     """MCP server 内部唯一的工具分发入口，集中处理参数、状态和异常形态。"""
     normalized_payload = dict(payload or {})
+    internal_context = normalized_payload.pop(CODEAGENT_EXECUTION_CONTEXT_KEY, None)
+    if tool_name in SANDBOX_TOOL_NAMES:
+        if internal_context is None:
+            return MCPToolResult(
+                tool_name=tool_name,
+                payload=normalized_payload,
+                status="failed",
+                result={
+                    "status": "failed",
+                    "summary": "Sandbox tool requires trusted task context.",
+                    "error_code": "sandbox_context_missing",
+                },
+            )
+        try:
+            context = _parse_sandbox_execution_context(internal_context)
+            result = execute_sandbox_tool(tool_name, normalized_payload, context)
+        except (TypeError, ValueError) as exc:
+            return MCPToolResult(
+                tool_name=tool_name,
+                payload=normalized_payload,
+                status="failed",
+                result={
+                    "status": "failed",
+                    "summary": str(exc),
+                    "error_code": "sandbox_context_invalid",
+                },
+            )
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=normalized_payload,
+            status=str(result.get("status") or "success"),
+            result=result,
+        )
     handler = _TOOL_HANDLERS.get(tool_name)
     if handler is None:
         return MCPToolResult(
@@ -546,6 +582,34 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
             status="failed",
             result={"summary": str(exc)},
         )
+
+
+def _parse_sandbox_execution_context(value: object) -> SandboxExecutionContext:
+    if not isinstance(value, dict):
+        raise ValueError("Sandbox task context must be an object.")
+    allowed = {"task_id", "parent_task_id", "sandbox_binding_id", "tenant_id"}
+    if set(value) != allowed:
+        raise ValueError("Sandbox task context has invalid fields.")
+    task_id = value.get("task_id")
+    parent_task_id = value.get("parent_task_id")
+    binding_id = value.get("sandbox_binding_id")
+    tenant_id = value.get("tenant_id")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ValueError("Sandbox task context has an invalid task id.")
+    if parent_task_id is not None and (
+        not isinstance(parent_task_id, str) or not parent_task_id.strip()
+    ):
+        raise ValueError("Sandbox task context has an invalid parent task id.")
+    if not isinstance(binding_id, str) or not binding_id.strip():
+        raise ValueError("Sandbox task context has an invalid binding id.")
+    if not isinstance(tenant_id, str) or not tenant_id.strip():
+        raise ValueError("Sandbox task context has an invalid tenant id.")
+    return SandboxExecutionContext(
+        task_id=task_id,
+        parent_task_id=parent_task_id,
+        sandbox_binding_id=binding_id,
+        tenant_id=tenant_id,
+    )
 
 
 def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
@@ -1010,9 +1074,4 @@ _TOOL_HANDLERS: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
     "grep_search_pattern": _grep_search_pattern,
     "view_source_code": _view_source_code,
     "fetch_latest_logs": _fetch_latest_logs,
-    "read_file": lambda payload: execute_sandbox_tool("read_file", payload),
-    "git_diff": lambda payload: execute_sandbox_tool("git_diff", payload),
-    "apply_patch": lambda payload: execute_sandbox_tool("apply_patch", payload),
-    "run_test": lambda payload: execute_sandbox_tool("run_test", payload),
-    "run_build": lambda payload: execute_sandbox_tool("run_build", payload),
 }

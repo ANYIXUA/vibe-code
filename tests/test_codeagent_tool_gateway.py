@@ -133,6 +133,33 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     assert execution_outbox.payload["status"] == "succeeded"
 
 
+def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+
+    observation = gateway.execute(
+        _request(task, tool_name="read_file", arguments={"file_path": "app.py"})
+    )
+
+    assert observation.status == "succeeded"
+    assert len(fake_mcp.calls) == 1
+    tool_name, execution_arguments = fake_mcp.calls[0]
+    assert tool_name == "read_file"
+    internal = execution_arguments["__codeagent_execution_context"]
+    assert internal == {
+        "task_id": task.id,
+        "parent_task_id": None,
+        "sandbox_binding_id": task.sandbox_binding_id,
+        "tenant_id": task.tenant_id,
+    }
+    ledger = db.query(CodeAgentToolCall).one()
+    assert "__codeagent_execution_context" not in ledger.normalized_arguments
+    outbox = db.query(CodeAgentAuditOutbox).filter_by(event_type="tool_execution.completed").one()
+    assert "__codeagent_execution_context" not in str(outbox.payload)
+
+
 def test_invalid_handler_arguments_remain_specific_on_ledger_replay() -> None:
     db = _make_test_db()
     task = _make_task(db)
