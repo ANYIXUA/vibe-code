@@ -927,6 +927,8 @@ class AgentRuntime:
             "sandbox_context_invalid",
             "sandbox_write_disabled",
             "sandbox_execution_disabled",
+            "sandbox_output_limit",
+            "sandbox_deadline_exhausted",
         }
         if error_code in deterministic_sandbox_errors:
             return "invalid_arguments"

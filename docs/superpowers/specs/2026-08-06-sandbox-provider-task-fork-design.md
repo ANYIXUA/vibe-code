@@ -228,7 +228,7 @@ Provider 对 stdout/stderr 使用中间截断。总输出超过 `CODEAGENT_SANDB
 - 中间插入包含省略字节数和 SHA-256 的 marker。
 - 返回 `output_truncated=true`、`truncation_mode="middle"`、`original_output_bytes` 和 `output_sha256`。
 - stdout/stderr 的原始顺序信息保留在各自字段；最终预算按确定性规则分配。
-- 子进程先写入有界临时捕获文件，不使用 `capture_output=True` 把完整输出装入内存；超过硬捕获上限时终止进程，Docker provider 随即重启容器并返回 `sandbox_output_limit`。
+- stdout/stderr pipe 由独立 drain 线程持续读取，只保留固定大小的 head/tail 并流式统计字节与 SHA-256；超过硬捕获上限后 reader 停止放行、provider 终止进程，Docker provider 随即重启容器并返回 `sandbox_output_limit`。
 
 这使测试启动信息和最终失败摘要同时可见。
 
@@ -244,6 +244,7 @@ Provider 对 stdout/stderr 使用中间截断。总输出超过 `CODEAGENT_SANDB
 - `line_truncated`（单行本身超过字节预算时为 `true`，continuation 前进到下一行，避免分页循环）
 
 调用方可用 `next_line_start` 继续读取。敏感文件和超出映射的路径仍在读取前被阻止。
+多行共同耗尽页面预算时，下一整行不会返回残缺前缀，也不会被跳过；`next_line_start` 指向该行。只有单行本身超过完整页面预算时才设置 `line_truncated` 并前进到下一行。
 
 ### 最终边界
 

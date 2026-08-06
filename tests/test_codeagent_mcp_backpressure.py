@@ -75,12 +75,13 @@ def test_mcp_result_boundary_keeps_metadata_within_smallest_supported_limit() ->
 def test_settings_expose_mcp_lifecycle_limits() -> None:
     settings = Settings(
         codeagent_mcp_max_pending_calls=7,
-        codeagent_mcp_call_timeout_seconds=12,
+        codeagent_mcp_call_timeout_seconds=20,
+        codeagent_sandbox_timeout_seconds=5,
         codeagent_mcp_startup_timeout_seconds=4,
         codeagent_mcp_max_result_bytes=4096,
     )
 
     assert settings.codeagent_mcp_max_pending_calls == 7
-    assert settings.codeagent_mcp_call_timeout_seconds == 12
+    assert settings.codeagent_mcp_call_timeout_seconds == 20
     assert settings.codeagent_mcp_startup_timeout_seconds == 4
     assert settings.codeagent_mcp_max_result_bytes == 4096

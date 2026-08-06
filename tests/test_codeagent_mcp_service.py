@@ -1,6 +1,10 @@
 from app.services.codeagent_mcp_tools import execute_mcp_tool, list_mcp_tools
 from app.services.codeagent_tools import list_tool_specs
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
+from app.services.codeagent_mcp_tools import (
+    CODEAGENT_EXECUTION_CONTEXT_KEY,
+    CODEAGENT_MCP_DEADLINE_KEY,
+)
 
 
 EXPECTED_INFRA_TOOLS = {
@@ -65,6 +69,14 @@ def test_independent_mcp_server_uses_same_tool_registry() -> None:
 
     assert registry_names == server_names
     assert create_mcp_server() is not None
+
+    read_file = next(tool for tool in build_tool_catalog() if tool["name"] == "read_file")
+    server_properties = read_file["input_schema"]["properties"]
+    assert CODEAGENT_EXECUTION_CONTEXT_KEY in server_properties
+    assert CODEAGENT_MCP_DEADLINE_KEY in server_properties
+    public_read_file = next(tool for tool in list_mcp_tools() if tool.name == "read_file")
+    assert CODEAGENT_EXECUTION_CONTEXT_KEY not in public_read_file.input_schema["properties"]
+    assert CODEAGENT_MCP_DEADLINE_KEY not in public_read_file.input_schema["properties"]
 
 
 def test_mcp_client_calls_independent_stdio_server() -> None:

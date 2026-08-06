@@ -66,6 +66,7 @@ DeepResearch 子图、RAG、代码索引、日志、工单、只读 SQL 和 codi
 - Docker provider 使用长生命周期容器，并强制禁网、非 root、只读 rootfs、capabilities 全丢弃、`no-new-privileges`、PID/CPU/内存/时间限额及两张最小 mount。
 - 大文件写入按 bounded base64 chunk 经 stdin 传输，用 BusyBox 兼容命令校验 byte count/SHA-256 后原子替换；中途失败保留原文件。
 - 命令输出在中部截断，保留 head/tail；`read_file` 只截断请求起点后的尾部，并返回 `next_line_start`。MCP/Observation 上限保留为最终保险。
+- MCP client 把绝对 call deadline 作为内部字段传入沙箱，command timeout 使用 cold acquire 后的剩余预算并固定预留 15 秒清理；输出通过持续 drain 的有界 head/tail 缓冲区流式摘要，超过硬上限会终止进程。
 - idle TTL 只释放 provider session/container，不删除 binding 工作区；恢复或后续 fork 会重新 acquire 并看到既有修改。
 
 Gateway 参数扫描不能替代这层物理隔离。生产打开写入/执行工具时，Docker provider 与 per-task isolated workspace 是强制条件。E2B/K8s 后端只需实现并注册 `SandboxProvider`，无需修改工具层。

@@ -266,49 +266,59 @@ class WorkspaceBoundary:
         selected: list[bytes] = []
         current = bytearray()
         current_line = 1
-        current_truncated = False
+        current_overflow = False
         selected_line_truncated = False
         selection_done = False
+        continuation_line: int | None = None
         used = 0
         total = 0
         total_lines = 0
         last_byte: int | None = None
 
         def collect(segment: bytes) -> None:
-            nonlocal current_truncated, used
+            nonlocal current_overflow
             if (
                 selection_done
                 or current_line < line_start
                 or len(selected) >= max_lines
-                or current_truncated
+                or current_overflow
             ):
                 return
-            remaining = max_bytes - used
-            if remaining <= 0:
-                current_truncated = True
-                return
-            accepted = segment[:remaining]
+            remaining = max_bytes + 1 - len(current)
+            accepted = segment[: max(0, remaining)]
             current.extend(accepted)
-            used += len(accepted)
             if len(accepted) < len(segment):
-                current_truncated = True
+                current_overflow = True
 
         def finish_line() -> None:
-            nonlocal current_line, current, current_truncated
-            nonlocal selected_line_truncated, selection_done
+            nonlocal current_line, current, current_overflow, used
+            nonlocal selected_line_truncated, selection_done, continuation_line
             if (
                 not selection_done
                 and current_line >= line_start
                 and len(selected) < max_lines
             ):
-                selected.append(bytes(current).removesuffix(b"\r"))
-                if current_truncated:
+                payload = bytes(current).removesuffix(b"\r")
+                separator_bytes = 1 if selected else 0
+                required = separator_bytes + len(payload)
+                if not current_overflow and used + required <= max_bytes:
+                    selected.append(payload)
+                    used += required
+                    if len(selected) >= max_lines:
+                        selection_done = True
+                        continuation_line = current_line + 1
+                elif not selected and (current_overflow or len(payload) > max_bytes):
+                    selected.append(payload[:max_bytes])
+                    used = len(selected[0])
                     selected_line_truncated = True
-                if current_truncated or len(selected) >= max_lines:
                     selection_done = True
+                    continuation_line = current_line + 1
+                else:
+                    selection_done = True
+                    continuation_line = current_line
             current_line += 1
             current = bytearray()
-            current_truncated = False
+            current_overflow = False
 
         try:
             if _identity(os.fstat(descriptor)) != _identity(before):
@@ -339,7 +349,15 @@ class WorkspaceBoundary:
             os.close(descriptor)
 
         line_end = line_start + len(selected) - 1 if selected else line_start - 1
-        has_more = selected_line_truncated or line_end < total_lines
+        if continuation_line is None and line_end < total_lines:
+            continuation_line = line_end + 1
+        if (
+            continuation_line is not None
+            and continuation_line > total_lines
+            and not selected_line_truncated
+        ):
+            continuation_line = None
+        has_more = continuation_line is not None
         return WorkspaceReadResult(
             content=b"\n".join(selected),
             original_bytes=total,
@@ -347,7 +365,7 @@ class WorkspaceBoundary:
             truncated=has_more,
             line_start=line_start,
             line_end=line_end,
-            next_line_start=line_end + 1 if has_more and selected else None,
+            next_line_start=continuation_line,
             line_truncated=selected_line_truncated,
         )
 

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
 from app.services.codeagent_sandbox_paths import (
     SandboxMountTable,
+    SandboxWorkspaceDeadlineExceeded,
     SandboxWorkspaceAllocator,
     parse_numeric_sandbox_user,
 )
@@ -200,23 +202,73 @@ def test_workspace_allocator_rejects_binding_marker_collision(tmp_path: Path) ->
         allocator.acquire("binding-a")
 
 
+def test_workspace_allocator_does_not_start_when_cleanup_budget_is_exhausted(
+    tmp_path: Path,
+) -> None:
+    source = _source_repository(tmp_path)
+    pool = tmp_path / "pool"
+    allocator = SandboxWorkspaceAllocator(source_root=source, pool_root=pool)
+
+    with pytest.raises(SandboxWorkspaceDeadlineExceeded, match="cleanup budget"):
+        allocator.acquire(
+            "binding-a",
+            deadline_monotonic=time.monotonic() + 10,
+            cleanup_margin_seconds=15,
+        )
+
+    assert list(pool.iterdir()) == []
+
+
+def test_workspace_allocator_checks_deadline_between_large_file_chunks(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "large.bin").write_bytes(b"x" * (3 * 1024 * 1024))
+    pool = tmp_path / "pool"
+    allocator = SandboxWorkspaceAllocator(source_root=source, pool_root=pool)
+    checks = 0
+
+    def expire_during_copy(_deadline, _margin):
+        nonlocal checks
+        checks += 1
+        if checks >= 7:
+            raise SandboxWorkspaceDeadlineExceeded("copy deadline exhausted")
+
+    monkeypatch.setattr(allocator, "_require_deadline", expire_during_copy)
+
+    with pytest.raises(SandboxWorkspaceDeadlineExceeded, match="copy deadline"):
+        allocator.acquire("binding-a", deadline_monotonic=100, cleanup_margin_seconds=0)
+
+    assert checks >= 7
+    assert list(pool.iterdir()) == []
+
+
 def test_numeric_sandbox_user_is_required_for_host_workspace_ownership() -> None:
     assert parse_numeric_sandbox_user("65532:65531") == (65532, 65531)
     with pytest.raises(ValueError, match="numeric UID:GID"):
         parse_numeric_sandbox_user("sandbox:sandbox")
+    with pytest.raises(ValueError, match="non-root"):
+        parse_numeric_sandbox_user("0:65532")
+    with pytest.raises(ValueError, match="non-root"):
+        parse_numeric_sandbox_user("65532:0")
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX ownership is not available")
 def test_workspace_allocator_provisions_configured_posix_owner(tmp_path: Path) -> None:
     source = _source_repository(tmp_path)
+    expected_uid = 65532 if os.getuid() == 0 else os.getuid()
+    expected_gid = 65532 if os.getgid() == 0 else os.getgid()
     allocator = SandboxWorkspaceAllocator(
         source_root=source,
         pool_root=tmp_path / "pool",
-        owner_uid=os.getuid(),
-        owner_gid=os.getgid(),
+        owner_uid=expected_uid,
+        owner_gid=expected_gid,
     )
 
     workspace = allocator.acquire("binding-a")
 
-    assert workspace.stat().st_uid == os.getuid()
-    assert workspace.stat().st_gid == os.getgid()
+    assert workspace.stat().st_uid == expected_uid
+    assert workspace.stat().st_gid == expected_gid
+    assert (workspace / "app" / "main.py").stat().st_uid == expected_uid

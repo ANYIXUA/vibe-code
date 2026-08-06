@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import json
 from typing import Any
 
 from app.core.network_policy import install_offline_socket_guard
 from app.services.codeagent_mcp_tools import (
+    CODEAGENT_EXECUTION_CONTEXT_KEY,
+    CODEAGENT_MCP_DEADLINE_KEY,
+    SANDBOX_TOOL_NAMES,
     execute_mcp_tool,
     mcp_tool_definitions_as_dicts,
     mcp_tool_result_to_dict,
@@ -17,7 +21,28 @@ SERVER_NAME = "codeagent-tools"
 
 
 def build_tool_catalog() -> list[dict[str, Any]]:
-    return mcp_tool_definitions_as_dicts()
+    catalog = copy.deepcopy(mcp_tool_definitions_as_dicts())
+    for tool in catalog:
+        if tool.get("name") not in SANDBOX_TOOL_NAMES:
+            continue
+        schema = tool["input_schema"]
+        properties = schema.setdefault("properties", {})
+        properties[CODEAGENT_EXECUTION_CONTEXT_KEY] = {
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string", "minLength": 1},
+                "parent_task_id": {"type": ["string", "null"]},
+                "sandbox_binding_id": {"type": "string", "minLength": 1},
+                "tenant_id": {"type": "string", "minLength": 1},
+            },
+            "required": ["task_id", "sandbox_binding_id", "tenant_id"],
+            "additionalProperties": False,
+        }
+        properties[CODEAGENT_MCP_DEADLINE_KEY] = {
+            "type": "number",
+            "exclusiveMinimum": 0,
+        }
+    return catalog
 
 
 def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:

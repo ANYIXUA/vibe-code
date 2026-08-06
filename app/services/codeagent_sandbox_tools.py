@@ -3,6 +3,7 @@ from __future__ import annotations
 import atexit
 import hashlib
 import re
+import time
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
@@ -10,6 +11,7 @@ from app.core.config import get_settings
 from app.services.codeagent_sandbox import (
     SandboxAcquireError,
     SandboxCommand,
+    SandboxDeadlineExhausted,
     SandboxExecutionContext,
     SandboxLeaseManager,
     SandboxResult,
@@ -28,6 +30,7 @@ TEST_TARGET_PATTERN = re.compile(
     r"^tests/[A-Za-z0-9_.\-/]+\.py(?:::[A-Za-z0-9_.\[\]-]+)*$"
 )
 BUILD_PROFILES = {"python_compile", "console"}
+SANDBOX_CLEANUP_MARGIN_SECONDS = 15.0
 
 
 class SandboxToolExecutor:
@@ -53,6 +56,8 @@ class SandboxToolExecutor:
         tool_name: str,
         payload: dict[str, object],
         context: SandboxExecutionContext,
+        *,
+        deadline_monotonic: float | None = None,
     ) -> dict[str, object]:
         handlers = {
             "read_file": self._read_file,
@@ -65,7 +70,13 @@ class SandboxToolExecutor:
         if handler is None:
             return self._blocked("sandbox_unknown_tool", f"Unknown sandbox tool: {tool_name}")
         try:
-            return handler(dict(payload), context)
+            return handler(dict(payload), context, deadline_monotonic)
+        except SandboxDeadlineExhausted as exc:
+            return {
+                "status": "failed",
+                "summary": str(exc),
+                "error_code": "sandbox_deadline_exhausted",
+            }
         except WorkspaceEditConflict as exc:
             return self._blocked("sandbox_patch_conflict", str(exc))
         except WorkspaceViolation as exc:
@@ -103,6 +114,7 @@ class SandboxToolExecutor:
         self,
         payload: dict[str, object],
         context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
     ) -> dict[str, object]:
         file_path = self._required_string(payload, "file_path")
         line_start = self._bounded_int(payload, "line_start", default=1, minimum=1, maximum=1_000_000)
@@ -113,7 +125,10 @@ class SandboxToolExecutor:
             minimum=line_start,
             maximum=line_start + 499,
         )
-        with self.lease_manager.acquire(context) as lease:
+        with self.lease_manager.acquire(
+            context,
+            deadline_monotonic=deadline_monotonic,
+        ) as lease:
             resolved = lease.mounts.resolve(file_path, must_exist=True)
             file_read = lease.read_file(
                 file_path,
@@ -150,6 +165,7 @@ class SandboxToolExecutor:
         self,
         payload: dict[str, object],
         context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
     ) -> dict[str, object]:
         if not self.write_enabled:
             return self._blocked(
@@ -163,7 +179,10 @@ class SandboxToolExecutor:
             raise ValueError("new_text must be a string")
         if len((old_text + new_value).encode("utf-8")) > self.max_patch_bytes:
             raise ValueError("patch payload exceeds sandbox byte limit")
-        with self.lease_manager.acquire(context) as lease:
+        with self.lease_manager.acquire(
+            context,
+            deadline_monotonic=deadline_monotonic,
+        ) as lease:
             resolved = lease.mounts.resolve(file_path, for_write=True, must_exist=True)
             file_read = lease.read_file(file_path, max_bytes=self.max_file_bytes)
             if file_read.truncated:
@@ -199,10 +218,15 @@ class SandboxToolExecutor:
         self,
         payload: dict[str, object],
         context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
     ) -> dict[str, object]:
         file_path = payload.get("file_path")
         relative: str | None = None
-        with self.lease_manager.acquire(context) as lease:
+        self._require_command_budget(deadline_monotonic)
+        with self.lease_manager.acquire(
+            context,
+            deadline_monotonic=deadline_monotonic,
+        ) as lease:
             if file_path is not None:
                 if not isinstance(file_path, str) or not file_path.strip():
                     raise ValueError("file_path must be a non-empty string")
@@ -233,7 +257,7 @@ class SandboxToolExecutor:
                 SandboxCommand(
                     argv=tuple(argv),
                     cwd=USER_DATA_ROOT,
-                    timeout=self.default_timeout_seconds,
+                    timeout=self._command_timeout(deadline_monotonic),
                     env={"GIT_CONFIG_NOSYSTEM": "1"},
                 )
             )
@@ -259,6 +283,7 @@ class SandboxToolExecutor:
         self,
         payload: dict[str, object],
         context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
     ) -> dict[str, object]:
         if not self.execution_enabled:
             return self._blocked(
@@ -269,13 +294,17 @@ class SandboxToolExecutor:
         if not TEST_TARGET_PATTERN.fullmatch(target):
             raise ValueError("test_target must be a repository test path without command flags")
         file_part = target.split("::", 1)[0]
-        with self.lease_manager.acquire(context) as lease:
+        self._require_command_budget(deadline_monotonic)
+        with self.lease_manager.acquire(
+            context,
+            deadline_monotonic=deadline_monotonic,
+        ) as lease:
             lease.mounts.resolve(f"/mnt/user-data/{file_part}", must_exist=True)
             result = lease.execute(
                 SandboxCommand(
                     argv=(lease.session.python_executable, "-m", "pytest", target, "-q"),
                     cwd=USER_DATA_ROOT,
-                    timeout=self.default_timeout_seconds,
+                    timeout=self._command_timeout(deadline_monotonic),
                     env={"PYTHONHASHSEED": "0", "CODEAGENT_GOLDEN_OFFLINE": "1"},
                 )
             )
@@ -293,6 +322,7 @@ class SandboxToolExecutor:
         self,
         payload: dict[str, object],
         context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
     ) -> dict[str, object]:
         if not self.execution_enabled:
             return self._blocked(
@@ -302,7 +332,11 @@ class SandboxToolExecutor:
         profile = self._required_string(payload, "profile")
         if profile not in BUILD_PROFILES:
             raise ValueError("profile must be python_compile or console")
-        with self.lease_manager.acquire(context) as lease:
+        self._require_command_budget(deadline_monotonic)
+        with self.lease_manager.acquire(
+            context,
+            deadline_monotonic=deadline_monotonic,
+        ) as lease:
             if profile == "python_compile":
                 argv = (lease.session.python_executable, "-m", "compileall", "app", "tests")
                 cwd = USER_DATA_ROOT
@@ -321,7 +355,7 @@ class SandboxToolExecutor:
                 SandboxCommand(
                     argv=argv,
                     cwd=cwd,
-                    timeout=self.default_timeout_seconds,
+                    timeout=self._command_timeout(deadline_monotonic),
                     env={"CI": "1", "CODEAGENT_GOLDEN_OFFLINE": "1"},
                 )
             )
@@ -368,6 +402,28 @@ class SandboxToolExecutor:
             "duration_ms": result.duration_ms,
             "sandbox_policy": result.sandbox_policy,
         }
+
+    def _require_command_budget(self, deadline_monotonic: float | None) -> None:
+        if deadline_monotonic is None:
+            return
+        if deadline_monotonic - time.monotonic() <= SANDBOX_CLEANUP_MARGIN_SECONDS:
+            raise SandboxDeadlineExhausted(
+                "Sandbox command was not started because the MCP cleanup budget is exhausted."
+            )
+
+    def _command_timeout(self, deadline_monotonic: float | None) -> float:
+        if deadline_monotonic is None:
+            return float(self.default_timeout_seconds)
+        remaining = (
+            deadline_monotonic
+            - time.monotonic()
+            - SANDBOX_CLEANUP_MARGIN_SECONDS
+        )
+        if remaining <= 0:
+            raise SandboxDeadlineExhausted(
+                "Sandbox command was not started because the MCP cleanup budget is exhausted."
+            )
+        return min(float(self.default_timeout_seconds), remaining)
 
     @staticmethod
     def _blocked(error_code: str, summary: str) -> dict[str, object]:
@@ -418,5 +474,12 @@ def execute_sandbox_tool(
     tool_name: str,
     payload: dict[str, object],
     context: SandboxExecutionContext,
+    *,
+    deadline_monotonic: float | None = None,
 ) -> dict[str, object]:
-    return get_sandbox_tool_executor().execute(tool_name, payload, context)
+    return get_sandbox_tool_executor().execute(
+        tool_name,
+        payload,
+        context,
+        deadline_monotonic=deadline_monotonic,
+    )

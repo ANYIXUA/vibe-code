@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -36,11 +37,18 @@ _EXCLUDED_SNAPSHOT_NAMES = {
 }
 
 
+class SandboxWorkspaceDeadlineExceeded(WorkspaceViolation):
+    """Workspace preparation cannot finish while preserving cleanup time."""
+
+
 def parse_numeric_sandbox_user(value: str) -> tuple[int, int]:
     match = _NUMERIC_USER_PATTERN.fullmatch(str(value).strip())
     if match is None:
         raise ValueError("Docker sandbox user must use numeric UID:GID form")
-    return int(match.group(1)), int(match.group(2))
+    uid, gid = int(match.group(1)), int(match.group(2))
+    if uid == 0 or gid == 0:
+        raise ValueError("Docker sandbox user must use a non-root numeric UID:GID")
+    return uid, gid
 
 
 @dataclass(frozen=True)
@@ -167,27 +175,57 @@ class SandboxWorkspaceAllocator:
         self.owner_gid = owner_gid
         self._lock = threading.RLock()
 
-    def acquire(self, binding_id: str) -> Path:
+    def acquire(
+        self,
+        binding_id: str,
+        *,
+        deadline_monotonic: float | None = None,
+        cleanup_margin_seconds: float = 15.0,
+    ) -> Path:
         normalized = str(binding_id).strip()
         if not _BINDING_PATTERN.fullmatch(normalized):
             raise WorkspaceViolation("sandbox binding id is invalid")
         workspace = self.pool_root / hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
         with self._lock:
+            self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
             if workspace.exists():
                 self._validate_existing(workspace, normalized)
-                self._provision_owner(workspace)
+                self._provision_owner(
+                    workspace,
+                    deadline_monotonic=deadline_monotonic,
+                    cleanup_margin_seconds=cleanup_margin_seconds,
+                )
                 return workspace
             staging = self.pool_root / f".{workspace.name}.{uuid.uuid4().hex}.tmp"
             try:
                 shutil.copytree(
                     self.source.root,
                     staging,
-                    ignore=self._snapshot_ignore,
-                    copy_function=shutil.copy2,
+                    ignore=lambda directory, names: self._deadline_snapshot_ignore(
+                        directory,
+                        names,
+                        deadline_monotonic=deadline_monotonic,
+                        cleanup_margin_seconds=cleanup_margin_seconds,
+                    ),
+                    copy_function=lambda source, destination: self._deadline_copy_file(
+                        source,
+                        destination,
+                        deadline_monotonic=deadline_monotonic,
+                        cleanup_margin_seconds=cleanup_margin_seconds,
+                    ),
                 )
+                self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
                 (staging / self.MARKER_NAME).write_text(normalized, encoding="utf-8")
-                self._initialize_git_baseline(staging)
-                self._provision_owner(staging)
+                self._initialize_git_baseline(
+                    staging,
+                    deadline_monotonic=deadline_monotonic,
+                    cleanup_margin_seconds=cleanup_margin_seconds,
+                )
+                self._provision_owner(
+                    staging,
+                    deadline_monotonic=deadline_monotonic,
+                    cleanup_margin_seconds=cleanup_margin_seconds,
+                )
                 try:
                     os.replace(staging, workspace)
                 except OSError:
@@ -220,12 +258,62 @@ class SandboxWorkspaceAllocator:
                 ignored.add(name)
         return ignored
 
-    def _initialize_git_baseline(self, workspace: Path) -> None:
-        self._run_git(workspace, ["init", "--quiet"])
+    def _deadline_snapshot_ignore(
+        self,
+        directory: str,
+        names: list[str],
+        *,
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+    ) -> set[str]:
+        self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
+        return self._snapshot_ignore(directory, names)
+
+    def _deadline_copy_file(
+        self,
+        source: str,
+        destination: str,
+        *,
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+    ) -> str:
+        self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
+        source_path = Path(source)
+        destination_path = Path(destination)
+        with source_path.open("rb") as reader, destination_path.open("wb") as writer:
+            while True:
+                self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
+                chunk = reader.read(1024 * 1024)
+                if not chunk:
+                    break
+                writer.write(chunk)
+        self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
+        shutil.copystat(source_path, destination_path, follow_symlinks=False)
+        self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
+        return str(destination_path)
+
+    def _initialize_git_baseline(
+        self,
+        workspace: Path,
+        *,
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+    ) -> None:
+        self._run_git(
+            workspace,
+            ["init", "--quiet"],
+            deadline_monotonic=deadline_monotonic,
+            cleanup_margin_seconds=cleanup_margin_seconds,
+        )
         exclude = workspace / ".git" / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)
         exclude.write_text(f"{self.MARKER_NAME}\n", encoding="utf-8")
-        self._run_git(workspace, ["add", "--all", "--", "."])
+        self._run_git(
+            workspace,
+            ["add", "--all", "--", "."],
+            deadline_monotonic=deadline_monotonic,
+            cleanup_margin_seconds=cleanup_margin_seconds,
+        )
         self._run_git(
             workspace,
             [
@@ -239,18 +327,68 @@ class SandboxWorkspaceAllocator:
                 "-m",
                 "sandbox baseline",
             ],
+            deadline_monotonic=deadline_monotonic,
+            cleanup_margin_seconds=cleanup_margin_seconds,
         )
 
-    def _run_git(self, workspace: Path, arguments: list[str]) -> None:
-        self.runner(
-            ["git", "-c", "core.hooksPath=/dev/null", *arguments],
-            cwd=str(workspace),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=True,
-            shell=False,
+    def _run_git(
+        self,
+        workspace: Path,
+        arguments: list[str],
+        *,
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+    ) -> None:
+        try:
+            self.runner(
+                ["git", "-c", "core.hooksPath=/dev/null", *arguments],
+                cwd=str(workspace),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=True,
+                shell=False,
+                timeout=self._deadline_timeout(
+                    deadline_monotonic,
+                    cleanup_margin_seconds,
+                    maximum=60.0,
+                ),
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise SandboxWorkspaceDeadlineExceeded(
+                "sandbox MCP deadline expired while creating the workspace baseline"
+            ) from exc
+
+    @staticmethod
+    def _require_deadline(
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+    ) -> None:
+        if cleanup_margin_seconds < 0:
+            raise ValueError("sandbox cleanup margin must not be negative")
+        if (
+            deadline_monotonic is not None
+            and deadline_monotonic - time.monotonic() <= cleanup_margin_seconds
+        ):
+            raise SandboxWorkspaceDeadlineExceeded(
+                "sandbox MCP deadline has no remaining workspace cleanup budget"
+            )
+
+    @classmethod
+    def _deadline_timeout(
+        cls,
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+        *,
+        maximum: float,
+    ) -> float:
+        cls._require_deadline(deadline_monotonic, cleanup_margin_seconds)
+        if deadline_monotonic is None:
+            return maximum
+        return min(
+            maximum,
+            max(0.1, deadline_monotonic - time.monotonic() - cleanup_margin_seconds),
         )
 
     def _validate_existing(self, workspace: Path, binding_id: str) -> None:
@@ -264,11 +402,18 @@ class SandboxWorkspaceAllocator:
         if recorded != binding_id:
             raise WorkspaceViolation("sandbox binding marker does not match the workspace")
 
-    def _provision_owner(self, workspace: Path) -> None:
+    def _provision_owner(
+        self,
+        workspace: Path,
+        *,
+        deadline_monotonic: float | None,
+        cleanup_margin_seconds: float,
+    ) -> None:
         if os.name != "posix" or self.owner_uid is None or self.owner_gid is None:
             return
 
         def apply(path: Path) -> None:
+            self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
             if path.is_symlink():
                 raise WorkspaceViolation("sandbox workspace cannot contain symlinks")
             current = os.stat(path, follow_symlinks=False)
@@ -285,7 +430,9 @@ class SandboxWorkspaceAllocator:
                 raise WorkspaceViolation(
                     "sandbox workspace ownership could not be provisioned for the container UID:GID"
                 ) from exc
+            self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
 
+        self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
         for directory, directory_names, file_names in os.walk(
             workspace,
             topdown=False,

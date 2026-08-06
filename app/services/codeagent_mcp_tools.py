@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import urllib.parse
 import urllib.request
@@ -66,6 +67,7 @@ SKIP_DIRS = {
     "venv",
 }
 CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
+CODEAGENT_MCP_DEADLINE_KEY = "__codeagent_mcp_deadline_monotonic"
 SANDBOX_TOOL_NAMES = frozenset({"read_file", "git_diff", "apply_patch", "run_test", "run_build"})
 
 
@@ -516,6 +518,7 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
     """MCP server 内部唯一的工具分发入口，集中处理参数、状态和异常形态。"""
     normalized_payload = dict(payload or {})
     internal_context = normalized_payload.pop(CODEAGENT_EXECUTION_CONTEXT_KEY, None)
+    internal_deadline = normalized_payload.pop(CODEAGENT_MCP_DEADLINE_KEY, None)
     if tool_name in SANDBOX_TOOL_NAMES:
         if internal_context is None:
             return MCPToolResult(
@@ -530,7 +533,17 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
             )
         try:
             context = _parse_sandbox_execution_context(internal_context)
-            result = execute_sandbox_tool(tool_name, normalized_payload, context)
+            deadline_monotonic = None
+            if internal_deadline is not None:
+                deadline_monotonic = float(internal_deadline)
+                if not math.isfinite(deadline_monotonic) or deadline_monotonic <= 0:
+                    raise ValueError("Sandbox MCP deadline is invalid.")
+            result = execute_sandbox_tool(
+                tool_name,
+                normalized_payload,
+                context,
+                deadline_monotonic=deadline_monotonic,
+            )
         except (TypeError, ValueError) as exc:
             return MCPToolResult(
                 tool_name=tool_name,

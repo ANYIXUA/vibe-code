@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 from app.services.codeagent_mcp_client import _CodeAgentMCPClient
+from app.services.codeagent_mcp_tools import CODEAGENT_MCP_DEADLINE_KEY
 
 
 def _response(tool_name: str, payload: dict[str, object], summary: str):
@@ -68,10 +69,38 @@ def test_timeout_cancels_call_restarts_generation_and_next_call_succeeds(monkeyp
     assert healthy.result["summary"] == "healthy after restart"
     assert client.health_snapshot()["restart_count"] >= 1
     assert client.health_snapshot()["generation"] >= 2
+    assert CODEAGENT_MCP_DEADLINE_KEY not in healthy.payload
     assert {item[:2] for item in latencies} == {
         ("hung_tool", "timeout"),
         ("search_code", "success"),
     }
+
+
+def test_client_injects_absolute_deadline_only_for_sandbox_tools() -> None:
+    observed: list[tuple[str, dict[str, object]]] = []
+
+    class RecordingSession:
+        async def call_tool(self, tool_name, payload):
+            observed.append((tool_name, dict(payload)))
+            return _response(tool_name, payload, "recorded")
+
+    @asynccontextmanager
+    async def factory():
+        yield RecordingSession()
+
+    client = _CodeAgentMCPClient(
+        call_timeout_seconds=1,
+        startup_timeout_seconds=1,
+        session_context_factory=factory,
+    )
+    try:
+        client.call_tool("read_file", {"file_path": "app.py"})
+        client.call_tool("error_code_query", {"error_code": "422"})
+    finally:
+        client.close()
+
+    assert CODEAGENT_MCP_DEADLINE_KEY in observed[0][1]
+    assert CODEAGENT_MCP_DEADLINE_KEY not in observed[1][1]
 
 
 def test_late_result_from_old_generation_cannot_complete_new_future() -> None:

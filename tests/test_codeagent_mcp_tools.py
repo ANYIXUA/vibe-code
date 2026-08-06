@@ -24,8 +24,13 @@ def test_registers_required_mcp_tools() -> None:
 def test_sandbox_context_is_typed_and_removed_from_public_mcp_payload(monkeypatch) -> None:
     observed: dict[str, object] = {}
 
-    def fake_sandbox(tool_name, payload, context):
-        observed.update(tool_name=tool_name, payload=payload, context=context)
+    def fake_sandbox(tool_name, payload, context, *, deadline_monotonic=None):
+        observed.update(
+            tool_name=tool_name,
+            payload=payload,
+            context=context,
+            deadline_monotonic=deadline_monotonic,
+        )
         return {"status": "success", "summary": "read"}
 
     monkeypatch.setattr(codeagent_mcp_tools, "execute_sandbox_tool", fake_sandbox)
@@ -39,6 +44,7 @@ def test_sandbox_context_is_typed_and_removed_from_public_mcp_payload(monkeypatc
                 "sandbox_binding_id": "binding-1",
                 "tenant_id": "tenant-a",
             },
+            "__codeagent_mcp_deadline_monotonic": 12345.0,
         },
     )
 
@@ -51,7 +57,9 @@ def test_sandbox_context_is_typed_and_removed_from_public_mcp_payload(monkeypatc
         sandbox_binding_id="binding-1",
         tenant_id="tenant-a",
     )
+    assert observed["deadline_monotonic"] == 12345.0
     assert "__codeagent_execution_context" not in str(result.result)
+    assert "__codeagent_mcp_deadline_monotonic" not in str(result.result)
 
 
 def test_sandbox_tool_without_trusted_context_fails_closed() -> None:

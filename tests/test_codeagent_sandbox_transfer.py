@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.services import codeagent_sandbox_transfer as transfer
+from app.services.codeagent_sandbox import SandboxDeadlineExhausted
 from app.services.codeagent_sandbox_paths import SandboxMountTable
 
 
@@ -103,3 +104,27 @@ def test_digest_mismatch_never_replaces_original(tmp_path: Path) -> None:
         writer.write(target, b"replacement")
 
     assert transport.files["/mnt/user-data/value.bin"] == b"original"
+
+
+def test_cleanup_runner_removes_temporary_file_inside_reserved_deadline_window(
+    tmp_path: Path,
+) -> None:
+    target = _resolved_target(tmp_path)
+    transport = MemoryChunkTransport(initial=b"original")
+
+    def deadline_bound_runner(argv, *, input_text=None):
+        if "base64 -d" in list(argv)[2]:
+            raise SandboxDeadlineExhausted("cleanup budget started")
+        return transport(argv, input_text=input_text)
+
+    writer = transfer.Base64ChunkWriter(
+        deadline_bound_runner,
+        chunk_bytes=4,
+        cleanup_runner=transport,
+    )
+
+    with pytest.raises(SandboxDeadlineExhausted, match="cleanup budget"):
+        writer.write(target, b"replacement payload")
+
+    assert transport.files == {"/mnt/user-data/value.bin": b"original"}
+    assert any("rm -f" in call[0][2] for call in transport.calls)

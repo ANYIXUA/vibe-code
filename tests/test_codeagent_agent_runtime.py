@@ -122,6 +122,8 @@ def test_current_runtime_executes_dynamic_path_only() -> None:
         "sandbox_context_missing",
         "sandbox_context_invalid",
         "sandbox_path_readonly",
+        "sandbox_output_limit",
+        "sandbox_deadline_exhausted",
     ],
 )
 def test_runtime_stops_retrying_deterministic_sandbox_contract_errors(

@@ -27,7 +27,9 @@ from app.core.observability import (
     record_mcp_startup_timeout,
 )
 from app.services.codeagent_mcp_tools import (
+    CODEAGENT_MCP_DEADLINE_KEY,
     MCPToolResult,
+    SANDBOX_TOOL_NAMES,
     bound_mcp_result_payload,
     get_mcp_tool_definition,
 )
@@ -384,7 +386,10 @@ class _CodeAgentMCPClient:
                 continue
 
             started_at = time.perf_counter()
-            call_task = asyncio.create_task(session.call_tool(request.tool_name, request.payload))
+            call_payload = dict(request.payload)
+            if request.tool_name in SANDBOX_TOOL_NAMES:
+                call_payload[CODEAGENT_MCP_DEADLINE_KEY] = request.deadline
+            call_task = asyncio.create_task(session.call_tool(request.tool_name, call_payload))
             try:
                 response = await asyncio.wait_for(asyncio.shield(call_task), timeout=remaining)
             except asyncio.CancelledError:

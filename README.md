@@ -72,7 +72,7 @@ Sandbox 的公开路径固定为：
 | `/mnt/user-data` | 读写 | `sandbox_binding_id` 专属项目快照，父子任务共享 |
 | `/mnt/skills` | 只读 | `CODEAGENT_SANDBOX_SKILLS_ROOT` 显式批准的 Skills；空配置即空目录 |
 
-`CODEAGENT_SANDBOX_IDLE_TTL_SECONDS` 控制空闲容器释放，工作区不会随容器删除；`CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES` 控制 base64 stdin 分块，避免大文件进入 argv。`CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT` 保存 binding 快照。Docker 的 `CODEAGENT_SANDBOX_USER` 必须使用数字 `UID:GID`，allocator 会在 POSIX 主机把快照所有权配置给该身份。启用执行时，`CODEAGENT_MCP_CALL_TIMEOUT_SECONDS` 必须比 `CODEAGENT_SANDBOX_TIMEOUT_SECONDS` 至少多 15 秒。生产环境还必须设置 `MODEL_API_KEY` 或 `QWEN_API_KEY`；仅设置 coding-tool 开关不够，`CODEAGENT_SANDBOX_BACKEND=docker` 和 `CODEAGENT_SANDBOX_WORKSPACE_ISOLATED=true` 是生产写入/执行的强制条件。
+`CODEAGENT_SANDBOX_IDLE_TTL_SECONDS` 控制空闲容器释放，工作区不会随容器删除；`CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES` 控制 base64 stdin 分块，避免大文件进入 argv。`CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT` 保存 binding 快照。Docker 的 `CODEAGENT_SANDBOX_USER` 必须使用非 root 数字 `UID:GID`，allocator 会在 POSIX 主机把快照所有权配置给该身份。`CODEAGENT_MCP_CALL_TIMEOUT_SECONDS` 必须比 `CODEAGENT_SANDBOX_TIMEOUT_SECONDS` 至少多 15 秒；MCP 会把排队后的绝对 deadline 传到 provider，cold acquire 后按剩余时间缩短命令超时并保留清理窗口。生产环境还必须设置 `MODEL_API_KEY` 或 `QWEN_API_KEY`；仅设置 coding-tool 开关不够，`CODEAGENT_SANDBOX_BACKEND=docker` 和 `CODEAGENT_SANDBOX_WORKSPACE_ISOLATED=true` 是生产写入/执行的强制条件。
 
 已有任务可通过 `POST /api/v1/code-agent/tasks/{parent_task_id}/fork` 创建子任务。子任务继承父任务的安全边界和 sandbox binding，客户端不能指定 binding 或宿主路径。
 

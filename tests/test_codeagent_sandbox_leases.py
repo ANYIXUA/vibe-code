@@ -165,6 +165,75 @@ def test_manager_is_lazy_and_parent_child_reuse_one_binding(tmp_path: Path) -> N
     manager.close()
 
 
+def test_manager_passes_absolute_deadline_to_workspace_spec_factory(
+    tmp_path: Path,
+) -> None:
+    provider = LeaseProvider()
+    observed_deadlines: list[float] = []
+    context = _context("task", "binding")
+
+    def ordinary_factory(_context):
+        raise AssertionError("ordinary factory must not prepare a deadline-bound workspace")
+
+    def deadline_factory(execution_context, deadline_monotonic):
+        observed_deadlines.append(deadline_monotonic)
+        user_data = tmp_path / "user-data"
+        skills = tmp_path / "skills"
+        user_data.mkdir()
+        skills.mkdir()
+        return sandbox.SandboxAcquireSpec(
+            context=execution_context,
+            user_data_root=user_data,
+            skills_root=skills,
+        )
+
+    manager = sandbox.SandboxLeaseManager(
+        provider=provider,
+        spec_factory=ordinary_factory,
+        deadline_spec_factory=deadline_factory,
+        idle_ttl_seconds=300,
+        start_reaper=False,
+    )
+    deadline = time.monotonic() + 60
+
+    try:
+        with manager.acquire(context, deadline_monotonic=deadline):
+            pass
+    finally:
+        manager.close()
+
+    assert observed_deadlines == [deadline]
+
+
+def test_manager_classifies_workspace_deadline_as_non_retryable(
+    tmp_path: Path,
+) -> None:
+    provider = LeaseProvider()
+    context = _context("task", "binding")
+
+    def ordinary_factory(_context):
+        raise AssertionError("ordinary factory must not be called")
+
+    def deadline_factory(_context, _deadline_monotonic):
+        raise sandbox.SandboxWorkspaceDeadlineExceeded("cleanup budget exhausted")
+
+    manager = sandbox.SandboxLeaseManager(
+        provider=provider,
+        spec_factory=ordinary_factory,
+        deadline_spec_factory=deadline_factory,
+        idle_ttl_seconds=300,
+        start_reaper=False,
+    )
+
+    try:
+        with pytest.raises(sandbox.SandboxDeadlineExhausted, match="cleanup budget"):
+            manager.acquire(context, deadline_monotonic=time.monotonic() + 60)
+    finally:
+        manager.close()
+
+    assert provider.acquire_count == 0
+
+
 def test_concurrent_first_acquire_creates_one_session_and_serializes_binding(
     tmp_path: Path,
 ) -> None:

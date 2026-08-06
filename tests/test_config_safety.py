@@ -61,6 +61,15 @@ def test_enabled_sandbox_rejects_outer_mcp_timeout_without_cleanup_margin() -> N
         )
 
 
+def test_docker_sandbox_rejects_root_container_identity() -> None:
+    with pytest.raises(ValueError, match="non-root numeric UID:GID"):
+        Settings(
+            _env_file=None,
+            codeagent_sandbox_backend="docker",
+            codeagent_sandbox_user="0:0",
+        )
+
+
 def test_compose_passes_sandbox_provider_settings_to_api_and_worker() -> None:
     compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
         encoding="utf-8"

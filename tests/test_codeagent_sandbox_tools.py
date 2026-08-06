@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -201,6 +202,25 @@ def test_read_file_oversized_line_advances_without_pagination_loop(tmp_path: Pat
     manager.close()
 
 
+def test_read_file_does_not_skip_line_that_does_not_fit_remaining_page_budget(
+    tmp_path: Path,
+) -> None:
+    root, _, executor, manager, _ = _executor(tmp_path, max_file_bytes=11)
+    (root / "page.txt").write_text("first\nsecond\nthird\n", encoding="utf-8")
+
+    first = executor.execute("read_file", {"file_path": "page.txt"}, _context())
+    second = executor.execute(
+        "read_file",
+        {"file_path": "page.txt", "line_start": first["next_line_start"], "line_end": 2},
+        _context(),
+    )
+
+    assert first["lines"] == [{"line_number": 1, "text": "first"}]
+    assert first["next_line_start"] == 2
+    assert second["lines"][0] == {"line_number": 2, "text": "second"}
+    assert len("\n".join(item["text"] for item in first["lines"]).encode("utf-8")) <= 11
+
+
 def test_skills_mount_is_read_only_at_tool_boundary(tmp_path: Path) -> None:
     _, _, executor, manager, _ = _executor(tmp_path)
 
@@ -239,6 +259,40 @@ def test_build_profiles_use_session_capabilities_and_virtual_workdirs(tmp_path: 
     console_argv = runner.calls[-1][0]
     assert python_argv[-4:] == ["-m", "compileall", "app", "tests"]
     assert console_argv[-5:] == ["run", "build", "--", "--outDir", "/tmp/codeagent-console-dist"]
+    manager.close()
+
+
+def test_command_timeout_uses_remaining_mcp_deadline_after_acquire(tmp_path: Path) -> None:
+    _, _, executor, manager, runner = _executor(tmp_path)
+
+    result = executor.execute(
+        "git_diff",
+        {},
+        _context(),
+        deadline_monotonic=time.monotonic() + 16.5,
+    )
+
+    assert result["status"] == "success"
+    command_timeout = float(runner.calls[-1][1]["timeout"])
+    assert 0 < command_timeout < 2
+    manager.close()
+
+
+def test_command_fails_before_acquire_when_mcp_cleanup_budget_is_exhausted(
+    tmp_path: Path,
+) -> None:
+    _, _, executor, manager, runner = _executor(tmp_path)
+
+    result = executor.execute(
+        "git_diff",
+        {},
+        _context(),
+        deadline_monotonic=time.monotonic() + 10,
+    )
+
+    assert result["status"] == "failed"
+    assert result["error_code"] == "sandbox_deadline_exhausted"
+    assert runner.calls == []
     manager.close()
 
 

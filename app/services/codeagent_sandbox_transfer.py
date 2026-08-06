@@ -20,10 +20,17 @@ ChunkRunner = Callable[..., object]
 class Base64ChunkWriter:
     """Atomically write bytes through bounded base64 stdin chunks."""
 
-    def __init__(self, runner: ChunkRunner, *, chunk_bytes: int) -> None:
+    def __init__(
+        self,
+        runner: ChunkRunner,
+        *,
+        chunk_bytes: int,
+        cleanup_runner: ChunkRunner | None = None,
+    ) -> None:
         if chunk_bytes < 1 or chunk_bytes > 49152:
             raise ValueError("sandbox transfer chunk bytes must be between 1 and 49152")
         self.runner = runner
+        self.cleanup_runner = cleanup_runner or runner
         self.chunk_bytes = chunk_bytes
 
     def write(self, target: SandboxResolvedPath, content: bytes) -> SandboxFileWrite:
@@ -97,15 +104,22 @@ class Base64ChunkWriter:
                         'rm -f "$1"',
                         "codeagent",
                         temporary_path,
-                    ]
+                    ],
+                    runner=self.cleanup_runner,
                 )
             except Exception:
                 pass
             raise
         return SandboxFileWrite(bytes_written=len(payload), sha256=expected_digest)
 
-    def _run(self, argv: Sequence[str], *, input_text: str | None = None):
-        result = self.runner(list(argv), input_text=input_text)
+    def _run(
+        self,
+        argv: Sequence[str],
+        *,
+        input_text: str | None = None,
+        runner: ChunkRunner | None = None,
+    ):
+        result = (runner or self.runner)(list(argv), input_text=input_text)
         returncode = int(getattr(result, "returncode", 1))
         if returncode != 0:
             message = str(getattr(result, "stderr", "") or "sandbox transport command failed")

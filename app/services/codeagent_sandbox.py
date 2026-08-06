@@ -6,11 +6,15 @@ import re
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Protocol, runtime_checkable
 
-from app.services.codeagent_sandbox_paths import SandboxMountTable, SandboxResolvedPath
+from app.services.codeagent_sandbox_paths import (
+    SandboxMountTable,
+    SandboxResolvedPath,
+    SandboxWorkspaceDeadlineExceeded,
+)
 from app.services.codeagent_workspace import WorkspaceViolation
 
 
@@ -76,6 +80,7 @@ class SandboxAcquireSpec:
     context: SandboxExecutionContext
     user_data_root: Path
     skills_root: Path
+    deadline_monotonic: float | None = None
 
 
 @dataclass(frozen=True)
@@ -131,6 +136,7 @@ class SandboxProvider(Protocol):
         *,
         line_start: int = 1,
         max_lines: int | None = None,
+        deadline_monotonic: float | None = None,
     ) -> SandboxFileRead: ...
 
     def write_file(
@@ -138,6 +144,8 @@ class SandboxProvider(Protocol):
         session: SandboxSession,
         path: SandboxResolvedPath,
         content: bytes,
+        *,
+        deadline_monotonic: float | None = None,
     ) -> SandboxFileWrite: ...
 
     def release(self, session: SandboxSession) -> None: ...
@@ -145,6 +153,10 @@ class SandboxProvider(Protocol):
 
 class SandboxAcquireError(RuntimeError):
     """A provider could not establish the requested task-tree session."""
+
+
+class SandboxDeadlineExhausted(SandboxAcquireError):
+    """The outer MCP call no longer has enough time for safe cleanup."""
 
 
 class SandboxSessionError(RuntimeError):
@@ -276,6 +288,10 @@ def read_text_head(
 
 
 SandboxSpecFactory = Callable[[SandboxExecutionContext], SandboxAcquireSpec]
+SandboxDeadlineSpecFactory = Callable[
+    [SandboxExecutionContext, float],
+    SandboxAcquireSpec,
+]
 
 
 @dataclass
@@ -301,10 +317,12 @@ class SandboxLease:
         manager: "SandboxLeaseManager",
         state: _SandboxLeaseState,
         context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
     ) -> None:
         self._manager = manager
         self._state = state
         self.context = context
+        self.deadline_monotonic = deadline_monotonic
         self._closed = False
 
     @property
@@ -337,7 +355,14 @@ class SandboxLease:
         resolved = self.mounts.resolve(path, must_exist=True)
         if line_start == 1 and max_lines is None:
             try:
-                return self._manager.provider.read_file(self.session, resolved, max_bytes)
+                if self.deadline_monotonic is None:
+                    return self._manager.provider.read_file(self.session, resolved, max_bytes)
+                return self._manager.provider.read_file(
+                    self.session,
+                    resolved,
+                    max_bytes,
+                    deadline_monotonic=self.deadline_monotonic,
+                )
             except SandboxSessionError:
                 self._manager._poison(self._state)
                 raise
@@ -348,6 +373,7 @@ class SandboxLease:
                 max_bytes,
                 line_start=line_start,
                 max_lines=max_lines,
+                deadline_monotonic=self.deadline_monotonic,
             )
         except SandboxSessionError:
             self._manager._poison(self._state)
@@ -356,7 +382,14 @@ class SandboxLease:
     def write_file(self, path: str | Path, content: bytes) -> SandboxFileWrite:
         resolved = self.mounts.resolve(path, for_write=True, must_exist=False)
         try:
-            return self._manager.provider.write_file(self.session, resolved, bytes(content))
+            if self.deadline_monotonic is None:
+                return self._manager.provider.write_file(self.session, resolved, bytes(content))
+            return self._manager.provider.write_file(
+                self.session,
+                resolved,
+                bytes(content),
+                deadline_monotonic=self.deadline_monotonic,
+            )
         except SandboxSessionError:
             self._manager._poison(self._state)
             raise
@@ -384,6 +417,7 @@ class SandboxLeaseManager:
         *,
         provider: SandboxProvider,
         spec_factory: SandboxSpecFactory,
+        deadline_spec_factory: SandboxDeadlineSpecFactory | None = None,
         idle_ttl_seconds: float,
         start_reaper: bool = True,
         reap_interval_seconds: float | None = None,
@@ -395,6 +429,7 @@ class SandboxLeaseManager:
             raise ValueError("sandbox close wait must not be negative")
         self.provider = provider
         self.spec_factory = spec_factory
+        self.deadline_spec_factory = deadline_spec_factory
         self.idle_ttl_seconds = float(idle_ttl_seconds)
         self._states: dict[str, _SandboxLeaseState] = {}
         self._registry_lock = threading.RLock()
@@ -419,8 +454,15 @@ class SandboxLeaseManager:
             )
             self._reaper.start()
 
-    def acquire(self, context: SandboxExecutionContext) -> SandboxLease:
+    def acquire(
+        self,
+        context: SandboxExecutionContext,
+        *,
+        deadline_monotonic: float | None = None,
+    ) -> SandboxLease:
         self._validate_context(context)
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            raise SandboxDeadlineExhausted("sandbox MCP deadline expired before acquire")
         with self._condition:
             while True:
                 if self._closed:
@@ -449,7 +491,22 @@ class SandboxLeaseManager:
                 if poisoned_session is not None:
                     self._release_session(poisoned_session)
             if state.session is None:
-                spec = self.spec_factory(context)
+                try:
+                    if (
+                        deadline_monotonic is not None
+                        and self.deadline_spec_factory is not None
+                    ):
+                        spec = self.deadline_spec_factory(context, deadline_monotonic)
+                    else:
+                        spec = self.spec_factory(context)
+                except SandboxWorkspaceDeadlineExceeded as exc:
+                    raise SandboxDeadlineExhausted(str(exc)) from exc
+                if deadline_monotonic is not None:
+                    if time.monotonic() >= deadline_monotonic:
+                        raise SandboxDeadlineExhausted(
+                            "sandbox MCP deadline expired while preparing the workspace"
+                        )
+                    spec = replace(spec, deadline_monotonic=deadline_monotonic)
                 if (
                     spec.context.sandbox_binding_id != context.sandbox_binding_id
                     or spec.context.tenant_id != context.tenant_id
@@ -457,6 +514,8 @@ class SandboxLeaseManager:
                     raise WorkspaceViolation("sandbox acquire spec does not match task context")
                 try:
                     session = self.provider.acquire(spec)
+                except SandboxDeadlineExhausted:
+                    raise
                 except Exception as exc:
                     raise SandboxAcquireError(
                         f"sandbox provider acquire failed: {exc}"
@@ -472,7 +531,12 @@ class SandboxLeaseManager:
                     skills_root=session.skills_root,
                 )
             state.last_used = time.monotonic()
-            return SandboxLease(manager=self, state=state, context=context)
+            return SandboxLease(
+                manager=self,
+                state=state,
+                context=context,
+                deadline_monotonic=deadline_monotonic,
+            )
         except Exception:
             state.lock.release()
             with self._condition:

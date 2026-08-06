@@ -185,14 +185,25 @@ class Settings(BaseSettings):
     def validate_sandbox_timeout_order(self) -> Self:
         cleanup_margin_seconds = 15
         if (
-            self.codeagent_sandbox_execution_enabled
-            and self.codeagent_mcp_call_timeout_seconds
+            self.codeagent_mcp_call_timeout_seconds
             < self.codeagent_sandbox_timeout_seconds + cleanup_margin_seconds
         ):
             raise ValueError(
                 "MCP call timeout must exceed the sandbox command timeout by at least "
                 f"{cleanup_margin_seconds} seconds so provider cleanup can finish"
             )
+        if self.codeagent_sandbox_backend.strip().casefold() == "docker":
+            user, separator, group = self.codeagent_sandbox_user.strip().partition(":")
+            if (
+                not separator
+                or not user.isdigit()
+                or not group.isdigit()
+                or int(user) == 0
+                or int(group) == 0
+            ):
+                raise ValueError(
+                    "Docker sandbox user must use a non-root numeric UID:GID"
+                )
         return self
 
     @property

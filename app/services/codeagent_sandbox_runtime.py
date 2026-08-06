@@ -74,15 +74,32 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
     if settings.codeagent_sandbox_execution_enabled and provider.name == "local":
         raise RuntimeError("Sandbox command execution requires an isolated provider.")
 
-    def spec_factory(context: SandboxExecutionContext) -> SandboxAcquireSpec:
+    def build_spec(
+        context: SandboxExecutionContext,
+        deadline_monotonic: float | None,
+    ) -> SandboxAcquireSpec:
         return SandboxAcquireSpec(
             context=context,
-            user_data_root=allocator.acquire(context.sandbox_binding_id),
+            user_data_root=allocator.acquire(
+                context.sandbox_binding_id,
+                deadline_monotonic=deadline_monotonic,
+            ),
             skills_root=skills_root,
+            deadline_monotonic=deadline_monotonic,
         )
+
+    def spec_factory(context: SandboxExecutionContext) -> SandboxAcquireSpec:
+        return build_spec(context, None)
+
+    def deadline_spec_factory(
+        context: SandboxExecutionContext,
+        deadline_monotonic: float,
+    ) -> SandboxAcquireSpec:
+        return build_spec(context, deadline_monotonic)
 
     return SandboxLeaseManager(
         provider=provider,
         spec_factory=spec_factory,
+        deadline_spec_factory=deadline_spec_factory,
         idle_ttl_seconds=float(settings.codeagent_sandbox_idle_ttl_seconds),
     )

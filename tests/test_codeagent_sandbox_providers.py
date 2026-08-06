@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path, PurePosixPath
 
 import pytest
 
 from app.services import codeagent_sandbox_providers as providers
-from app.services.codeagent_sandbox import SandboxAcquireSpec, SandboxCommand, SandboxExecutionContext
+from app.services.codeagent_sandbox import (
+    SandboxAcquireSpec,
+    SandboxCommand,
+    SandboxDeadlineExhausted,
+    SandboxExecutionContext,
+)
 from app.services.codeagent_sandbox_paths import SandboxMountTable
 
 
@@ -41,11 +48,27 @@ class RecordingDockerRunner:
         self.exec_timeout = False
         self.start_failure = False
         self.inspect_data: dict[str, object] | None = None
+        self.current_image_id = "sha256:image-v1"
+        self.image_environment: list[str] = []
 
     def __call__(self, argv, **kwargs):
         command = list(argv)
         self.calls.append((command, dict(kwargs)))
         action = command[1]
+        if action == "image":
+            return subprocess.CompletedProcess(
+                command,
+                0,
+                stdout=json.dumps(
+                    [
+                        {
+                            "Id": self.current_image_id,
+                            "Config": {"Env": self.image_environment},
+                        }
+                    ]
+                ),
+                stderr="",
+            )
         if action == "inspect":
             if not self.exists:
                 return subprocess.CompletedProcess(command, 1, stdout="", stderr="missing")
@@ -91,6 +114,7 @@ class RecordingDockerRunner:
             memory_bytes = int(memory_value[:-1]) * 1024 * 1024
             image = command[command.index("sh") - 1]
             self.inspect_data = {
+                "Image": self.current_image_id,
                 "Config": {
                     "Image": image,
                     "User": command[command.index("--user") + 1],
@@ -99,17 +123,26 @@ class RecordingDockerRunner:
                         "codeagent.sandbox.binding": self.binding,
                         "codeagent.sandbox.spec": self.spec_hash,
                     },
+                    "Env": [
+                        "HOME=/tmp",
+                        "CI=1",
+                        "CODEAGENT_GOLDEN_OFFLINE=1",
+                        "PYTHONPYCACHEPREFIX=/tmp/pycache",
+                    ],
                 },
                 "State": {"Running": False},
                 "HostConfig": {
                     "NetworkMode": command[command.index("--network") + 1],
                     "ReadonlyRootfs": "--read-only" in command,
                     "CapDrop": [command[command.index("--cap-drop") + 1]],
+                    "CapAdd": None,
                     "SecurityOpt": [command[command.index("--security-opt") + 1]],
                     "PidsLimit": int(command[command.index("--pids-limit") + 1]),
                     "Memory": memory_bytes,
                     "NanoCpus": int(float(command[command.index("--cpus") + 1]) * 1_000_000_000),
                     "Privileged": False,
+                    "Devices": [],
+                    "DeviceRequests": [],
                     "Tmpfs": {"/tmp": "rw,noexec,nosuid,size=64m"},
                 },
                 "Mounts": mounts,
@@ -213,6 +246,91 @@ def test_docker_provider_rejects_reused_container_with_weaker_runtime_policy(
 
     with pytest.raises(providers.SandboxTransportError, match="runtime policy"):
         provider.acquire(spec)
+
+
+@pytest.mark.parametrize("tamper", ["extra_mount", "cap_add", "secret_env", "image_id"])
+def test_docker_provider_rejects_unapproved_reuse_surface(
+    tmp_path: Path,
+    tamper: str,
+) -> None:
+    runner = RecordingDockerRunner()
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+    spec = _spec(tmp_path)
+    provider.acquire(spec)
+    assert runner.inspect_data is not None
+    if tamper == "extra_mount":
+        runner.inspect_data["Mounts"].append(
+            {
+                "Type": "bind",
+                "Source": str(tmp_path / "host-secrets"),
+                "Destination": "/host-secrets",
+                "RW": False,
+            }
+        )
+    elif tamper == "cap_add":
+        runner.inspect_data["HostConfig"]["CapAdd"] = ["SYS_ADMIN"]
+    elif tamper == "secret_env":
+        runner.inspect_data["Config"]["Env"].append("API_KEY=secret")
+    else:
+        runner.current_image_id = "sha256:image-v2"
+
+    with pytest.raises(providers.SandboxTransportError, match="runtime policy"):
+        provider.acquire(spec)
+
+
+@pytest.mark.parametrize("device_field", ["Devices", "DeviceRequests", "DeviceCgroupRules"])
+def test_docker_provider_rejects_each_device_passthrough_surface(
+    tmp_path: Path,
+    device_field: str,
+) -> None:
+    runner = RecordingDockerRunner()
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+    spec = _spec(tmp_path)
+    provider.acquire(spec)
+    assert runner.inspect_data is not None
+    runner.inspect_data["HostConfig"][device_field] = ["unapproved-device"]
+
+    with pytest.raises(providers.SandboxTransportError, match="runtime policy"):
+        provider.acquire(spec)
+
+
+def test_docker_mount_source_is_case_sensitive_for_posix_paths() -> None:
+    assert providers.DockerSandboxProvider._mount_source_matches(
+        "/srv/Data",
+        Path("/srv/Data"),
+    )
+    assert not providers.DockerSandboxProvider._mount_source_matches(
+        "/srv/data",
+        Path("/srv/Data"),
+    )
+
+
+def test_docker_mount_source_accepts_case_insensitive_windows_desktop_variant() -> None:
+    assert providers.DockerSandboxProvider._mount_source_matches(
+        "/HOST_MNT/d/Agent/Workspace",
+        Path("D:/agent/workspace"),
+    )
+
+
+def test_file_cleanup_uses_reserved_deadline_window() -> None:
+    deadline = time.monotonic() + 10
+
+    with pytest.raises(SandboxDeadlineExhausted, match="cleanup budget"):
+        providers.DockerSandboxProvider._file_operation_timeout(deadline, 30)
+
+    cleanup_timeout = providers.DockerSandboxProvider._file_cleanup_timeout(deadline, 15)
+    assert 0 < cleanup_timeout <= 10
+
+
+def test_docker_provider_rejects_sensitive_environment_baked_into_image(
+    tmp_path: Path,
+) -> None:
+    runner = RecordingDockerRunner()
+    runner.image_environment = ["API_KEY=secret"]
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+
+    with pytest.raises(providers.SandboxTransportError, match="image environment"):
+        provider.acquire(_spec(tmp_path))
 
 
 def test_docker_provider_returns_command_failure_without_transport_exception(
@@ -330,6 +448,92 @@ def test_local_provider_caps_process_output_before_it_can_exhaust_worker_memory(
     assert result.output_truncated is True
     assert len((result.stdout + result.stderr).encode("utf-8")) <= 512
     assert result.original_output_bytes > 512
+
+
+def test_local_provider_detects_fast_output_limit_even_when_process_already_exited(
+    tmp_path: Path,
+) -> None:
+    spec = _spec(tmp_path)
+    provider = providers.LocalSandboxProvider(max_output_bytes=512)
+    session = provider.acquire(spec)
+
+    result = provider.execute(
+        session,
+        SandboxCommand(
+            argv=(sys.executable, "-c", "import sys;sys.stdout.write('x'*2000000)"),
+            cwd=PurePosixPath("/mnt/user-data"),
+            timeout=5,
+            env={},
+        ),
+    )
+
+    assert result.returncode == 125
+    assert result.output_limit_exceeded is True
+    assert result.output_truncated is True
+    assert result.original_output_bytes >= 1_000_000
+
+
+def test_streaming_capture_keeps_command_head_tail_and_full_digest(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    provider = providers.LocalSandboxProvider(max_output_bytes=512)
+    session = provider.acquire(spec)
+    payload = "HEAD-" + "x" * 100_000 + "-TAIL"
+
+    result = provider.execute(
+        session,
+        SandboxCommand(
+            argv=(
+                sys.executable,
+                "-c",
+                "import sys;sys.stdout.write('HEAD-'+'x'*100000+'-TAIL')",
+            ),
+            cwd=PurePosixPath("/mnt/user-data"),
+            timeout=5,
+            env={},
+        ),
+    )
+
+    assert result.output_limit_exceeded is False
+    assert result.output_truncated is True
+    assert result.truncation_mode == "middle"
+    assert result.stdout.startswith("HEAD-")
+    assert result.stdout.endswith("-TAIL")
+    assert result.output_sha256 == hashlib.sha256((payload + "\n").encode()).hexdigest()
+
+
+def test_streaming_capture_keeps_exact_digest_when_both_channels_are_large(
+    tmp_path: Path,
+) -> None:
+    spec = _spec(tmp_path)
+    provider = providers.LocalSandboxProvider(max_output_bytes=512)
+    session = provider.acquire(spec)
+    stdout_payload = "OUT-" + "x" * 100_000
+    stderr_payload = "ERR-" + "y" * 100_000
+
+    result = provider.execute(
+        session,
+        SandboxCommand(
+            argv=(
+                sys.executable,
+                "-c",
+                (
+                    "import sys;"
+                    "sys.stdout.write('OUT-'+'x'*100000);"
+                    "sys.stderr.write('ERR-'+'y'*100000)"
+                ),
+            ),
+            cwd=PurePosixPath("/mnt/user-data"),
+            timeout=5,
+            env={},
+        ),
+    )
+
+    expected = hashlib.sha256(
+        (stdout_payload + "\n" + stderr_payload).encode()
+    ).hexdigest()
+    assert result.output_truncated is True
+    assert result.output_limit_exceeded is False
+    assert result.output_sha256 == expected
 
 
 def test_provider_factory_rejects_unknown_backend() -> None:
