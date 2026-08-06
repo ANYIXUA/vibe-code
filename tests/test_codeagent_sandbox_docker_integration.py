@@ -71,6 +71,11 @@ def test_real_docker_provider_reuses_task_tree_and_preserves_workspace(
         image=IMAGE,
         max_output_bytes=8192,
         transfer_chunk_bytes=1024,
+        run_as_user=(
+            f"{os.getuid()}:{os.getgid()}"
+            if os.name == "posix"
+            else "65532:65532"
+        ),
     )
 
     def spec_factory(context: SandboxExecutionContext) -> SandboxAcquireSpec:
@@ -96,6 +101,7 @@ def test_real_docker_provider_reuses_task_tree_and_preserves_workspace(
                 b"def test_shared_file():\n"
                 b"    assert open('shared.txt', encoding='utf-8').read() == 'shared from parent\\n'\n",
             )
+        assert provider.acquire(spec_factory(parent)).session_id == session_id
 
         with manager.acquire(child) as lease:
             assert lease.session.session_id == session_id
@@ -116,6 +122,42 @@ def test_real_docker_provider_reuses_task_tree_and_preserves_workspace(
                 )
             )
             assert test_result.succeeded, test_result.to_dict()
+            timed_out = lease.execute(
+                SandboxCommand(
+                    argv=("python", "-c", "import time; time.sleep(30)"),
+                    cwd=PurePosixPath("/mnt/user-data"),
+                    timeout=0.5,
+                    env={},
+                )
+            )
+            assert timed_out.timed_out is True
+            assert "time.sleep(30)" not in _docker("top", session_id, "-eo", "args").stdout
+
+            output_limited = lease.execute(
+                SandboxCommand(
+                    argv=(
+                        "python",
+                        "-c",
+                        "import sys,time;sys.stdout.write('x'*2000000);sys.stdout.flush();time.sleep(30)",
+                    ),
+                    cwd=PurePosixPath("/mnt/user-data"),
+                    timeout=10,
+                    env={},
+                )
+            )
+            assert output_limited.output_limit_exceeded is True
+            assert output_limited.returncode == 125
+            assert "sys.stdout.write" not in _docker("top", session_id, "-eo", "args").stdout
+            recovered = lease.execute(
+                SandboxCommand(
+                    argv=("python", "-c", "print('recovered')"),
+                    cwd=PurePosixPath("/mnt/user-data"),
+                    timeout=15,
+                    env={},
+                )
+            )
+            assert recovered.succeeded is True
+            assert recovered.stdout.strip() == "recovered"
             skills_write = lease.execute(
                 SandboxCommand(
                     argv=(

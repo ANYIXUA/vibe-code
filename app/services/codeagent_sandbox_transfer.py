@@ -5,12 +5,12 @@ import hashlib
 import uuid
 from collections.abc import Callable, Sequence
 
-from app.services.codeagent_sandbox import SandboxFileWrite
+from app.services.codeagent_sandbox import SandboxFileWrite, SandboxSessionError
 from app.services.codeagent_sandbox_paths import SandboxResolvedPath
 from app.services.codeagent_workspace import WorkspaceViolation
 
 
-class SandboxTransportError(RuntimeError):
+class SandboxTransportError(SandboxSessionError):
     """The provider transport could not complete a controlled file operation."""
 
 

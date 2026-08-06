@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     codeagent_sandbox_container_runtime: str = "docker"
     codeagent_sandbox_image: str = "codeagent-sandbox:local"
     codeagent_sandbox_user: str = "65532:65532"
-    codeagent_sandbox_timeout_seconds: int = Field(default=120, ge=1, le=1800)
+    codeagent_sandbox_timeout_seconds: int = Field(default=60, ge=1, le=1800)
     codeagent_sandbox_max_output_bytes: int = Field(default=65536, ge=256, le=1048576)
     codeagent_sandbox_max_file_bytes: int = Field(default=262144, ge=1024, le=4194304)
     codeagent_sandbox_max_patch_bytes: int = Field(default=131072, ge=1024, le=1048576)
@@ -180,6 +180,20 @@ class Settings(BaseSettings):
         extra="ignore",
         populate_by_name=True,
     )
+
+    @model_validator(mode="after")
+    def validate_sandbox_timeout_order(self) -> Self:
+        cleanup_margin_seconds = 15
+        if (
+            self.codeagent_sandbox_execution_enabled
+            and self.codeagent_mcp_call_timeout_seconds
+            < self.codeagent_sandbox_timeout_seconds + cleanup_margin_seconds
+        ):
+            raise ValueError(
+                "MCP call timeout must exceed the sandbox command timeout by at least "
+                f"{cleanup_margin_seconds} seconds so provider cleanup can finish"
+            )
+        return self
 
     @property
     def database_url(self) -> str:

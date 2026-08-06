@@ -19,6 +19,9 @@ class LeaseProvider:
         self.release_count = 0
         self.fail_acquire_count = 0
         self.fail_release = False
+        self.fail_execute_once = False
+        self.release_started: threading.Event | None = None
+        self.allow_release: threading.Event | None = None
         self.storage: dict[str, dict[str, bytes]] = {}
         self.active_by_binding: dict[str, int] = {}
         self.max_active_by_binding: dict[str, int] = {}
@@ -44,6 +47,9 @@ class LeaseProvider:
         )
 
     def execute(self, session, command):
+        if self.fail_execute_once:
+            self.fail_execute_once = False
+            raise sandbox.SandboxSessionError("session transport is unavailable")
         with self._lock:
             active = self.active_by_binding.get(session.binding_id, 0) + 1
             self.active_by_binding[session.binding_id] = active
@@ -91,6 +97,10 @@ class LeaseProvider:
 
     def release(self, session):
         self.release_count += 1
+        if self.release_started is not None:
+            self.release_started.set()
+        if self.allow_release is not None:
+            self.allow_release.wait(timeout=2)
         if self.fail_release:
             raise RuntimeError("release failed")
 
@@ -104,7 +114,13 @@ def _context(task: str, binding: str, parent: str | None = None):
     )
 
 
-def _manager(tmp_path: Path, provider: LeaseProvider, *, ttl: float = 300):
+def _manager(
+    tmp_path: Path,
+    provider: LeaseProvider,
+    *,
+    ttl: float = 300,
+    close_wait: float = 2,
+):
     roots: dict[str, tuple[Path, Path]] = {}
 
     def spec_factory(context):
@@ -128,6 +144,7 @@ def _manager(tmp_path: Path, provider: LeaseProvider, *, ttl: float = 300):
         spec_factory=spec_factory,
         idle_ttl_seconds=ttl,
         start_reaper=False,
+        close_wait_seconds=close_wait,
     )
 
 
@@ -255,3 +272,67 @@ def test_release_failure_still_evicts_untrusted_session(
 
     assert provider.acquire_count == 2
     manager.close()
+
+
+def test_idle_release_blocks_reacquire_until_old_session_is_gone(tmp_path: Path) -> None:
+    provider = LeaseProvider()
+    provider.release_started = threading.Event()
+    provider.allow_release = threading.Event()
+    manager = _manager(tmp_path, provider, ttl=1)
+    context = _context("task", "binding")
+    with manager.acquire(context):
+        pass
+
+    def reacquire_session_id() -> str:
+        with manager.acquire(context) as lease:
+            return lease.session.session_id
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        evicting = pool.submit(manager.release_idle, now=time.monotonic() + 2)
+        assert provider.release_started.wait(timeout=1)
+        reacquiring = pool.submit(reacquire_session_id)
+        time.sleep(0.05)
+        assert reacquiring.done() is False
+        provider.allow_release.set()
+        assert evicting.result(timeout=2) == 1
+        session_id = reacquiring.result(timeout=2)
+
+    assert session_id == "session-binding-2"
+    manager.close()
+
+
+def test_transport_failure_poisons_session_and_forces_reacquire(tmp_path: Path) -> None:
+    provider = LeaseProvider()
+    provider.fail_execute_once = True
+    manager = _manager(tmp_path, provider)
+    context = _context("task", "binding")
+    command = sandbox.SandboxCommand(
+        argv=("python", "--version"),
+        cwd=sandbox.PurePosixPath("/mnt/user-data"),
+        timeout=5,
+        env={},
+    )
+
+    with pytest.raises(sandbox.SandboxSessionError, match="transport"):
+        with manager.acquire(context) as lease:
+            lease.execute(command)
+    with manager.acquire(context) as recovered:
+        assert recovered.session.session_id == "session-binding-2"
+
+    assert provider.acquire_count == 2
+    assert provider.release_count == 1
+    manager.close()
+
+
+def test_close_defers_active_session_release_until_lease_returns(tmp_path: Path) -> None:
+    provider = LeaseProvider()
+    manager = _manager(tmp_path, provider, close_wait=0.01)
+    lease = manager.acquire(_context("task", "binding"))
+
+    manager.close()
+
+    assert provider.release_count == 0
+    lease.close()
+    assert provider.release_count == 1
+    with pytest.raises(RuntimeError, match="closed"):
+        manager.acquire(_context("other", "binding"))

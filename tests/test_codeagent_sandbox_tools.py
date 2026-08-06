@@ -159,6 +159,48 @@ def test_read_file_uses_head_truncation_with_continuation(tmp_path: Path) -> Non
     manager.close()
 
 
+def test_read_file_can_continue_beyond_provider_byte_head(tmp_path: Path) -> None:
+    root, _, executor, manager, _ = _executor(tmp_path, max_file_bytes=120)
+    content = "".join(f"line-{number:03d}-{'x' * 90}\n" for number in range(1, 8))
+    (root / "large.txt").write_text(content, encoding="utf-8")
+
+    later = executor.execute(
+        "read_file",
+        {"file_path": "large.txt", "line_start": 4, "line_end": 4},
+        _context(),
+    )
+
+    assert later["status"] == "success"
+    assert later["lines"] == [
+        {"line_number": 4, "text": f"line-004-{'x' * 90}"},
+    ]
+    assert later["next_line_start"] == 5
+    manager.close()
+
+
+def test_read_file_oversized_line_advances_without_pagination_loop(tmp_path: Path) -> None:
+    root, _, executor, manager, _ = _executor(tmp_path, max_file_bytes=120)
+    (root / "long-line.txt").write_text("x" * 1000 + "\nafter\n", encoding="utf-8")
+
+    first = executor.execute(
+        "read_file",
+        {"file_path": "long-line.txt", "line_start": 1, "line_end": 1},
+        _context(),
+    )
+    second = executor.execute(
+        "read_file",
+        {"file_path": "long-line.txt", "line_start": 2, "line_end": 2},
+        _context(),
+    )
+
+    assert first["status"] == "success"
+    assert first["lines"][0]["text"] == "x" * 120
+    assert first["next_line_start"] == 2
+    assert second["lines"] == [{"line_number": 2, "text": "after"}]
+    assert second["next_line_start"] is None
+    manager.close()
+
+
 def test_skills_mount_is_read_only_at_tool_boundary(tmp_path: Path) -> None:
     _, _, executor, manager, _ = _executor(tmp_path)
 

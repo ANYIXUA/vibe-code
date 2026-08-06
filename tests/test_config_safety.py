@@ -44,6 +44,21 @@ def test_sandbox_provider_settings_have_safe_transfer_and_lifecycle_defaults(
     assert settings.codeagent_sandbox_transfer_chunk_bytes == 16384
     assert settings.codeagent_sandbox_skills_root == ""
     assert settings.codeagent_sandbox_workspace_pool_root == ".codeagent-sandboxes"
+    assert settings.codeagent_sandbox_timeout_seconds == 60
+    assert (
+        settings.codeagent_mcp_call_timeout_seconds
+        >= settings.codeagent_sandbox_timeout_seconds + 15
+    )
+
+
+def test_enabled_sandbox_rejects_outer_mcp_timeout_without_cleanup_margin() -> None:
+    with pytest.raises(ValueError, match="MCP call timeout"):
+        Settings(
+            _env_file=None,
+            codeagent_sandbox_execution_enabled=True,
+            codeagent_sandbox_timeout_seconds=80,
+            codeagent_mcp_call_timeout_seconds=90,
+        )
 
 
 def test_compose_passes_sandbox_provider_settings_to_api_and_worker() -> None:

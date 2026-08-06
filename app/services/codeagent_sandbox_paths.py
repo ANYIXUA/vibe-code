@@ -16,6 +16,7 @@ from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolati
 
 _BINDING_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _WINDOWS_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:")
+_NUMERIC_USER_PATTERN = re.compile(r"^(0|[1-9][0-9]*):(0|[1-9][0-9]*)$")
 _EXCLUDED_SNAPSHOT_NAMES = {
     ".codeagent-sandboxes",
     ".git",
@@ -33,6 +34,13 @@ _EXCLUDED_SNAPSHOT_NAMES = {
     "node_modules",
     "venv",
 }
+
+
+def parse_numeric_sandbox_user(value: str) -> tuple[int, int]:
+    match = _NUMERIC_USER_PATTERN.fullmatch(str(value).strip())
+    if match is None:
+        raise ValueError("Docker sandbox user must use numeric UID:GID form")
+    return int(match.group(1)), int(match.group(2))
 
 
 @dataclass(frozen=True)
@@ -140,7 +148,13 @@ class SandboxWorkspaceAllocator:
         source_root: str | Path,
         pool_root: str | Path,
         runner: Runner = subprocess.run,
+        owner_uid: int | None = None,
+        owner_gid: int | None = None,
     ) -> None:
+        if (owner_uid is None) != (owner_gid is None):
+            raise ValueError("sandbox workspace owner requires both UID and GID")
+        if owner_uid is not None and (owner_uid < 0 or owner_gid is None or owner_gid < 0):
+            raise ValueError("sandbox workspace UID and GID must not be negative")
         self.source = WorkspaceBoundary(source_root)
         self.pool_root = Path(pool_root).expanduser().resolve(strict=False)
         if self.pool_root == self.source.root:
@@ -149,6 +163,8 @@ class SandboxWorkspaceAllocator:
         if not self.pool_root.is_dir():
             raise WorkspaceViolation("sandbox workspace pool must be a directory")
         self.runner = runner
+        self.owner_uid = owner_uid
+        self.owner_gid = owner_gid
         self._lock = threading.RLock()
 
     def acquire(self, binding_id: str) -> Path:
@@ -159,6 +175,7 @@ class SandboxWorkspaceAllocator:
         with self._lock:
             if workspace.exists():
                 self._validate_existing(workspace, normalized)
+                self._provision_owner(workspace)
                 return workspace
             staging = self.pool_root / f".{workspace.name}.{uuid.uuid4().hex}.tmp"
             try:
@@ -170,6 +187,7 @@ class SandboxWorkspaceAllocator:
                 )
                 (staging / self.MARKER_NAME).write_text(normalized, encoding="utf-8")
                 self._initialize_git_baseline(staging)
+                self._provision_owner(staging)
                 try:
                     os.replace(staging, workspace)
                 except OSError:
@@ -188,10 +206,14 @@ class SandboxWorkspaceAllocator:
         directory_path = Path(directory)
         for name in names:
             child = directory_path / name
+            try:
+                source_relative = child.relative_to(self.source.root)
+            except ValueError as exc:
+                raise WorkspaceViolation("snapshot traversal escaped the source root") from exc
             if (
                 name in _EXCLUDED_SNAPSHOT_NAMES
                 or name == self.pool_root.name
-                or name.startswith(".env")
+                or self.source.is_sensitive(source_relative)
                 or child.is_symlink()
                 or self._is_junction(child)
             ):
@@ -241,6 +263,40 @@ class SandboxWorkspaceAllocator:
             raise WorkspaceViolation("sandbox binding marker is missing or unreadable") from exc
         if recorded != binding_id:
             raise WorkspaceViolation("sandbox binding marker does not match the workspace")
+
+    def _provision_owner(self, workspace: Path) -> None:
+        if os.name != "posix" or self.owner_uid is None or self.owner_gid is None:
+            return
+
+        def apply(path: Path) -> None:
+            if path.is_symlink():
+                raise WorkspaceViolation("sandbox workspace cannot contain symlinks")
+            current = os.stat(path, follow_symlinks=False)
+            if current.st_uid == self.owner_uid and current.st_gid == self.owner_gid:
+                return
+            try:
+                os.chown(
+                    path,
+                    self.owner_uid,
+                    self.owner_gid,
+                    follow_symlinks=False,
+                )
+            except OSError as exc:
+                raise WorkspaceViolation(
+                    "sandbox workspace ownership could not be provisioned for the container UID:GID"
+                ) from exc
+
+        for directory, directory_names, file_names in os.walk(
+            workspace,
+            topdown=False,
+            followlinks=False,
+        ):
+            root = Path(directory)
+            for name in file_names:
+                apply(root / name)
+            for name in directory_names:
+                apply(root / name)
+        apply(workspace)
 
     @staticmethod
     def _is_junction(path: Path) -> bool:

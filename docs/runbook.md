@@ -133,8 +133,10 @@ python -m app.cli.replay_dlq --entry-id <redis-entry-id>
 - 生产 mutation/execution 必须使用 Docker backend、隔离 task worktree、非 root、禁网、只读 rootfs、cap drop、no-new-privileges 和资源限额。
 - `/mnt/user-data` 是 binding 专属读写快照；`/mnt/skills` 来自 `CODEAGENT_SANDBOX_SKILLS_ROOT` 且只读。不得挂载宿主 home、SSH/云凭据或其他目录到 Sandbox 容器。
 - `CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT` 不得指向 repository root 或位于 Skills root 内；不要删除仍有任务树引用的 binding 目录。
+- Docker 的 `CODEAGENT_SANDBOX_USER` 必须是数字 `UID:GID`。POSIX worker 必须有权把新建快照 `chown` 给该身份；否则 acquire 会 fail closed，不能改成 world-writable 绕过。
 - `CODEAGENT_SANDBOX_IDLE_TTL_SECONDS` 到期只回收容器。容器回收后文件仍在 pool，下一次父/子任务调用会 lazy reacquire。
 - 大文件写入按 `CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES` 分块走 stdin。`sandbox_transport_failed` 时先保留现场并核对磁盘、mount 权限、`wc -c`/`sha256sum`，不要手工覆盖原文件。
+- 启用命令执行时，MCP call timeout 必须至少比 sandbox command timeout 多 15 秒；命令输出超过有界捕获上限会返回 `sandbox_output_limit`，Docker provider 会 stop/start 清理仍在运行的进程。
 - `sandbox_acquire_failed` 可暂时重试；`sandbox_context_missing/invalid`、`sandbox_path_readonly`、`sandbox_sensitive_path` 是 fail-closed 边界错误，不能降级为宿主读写。
 - Worker 需要调用容器 runtime；应通过受限基础设施接口部署，不能把 Docker socket 暴露给 Sandbox 容器。
 - 容器 daemon 不可用时关闭 mutation/execution 工具或暂停相关任务；不能切换 `local` backend 继续生产写入。

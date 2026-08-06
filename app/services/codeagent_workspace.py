@@ -54,6 +54,10 @@ class WorkspaceReadResult:
     original_bytes: int
     sha256: str
     truncated: bool
+    line_start: int = 1
+    line_end: int = 0
+    next_line_start: int | None = None
+    line_truncated: bool = False
 
 
 def _is_junction(path: Path) -> bool:
@@ -224,6 +228,127 @@ class WorkspaceBoundary:
             original_bytes=total,
             sha256=digest.hexdigest(),
             truncated=total > max_bytes,
+        )
+
+    def read_bytes_window(
+        self,
+        path: str | Path,
+        *,
+        line_start: int,
+        max_lines: int,
+        max_bytes: int,
+    ) -> WorkspaceReadResult:
+        """Read a bounded line window while hashing the complete file.
+
+        The scanner never retains bytes before the requested line and caps an
+        oversized selected line at ``max_bytes``. A truncated oversized line
+        advances continuation to the following line so callers cannot loop on
+        an unreachable byte offset in a line-oriented API.
+        """
+
+        if line_start < 1 or max_lines < 1 or max_bytes < 1:
+            raise ValueError("read window bounds must be positive")
+        resolved = self.resolve(path, must_exist=True)
+        relative = self.relative_path(resolved)
+        if self.is_sensitive(relative):
+            raise WorkspaceViolation("sensitive workspace path is not readable")
+        if not resolved.is_file():
+            raise WorkspaceViolation("workspace path must be a file")
+
+        before = os.stat(resolved, follow_symlinks=False)
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(resolved, flags)
+        except OSError as exc:
+            raise WorkspaceViolation("workspace file could not be opened safely") from exc
+
+        digest = hashlib.sha256()
+        selected: list[bytes] = []
+        current = bytearray()
+        current_line = 1
+        current_truncated = False
+        selected_line_truncated = False
+        selection_done = False
+        used = 0
+        total = 0
+        total_lines = 0
+        last_byte: int | None = None
+
+        def collect(segment: bytes) -> None:
+            nonlocal current_truncated, used
+            if (
+                selection_done
+                or current_line < line_start
+                or len(selected) >= max_lines
+                or current_truncated
+            ):
+                return
+            remaining = max_bytes - used
+            if remaining <= 0:
+                current_truncated = True
+                return
+            accepted = segment[:remaining]
+            current.extend(accepted)
+            used += len(accepted)
+            if len(accepted) < len(segment):
+                current_truncated = True
+
+        def finish_line() -> None:
+            nonlocal current_line, current, current_truncated
+            nonlocal selected_line_truncated, selection_done
+            if (
+                not selection_done
+                and current_line >= line_start
+                and len(selected) < max_lines
+            ):
+                selected.append(bytes(current).removesuffix(b"\r"))
+                if current_truncated:
+                    selected_line_truncated = True
+                if current_truncated or len(selected) >= max_lines:
+                    selection_done = True
+            current_line += 1
+            current = bytearray()
+            current_truncated = False
+
+        try:
+            if _identity(os.fstat(descriptor)) != _identity(before):
+                raise WorkspaceViolation("workspace file changed while opening")
+            while True:
+                chunk = os.read(descriptor, 65536)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                total += len(chunk)
+                last_byte = chunk[-1]
+                cursor = 0
+                while True:
+                    newline = chunk.find(b"\n", cursor)
+                    if newline < 0:
+                        collect(chunk[cursor:])
+                        break
+                    collect(chunk[cursor:newline])
+                    total_lines += 1
+                    finish_line()
+                    cursor = newline + 1
+            if total > 0 and last_byte != ord("\n"):
+                total_lines += 1
+                finish_line()
+            if self.resolve(relative, must_exist=True) != resolved:
+                raise WorkspaceViolation("workspace path changed while reading")
+        finally:
+            os.close(descriptor)
+
+        line_end = line_start + len(selected) - 1 if selected else line_start - 1
+        has_more = selected_line_truncated or line_end < total_lines
+        return WorkspaceReadResult(
+            content=b"\n".join(selected),
+            original_bytes=total,
+            sha256=digest.hexdigest(),
+            truncated=has_more,
+            line_start=line_start,
+            line_end=line_end,
+            next_line_start=line_end + 1 if has_more and selected else None,
+            line_truncated=selected_line_truncated,
         )
 
     def write_bytes_atomic(self, path: str | Path, content: bytes) -> WorkspaceEditResult:

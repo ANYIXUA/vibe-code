@@ -7,7 +7,10 @@ from app.services.codeagent_sandbox import (
     SandboxExecutionContext,
     SandboxLeaseManager,
 )
-from app.services.codeagent_sandbox_paths import SandboxWorkspaceAllocator
+from app.services.codeagent_sandbox_paths import (
+    SandboxWorkspaceAllocator,
+    parse_numeric_sandbox_user,
+)
 from app.services.codeagent_sandbox_providers import create_sandbox_provider
 from app.services.codeagent_workspace import WorkspaceBoundary
 
@@ -43,7 +46,17 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
     else:
         skills_root = pool_root / "_empty-skills"
 
-    allocator = SandboxWorkspaceAllocator(source_root=source_boundary.root, pool_root=pool_root)
+    backend = str(settings.codeagent_sandbox_backend).strip().casefold()
+    if backend == "docker":
+        owner_uid, owner_gid = parse_numeric_sandbox_user(settings.codeagent_sandbox_user)
+    else:
+        owner_uid = owner_gid = None
+    allocator = SandboxWorkspaceAllocator(
+        source_root=source_boundary.root,
+        pool_root=pool_root,
+        owner_uid=owner_uid,
+        owner_gid=owner_gid,
+    )
     if not skills_setting:
         skills_root.mkdir(parents=True, exist_ok=True)
 

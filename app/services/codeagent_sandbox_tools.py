@@ -13,7 +13,6 @@ from app.services.codeagent_sandbox import (
     SandboxExecutionContext,
     SandboxLeaseManager,
     SandboxResult,
-    read_text_head,
 )
 from app.services.codeagent_sandbox_runtime import create_sandbox_lease_manager
 from app.services.codeagent_sandbox_transfer import SandboxTransportError
@@ -116,31 +115,32 @@ class SandboxToolExecutor:
         )
         with self.lease_manager.acquire(context) as lease:
             resolved = lease.mounts.resolve(file_path, must_exist=True)
-            file_read = lease.read_file(file_path, max_bytes=self.max_file_bytes)
-            window = read_text_head(
-                file_read.content,
+            file_read = lease.read_file(
+                file_path,
+                max_bytes=self.max_file_bytes,
                 line_start=line_start,
                 max_lines=line_end - line_start + 1,
-                max_bytes=self.max_file_bytes,
             )
+        decoded_lines = (
+            file_read.content.decode("utf-8", errors="replace").split("\n")
+            if file_read.line_end >= file_read.line_start
+            else []
+        )
         selected = [
             {"line_number": line_start + offset, "text": text}
-            for offset, text in enumerate(window.lines)
+            for offset, text in enumerate(decoded_lines)
         ]
-        content_truncated = file_read.truncated or window.content_truncated
-        next_line_start = window.next_line_start
-        if content_truncated and next_line_start is None:
-            next_line_start = max(line_start, window.line_end + 1)
         return {
             "status": "success",
             "summary": f"Read {len(selected)} lines from {resolved.virtual_path.as_posix()}.",
             "file_path": resolved.virtual_path.as_posix(),
             "line_start": line_start,
-            "line_end": window.line_end,
+            "line_end": file_read.line_end,
             "lines": selected,
-            "content_truncated": content_truncated,
-            "truncation_mode": "head" if content_truncated else None,
-            "next_line_start": next_line_start,
+            "content_truncated": file_read.truncated,
+            "truncation_mode": "head" if file_read.truncated else None,
+            "next_line_start": file_read.next_line_start,
+            "line_truncated": file_read.line_truncated,
             "original_file_bytes": file_read.original_bytes,
             "content_sha256": file_read.sha256,
             "citation": f"{resolved.virtual_path.as_posix()}:{line_start}",
@@ -341,6 +341,10 @@ class SandboxToolExecutor:
             status = "failed"
             error_code = "sandbox_timeout"
             summary = f"Sandbox {operation} timed out."
+        elif result.output_limit_exceeded:
+            status = "failed"
+            error_code = "sandbox_output_limit"
+            summary = f"Sandbox {operation} exceeded the output capture limit."
         elif result.succeeded:
             status = "success"
             error_code = None
@@ -359,6 +363,7 @@ class SandboxToolExecutor:
             "output_truncated": result.output_truncated,
             "truncation_mode": result.truncation_mode,
             "original_output_bytes": result.original_output_bytes,
+            "output_limit_exceeded": result.output_limit_exceeded,
             "output_sha256": result.output_sha256,
             "duration_ms": result.duration_ms,
             "sandbox_policy": result.sandbox_policy,

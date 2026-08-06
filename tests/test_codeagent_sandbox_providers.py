@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -37,6 +38,9 @@ class RecordingDockerRunner:
         self.spec_hash = ""
         self.exec_returncode = 0
         self.exec_transport_error = False
+        self.exec_timeout = False
+        self.start_failure = False
+        self.inspect_data: dict[str, object] | None = None
 
     def __call__(self, argv, **kwargs):
         command = list(argv)
@@ -45,11 +49,13 @@ class RecordingDockerRunner:
         if action == "inspect":
             if not self.exists:
                 return subprocess.CompletedProcess(command, 1, stdout="", stderr="missing")
-            state = "true" if self.running else "false"
+            assert self.inspect_data is not None
+            payload = json.loads(json.dumps(self.inspect_data))
+            payload["State"]["Running"] = self.running
             return subprocess.CompletedProcess(
                 command,
                 0,
-                stdout=f"{self.binding}|{self.spec_hash}|{state}\n",
+                stdout=json.dumps([payload]),
                 stderr="",
             )
         if action == "create":
@@ -62,11 +68,64 @@ class RecordingDockerRunner:
             )
             self.binding = binding_label.split("=", 1)[1]
             self.spec_hash = spec_label.split("=", 1)[1]
+            mounts = []
+            for index, value in enumerate(command):
+                if value != "--mount":
+                    continue
+                fields = command[index + 1].split(",")
+                parsed = {
+                    key: field_value
+                    for field in fields
+                    if "=" in field
+                    for key, field_value in [field.split("=", 1)]
+                }
+                mounts.append(
+                    {
+                        "Type": "bind",
+                        "Source": parsed["src"],
+                        "Destination": parsed["dst"],
+                        "RW": "readonly" not in fields,
+                    }
+                )
+            memory_value = command[command.index("--memory") + 1]
+            memory_bytes = int(memory_value[:-1]) * 1024 * 1024
+            image = command[command.index("sh") - 1]
+            self.inspect_data = {
+                "Config": {
+                    "Image": image,
+                    "User": command[command.index("--user") + 1],
+                    "WorkingDir": command[command.index("--workdir") + 1],
+                    "Labels": {
+                        "codeagent.sandbox.binding": self.binding,
+                        "codeagent.sandbox.spec": self.spec_hash,
+                    },
+                },
+                "State": {"Running": False},
+                "HostConfig": {
+                    "NetworkMode": command[command.index("--network") + 1],
+                    "ReadonlyRootfs": "--read-only" in command,
+                    "CapDrop": [command[command.index("--cap-drop") + 1]],
+                    "SecurityOpt": [command[command.index("--security-opt") + 1]],
+                    "PidsLimit": int(command[command.index("--pids-limit") + 1]),
+                    "Memory": memory_bytes,
+                    "NanoCpus": int(float(command[command.index("--cpus") + 1]) * 1_000_000_000),
+                    "Privileged": False,
+                    "Tmpfs": {"/tmp": "rw,noexec,nosuid,size=64m"},
+                },
+                "Mounts": mounts,
+            }
             return subprocess.CompletedProcess(command, 0, stdout="container-id\n", stderr="")
         if action == "start":
+            if self.start_failure:
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="start failed")
             self.running = True
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+        if action == "stop":
+            self.running = False
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
         if action == "exec":
+            if self.exec_timeout:
+                raise subprocess.TimeoutExpired(command, timeout=0.1)
             if self.exec_transport_error:
                 return subprocess.CompletedProcess(
                     command,
@@ -142,6 +201,20 @@ def test_docker_provider_executes_in_existing_session_and_releases(tmp_path: Pat
     assert runner.exists is False
 
 
+def test_docker_provider_rejects_reused_container_with_weaker_runtime_policy(
+    tmp_path: Path,
+) -> None:
+    runner = RecordingDockerRunner()
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+    spec = _spec(tmp_path)
+    provider.acquire(spec)
+    assert runner.inspect_data is not None
+    runner.inspect_data["HostConfig"]["NetworkMode"] = "bridge"
+
+    with pytest.raises(providers.SandboxTransportError, match="runtime policy"):
+        provider.acquire(spec)
+
+
 def test_docker_provider_returns_command_failure_without_transport_exception(
     tmp_path: Path,
 ) -> None:
@@ -184,6 +257,25 @@ def test_docker_provider_classifies_daemon_exec_failure_as_transport_error(
         )
 
 
+def test_docker_timeout_cleanup_failure_invalidates_session(tmp_path: Path) -> None:
+    runner = RecordingDockerRunner()
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+    session = provider.acquire(_spec(tmp_path))
+    runner.exec_timeout = True
+    runner.start_failure = True
+
+    with pytest.raises(providers.SandboxTransportError, match="restart"):
+        provider.execute(
+            session,
+            SandboxCommand(
+                argv=("python", "-c", "import time; time.sleep(30)"),
+                cwd=PurePosixPath("/mnt/user-data"),
+                timeout=0.1,
+                env={},
+            ),
+        )
+
+
 def test_local_provider_reads_writes_and_executes_through_virtual_mounts(tmp_path: Path) -> None:
     spec = _spec(tmp_path)
     (spec.user_data_root / "value.txt").write_text("before", encoding="utf-8")
@@ -210,6 +302,34 @@ def test_local_provider_reads_writes_and_executes_through_virtual_mounts(tmp_pat
     assert written.bytes_written == 5
     assert read.content == b"after"
     assert result.stdout.strip() == "ok"
+
+
+def test_local_provider_caps_process_output_before_it_can_exhaust_worker_memory(
+    tmp_path: Path,
+) -> None:
+    spec = _spec(tmp_path)
+    provider = providers.LocalSandboxProvider(max_output_bytes=512)
+    session = provider.acquire(spec)
+
+    result = provider.execute(
+        session,
+        SandboxCommand(
+            argv=(
+                sys.executable,
+                "-c",
+                "import sys,time;sys.stdout.write('x'*2000000);sys.stdout.flush();time.sleep(10)",
+            ),
+            cwd=PurePosixPath("/mnt/user-data"),
+            timeout=5,
+            env={},
+        ),
+    )
+
+    assert result.returncode == 125
+    assert result.output_limit_exceeded is True
+    assert result.output_truncated is True
+    assert len((result.stdout + result.stderr).encode("utf-8")) <= 512
+    assert result.original_output_bytes > 512
 
 
 def test_provider_factory_rejects_unknown_backend() -> None:
