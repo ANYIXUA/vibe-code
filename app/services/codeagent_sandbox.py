@@ -9,9 +9,10 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import Any, Protocol, runtime_checkable
 
+from app.services.codeagent_sandbox_paths import SandboxResolvedPath
 from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolation
 
 
@@ -53,6 +54,8 @@ class SandboxResult:
     output_sha256: str
     duration_ms: int
     sandbox_policy: dict[str, object]
+    truncation_mode: str | None = None
+    original_output_bytes: int = 0
 
     @property
     def succeeded(self) -> bool:
@@ -60,6 +63,203 @@ class SandboxResult:
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class SandboxExecutionContext:
+    task_id: str
+    parent_task_id: str | None
+    sandbox_binding_id: str
+    tenant_id: str
+
+
+@dataclass(frozen=True)
+class SandboxAcquireSpec:
+    context: SandboxExecutionContext
+    user_data_root: Path
+    skills_root: Path
+
+
+@dataclass(frozen=True)
+class SandboxCommand:
+    argv: tuple[str, ...]
+    cwd: PurePosixPath
+    timeout: float
+    env: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class SandboxSession:
+    provider: str
+    session_id: str
+    binding_id: str
+    user_data_root: Path
+    skills_root: Path
+    python_executable: str = "python"
+    npm_executable: str = "npm"
+
+
+@dataclass(frozen=True)
+class SandboxFileRead:
+    content: bytes
+    original_bytes: int
+    sha256: str
+    truncated: bool
+
+
+@dataclass(frozen=True)
+class SandboxFileWrite:
+    bytes_written: int
+    sha256: str
+
+
+@runtime_checkable
+class SandboxProvider(Protocol):
+    name: str
+
+    def acquire(self, spec: SandboxAcquireSpec) -> SandboxSession: ...
+
+    def execute(self, session: SandboxSession, command: SandboxCommand) -> SandboxResult: ...
+
+    def read_file(
+        self,
+        session: SandboxSession,
+        path: SandboxResolvedPath,
+        max_bytes: int,
+    ) -> SandboxFileRead: ...
+
+    def write_file(
+        self,
+        session: SandboxSession,
+        path: SandboxResolvedPath,
+        content: bytes,
+    ) -> SandboxFileWrite: ...
+
+    def release(self, session: SandboxSession) -> None: ...
+
+
+@dataclass(frozen=True)
+class SandboxOutput:
+    stdout: str
+    stderr: str
+    truncated: bool
+    mode: str | None
+    original_bytes: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class SandboxTextWindow:
+    lines: tuple[str, ...]
+    line_start: int
+    line_end: int
+    content_truncated: bool
+    truncation_mode: str | None
+    next_line_start: int | None
+    original_file_bytes: int
+    content_sha256: str
+
+
+def _utf8_prefix(payload: bytes, budget: int) -> str:
+    return payload[: max(0, budget)].decode("utf-8", errors="ignore")
+
+
+def _utf8_suffix(payload: bytes, budget: int) -> str:
+    return payload[-max(0, budget) :].decode("utf-8", errors="ignore") if budget else ""
+
+
+def _truncate_text_middle(text: str, budget: int, digest: str) -> str:
+    encoded = text.encode("utf-8", errors="replace")
+    if len(encoded) <= budget:
+        return text
+    marker_template = "\n[... {omitted} output bytes omitted; sha256:{digest} ...]\n"
+    marker = marker_template.format(omitted=len(encoded), digest=digest)
+    marker_bytes = marker.encode("utf-8")
+    if budget <= len(marker_bytes):
+        return _utf8_prefix(marker_bytes, budget)
+    content_budget = budget - len(marker_bytes)
+    head_budget = int(content_budget * 0.6)
+    tail_budget = content_budget - head_budget
+    omitted = max(0, len(encoded) - head_budget - tail_budget)
+    marker = marker_template.format(omitted=omitted, digest=digest)
+    marker_bytes = marker.encode("utf-8")
+    content_budget = max(0, budget - len(marker_bytes))
+    head_budget = int(content_budget * 0.6)
+    tail_budget = content_budget - head_budget
+    return _utf8_prefix(encoded, head_budget) + marker + _utf8_suffix(encoded, tail_budget)
+
+
+def truncate_command_output(stdout: str, stderr: str, *, max_bytes: int) -> SandboxOutput:
+    if max_bytes < 1:
+        raise ValueError("max_bytes must be positive")
+    combined = (stdout + "\n" + stderr).encode("utf-8", errors="replace")
+    digest = hashlib.sha256(combined).hexdigest()
+    if len(combined) <= max_bytes:
+        return SandboxOutput(
+            stdout=stdout,
+            stderr=stderr,
+            truncated=False,
+            mode=None,
+            original_bytes=len(combined),
+            sha256=digest,
+        )
+
+    stdout_bytes = len(stdout.encode("utf-8", errors="replace"))
+    stderr_bytes = len(stderr.encode("utf-8", errors="replace"))
+    if not stderr:
+        stdout_budget, stderr_budget = max_bytes, 0
+    elif not stdout:
+        stdout_budget, stderr_budget = 0, max_bytes
+    elif stdout_bytes <= max_bytes // 4:
+        stdout_budget, stderr_budget = stdout_bytes, max_bytes - stdout_bytes
+    elif stderr_bytes <= max_bytes // 4:
+        stderr_budget, stdout_budget = stderr_bytes, max_bytes - stderr_bytes
+    else:
+        channel_total = stdout_bytes + stderr_bytes
+        stdout_budget = max(1, int(max_bytes * stdout_bytes / channel_total))
+        stderr_budget = max_bytes - stdout_budget
+    return SandboxOutput(
+        stdout=_truncate_text_middle(stdout, stdout_budget, digest),
+        stderr=_truncate_text_middle(stderr, stderr_budget, digest),
+        truncated=True,
+        mode="middle",
+        original_bytes=len(combined),
+        sha256=digest,
+    )
+
+
+def read_text_head(
+    content: bytes,
+    *,
+    line_start: int,
+    max_lines: int,
+    max_bytes: int,
+) -> SandboxTextWindow:
+    if line_start < 1 or max_lines < 1 or max_bytes < 1:
+        raise ValueError("read window bounds must be positive")
+    text_lines = content.decode("utf-8", errors="replace").splitlines()
+    selected: list[str] = []
+    used = 0
+    for line in text_lines[line_start - 1 : line_start - 1 + max_lines]:
+        encoded = (line + "\n").encode("utf-8", errors="replace")
+        if used + len(encoded) > max_bytes:
+            if not selected:
+                selected.append(_utf8_prefix(encoded, max_bytes).rstrip("\r\n"))
+            break
+        selected.append(line)
+        used += len(encoded)
+    line_end = line_start + len(selected) - 1 if selected else line_start - 1
+    has_more = line_end < len(text_lines)
+    return SandboxTextWindow(
+        lines=tuple(selected),
+        line_start=line_start,
+        line_end=line_end,
+        content_truncated=has_more,
+        truncation_mode="head" if has_more else None,
+        next_line_start=line_end + 1 if has_more else None,
+        original_file_bytes=len(content),
+        content_sha256=hashlib.sha256(content).hexdigest(),
+    )
 
 
 class SandboxBackend:
