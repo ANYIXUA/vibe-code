@@ -8,7 +8,8 @@ CodeAgent 是一个本地优先、策略先行的研发智能助手后端。当�
 - 硬策略网关：Schema、租户/用户/角色/Agent Profile、permission tags、risk `allow/ask/deny`、参数边界和幂等状态统一在 MCP 前检查。
 - 可恢复人工确认：`ask` 工具先写 Ledger、审计决策和 checkpoint，再进入 `waiting_confirmation`；批准/拒绝只消费一次 token，并从同一 canonical `tool_call_id` 恢复。
 - 证据门禁：Verifier 在回答前检查工具事实、代码引用以及修改任务的 `patch -> diff -> test/build` 证据，不允许“未执行却声称成功”。
-- 隔离 Coding Tools：工作区边界校验后提供文件读取、补丁、diff、测试和构建；容器执行禁网、非 root、只读根文件系统、最小权限和资源限额。
+- 任务树 SandboxProvider：根任务与 fork 后代共享持久化 sandbox binding；工具只访问 `/mnt/user-data`（读写）和 `/mnt/skills`（只读），后端可在工具层零改动地替换。
+- 隔离 Coding Tools：lazy acquire 后提供文件读取、分块原子补丁、diff、测试和构建；Docker provider 禁网、非 root、只读根文件系统、最小权限和资源限额。
 - DeepResearch、本地 RAG 与代码索引：全部作为 MCP 工具暴露，Runtime 不直连本地 helper。
 - 异步控制面：PostgreSQL 保存任务、事件、Ledger、checkpoint 与 outbox，Redis Streams 承载任务、恢复和 DLQ，SSE 支持历史回放与实时 follow。
 - 安全控制台：展示公开决策摘要、风险和确认卡片，不渲染 confirmation token、密钥或隐藏推理。
@@ -64,7 +65,16 @@ docker compose up --build
 docker compose --profile sandbox build sandbox-image
 ```
 
-生产环境还必须设置 `MODEL_API_KEY` 或 `QWEN_API_KEY`。仅设置 coding-tool 开关不够；`CODEAGENT_SANDBOX_BACKEND=docker` 和 `CODEAGENT_SANDBOX_WORKSPACE_ISOLATED=true` 是生产写入/执行的强制条件。
+Sandbox 的公开路径固定为：
+
+| 虚拟路径 | 权限 | 内容 |
+| --- | --- | --- |
+| `/mnt/user-data` | 读写 | `sandbox_binding_id` 专属项目快照，父子任务共享 |
+| `/mnt/skills` | 只读 | `CODEAGENT_SANDBOX_SKILLS_ROOT` 显式批准的 Skills；空配置即空目录 |
+
+`CODEAGENT_SANDBOX_IDLE_TTL_SECONDS` 控制空闲容器释放，工作区不会随容器删除；`CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES` 控制 base64 stdin 分块，避免大文件进入 argv。`CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT` 保存 binding 快照。生产环境还必须设置 `MODEL_API_KEY` 或 `QWEN_API_KEY`；仅设置 coding-tool 开关不够，`CODEAGENT_SANDBOX_BACKEND=docker` 和 `CODEAGENT_SANDBOX_WORKSPACE_ISOLATED=true` 是生产写入/执行的强制条件。
+
+已有任务可通过 `POST /api/v1/code-agent/tasks/{parent_task_id}/fork` 创建子任务。子任务继承父任务的安全边界和 sandbox binding，客户端不能指定 binding 或宿主路径。
 
 ## 控制台构建
 

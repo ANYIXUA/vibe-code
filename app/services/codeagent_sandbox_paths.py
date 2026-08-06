@@ -17,11 +17,13 @@ from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolati
 _BINDING_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _WINDOWS_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:")
 _EXCLUDED_SNAPSHOT_NAMES = {
+    ".codeagent-sandboxes",
     ".git",
     ".mypy_cache",
     ".pytest_cache",
     ".ruff_cache",
     ".venv",
+    ".worktrees",
     "__pycache__",
     "artifacts",
     "build",

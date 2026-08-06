@@ -33,6 +33,20 @@
 - 返回后任务进入 Redis Streams；API 不在请求线程执行 Agent。
 - 未配置模型时，生产配置校验失败；Runtime 不回退到固定 action。
 
+## Fork 任务与共享 Sandbox
+
+`POST /code-agent/tasks/{parent_task_id}/fork`
+
+```json
+{
+  "query": "继续修复父任务发现的测试失败",
+  "agent": null,
+  "context": {}
+}
+```
+
+`agent` 省略或为 `null` 时继承父任务。子任务继承父任务的 session、owner、tenant、permission tags、runtime version 和内部 `sandbox_binding_id`，因此父任务及全部后代看到同一个 `/mnt/user-data` 工作区。请求不能提交 binding、provider session 或宿主路径；父任务跨 owner/tenant、permission tags 漂移、软删除或 Agent 无权限时请求会 fail closed。公开任务响应返回 `parent_task_id`，不返回内部 binding/session。
+
 ## 查询任务与事件
 
 - `GET /code-agent/tasks`：列出当前用户和 tenant 的任务。

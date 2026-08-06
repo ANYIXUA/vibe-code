@@ -25,20 +25,26 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
             raise RuntimeError("Sandbox mutation requires an isolated task workspace.")
         source_boundary.require_isolated_worktree()
 
-    pool_setting = Path(
-        getattr(settings, "codeagent_sandbox_workspace_pool_root", ".codeagent-sandboxes")
-    )
+    pool_setting = Path(settings.codeagent_sandbox_workspace_pool_root)
     pool_root = pool_setting if pool_setting.is_absolute() else project_root / pool_setting
-    allocator = SandboxWorkspaceAllocator(source_root=source_boundary.root, pool_root=pool_root)
-    skills_setting = str(getattr(settings, "codeagent_sandbox_skills_root", "") or "").strip()
+    skills_setting = str(settings.codeagent_sandbox_skills_root or "").strip()
     if skills_setting:
         configured_skills = Path(skills_setting)
         skills_root = (
             configured_skills if configured_skills.is_absolute() else project_root / configured_skills
         )
-        WorkspaceBoundary(skills_root)
+        skills_root = WorkspaceBoundary(skills_root).root
+        try:
+            pool_root.relative_to(skills_root)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("Sandbox workspace pool cannot be inside the skills root.")
     else:
         skills_root = pool_root / "_empty-skills"
+
+    allocator = SandboxWorkspaceAllocator(source_root=source_boundary.root, pool_root=pool_root)
+    if not skills_setting:
         skills_root.mkdir(parents=True, exist_ok=True)
 
     provider = create_sandbox_provider(
@@ -50,9 +56,7 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
         cpu_limit=settings.codeagent_sandbox_cpu_limit,
         pids_limit=settings.codeagent_sandbox_pids_limit,
         run_as_user=settings.codeagent_sandbox_user,
-        transfer_chunk_bytes=int(
-            getattr(settings, "codeagent_sandbox_transfer_chunk_bytes", 16384)
-        ),
+        transfer_chunk_bytes=settings.codeagent_sandbox_transfer_chunk_bytes,
     )
     if settings.codeagent_sandbox_execution_enabled and provider.name == "local":
         raise RuntimeError("Sandbox command execution requires an isolated provider.")
@@ -67,7 +71,5 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
     return SandboxLeaseManager(
         provider=provider,
         spec_factory=spec_factory,
-        idle_ttl_seconds=float(
-            getattr(settings, "codeagent_sandbox_idle_ttl_seconds", 300)
-        ),
+        idle_ttl_seconds=float(settings.codeagent_sandbox_idle_ttl_seconds),
     )

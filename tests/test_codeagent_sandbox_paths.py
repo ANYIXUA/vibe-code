@@ -90,10 +90,17 @@ def _source_repository(tmp_path: Path) -> Path:
     source = tmp_path / "source"
     (source / "app").mkdir(parents=True)
     (source / "node_modules" / "package").mkdir(parents=True)
+    (source / ".worktrees" / "nested").mkdir(parents=True)
+    (source / ".codeagent-sandboxes" / "nested").mkdir(parents=True)
     (source / "app" / "main.py").write_text("VALUE = 1\n", encoding="utf-8")
     (source / ".env").write_text("SECRET=value\n", encoding="utf-8")
     (source / "node_modules" / "package" / "index.js").write_text(
         "module.exports = 1\n",
+        encoding="utf-8",
+    )
+    (source / ".worktrees" / "nested" / "copy.txt").write_text("skip", encoding="utf-8")
+    (source / ".codeagent-sandboxes" / "nested" / "copy.txt").write_text(
+        "skip",
         encoding="utf-8",
     )
     return source
@@ -117,6 +124,8 @@ def test_workspace_allocator_reuses_binding_and_isolates_other_bindings(
     assert (first / "app" / "main.py").read_text(encoding="utf-8") == "VALUE = 1\n"
     assert not (first / ".env").exists()
     assert not (first / "node_modules").exists()
+    assert not (first / ".worktrees").exists()
+    assert not (first / ".codeagent-sandboxes").exists()
     (first / "app" / "main.py").write_text("VALUE = 2\n", encoding="utf-8")
     assert (other / "app" / "main.py").read_text(encoding="utf-8") == "VALUE = 1\n"
     diff = subprocess.run(

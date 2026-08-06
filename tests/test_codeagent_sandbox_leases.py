@@ -22,17 +22,22 @@ class LeaseProvider:
         self.storage: dict[str, dict[str, bytes]] = {}
         self.active_by_binding: dict[str, int] = {}
         self.max_active_by_binding: dict[str, int] = {}
+        self.active_total = 0
+        self.max_active_total = 0
+        self.execute_barrier: threading.Barrier | None = None
         self._lock = threading.Lock()
 
     def acquire(self, spec):
-        self.acquire_count += 1
-        if self.fail_acquire_count > 0:
-            self.fail_acquire_count -= 1
-            raise RuntimeError("temporary acquire failure")
+        with self._lock:
+            self.acquire_count += 1
+            acquire_number = self.acquire_count
+            if self.fail_acquire_count > 0:
+                self.fail_acquire_count -= 1
+                raise RuntimeError("temporary acquire failure")
         self.storage.setdefault(spec.context.sandbox_binding_id, {})
         return sandbox.SandboxSession(
             provider=self.name,
-            session_id=f"session-{spec.context.sandbox_binding_id}-{self.acquire_count}",
+            session_id=f"session-{spec.context.sandbox_binding_id}-{acquire_number}",
             binding_id=spec.context.sandbox_binding_id,
             user_data_root=spec.user_data_root,
             skills_root=spec.skills_root,
@@ -42,13 +47,18 @@ class LeaseProvider:
         with self._lock:
             active = self.active_by_binding.get(session.binding_id, 0) + 1
             self.active_by_binding[session.binding_id] = active
+            self.active_total += 1
+            self.max_active_total = max(self.max_active_total, self.active_total)
             self.max_active_by_binding[session.binding_id] = max(
                 active,
                 self.max_active_by_binding.get(session.binding_id, 0),
             )
+        if self.execute_barrier is not None:
+            self.execute_barrier.wait(timeout=2)
         time.sleep(0.02)
         with self._lock:
             self.active_by_binding[session.binding_id] -= 1
+            self.active_total -= 1
         return sandbox.SandboxResult(
             returncode=0,
             stdout="ok",
@@ -179,6 +189,36 @@ def test_failed_acquire_is_not_cached(tmp_path: Path) -> None:
     manager.close()
 
 
+def test_different_bindings_execute_in_parallel_and_use_distinct_sessions(
+    tmp_path: Path,
+) -> None:
+    provider = LeaseProvider()
+    provider.execute_barrier = threading.Barrier(2)
+    manager = _manager(tmp_path, provider)
+    command = sandbox.SandboxCommand(
+        argv=("python", "--version"),
+        cwd=sandbox.PurePosixPath("/mnt/user-data"),
+        timeout=5,
+        env={},
+    )
+
+    def execute(context):
+        with manager.acquire(context) as lease:
+            return lease.session.session_id, lease.execute(command).stdout
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(execute, _context("task-a", "binding-a"))
+        second = pool.submit(execute, _context("task-b", "binding-b"))
+        results = [first.result(), second.result()]
+
+    session_ids = {session_id for session_id, _ in results}
+    assert len(session_ids) == 2
+    assert any(value.startswith("session-binding-a-") for value in session_ids)
+    assert any(value.startswith("session-binding-b-") for value in session_ids)
+    assert provider.max_active_total == 2
+    manager.close()
+
+
 def test_idle_release_evicts_session_but_preserves_binding_storage(tmp_path: Path) -> None:
     provider = LeaseProvider()
     manager = _manager(tmp_path, provider, ttl=1)
@@ -196,7 +236,10 @@ def test_idle_release_evicts_session_but_preserves_binding_storage(tmp_path: Pat
     manager.close()
 
 
-def test_release_failure_still_evicts_untrusted_session(tmp_path: Path) -> None:
+def test_release_failure_still_evicts_untrusted_session(
+    tmp_path: Path,
+    caplog,
+) -> None:
     provider = LeaseProvider()
     provider.fail_release = True
     manager = _manager(tmp_path, provider, ttl=1)
@@ -205,6 +248,7 @@ def test_release_failure_still_evicts_untrusted_session(tmp_path: Path) -> None:
         pass
 
     assert manager.release_idle(now=time.monotonic() + 2) == 1
+    assert "sandbox_release_failed" in caplog.text
     provider.fail_release = False
     with manager.acquire(context):
         pass

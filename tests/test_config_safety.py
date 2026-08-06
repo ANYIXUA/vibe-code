@@ -27,6 +27,39 @@ def test_rag_node_timeout_default_covers_the_live_rerank_path(monkeypatch) -> No
     assert Settings(_env_file=None).rag_node_timeout_seconds == 30
 
 
+def test_sandbox_provider_settings_have_safe_transfer_and_lifecycle_defaults(
+    monkeypatch,
+) -> None:
+    for name in (
+        "CODEAGENT_SANDBOX_IDLE_TTL_SECONDS",
+        "CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES",
+        "CODEAGENT_SANDBOX_SKILLS_ROOT",
+        "CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.codeagent_sandbox_idle_ttl_seconds == 300
+    assert settings.codeagent_sandbox_transfer_chunk_bytes == 16384
+    assert settings.codeagent_sandbox_skills_root == ""
+    assert settings.codeagent_sandbox_workspace_pool_root == ".codeagent-sandboxes"
+
+
+def test_compose_passes_sandbox_provider_settings_to_api_and_worker() -> None:
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
+        encoding="utf-8"
+    )
+    required = (
+        "CODEAGENT_SANDBOX_IDLE_TTL_SECONDS: ${CODEAGENT_SANDBOX_IDLE_TTL_SECONDS:-300}",
+        "CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES: ${CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES:-16384}",
+        "CODEAGENT_SANDBOX_SKILLS_ROOT: ${CODEAGENT_SANDBOX_SKILLS_ROOT:-}",
+        "CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT: ${CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT:-.codeagent-sandboxes}",
+    )
+    for setting in required:
+        assert compose.count(setting) == 2
+
+
 def _hardened_production_settings(**overrides) -> Settings:
     values = {
         "app_env": "production",

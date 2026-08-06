@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import threading
 import time
@@ -11,6 +12,9 @@ from typing import Protocol, runtime_checkable
 
 from app.services.codeagent_sandbox_paths import SandboxMountTable, SandboxResolvedPath
 from app.services.codeagent_workspace import WorkspaceViolation
+
+
+logger = logging.getLogger(__name__)
 
 
 SENSITIVE_ENV_PATTERN = re.compile(
@@ -429,10 +433,7 @@ class SandboxLeaseManager:
                     state.mounts = None
                     self._states.pop(binding_id, None)
         for session in evicted:
-            try:
-                self.provider.release(session)
-            except Exception:
-                pass
+            self._release_session(session)
         return len(evicted)
 
     def close(self) -> None:
@@ -450,10 +451,19 @@ class SandboxLeaseManager:
                     sessions.append(state.session)
             self._states.clear()
         for session in sessions:
-            try:
-                self.provider.release(session)
-            except Exception:
-                pass
+            self._release_session(session)
+
+    def _release_session(self, session: SandboxSession) -> None:
+        try:
+            self.provider.release(session)
+        except Exception:
+            logger.warning(
+                "sandbox_release_failed provider=%s binding=%s session=%s",
+                session.provider,
+                session.binding_id,
+                session.session_id,
+                exc_info=True,
+            )
 
     def _return_lease(self, state: _SandboxLeaseState) -> None:
         state.last_used = time.monotonic()

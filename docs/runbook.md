@@ -5,7 +5,7 @@
 1. 复制 `.env.example`，设置 PostgreSQL、JWT、confirmation、alert 和模型凭据。
 2. 生产只读 SQL 必须配置独立 `READONLY_DATABASE_URL`，不可复用应用主角色。
 3. 确认新任务版本是 `dynamic-agent-v1`；切换前排空旧版本任务（见“迁移与切换”）。
-4. 若启用文件写入/执行，先准备每任务隔离 worktree 和 Sandbox 镜像。
+4. 若启用文件写入/执行，先准备隔离 source worktree、binding workspace pool 和 Sandbox 镜像；显式 Skills 目录只能包含已批准内容。
 
 ```powershell
 docker compose config --quiet
@@ -131,14 +131,32 @@ python -m app.cli.replay_dlq --entry-id <redis-entry-id>
 ## Sandbox 部署与故障
 
 - 生产 mutation/execution 必须使用 Docker backend、隔离 task worktree、非 root、禁网、只读 rootfs、cap drop、no-new-privileges 和资源限额。
-- 不得挂载 Docker socket、宿主 home、SSH/云凭据或工作区外目录。
+- `/mnt/user-data` 是 binding 专属读写快照；`/mnt/skills` 来自 `CODEAGENT_SANDBOX_SKILLS_ROOT` 且只读。不得挂载宿主 home、SSH/云凭据或其他目录到 Sandbox 容器。
+- `CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT` 不得指向 repository root 或位于 Skills root 内；不要删除仍有任务树引用的 binding 目录。
+- `CODEAGENT_SANDBOX_IDLE_TTL_SECONDS` 到期只回收容器。容器回收后文件仍在 pool，下一次父/子任务调用会 lazy reacquire。
+- 大文件写入按 `CODEAGENT_SANDBOX_TRANSFER_CHUNK_BYTES` 分块走 stdin。`sandbox_transport_failed` 时先保留现场并核对磁盘、mount 权限、`wc -c`/`sha256sum`，不要手工覆盖原文件。
+- `sandbox_acquire_failed` 可暂时重试；`sandbox_context_missing/invalid`、`sandbox_path_readonly`、`sandbox_sensitive_path` 是 fail-closed 边界错误，不能降级为宿主读写。
 - Worker 需要调用容器 runtime；应通过受限基础设施接口部署，不能把 Docker socket 暴露给 Sandbox 容器。
-- `sandbox_blocked` 表示边界成功生效，不应自动降级成本地执行。
 - 容器 daemon 不可用时关闭 mutation/execution 工具或暂停相关任务；不能切换 `local` backend 继续生产写入。
+
+诊断 binding 与容器时只使用服务端任务记录：
+
+```sql
+SELECT id, parent_task_id, sandbox_binding_id, status
+FROM codeagent_tasks
+WHERE id = '<task_id>';
+```
+
+```powershell
+docker ps -a --filter "label=codeagent.sandbox.binding=<sandbox_binding_id>"
+docker inspect <container-name>
+```
+
+不要把客户端提交的路径或 binding 当作诊断事实。确认容器空闲后可释放它；不要同时删除 workspace pool 中的 binding 快照。
 
 ## 迁移与动态 Runtime 切换
 
-迁移 `20260716_0005` 只改变新行的 server default，不改写既有任务；`20260716_0006` 将 `codeagent_tasks.topic` 从 300 扩为 4000 字符，与 API query 上限一致。执行前：
+迁移 `20260716_0005` 只改变新行的 server default；`20260716_0006` 将 `codeagent_tasks.topic` 扩为 4000 字符；`20260806_0007` 增加 parent/binding 字段，并把历史任务的 binding 回填为自身 id。执行前：
 
 ```sql
 SELECT runtime_version, status, count(*)
@@ -154,7 +172,7 @@ alembic upgrade head
 alembic current
 ```
 
-回滚演练使用测试数据库执行 `alembic downgrade 20260711_0004` 再 `alembic upgrade head`。`0006` 降级会把列缩回 300 字符，必须先检查超长数据。迁移回滚只恢复默认值/列宽，不会恢复已删除的旧 Runtime 代码；应用回滚必须与相应版本镜像协调。
+回滚演练使用测试数据库执行目标 downgrade 再 `alembic upgrade head`。降级 `0007` 会丢失父子关系与 binding 身份，必须先排空 fork 任务树并保留映射；`0006` 降级会把列缩回 300 字符，必须先检查超长数据。应用回滚必须与相应版本镜像协调。
 
 ## 发布准入
 

@@ -35,6 +35,8 @@ class RecordingDockerRunner:
         self.running = False
         self.binding = ""
         self.spec_hash = ""
+        self.exec_returncode = 0
+        self.exec_transport_error = False
 
     def __call__(self, argv, **kwargs):
         command = list(argv)
@@ -65,7 +67,19 @@ class RecordingDockerRunner:
             self.running = True
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
         if action == "exec":
-            return subprocess.CompletedProcess(command, 0, stdout="command ok\n", stderr="")
+            if self.exec_transport_error:
+                return subprocess.CompletedProcess(
+                    command,
+                    1,
+                    stdout="",
+                    stderr="Error response from daemon: Container is not running\n",
+                )
+            return subprocess.CompletedProcess(
+                command,
+                self.exec_returncode,
+                stdout="command ok\n" if self.exec_returncode == 0 else "",
+                stderr="command failed\n" if self.exec_returncode else "",
+            )
         if action == "rm":
             self.exists = False
             self.running = False
@@ -126,6 +140,48 @@ def test_docker_provider_executes_in_existing_session_and_releases(tmp_path: Pat
     assert "--workdir" in exec_call and "/mnt/user-data" in exec_call
     assert exec_call[-2:] == ["python", "--version"]
     assert runner.exists is False
+
+
+def test_docker_provider_returns_command_failure_without_transport_exception(
+    tmp_path: Path,
+) -> None:
+    runner = RecordingDockerRunner()
+    runner.exec_returncode = 7
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+    session = provider.acquire(_spec(tmp_path))
+
+    result = provider.execute(
+        session,
+        SandboxCommand(
+            argv=("python", "-c", "raise SystemExit(7)"),
+            cwd=PurePosixPath("/mnt/user-data"),
+            timeout=5,
+            env={},
+        ),
+    )
+
+    assert result.returncode == 7
+    assert result.stderr == "command failed\n"
+
+
+def test_docker_provider_classifies_daemon_exec_failure_as_transport_error(
+    tmp_path: Path,
+) -> None:
+    runner = RecordingDockerRunner()
+    runner.exec_transport_error = True
+    provider = providers.DockerSandboxProvider(runner=runner, max_output_bytes=4096)
+    session = provider.acquire(_spec(tmp_path))
+
+    with pytest.raises(providers.SandboxTransportError, match="not running"):
+        provider.execute(
+            session,
+            SandboxCommand(
+                argv=("python", "--version"),
+                cwd=PurePosixPath("/mnt/user-data"),
+                timeout=5,
+                env={},
+            ),
+        )
 
 
 def test_local_provider_reads_writes_and_executes_through_virtual_mounts(tmp_path: Path) -> None:

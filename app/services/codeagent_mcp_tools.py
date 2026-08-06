@@ -92,9 +92,9 @@ Available MCP tools:
 - log_query(trace_id: str | None, keyword: str | None, api_path: str | None, limit: int): query logs.
 - ticket_query(keyword: str, limit: int): query historical ticket samples.
 - readonly_sql_query(sql: str, max_rows: int, human_confirmed: bool): validate and execute governed readonly SQL.
-- read_file(file_path: str, ...): read a bounded non-sensitive file inside the workspace.
-- git_diff(file_path: str | None): inspect the current workspace diff without external diff drivers.
-- apply_patch(file_path: str, old_text: str, new_text: str): perform one governed text replacement.
+- read_file(file_path: str, ...): read a bounded non-sensitive file under /mnt/user-data or /mnt/skills.
+- git_diff(file_path: str | None): inspect the /mnt/user-data diff without external diff drivers.
+- apply_patch(file_path: str, old_text: str, new_text: str): replace text under writable /mnt/user-data.
 - run_test(test_target: str): run one repository test target inside the isolated sandbox.
 - run_build(profile: str): run a predefined build profile inside the isolated sandbox.
 
@@ -249,7 +249,7 @@ _RAW_MCP_TOOL_DEFINITIONS = [
     ),
     MCPToolDefinition(
         name="read_file",
-        description="Read a bounded, non-sensitive text file inside the canonical workspace.",
+        description="Read bounded text under /mnt/user-data or read-only /mnt/skills.",
         input_schema={
             "type": "object",
             "properties": {
@@ -271,7 +271,7 @@ _RAW_MCP_TOOL_DEFINITIONS = [
     ),
     MCPToolDefinition(
         name="apply_patch",
-        description="Replace one exact text occurrence in an existing workspace file.",
+        description="Replace one exact text occurrence under writable /mnt/user-data.",
         input_schema={
             "type": "object",
             "properties": {

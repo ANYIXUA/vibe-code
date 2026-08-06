@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     codeagent_sandbox_memory_limit: str = "512m"
     codeagent_sandbox_cpu_limit: str = "1.0"
     codeagent_sandbox_pids_limit: int = Field(default=64, ge=1, le=1024)
+    codeagent_sandbox_idle_ttl_seconds: int = Field(default=300, ge=1, le=86400)
+    codeagent_sandbox_transfer_chunk_bytes: int = Field(default=16384, ge=1024, le=49152)
+    codeagent_sandbox_skills_root: str = ""
+    codeagent_sandbox_workspace_pool_root: str = ".codeagent-sandboxes"
     codeagent_sandbox_write_enabled: bool = False
     codeagent_sandbox_execution_enabled: bool = False
     codeagent_sandbox_workspace_isolated: bool = False

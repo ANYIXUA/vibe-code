@@ -57,15 +57,18 @@ DeepResearch 子图、RAG、代码索引、日志、工单、只读 SQL 和 codi
 
 ### 6. Sandbox coding tools
 
-`app/services/codeagent_workspace.py` 与 `app/services/codeagent_sandbox.py` 共同保护工作区：
+`codeagent_sandbox.py` 只定义 provider 契约、lease 编排与分级截断；`codeagent_sandbox_providers.py` 实现 Local/Docker，`codeagent_sandbox_paths.py` 统一虚拟路径，`codeagent_sandbox_transfer.py` 负责分块原子传输。工具层不判断 backend 类型，也不直接读写宿主目录。
 
-- 拒绝绝对路径、父目录逃逸、其他盘符、UNC、ADS、设备名、NUL、尾随点和大小写绕过。
-- 对 symlink/junction 与执行前 TOCTOU 再校验，任务写入要求隔离的 linked worktree。
-- 容器执行使用禁网、非 root、只读 rootfs、capabilities 全丢弃、`no-new-privileges`、PID/CPU/内存/时间/输出限额。
-- `git_diff` 使用固定参数的宿主只读 backend，因为 linked-worktree metadata 位于容器挂载之外；该路径无 shell 拼接，并禁用 hooks、外部 diff/textconv 和协议扩展。
-- 构建输出和 Python cache 进入 tmpfs，不污染只读工作区。
+- 根任务的 `sandbox_binding_id` 等于自身 task id；`POST /tasks/{id}/fork` 创建的全部后代继承该 binding。`SandboxLeaseManager` 首次工具调用才 acquire，相同 binding 共享 session、工作区和可重入锁，不同 binding 相互隔离。
+- Gateway 在公共 schema 校验后从数据库注入可信 task/parent/binding/tenant context。内部字段在进入 Ledger、AuditOutbox 和模型 Observation 前移除，客户端不能伪造 binding。
+- `/mnt/user-data` 是唯一可写根；`/mnt/skills` 只读。旧相对路径兼容映射到 `/mnt/user-data`，响应和 citation 始终返回规范虚拟路径。
+- 路径层拒绝宿主绝对路径、父目录逃逸、盘符、UNC、设备名、NUL、尾随点/空格、敏感文件和 symlink/junction 穿越。
+- Docker provider 使用长生命周期容器，并强制禁网、非 root、只读 rootfs、capabilities 全丢弃、`no-new-privileges`、PID/CPU/内存/时间限额及两张最小 mount。
+- 大文件写入按 bounded base64 chunk 经 stdin 传输，用 BusyBox 兼容命令校验 byte count/SHA-256 后原子替换；中途失败保留原文件。
+- 命令输出在中部截断，保留 head/tail；`read_file` 只截断请求起点后的尾部，并返回 `next_line_start`。MCP/Observation 上限保留为最终保险。
+- idle TTL 只释放 provider session/container，不删除 binding 工作区；恢复或后续 fork 会重新 acquire 并看到既有修改。
 
-Gateway 参数扫描不能替代这层物理隔离。生产打开写入/执行工具时，Docker backend 与 per-task isolated workspace 是强制条件。
+Gateway 参数扫描不能替代这层物理隔离。生产打开写入/执行工具时，Docker provider 与 per-task isolated workspace 是强制条件。E2B/K8s 后端只需实现并注册 `SandboxProvider`，无需修改工具层。
 
 ### 7. Verifier
 
@@ -100,6 +103,7 @@ workflow_started -> dynamic_loop_started -> model_decision
 5. waiting confirmation 不是失败，不进入 retry/DLQ。
 6. 工具结果、事件和控制台均不得泄露 token、密钥或隐藏推理。
 7. Coding mutation 只能发生在隔离工作区和受限 Sandbox。
+8. 父任务与 fork 后代只能继承服务端持久化的 sandbox binding，不能由请求覆盖。
 
 ## 发布准入
 

@@ -273,7 +273,12 @@ class DockerSandboxProvider:
         docker_argv.extend([session.session_id, *argv])
         started_at = time.perf_counter()
         try:
-            completed = self._run_docker(docker_argv, timeout=command.timeout)
+            completed = self._run_docker(
+                docker_argv,
+                timeout=command.timeout,
+                check=False,
+            )
+            self._raise_for_exec_transport_failure(completed)
             returncode = int(completed.returncode)
             stdout = str(completed.stdout or "")
             stderr = str(completed.stderr or "")
@@ -416,6 +421,21 @@ class DockerSandboxProvider:
             self._run_docker(["start", container_name], timeout=30, check=False)
         except Exception:
             pass
+
+    @staticmethod
+    def _raise_for_exec_transport_failure(completed) -> None:
+        if int(completed.returncode) == 0:
+            return
+        message = str(completed.stderr or "").strip()
+        folded = message.casefold()
+        if folded.startswith("error response from daemon:") or any(
+            marker in folded
+            for marker in (
+                "cannot connect to the docker daemon",
+                "error during connect",
+            )
+        ):
+            raise SandboxTransportError(message or "docker exec transport failed")
 
     def _run_docker(
         self,
