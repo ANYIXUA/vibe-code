@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import threading
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolation
+
+
+_BINDING_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_WINDOWS_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:")
+_EXCLUDED_SNAPSHOT_NAMES = {
+    ".git",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".venv",
+    "__pycache__",
+    "artifacts",
+    "build",
+    "dist",
+    "env",
+    "htmlcov",
+    "node_modules",
+    "venv",
+}
+
+
+@dataclass(frozen=True)
+class SandboxMount:
+    virtual_root: PurePosixPath
+    host_root: Path
+    writable: bool
+    boundary: WorkspaceBoundary
+
+
+@dataclass(frozen=True)
+class SandboxResolvedPath:
+    virtual_path: PurePosixPath
+    host_path: Path
+    writable: bool
+    mount: SandboxMount
+
+
+class SandboxMountTable:
+    """Resolve the two public sandbox roots through one canonical policy."""
+
+    def __init__(self, *, user_data_root: str | Path, skills_root: str | Path) -> None:
+        self._mounts = (
+            self._mount("/mnt/user-data", user_data_root, writable=True),
+            self._mount("/mnt/skills", skills_root, writable=False),
+        )
+
+    @staticmethod
+    def _mount(virtual_root: str, host_root: str | Path, *, writable: bool) -> SandboxMount:
+        boundary = WorkspaceBoundary(host_root)
+        return SandboxMount(
+            virtual_root=PurePosixPath(virtual_root),
+            host_root=boundary.root,
+            writable=writable,
+            boundary=boundary,
+        )
+
+    @property
+    def mounts(self) -> tuple[SandboxMount, ...]:
+        return self._mounts
+
+    def resolve(
+        self,
+        path: str | Path,
+        *,
+        for_write: bool = False,
+        must_exist: bool = True,
+    ) -> SandboxResolvedPath:
+        raw = os.fspath(path)
+        if not raw or "\x00" in raw:
+            raise WorkspaceViolation("sandbox path is empty or contains NUL")
+        if raw.startswith(("\\\\", "//")) or _WINDOWS_DRIVE_PATTERN.match(raw):
+            raise WorkspaceViolation("sandbox path cannot use a host path")
+        normalized = raw.replace("\\", "/")
+        virtual = (
+            PurePosixPath(normalized)
+            if normalized.startswith("/")
+            else PurePosixPath("/mnt/user-data") / normalized
+        )
+        parts = virtual.parts
+        if ".." in parts:
+            raise WorkspaceViolation("sandbox path cannot contain parent traversal")
+
+        mount = next(
+            (
+                candidate
+                for candidate in self._mounts
+                if virtual == candidate.virtual_root
+                or candidate.virtual_root in virtual.parents
+            ),
+            None,
+        )
+        if mount is None:
+            raise WorkspaceViolation("sandbox path is outside the virtual mount table")
+        if for_write and not mount.writable:
+            raise WorkspaceViolation("sandbox mount is read only")
+
+        relative_parts = parts[len(mount.virtual_root.parts) :]
+        relative = PurePosixPath(*relative_parts).as_posix() if relative_parts else "."
+        if mount.boundary.is_sensitive(relative):
+            raise WorkspaceViolation("sensitive sandbox path is not accessible")
+        host_path = mount.boundary.resolve(relative, must_exist=must_exist)
+        canonical_virtual = mount.virtual_root
+        if relative != ".":
+            canonical_virtual /= PurePosixPath(relative)
+        return SandboxResolvedPath(
+            virtual_path=canonical_virtual,
+            host_path=host_path,
+            writable=mount.writable,
+            mount=mount,
+        )
+
+
+Runner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+class SandboxWorkspaceAllocator:
+    """Create and reuse a safe, Git-backed project snapshot for one binding."""
+
+    MARKER_NAME = ".codeagent-sandbox-binding"
+
+    def __init__(
+        self,
+        *,
+        source_root: str | Path,
+        pool_root: str | Path,
+        runner: Runner = subprocess.run,
+    ) -> None:
+        self.source = WorkspaceBoundary(source_root)
+        self.pool_root = Path(pool_root).expanduser().resolve(strict=False)
+        if self.pool_root == self.source.root:
+            raise WorkspaceViolation("sandbox workspace pool cannot be the source root")
+        self.pool_root.mkdir(parents=True, exist_ok=True)
+        if not self.pool_root.is_dir():
+            raise WorkspaceViolation("sandbox workspace pool must be a directory")
+        self.runner = runner
+        self._lock = threading.RLock()
+
+    def acquire(self, binding_id: str) -> Path:
+        normalized = str(binding_id).strip()
+        if not _BINDING_PATTERN.fullmatch(normalized):
+            raise WorkspaceViolation("sandbox binding id is invalid")
+        workspace = self.pool_root / hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
+        with self._lock:
+            if workspace.exists():
+                self._validate_existing(workspace, normalized)
+                return workspace
+            staging = self.pool_root / f".{workspace.name}.{uuid.uuid4().hex}.tmp"
+            try:
+                shutil.copytree(
+                    self.source.root,
+                    staging,
+                    ignore=self._snapshot_ignore,
+                    copy_function=shutil.copy2,
+                )
+                (staging / self.MARKER_NAME).write_text(normalized, encoding="utf-8")
+                self._initialize_git_baseline(staging)
+                try:
+                    os.replace(staging, workspace)
+                except OSError:
+                    if not workspace.exists():
+                        raise
+                    self._validate_existing(workspace, normalized)
+                    shutil.rmtree(staging)
+                return workspace
+            except Exception:
+                if staging.exists():
+                    shutil.rmtree(staging, ignore_errors=True)
+                raise
+
+    def _snapshot_ignore(self, directory: str, names: list[str]) -> set[str]:
+        ignored: set[str] = set()
+        directory_path = Path(directory)
+        for name in names:
+            child = directory_path / name
+            if (
+                name in _EXCLUDED_SNAPSHOT_NAMES
+                or name == self.pool_root.name
+                or name.startswith(".env")
+                or child.is_symlink()
+                or self._is_junction(child)
+            ):
+                ignored.add(name)
+        return ignored
+
+    def _initialize_git_baseline(self, workspace: Path) -> None:
+        self._run_git(workspace, ["init", "--quiet"])
+        exclude = workspace / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text(f"{self.MARKER_NAME}\n", encoding="utf-8")
+        self._run_git(workspace, ["add", "--all", "--", "."])
+        self._run_git(
+            workspace,
+            [
+                "-c",
+                "user.name=CodeAgent Sandbox",
+                "-c",
+                "user.email=sandbox@example.invalid",
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "-m",
+                "sandbox baseline",
+            ],
+        )
+
+    def _run_git(self, workspace: Path, arguments: list[str]) -> None:
+        self.runner(
+            ["git", "-c", "core.hooksPath=/dev/null", *arguments],
+            cwd=str(workspace),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+            shell=False,
+        )
+
+    def _validate_existing(self, workspace: Path, binding_id: str) -> None:
+        if workspace.is_symlink() or self._is_junction(workspace) or not workspace.is_dir():
+            raise WorkspaceViolation("sandbox workspace is not a safe directory")
+        marker = workspace / self.MARKER_NAME
+        try:
+            recorded = marker.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise WorkspaceViolation("sandbox binding marker is missing or unreadable") from exc
+        if recorded != binding_id:
+            raise WorkspaceViolation("sandbox binding marker does not match the workspace")
+
+    @staticmethod
+    def _is_junction(path: Path) -> bool:
+        checker = getattr(os.path, "isjunction", None)
+        return bool(checker(path)) if checker is not None else False

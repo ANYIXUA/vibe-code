@@ -8,6 +8,7 @@ from pathlib import Path
 
 SENSITIVE_PATH_PARTS = {".git", ".ssh", ".aws", ".azure", ".kube", "secrets"}
 SENSITIVE_FILE_NAMES = {
+    ".codeagent-sandbox-binding",
     ".env",
     ".env.local",
     ".env.production",
