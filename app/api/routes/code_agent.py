@@ -912,6 +912,7 @@ def confirm_codeagent_tool_call(
             task_id=task.id,
             tool_call_id=tool_call.tool_call_id,
             expected_status="waiting_confirmation",
+            expected_claim_id=None,
             next_status=next_status,
             confirmation_token_hash=None,
             confirmation_expires_at=None,

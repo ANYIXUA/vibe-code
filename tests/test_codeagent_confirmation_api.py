@@ -250,6 +250,52 @@ def test_confirmation_maps_exhausted_task_conflict_and_keeps_tool_call_pending(
     assert db.query(CodeAgentToolCall).filter_by(id=call.id).one().status == "waiting_confirmation"
 
 
+def test_confirmation_explicit_null_claim_rejects_a_claimed_waiting_call(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
+    _, db = _make_test_db()
+    task, call = _make_waiting_call(db)
+    token = issue_confirmation_token(
+        db,
+        call,
+        bound_test_runtime.settings.codeagent_confirmation_secret,
+        300,
+    )
+    task.status = "waiting_confirmation"
+    call.execution_claim_id = "claim-other"
+    db.commit()
+    monkeypatch.setattr(
+        "app.api.routes.code_agent.enqueue_codeagent_task",
+        lambda task_id, reason: "claimed-call-should-not-enqueue",
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        confirm_codeagent_tool_call(
+            task.id,
+            ConfirmToolCallRequest(
+                tool_call_id=call.tool_call_id,
+                decision="approve",
+                confirmation_token=token,
+            ),
+            current_user={
+                "username": "alice",
+                "role": "developer",
+                "tenant_id": "tenant-a",
+                "permission_tags": ["public", "runtime:read"],
+            },
+            db=db,
+        )
+
+    assert exc_info.value.status_code == 409
+    db.expire_all()
+    persisted_task = db.query(CodeAgentTask).filter_by(id=task.id).one()
+    persisted_call = db.query(CodeAgentToolCall).filter_by(id=call.id).one()
+    assert persisted_task.status == "waiting_confirmation"
+    assert persisted_call.status == "waiting_confirmation"
+    assert persisted_call.execution_claim_id == "claim-other"
+
+
 def test_confirmation_tool_conflict_rolls_back_task_transition_atomically(
     monkeypatch,
     bound_test_runtime,

@@ -73,6 +73,7 @@ _TRANSITION_FIELDS = {
     "execution_claim_id",
 }
 _TOOL_EXCLUSIVE_CLAIM_TARGETS = {"executing": "execution_claim_id"}
+_EXPECTED_TOOL_CLAIM_UNSET = object()
 
 
 def _validate_exclusive_tool_claim(
@@ -90,6 +91,33 @@ def _validate_exclusive_tool_claim(
         raise ValueError(
             "execution_claim_id must be a non-empty string of at most 64 characters "
             f"when transitioning to {next_status}"
+        )
+
+
+def _validate_expected_tool_claim(
+    expected_status: str,
+    expected_claim_id: object,
+) -> None:
+    if expected_claim_id is _EXPECTED_TOOL_CLAIM_UNSET:
+        if expected_status == "executing":
+            raise ValueError(
+                "expected_claim_id must be provided when transitioning from executing"
+            )
+        return
+    if expected_claim_id is None:
+        if expected_status == "executing":
+            raise ValueError(
+                "expected_claim_id must be a non-empty execution owner claim "
+                "when transitioning from executing"
+            )
+        return
+    if (
+        not isinstance(expected_claim_id, str)
+        or not expected_claim_id.strip()
+        or len(expected_claim_id) > 64
+    ):
+        raise ValueError(
+            "expected_claim_id must be a non-empty string of at most 64 characters"
         )
 
 
@@ -143,7 +171,7 @@ def _conditional_tool_call_update(
     task_id: str,
     tool_call_id: str,
     expected_status: str,
-    expected_claim_id: str | None,
+    expected_claim_id: object,
     next_status: str,
     fields: Mapping[str, object],
 ) -> int:
@@ -153,7 +181,7 @@ def _conditional_tool_call_update(
         CodeAgentToolCall.tool_call_id == tool_call_id,
         CodeAgentToolCall.status == expected_status,
     )
-    if expected_claim_id is not None:
+    if expected_claim_id is not _EXPECTED_TOOL_CLAIM_UNSET:
         query = query.filter(CodeAgentToolCall.execution_claim_id == expected_claim_id)
     return int(query.update({"status": next_status, **fields}, synchronize_session=False))
 
@@ -258,7 +286,7 @@ def transition_tool_call(
     tool_call_id: str,
     expected_status: str,
     next_status: str,
-    expected_claim_id: str | None = None,
+    expected_claim_id: object = _EXPECTED_TOOL_CLAIM_UNSET,
     commit: bool = True,
     retry_policy: ExponentialBackoff | None = None,
     sleep: Callable[[float], object] = time.sleep,
@@ -271,6 +299,7 @@ def transition_tool_call(
     if unsupported_fields:
         raise ValueError(f"Unsupported tool call transition fields: {', '.join(unsupported_fields)}")
     _validate_exclusive_tool_claim(next_status, fields)
+    _validate_expected_tool_claim(expected_status, expected_claim_id)
     default_policy, default_attempts = _default_transition_retry()
     active_policy = retry_policy or default_policy
     attempt_limit = default_attempts if max_attempts is None else max_attempts
@@ -328,10 +357,10 @@ def transition_tool_call(
         current_status = None if current is None else str(current.status)
         exclusive_claim_field = _TOOL_EXCLUSIVE_CLAIM_TARGETS.get(next_status)
         ownership_matches = (
-            expected_claim_id is None
+            expected_claim_id is _EXPECTED_TOOL_CLAIM_UNSET
             or (
                 current is not None
-                and str(current.execution_claim_id or "") == expected_claim_id
+                and current.execution_claim_id == expected_claim_id
             )
         )
         if current is not None and current_status == next_status:

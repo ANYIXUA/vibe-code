@@ -497,7 +497,13 @@ def test_two_workers_claiming_one_task_execute_the_workflow_once(
 
 @pytest.mark.parametrize(
     "outcome",
-    ["success", "terminal_failure", "retry_failure"],
+    [
+        "success",
+        "waiting_confirmation",
+        "terminal_failure",
+        "retry_failure",
+        "dead_letter",
+    ],
 )
 def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
     outcome: str,
@@ -518,6 +524,11 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
     task = _make_task(setup)
     workflow_started = threading.Event()
     release_workflow = threading.Event()
+    dlq_calls: list[str] = []
+
+    if outcome == "dead_letter":
+        task.retry_count = bound_test_runtime.settings.codeagent_max_retries
+        setup.commit()
 
     def run_workflow(db, claimed_task, **kwargs):
         workflow_started.set()
@@ -527,17 +538,57 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
         assert claimed_task.execution_claim_id == "claim-b"
         if outcome == "terminal_failure":
             raise codeagent_worker.TerminalWorkflowError("terminal")
-        if outcome == "retry_failure":
+        if outcome in {"retry_failure", "dead_letter"}:
             raise RuntimeError("retry")
         return {"plan": [], "findings": [], "final_report": "stale result"}
 
-    monkeypatch.setattr(
-        codeagent_worker,
-        "_run_workflow_with_event_persistence",
-        run_workflow,
-    )
+    if outcome == "waiting_confirmation":
+        from app.services.codeagent_agent_runtime import AgentEvent
+
+        class WaitingRuntime:
+            def __init__(self, **kwargs):
+                pass
+
+            def run(self, request):
+                yield AgentEvent("workflow_started", "workflow", "started", {})
+                yield AgentEvent(
+                    "human_confirm_required",
+                    "planner",
+                    "waiting",
+                    {
+                        "stop_reason": "waiting_confirmation",
+                        "result": {"status": "human_confirm_required"},
+                    },
+                )
+
+        class RefreshingSink:
+            def __init__(self, db, **kwargs):
+                self.db = db
+
+            def persist(self, claimed_task, event):
+                if event.event != "human_confirm_required":
+                    return
+                workflow_started.set()
+                assert release_workflow.wait(timeout=5)
+                self.db.expire(claimed_task)
+                self.db.refresh(claimed_task)
+                assert claimed_task.execution_claim_id == "claim-b"
+
+        monkeypatch.setattr(codeagent_worker, "AgentRuntime", WaitingRuntime)
+        monkeypatch.setattr(codeagent_worker, "DatabaseEventSink", RefreshingSink)
+    else:
+        monkeypatch.setattr(
+            codeagent_worker,
+            "_run_workflow_with_event_persistence",
+            run_workflow,
+        )
     monkeypatch.setattr(codeagent_worker, "create_message", lambda *args, **kwargs: None)
     monkeypatch.setattr(codeagent_worker, "schedule_codeagent_task_retry", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        codeagent_worker,
+        "push_codeagent_task_to_dlq",
+        lambda task_id, *args, **kwargs: dlq_calls.append(task_id),
+    )
     monkeypatch.setattr(codeagent_worker.uuid, "uuid4", lambda: "claim-a")
     runtime = replace(bound_test_runtime, session_factory=factory)
     message = CodeAgentQueueMessage(
@@ -570,6 +621,7 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
     persisted = verification_db.query(CodeAgentTask).filter_by(id=task.id).one()
     assert persisted.status == "running"
     assert persisted.execution_claim_id == "claim-b"
+    assert dlq_calls == []
     conflicts = [
         record
         for record in caplog.records

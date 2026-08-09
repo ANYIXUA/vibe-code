@@ -283,6 +283,71 @@ def test_only_the_execution_claim_owner_can_finalize_a_tool_call() -> None:
     assert persisted.execution_claim_id == "claim-a"
 
 
+def test_executing_transition_rejects_an_omitted_owner_claim() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+    transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="executing",
+        execution_claim_id="claim-a",
+    )
+
+    with pytest.raises(ValueError, match="expected_claim_id"):
+        transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=call.tool_call_id,
+            expected_status="executing",
+            next_status="succeeded",
+            execution_claim_id="claim-a",
+            result_summary={"summary": "unowned result"},
+        )
+
+    db.expire_all()
+    persisted = db.query(CodeAgentToolCall).filter_by(id=call.id).one()
+    assert persisted.status == "executing"
+    assert persisted.result_summary == {}
+
+
+def test_explicit_null_claim_constraint_blocks_a_claimed_tool_call() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+    transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="waiting_confirmation",
+        execution_claim_id="claim-a",
+    )
+
+    with pytest.raises(ToolCallStateConflict):
+        transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=call.tool_call_id,
+            expected_status="waiting_confirmation",
+            expected_claim_id=None,
+            next_status="approved",
+            confirmation_token_hash=None,
+            max_attempts=1,
+        )
+
+    db.expire_all()
+    persisted = db.query(CodeAgentToolCall).filter_by(id=call.id).one()
+    assert persisted.status == "waiting_confirmation"
+    assert persisted.execution_claim_id == "claim-a"
+
+
 def test_tool_transition_retries_a_transient_zero_row_update(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
