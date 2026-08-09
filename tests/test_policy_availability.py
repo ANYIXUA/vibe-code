@@ -299,3 +299,84 @@ def test_source_change_between_final_check_and_commit_cannot_publish_old_value(
         "status": "unavailable",
         "reason": "invalid",
     }
+
+
+def test_unrelated_policy_load_completes_while_other_identity_final_read_is_blocked(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    policy_a = tmp_path / "policy-a.json"
+    policy_b = tmp_path / "policy-b.json"
+    policy_a.write_text('{"policy": "a"}', encoding="utf-8")
+    policy_b.write_text('{"policy": "b"}', encoding="utf-8")
+    a_blocked = threading.Event()
+    release_a = threading.Event()
+    a_results: list[dict[str, object]] = []
+    b_results: list[dict[str, object]] = []
+    b_completed = threading.Event()
+
+    def block_policy_a(identity: tuple[str, Path], _fingerprint: str) -> None:
+        if identity[0] == "policy_a":
+            a_blocked.set()
+            assert release_a.wait(timeout=5)
+
+    monkeypatch.setattr(
+        policy_availability_module,
+        "_before_policy_commit",
+        block_policy_a,
+    )
+
+    thread_a = threading.Thread(
+        target=lambda: a_results.append(load_policy_file("policy_a", policy_a, _json_object))
+    )
+    thread_a.start()
+    assert a_blocked.wait(timeout=5)
+
+    def load_policy_b() -> None:
+        b_results.append(load_policy_file("policy_b", policy_b, _json_object))
+        b_completed.set()
+
+    thread_b = threading.Thread(target=load_policy_b)
+    thread_b.start()
+    completed_before_release = b_completed.wait(timeout=1)
+    release_a.set()
+    thread_a.join(timeout=5)
+    thread_b.join(timeout=5)
+
+    assert completed_before_release is True
+    assert thread_a.is_alive() is False
+    assert thread_b.is_alive() is False
+    assert a_results == [{"policy": "a"}]
+    assert b_results == [{"policy": "b"}]
+
+
+def test_change_after_authoritative_read_before_publish_is_rolled_back(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "post-read-race.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+    changed = False
+
+    def change_after_last_read(*_args: object) -> None:
+        nonlocal changed
+        if changed:
+            return
+        changed = True
+        policy_path.write_text("{invalid-json", encoding="utf-8")
+
+    monkeypatch.setattr(
+        policy_availability_module,
+        "_after_authoritative_policy_read",
+        change_after_last_read,
+        raising=False,
+    )
+
+    with pytest.raises(PolicyUnavailableError):
+        load_policy_file("rbac", policy_path, _json_object)
+
+    assert changed is True
+    assert policy_readiness_snapshot()["policies"]["rbac"] == {
+        "status": "unavailable",
+        "reason": "invalid",
+    }

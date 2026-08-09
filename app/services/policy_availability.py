@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from threading import RLock
 from typing import TypeVar
@@ -27,6 +27,8 @@ class PolicyUnavailableError(RuntimeError):
 class _CachedPolicy:
     fingerprint: str
     value: object
+    dependency_version: str | None
+    publication: object
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,7 @@ class _PolicyState:
     status: str
     reason: str | None
     fingerprint: str
+    publication: object | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -86,10 +89,17 @@ def _before_policy_commit(
     identity: tuple[str, Path],
     fingerprint: str,
 ) -> None:
-    """Test seam for a source mutation at the final commit boundary."""
+    """Test seam before the authoritative pre-publication source read."""
 
 
-def _source_stable_at_commit(
+def _after_authoritative_policy_read(
+    identity: tuple[str, Path],
+    fingerprint: str,
+) -> None:
+    """Test seam after the last pre-publication read and before publication."""
+
+
+def _source_stable_before_publish(
     identity: tuple[str, Path],
     expected: _PolicySource,
 ) -> bool:
@@ -98,7 +108,10 @@ def _source_stable_at_commit(
         return False
     _before_policy_commit(identity, expected.fingerprint)
     authoritative = _read_policy_source(identity[1])
-    return _same_source(authoritative, expected)
+    if not _same_source(authoritative, expected):
+        return False
+    _after_authoritative_policy_read(identity, expected.fingerprint)
+    return True
 
 
 def _drop_other_policy_states(identity: tuple[str, Path]) -> None:
@@ -118,43 +131,115 @@ def _warn_policy_unavailable(identity: tuple[str, Path], reason: str, event: str
     )
 
 
-def _commit_unavailable_if_stable(
+def _dependency_version(
+    loader: Callable[[], str] | None,
+) -> tuple[str | None, PolicyUnavailableError | None]:
+    if loader is None:
+        return None, None
+    try:
+        return loader(), None
+    except PolicyUnavailableError as exc:
+        return None, exc
+
+
+def _dependency_matches(loader: Callable[[], str] | None, expected: str | None) -> bool:
+    current, error = _dependency_version(loader)
+    return error is None and current == expected
+
+
+def _rollback_publication(
+    identity: tuple[str, Path],
+    publication: object,
+    observed: _PolicySource,
+) -> None:
+    with _lock:
+        cached = _cache.get(identity)
+        if cached is not None and cached.publication is publication:
+            _cache.pop(identity, None)
+        state = _states.get(identity)
+        if state is not None and state.publication is publication:
+            _states[identity] = _PolicyState(
+                status="unavailable",
+                reason="unstable",
+                fingerprint=f"unstable:{observed.fingerprint}",
+            )
+
+
+def _publish_unavailable_if_stable(
     identity: tuple[str, Path],
     source: _PolicySource,
     *,
     reason: str,
     event: str,
+    dependency_loader: Callable[[], str] | None = None,
+    dependency_must_be_unavailable: bool = False,
 ) -> bool:
-    state = _PolicyState(status="unavailable", reason=reason, fingerprint=source.fingerprint)
+    if not _source_stable_before_publish(identity, source):
+        return False
+    publication = object()
+    state = _PolicyState(
+        status="unavailable",
+        reason=reason,
+        fingerprint=source.fingerprint,
+        publication=publication,
+    )
     with _lock:
-        if not _source_stable_at_commit(identity, source):
-            return False
         previous = _states.get(identity)
         _drop_other_policy_states(identity)
         _states[identity] = state
         _cache.pop(identity, None)
-        should_warn = previous != state
-    if should_warn:
+
+    observed = _read_policy_source(identity[1])
+    _dependency_value, dependency_error = _dependency_version(dependency_loader)
+    dependency_stable = (
+        dependency_error is not None
+        if dependency_must_be_unavailable
+        else dependency_loader is None
+    )
+    if not _same_source(observed, source) or not dependency_stable:
+        _rollback_publication(identity, publication, observed)
+        return False
+    if previous != state:
         _warn_policy_unavailable(identity, reason, event)
     return True
 
 
-def _commit_available_if_stable(
+def _publish_available_if_stable(
     identity: tuple[str, Path],
     source: _PolicySource,
     value: object,
+    *,
+    dependency_version: str | None,
+    dependency_loader: Callable[[], str] | None,
 ) -> bool:
+    if not _source_stable_before_publish(identity, source):
+        return False
+    if not _dependency_matches(dependency_loader, dependency_version):
+        return False
+    publication = object()
     with _lock:
-        if not _source_stable_at_commit(identity, source):
-            return False
-        _cache[identity] = _CachedPolicy(fingerprint=source.fingerprint, value=value)
+        _cache[identity] = _CachedPolicy(
+            fingerprint=source.fingerprint,
+            value=value,
+            dependency_version=dependency_version,
+            publication=publication,
+        )
         _drop_other_policy_states(identity)
         _states[identity] = _PolicyState(
             status="available",
             reason=None,
             fingerprint=source.fingerprint,
+            publication=publication,
         )
-        return True
+
+    observed = _read_policy_source(identity[1])
+    if not _same_source(observed, source) or not _dependency_matches(
+        dependency_loader,
+        dependency_version,
+    ):
+        _rollback_publication(identity, publication, observed)
+        return False
+    return True
 
 
 def _commit_unstable(identity: tuple[str, Path]) -> None:
@@ -173,17 +258,41 @@ def _commit_unstable(identity: tuple[str, Path]) -> None:
         _warn_policy_unavailable(identity, "unstable", "policy_file_invalid")
 
 
-def load_policy_file(policy_name: str, path: str | Path, parser: Callable[[str], T]) -> T:
+def load_policy_file(
+    policy_name: str,
+    path: str | Path,
+    parser: Callable[[str], T],
+    *,
+    dependency_version_loader: Callable[[], str] | None = None,
+) -> T:
     """Load a policy by content fingerprint and never reuse stale authorization state."""
 
     identity = _identity(policy_name, Path(path))
     with _identity_lock(identity):
         for _attempt in range(_MAX_STABLE_READ_ATTEMPTS):
+            dependency_value, dependency_error = _dependency_version(
+                dependency_version_loader
+            )
             source = _read_policy_source(identity[1])
+            if dependency_error is not None:
+                if not _publish_unavailable_if_stable(
+                    identity,
+                    source,
+                    reason="dependency_unavailable",
+                    event="policy_file_invalid",
+                    dependency_loader=dependency_version_loader,
+                    dependency_must_be_unavailable=True,
+                ):
+                    continue
+                raise PolicyUnavailableError(
+                    identity[0],
+                    identity[1],
+                    "dependency_unavailable",
+                ) from dependency_error
             if source.status != "available":
                 reason = source.status
                 event = "policy_file_missing" if reason == "missing" else "policy_file_invalid"
-                if not _commit_unavailable_if_stable(
+                if not _publish_unavailable_if_stable(
                     identity,
                     source,
                     reason=reason,
@@ -197,8 +306,18 @@ def load_policy_file(policy_name: str, path: str | Path, parser: Callable[[str],
 
             with _lock:
                 cached = _cache.get(identity)
-            if cached is not None and cached.fingerprint == source.fingerprint:
-                if _commit_available_if_stable(identity, source, cached.value):
+            if (
+                cached is not None
+                and cached.fingerprint == source.fingerprint
+                and cached.dependency_version == dependency_value
+            ):
+                if _publish_available_if_stable(
+                    identity,
+                    source,
+                    cached.value,
+                    dependency_version=dependency_value,
+                    dependency_loader=dependency_version_loader,
+                ):
                     return cached.value  # type: ignore[return-value]
                 continue
 
@@ -208,7 +327,7 @@ def load_policy_file(policy_name: str, path: str | Path, parser: Callable[[str],
             except PolicyUnavailableError:
                 raise
             except Exception as exc:
-                if not _commit_unavailable_if_stable(
+                if not _publish_unavailable_if_stable(
                     identity,
                     source,
                     reason="invalid",
@@ -217,7 +336,13 @@ def load_policy_file(policy_name: str, path: str | Path, parser: Callable[[str],
                     continue
                 raise PolicyUnavailableError(identity[0], identity[1], "invalid") from exc
 
-            if _commit_available_if_stable(identity, source, value):
+            if _publish_available_if_stable(
+                identity,
+                source,
+                value,
+                dependency_version=dependency_value,
+                dependency_loader=dependency_version_loader,
+            ):
                 return value
 
         _commit_unstable(identity)

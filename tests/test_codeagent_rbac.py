@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.core.config import Settings
 from app.services.codeagent_rbac import (
+    clear_rbac_policy_cache,
     evaluate_rbac_readiness,
     evaluate_role_agent_access,
     evaluate_role_tool_access,
@@ -18,8 +19,14 @@ from app.services.codeagent_rbac import (
     validate_rbac_policy,
 )
 from app.services.commercial_readiness import evaluate_pilot_readiness
+from app.services import opencode_agent_config as opencode_agent_config_module
 from app.services.opencode_agent_config import get_agent_profile
-from app.services.policy_availability import PolicyUnavailableError, clear_policy_availability_state
+from app.services.opencode_agent_config import clear_opencode_project_config_cache
+from app.services.policy_availability import (
+    PolicyUnavailableError,
+    clear_policy_availability_state,
+    policy_readiness_snapshot,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -243,3 +250,46 @@ def test_rbac_readiness_does_not_serialize_absolute_policy_path(tmp_path: Path) 
     assert report["policy_name"] == "rbac"
     assert "policy_path" not in report
     assert str(tmp_path) not in json.dumps(report)
+
+
+def test_cached_rbac_is_invalidated_when_opencode_removes_referenced_agent(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    opencode_path = tmp_path / "opencode.json"
+    opencode_text = (ROOT / "opencode.json").read_text(encoding="utf-8")
+    opencode_path.write_text(opencode_text, encoding="utf-8")
+    rbac_path = tmp_path / "rbac.json"
+    rbac_path.write_text(POLICY.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(opencode_agent_config_module, "DEFAULT_CONFIG_PATH", opencode_path)
+    clear_opencode_project_config_cache()
+    clear_rbac_policy_cache()
+
+    assert load_rbac_policy(rbac_path).roles["developer"].agents
+    opencode_payload = json.loads(opencode_text)
+    del opencode_payload["agents"]["debugger"]
+    opencode_path.write_text(json.dumps(opencode_payload), encoding="utf-8")
+
+    with pytest.raises(PolicyUnavailableError) as caught:
+        load_rbac_policy(rbac_path)
+
+    assert caught.value.policy_name == "rbac"
+    assert policy_readiness_snapshot()["policies"]["rbac"]["status"] == "unavailable"
+
+    opencode_path.write_text(opencode_text, encoding="utf-8")
+    assert load_rbac_policy(rbac_path).roles["developer"].agents
+    assert policy_readiness_snapshot()["policies"]["rbac"] == {"status": "available"}
+
+    opencode_path.write_text("{invalid-json", encoding="utf-8")
+    with pytest.raises(PolicyUnavailableError) as dependency_error:
+        load_rbac_policy(rbac_path)
+
+    assert dependency_error.value.policy_name == "rbac"
+    assert dependency_error.value.reason == "dependency_unavailable"
+    assert policy_readiness_snapshot()["policies"]["rbac"] == {
+        "status": "unavailable",
+        "reason": "dependency_unavailable",
+    }
+
+    opencode_path.write_text(opencode_text, encoding="utf-8")
+    assert load_rbac_policy(rbac_path).roles["developer"].agents

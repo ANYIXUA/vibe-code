@@ -169,11 +169,30 @@ def _parse_rbac_policy(text: str) -> RbacPolicy:
     return policy
 
 
+def _opencode_policy_version() -> str:
+    # Policy lock order is intentionally one-way: RBAC may load OpenCode, while
+    # OpenCode never loads RBAC. The shared registry lock is not held during I/O.
+    config = load_opencode_project_config()
+    canonical = json.dumps(
+        config,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def load_rbac_policy(path: str | Path | None = None) -> RbacPolicy:
     active_path = Path(path) if path else Path(get_runtime().settings.rbac_policy_path)
     if not active_path.is_absolute():
         active_path = PROJECT_ROOT / active_path
-    return load_policy_file("rbac", active_path, _parse_rbac_policy)
+    return load_policy_file(
+        "rbac",
+        active_path,
+        _parse_rbac_policy,
+        dependency_version_loader=_opencode_policy_version,
+    )
 
 
 def clear_rbac_policy_cache() -> None:

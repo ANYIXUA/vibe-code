@@ -25,6 +25,8 @@ from app.services.codeagent_tool_gateway import (
     ToolPolicyGateway,
 )
 from app.services.codeagent_rbac import clear_rbac_policy_cache
+from app.services import opencode_agent_config as opencode_agent_config_module
+from app.services.opencode_agent_config import clear_opencode_project_config_cache
 from app.services.policy_availability import PolicyUnavailableError
 
 
@@ -257,6 +259,70 @@ def test_default_gateway_does_not_reuse_decision_cache_after_policy_version_chan
     assert allowed.permission_action == "allow"
     assert revoked.permission_action == "deny"
     assert revoked.policy_version != allowed.policy_version
+
+
+def test_default_gateway_blocks_when_opencode_dependency_revokes_rbac_agent(
+    bound_test_runtime,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    root = Path(__file__).resolve().parents[1]
+    opencode_path = tmp_path / "opencode.json"
+    opencode_text = (root / "opencode.json").read_text(encoding="utf-8")
+    opencode_path.write_text(opencode_text, encoding="utf-8")
+    rbac_path = tmp_path / "rbac.json"
+    rbac_path.write_text(
+        (root / "config" / "rbac_policy.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(opencode_agent_config_module, "DEFAULT_CONFIG_PATH", opencode_path)
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(rbac_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    task.agent_name = "debugger"
+    db.commit()
+    db.refresh(task)
+    fake_mcp = FakeMCP()
+    clear_opencode_project_config_cache()
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+        first = gateway.execute(
+            _request(task, agent_name="debugger", tool_call_id="dependency-allow")
+        )
+        opencode_payload = json.loads(opencode_text)
+        del opencode_payload["agents"]["debugger"]
+        opencode_path.write_text(json.dumps(opencode_payload), encoding="utf-8")
+        denied = gateway.execute(
+            _request(
+                task,
+                agent_name="debugger",
+                tool_name="api_doc_search",
+                tool_call_id="dependency-denied",
+            )
+        )
+        opencode_path.write_text(opencode_text, encoding="utf-8")
+        recovered = gateway.execute(
+            _request(
+                task,
+                agent_name="debugger",
+                tool_name="code_symbol_search",
+                tool_call_id="dependency-recovered",
+            )
+        )
+
+    assert first.status == "succeeded"
+    assert denied.status == "permission_denied"
+    assert denied.error_code == "POLICY_UNAVAILABLE"
+    assert recovered.status == "succeeded"
+    assert [tool_name for tool_name, _arguments in fake_mcp.calls] == [
+        "search_code",
+        "code_symbol_search",
+    ]
 
 
 def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:
