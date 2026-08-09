@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.runtime import bind_runtime
+from app.workers import codeagent_worker
 from app.workers.codeagent_worker import run_worker_loop
 
 
@@ -58,6 +59,22 @@ def test_worker_loop_exponentially_backs_off_caps_and_resets_after_success(
     _run_bound_loop(make_test_runtime, outcomes, sleep=delays.append)
 
     assert delays == [1.0, 2.0, 2.0, 1.0]
+
+
+def test_worker_loop_remains_capped_during_extreme_consecutive_failures(
+    make_test_runtime,
+    monkeypatch,
+) -> None:
+    failure_count = 1100
+    outcomes = iter([RuntimeError("failed")] * failure_count + [KeyboardInterrupt()])
+    delays: list[float] = []
+    monkeypatch.setattr(codeagent_worker, "log_exception", lambda *args, **kwargs: None)
+
+    _run_bound_loop(make_test_runtime, outcomes, sleep=delays.append)
+
+    assert len(delays) == failure_count
+    assert delays[-1] == 2.0
+    assert all(delay <= 2.0 for delay in delays)
 
 
 def test_worker_loop_logs_only_safe_structured_error_fields(
@@ -149,8 +166,30 @@ def test_worker_loop_treats_keyboard_interrupt_as_a_clean_stop(make_test_runtime
 
 
 def test_worker_backoff_maximum_cannot_be_lower_than_initial_delay() -> None:
-    with pytest.raises(ValidationError, match="worker error backoff maximum"):
+    with pytest.raises(
+        ValidationError,
+        match="WORKER_ERROR_BACKOFF_MAX_SECONDS.*WORKER_ERROR_BACKOFF_INITIAL_SECONDS",
+    ):
         _worker_settings(
             worker_error_backoff_initial_seconds=3.0,
             worker_error_backoff_max_seconds=2.0,
         )
+
+
+@pytest.mark.parametrize(
+    ("field_name", "invalid_value"),
+    [
+        ("worker_error_backoff_initial_seconds", 0),
+        ("worker_error_backoff_initial_seconds", -1),
+        ("worker_error_backoff_max_seconds", 0),
+        ("worker_error_backoff_max_seconds", -1),
+    ],
+)
+def test_worker_backoff_delays_must_be_strictly_positive(
+    field_name: str,
+    invalid_value: float,
+) -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        _worker_settings(**{field_name: invalid_value})
+
+    assert field_name.upper() in str(exc_info.value).upper()

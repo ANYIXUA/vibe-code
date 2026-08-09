@@ -133,8 +133,8 @@ class Settings(BaseSettings):
     state_transition_backoff_max_seconds: float = Field(default=0.25, ge=0.0)
     state_transition_backoff_multiplier: float = Field(default=2.0, ge=1.0)
     state_transition_backoff_jitter_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
-    worker_error_backoff_initial_seconds: float = Field(default=1.0, ge=0.0)
-    worker_error_backoff_max_seconds: float = Field(default=30.0, ge=0.0)
+    worker_error_backoff_initial_seconds: float = Field(default=1.0, gt=0.0)
+    worker_error_backoff_max_seconds: float = Field(default=30.0, gt=0.0)
     worker_error_backoff_multiplier: float = Field(default=2.0, ge=1.0)
     worker_error_backoff_jitter_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
     codeagent_confirmation_secret: str = ""
@@ -263,7 +263,8 @@ class Settings(BaseSettings):
             < self.worker_error_backoff_initial_seconds
         ):
             raise ValueError(
-                "worker error backoff maximum must be at least the initial delay"
+                "WORKER_ERROR_BACKOFF_MAX_SECONDS must be greater than or equal to "
+                "WORKER_ERROR_BACKOFF_INITIAL_SECONDS."
             )
         cleanup_margin_seconds = 15
         if (
