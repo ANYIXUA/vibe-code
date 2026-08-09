@@ -17,7 +17,7 @@ from app.services.codeagent_rag_eval import (
 )
 
 
-FIXTURE_PATH = Path("tests/fixtures/rag_eval_cases.json")
+FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "rag_eval_cases.json"
 
 
 def test_rag_metrics_calculate_hit_recall_mrr_and_citation_rate() -> None:
@@ -64,9 +64,11 @@ def test_evaluate_rag_cases_returns_stable_report_shape() -> None:
 
 
 def test_evaluate_rag_cli_prints_json(
-    isolated_runtime_environment,
+    monkeypatch,
+    unshadowed_runtime_environment,
     poison_dotenv_directory,
 ) -> None:
+    monkeypatch.chdir(poison_dotenv_directory.parent)
     completed = subprocess.run(
         [
             sys.executable,
@@ -80,7 +82,7 @@ def test_evaluate_rag_cli_prints_json(
         text=True,
         capture_output=True,
         check=True,
-        env=isolated_runtime_environment,
+        env=unshadowed_runtime_environment,
         cwd=poison_dotenv_directory,
     )
 

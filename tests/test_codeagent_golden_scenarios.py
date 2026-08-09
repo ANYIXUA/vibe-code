@@ -113,9 +113,11 @@ def test_mcp_server_environment_preserves_golden_offline_flag(monkeypatch: pytes
 
 def test_cli_failure_writes_markdown_and_json_diff(
     tmp_path: Path,
-    isolated_runtime_environment,
+    monkeypatch,
+    unshadowed_runtime_environment,
     poison_dotenv_directory,
 ) -> None:
+    monkeypatch.chdir(poison_dotenv_directory.parent)
     catalog = tmp_path / "failing-catalog.json"
     catalog.write_text(
         json.dumps(
@@ -171,7 +173,7 @@ def test_cli_failure_writes_markdown_and_json_diff(
         text=True,
         capture_output=True,
         check=False,
-        env=isolated_runtime_environment,
+        env=unshadowed_runtime_environment,
         cwd=poison_dotenv_directory,
     )
 

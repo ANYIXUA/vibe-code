@@ -69,9 +69,11 @@ def test_quality_gate_marks_report_passed_or_failed() -> None:
 
 
 def test_rag_eval_cli_gate_passes_with_default_thresholds(
-    isolated_runtime_environment,
+    monkeypatch,
+    unshadowed_runtime_environment,
     poison_dotenv_directory,
 ) -> None:
+    monkeypatch.chdir(poison_dotenv_directory.parent)
     completed = subprocess.run(
         [
             sys.executable,
@@ -88,7 +90,7 @@ def test_rag_eval_cli_gate_passes_with_default_thresholds(
         text=True,
         capture_output=True,
         check=True,
-        env=isolated_runtime_environment,
+        env=unshadowed_runtime_environment,
         cwd=poison_dotenv_directory,
     )
 
@@ -98,9 +100,11 @@ def test_rag_eval_cli_gate_passes_with_default_thresholds(
 
 def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(
     tmp_path: Path,
-    isolated_runtime_environment,
+    monkeypatch,
+    unshadowed_runtime_environment,
     poison_dotenv_directory,
 ) -> None:
+    monkeypatch.chdir(poison_dotenv_directory.parent)
     impossible_thresholds = tmp_path / "rag_quality_gate.json"
     impossible_thresholds.write_text(
         json.dumps(
@@ -134,7 +138,7 @@ def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(
         text=True,
         capture_output=True,
         check=False,
-        env=isolated_runtime_environment,
+        env=unshadowed_runtime_environment,
         cwd=poison_dotenv_directory,
     )
 

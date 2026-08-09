@@ -77,6 +77,17 @@ def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
     return environment
 
 
+@pytest.fixture
+def unshadowed_runtime_environment(
+    isolated_runtime_environment,
+) -> dict[str, str]:
+    """Remove values that must come from defaults or the subprocess cwd dotenv."""
+    environment = dict(isolated_runtime_environment)
+    for name in ("APP_ENV", "REDIS_HOST", "MODEL_API_KEY", "QWEN_API_KEY"):
+        environment.pop(name, None)
+    return environment
+
+
 class _FakeRedis:
     def close(self) -> None:
         pass
