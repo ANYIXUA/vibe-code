@@ -3,12 +3,13 @@ from typing import NamedTuple, Self
 
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
 
 MIN_RUNTIME_SECRET_LENGTH = 32
 MIN_BOOTSTRAP_PASSWORD_LENGTH = 16
+MIN_DATABASE_PASSWORD_LENGTH = 12
 # Stable identifiers for historical/common placeholder credentials. Keeping only
 # digests prevents an insecure value from remaining copyable in runtime source.
 KNOWN_UNSAFE_SECRET_DIGESTS = frozenset(
@@ -43,6 +44,28 @@ def _required_secret_errors(name: str, value: str) -> list[str]:
         return [f"{name} must not use a placeholder or known default value."]
     if len(normalized) < MIN_RUNTIME_SECRET_LENGTH:
         return [f"{name} must be at least {MIN_RUNTIME_SECRET_LENGTH} characters."]
+    return []
+
+
+def _database_password_errors(name: str, database_url: str) -> list[str]:
+    try:
+        url = make_url(database_url)
+        _ = url.port
+    except (ArgumentError, ValueError):
+        return [f"{name} must be a valid database DSN."]
+    if url.get_backend_name() == "sqlite":
+        return []
+
+    password = (url.password or "").strip()
+    if not password:
+        return [f"{name} must provide a non-empty server database password."]
+    if _is_placeholder(password):
+        return [f"{name} must not use a placeholder or known default database password."]
+    if len(password) < MIN_DATABASE_PASSWORD_LENGTH:
+        return [
+            f"{name} must provide a database password of at least "
+            f"{MIN_DATABASE_PASSWORD_LENGTH} characters."
+        ]
     return []
 
 
@@ -246,10 +269,14 @@ class Settings(BaseSettings):
     def database_url(self) -> str:
         if self.database_url_override.strip():
             return self.database_url_override.strip()
-        return (
-            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
-            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
-        )
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password,
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        ).render_as_string(hide_password=False)
 
     @property
     def should_auto_init_db(self) -> bool:
@@ -338,19 +365,7 @@ class Settings(BaseSettings):
                 self.codeagent_confirmation_secret,
             )
         )
-        try:
-            database_url = make_url(self.database_url)
-        except ArgumentError:
-            errors.append("DATABASE_URL must be a valid database DSN.")
-        else:
-            if database_url.get_backend_name() != "sqlite":
-                password = database_url.password or ""
-                if not password:
-                    errors.append("POSTGRES_PASSWORD must be set for a server database.")
-                elif _is_placeholder(password):
-                    errors.append(
-                        "POSTGRES_PASSWORD must not use a placeholder or known default value."
-                    )
+        errors.extend(self._database_security_errors())
         if self.auth_bootstrap_enabled:
             if not self.auth_bootstrap_username.strip():
                 errors.append("AUTH_BOOTSTRAP_USERNAME must be set when bootstrap is enabled.")
@@ -369,17 +384,32 @@ class Settings(BaseSettings):
         if errors:
             raise RuntimeError("Unsafe runtime configuration: " + " ".join(errors))
 
+    def _database_security_errors(self) -> list[str]:
+        primary_name = "DATABASE_URL" if self.database_url_override.strip() else "POSTGRES_PASSWORD"
+        errors = _database_password_errors(primary_name, self.database_url)
+        readonly_database_url = self.readonly_database_url.strip()
+        if readonly_database_url:
+            errors.extend(
+                _database_password_errors("READONLY_DATABASE_URL", readonly_database_url)
+            )
+        elif self.is_production:
+            errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
+        return errors
+
+    def validate_database_security(self) -> None:
+        errors = self._database_security_errors()
+        if errors:
+            raise RuntimeError("Unsafe database configuration: " + " ".join(errors))
+
     def _production_safety_errors(self) -> list[str]:
         errors: list[str] = []
         readonly_database_url = self.readonly_database_url.strip()
-        if not readonly_database_url:
-            errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
-        else:
+        if readonly_database_url:
             try:
                 readonly_identity = _database_role_identity(readonly_database_url)
                 primary_identity = _database_role_identity(self.database_url)
-            except ArgumentError:
-                errors.append("DATABASE_URL and READONLY_DATABASE_URL must be valid database DSNs.")
+            except (ArgumentError, ValueError):
+                pass
             else:
                 if readonly_identity.backend != "postgresql":
                     errors.append("READONLY_DATABASE_URL must use PostgreSQL in production.")
@@ -412,3 +442,9 @@ class Settings(BaseSettings):
 
 def load_settings() -> Settings:
     return Settings()
+
+
+def load_database_settings() -> Settings:
+    settings = load_settings()
+    settings.validate_database_security()
+    return settings

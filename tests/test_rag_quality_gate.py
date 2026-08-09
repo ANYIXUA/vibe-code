@@ -67,7 +67,7 @@ def test_quality_gate_marks_report_passed_or_failed() -> None:
     assert failed["failed_metrics"][0]["metric"] == "hit_at_k"
 
 
-def test_rag_eval_cli_gate_passes_with_default_thresholds() -> None:
+def test_rag_eval_cli_gate_passes_with_default_thresholds(isolated_runtime_environment) -> None:
     completed = subprocess.run(
         [
             sys.executable,
@@ -82,13 +82,17 @@ def test_rag_eval_cli_gate_passes_with_default_thresholds() -> None:
         text=True,
         capture_output=True,
         check=True,
+        env=isolated_runtime_environment,
     )
 
     payload = json.loads(completed.stdout)
     assert payload["quality_gate"]["passed"] is True
 
 
-def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(tmp_path: Path) -> None:
+def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(
+    tmp_path: Path,
+    isolated_runtime_environment,
+) -> None:
     impossible_thresholds = tmp_path / "rag_quality_gate.json"
     impossible_thresholds.write_text(
         json.dumps(
@@ -120,6 +124,7 @@ def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(tmp_path: Path) ->
         text=True,
         capture_output=True,
         check=False,
+        env=isolated_runtime_environment,
     )
 
     payload = json.loads(completed.stdout)

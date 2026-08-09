@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import make_url
 
 from app.core import config as config_module
 from app.core.config import Settings
@@ -8,6 +9,7 @@ from app.core.config import Settings
 
 def _hardened_runtime_settings(**overrides) -> Settings:
     values = {
+        "app_env": "test",
         "database_url_override": "sqlite:///:memory:",
         "jwt_secret_key": "j" * 48,
         "alert_webhook_token": "a" * 48,
@@ -18,7 +20,17 @@ def _hardened_runtime_settings(**overrides) -> Settings:
     return Settings(_env_file=None, **values)
 
 
-def test_sensitive_settings_have_no_operational_defaults() -> None:
+def test_sensitive_settings_have_no_operational_defaults(monkeypatch) -> None:
+    for name in (
+        "POSTGRES_PASSWORD",
+        "JWT_SECRET_KEY",
+        "ALERT_WEBHOOK_TOKEN",
+        "CODEAGENT_CONFIRMATION_SECRET",
+        "AUTH_BOOTSTRAP_ENABLED",
+        "AUTH_BOOTSTRAP_USERNAME",
+        "AUTH_BOOTSTRAP_PASSWORD",
+    ):
+        monkeypatch.delenv(name, raising=False)
     settings = Settings(_env_file=None)
 
     assert settings.postgres_password == ""
@@ -60,7 +72,7 @@ def test_runtime_validation_rejects_missing_placeholder_and_short_secrets(
 
 
 def test_runtime_validation_rejects_missing_and_placeholder_server_database_password() -> None:
-    for password in ("", "codeagent", "replace-with-strong-postgres-password"):
+    for password in ("", " ", "x", "codeagent", "replace-with-strong-postgres-password"):
         settings = _hardened_runtime_settings(
             database_url_override="",
             postgres_password=password,
@@ -68,6 +80,75 @@ def test_runtime_validation_rejects_missing_and_placeholder_server_database_pass
 
         with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
             settings.validate_runtime_security()
+
+
+@pytest.mark.parametrize("password", (" ", "x"))
+def test_primary_database_url_rejects_blank_and_short_password(password: str) -> None:
+    settings = _hardened_runtime_settings(
+        database_url_override=(
+            f"postgresql+psycopg://app:{password}@postgres:5432/codeagent"
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="DATABASE_URL") as exc_info:
+        settings.validate_runtime_security()
+
+    if password.strip():
+        assert password.strip() not in str(exc_info.value)
+
+
+def test_component_database_password_is_url_encoded_before_validation() -> None:
+    settings = _hardened_runtime_settings(
+        database_url_override="",
+        postgres_password="valid@strong/passphrase",
+    )
+
+    settings.validate_database_security()
+    assert make_url(settings.database_url).password == "valid@strong/passphrase"
+
+
+@pytest.mark.parametrize("password", ("", " ", "x", "codeagent"))
+def test_production_readonly_database_rejects_missing_short_and_placeholder_password(
+    password: str,
+) -> None:
+    settings = _hardened_production_settings(
+        readonly_database_url=(
+            f"postgresql+psycopg://readonly:{password}@postgres:5432/codeagent"
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="READONLY_DATABASE_URL") as exc_info:
+        settings.validate_runtime_security()
+
+    if password.strip():
+        assert password.strip() not in str(exc_info.value)
+
+
+def test_load_database_settings_validates_before_returning(monkeypatch) -> None:
+    events: list[str] = []
+
+    class FakeSettings:
+        def validate_database_security(self) -> None:
+            events.append("validate")
+
+    settings = FakeSettings()
+    monkeypatch.setattr(
+        config_module,
+        "load_settings",
+        lambda: events.append("load") or settings,
+    )
+
+    assert config_module.load_database_settings() is settings
+    assert events == ["load", "validate"]
+
+
+def test_alembic_uses_validated_database_settings_before_engine_creation() -> None:
+    source = (Path(__file__).resolve().parents[1] / "alembic/env.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "load_database_settings" in source
+    assert "load_settings" not in source
 
 
 def test_runtime_validation_requires_strong_credentials_when_bootstrap_is_enabled() -> None:
@@ -253,7 +334,7 @@ def test_production_rejects_missing_runtime_secrets() -> None:
 
     error = str(exc_info.value)
     assert "JWT_SECRET_KEY must be set." in error
-    assert "POSTGRES_PASSWORD must be set" in error
+    assert "POSTGRES_PASSWORD" in error
     assert "ALERT_WEBHOOK_TOKEN must be set." in error
     assert "CODEAGENT_CONFIRMATION_SECRET must be set." in error
     assert "READONLY_DATABASE_URL must be set for production readonly SQL execution." in error

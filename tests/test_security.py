@@ -33,6 +33,7 @@ def _make_user_db():
 
 def _secure_settings(**overrides) -> Settings:
     values = {
+        "app_env": "test",
         "database_url_override": "sqlite:///:memory:",
         "jwt_secret_key": "j" * 48,
         "alert_webhook_token": "a" * 48,

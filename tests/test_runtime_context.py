@@ -88,6 +88,89 @@ def test_mcp_list_tools_does_not_construct_runtime(monkeypatch, capsys) -> None:
     assert "error_code_query" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("module_name", "entrypoint_name"),
+    (
+        ("app.cli.evaluate_rag", "main"),
+        ("app.cli.evaluate_golden_scenarios", "run"),
+    ),
+)
+def test_evaluation_cli_validates_settings_before_creating_runtime(
+    monkeypatch,
+    module_name: str,
+    entrypoint_name: str,
+) -> None:
+    module = importlib.import_module(module_name)
+    events: list[str] = []
+
+    class ExpectedStop(RuntimeError):
+        pass
+
+    class FakeSettings:
+        def validate_runtime_security(self) -> None:
+            events.append("validate")
+
+    settings = FakeSettings()
+    monkeypatch.setattr(
+        module,
+        "load_settings",
+        lambda: events.append("load") or settings,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        module,
+        "create_runtime_resources",
+        lambda actual: (
+            events.append("create")
+            or (_ for _ in ()).throw(ExpectedStop())
+        ),
+    )
+    if module_name.endswith("evaluate_rag"):
+        monkeypatch.setattr(
+            module,
+            "parse_args",
+            lambda: SimpleNamespace(
+                cases="unused.json",
+                top_k=1,
+                gate=False,
+                thresholds="unused.json",
+                pretty=False,
+            ),
+        )
+        invoke = getattr(module, entrypoint_name)
+        invoke_args = ()
+    else:
+        monkeypatch.setattr(module, "install_offline_socket_guard", lambda: None)
+        invoke = getattr(module, entrypoint_name)
+        invoke_args = (
+            [
+                "--catalog",
+                "unused.json",
+                "--output-dir",
+                "unused-output",
+            ],
+        )
+
+    with pytest.raises(ExpectedStop):
+        invoke(*invoke_args)
+
+    assert events == ["load", "validate", "create"]
+
+
+def test_default_test_runtime_ignores_host_environment(monkeypatch, make_test_runtime) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("MODEL_API_KEY", "host-model-secret-must-not-enter-tests")
+    monkeypatch.setenv("QWEN_API_KEY", "host-qwen-secret-must-not-enter-tests")
+    monkeypatch.setenv("MODEL_BASE_URL", "https://host-model.invalid/v1")
+
+    runtime = make_test_runtime()
+
+    assert runtime.settings.app_env == "test"
+    assert runtime.settings.model_api_key == ""
+    assert runtime.settings.qwen_api_key == ""
+    assert runtime.settings.model_base_url == ""
+
+
 def test_runtime_is_available_only_inside_its_bound_context(make_test_runtime) -> None:
     resources = make_test_runtime()
 

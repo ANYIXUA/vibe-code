@@ -109,7 +109,11 @@ def test_mcp_server_environment_preserves_golden_offline_flag(monkeypatch: pytes
     assert environment["CODEAGENT_GOLDEN_OFFLINE"] == "1"
 
 
-def test_cli_failure_writes_markdown_and_json_diff(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_failure_writes_markdown_and_json_diff(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    isolated_runtime_environment,
+) -> None:
     from app.cli.evaluate_golden_scenarios import run
 
     catalog = tmp_path / "failing-catalog.json"

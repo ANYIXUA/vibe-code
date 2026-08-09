@@ -63,12 +63,13 @@ def test_evaluate_rag_cases_returns_stable_report_shape() -> None:
     assert "returned_citations" in report["cases"][0]
 
 
-def test_evaluate_rag_cli_prints_json() -> None:
+def test_evaluate_rag_cli_prints_json(isolated_runtime_environment) -> None:
     completed = subprocess.run(
         [sys.executable, "-m", "app.cli.evaluate_rag", "--top-k", "3"],
         text=True,
         capture_output=True,
         check=True,
+        env=isolated_runtime_environment,
     )
 
     payload = json.loads(completed.stdout)

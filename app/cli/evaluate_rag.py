@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from app.core.config import Settings
+from app.core.config import load_settings
 from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_rag_eval import (
     DEFAULT_RAG_EVAL_CASES_PATH,
@@ -31,7 +31,9 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    runtime = create_runtime_resources(Settings())
+    settings = load_settings()
+    settings.validate_runtime_security()
+    runtime = create_runtime_resources(settings)
     try:
         with bind_runtime(runtime):
             cases = load_rag_eval_cases(args.cases)

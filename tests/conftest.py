@@ -1,11 +1,60 @@
 from __future__ import annotations
 
+import os
+
 import pytest
 import pytest_socket
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.network_policy import golden_offline_enabled
+
+
+@pytest.fixture
+def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
+    """Provide deterministic test-only runtime config without inheriting host credentials."""
+    runtime_values = {
+        "APP_ENV": "test",
+        "DATABASE_URL": "sqlite:///:memory:",
+        "JWT_SECRET_KEY": "test-cli-jwt-secret-" + "j" * 32,
+        "ALERT_WEBHOOK_TOKEN": "test-cli-alert-token-" + "a" * 32,
+        "CODEAGENT_CONFIRMATION_SECRET": "test-cli-confirmation-secret-" + "c" * 32,
+        "AUTH_BOOTSTRAP_ENABLED": "false",
+        "MODEL_PROVIDER": "",
+        "MODEL_API_KEY": "",
+        "MODEL_BASE_URL": "",
+        "QWEN_API_KEY": "",
+        "QWEN_BASE_URL": "",
+        "LOG_QUERY_ENDPOINT": "",
+        "LOG_QUERY_API_KEY": "",
+        "TICKET_QUERY_ENDPOINT": "",
+        "TICKET_QUERY_API_KEY": "",
+        "APPROVAL_BASE_URL": "",
+        "APPROVAL_API_KEY": "",
+        "RAG_NODE_ENABLED": "false",
+        "RAG_NODE_BASE_URL": "",
+    }
+    for name, value in runtime_values.items():
+        monkeypatch.setenv(name, value)
+
+    environment = {
+        name: os.environ[name]
+        for name in (
+            "PATH",
+            "SYSTEMROOT",
+            "WINDIR",
+            "TEMP",
+            "TMP",
+            "COMSPEC",
+            "PATHEXT",
+            "PYTHONPATH",
+            "PYTHONHOME",
+            "CODEAGENT_GOLDEN_OFFLINE",
+        )
+        if name in os.environ
+    }
+    environment.update(runtime_values)
+    return environment
 
 
 class _FakeRedis:
@@ -28,10 +77,30 @@ def make_test_runtime():
     def _make(settings: Settings | None = None) -> RuntimeResources:
         engine = create_engine("sqlite:///:memory:")
         active_settings = settings or Settings(
+            _env_file=None,
+            app_env="test",
             database_url_override="sqlite:///:memory:",
             jwt_secret_key="test-runtime-jwt-secret-" + "j" * 32,
             alert_webhook_token="test-runtime-alert-token-" + "a" * 32,
             codeagent_confirmation_secret="test-runtime-confirmation-secret-" + "c" * 32,
+            readonly_database_url="",
+            log_query_endpoint="",
+            log_query_api_key="",
+            ticket_query_endpoint="",
+            ticket_query_api_key="",
+            approval_base_url="",
+            approval_api_key="",
+            rag_node_enabled=False,
+            rag_node_base_url="",
+            model_provider="",
+            model_api_key="",
+            model_base_url="",
+            qwen_api_key="",
+            qwen_base_url="",
+            rbac_enforced=False,
+            codeagent_sandbox_backend="local",
+            codeagent_sandbox_write_enabled=False,
+            codeagent_sandbox_execution_enabled=False,
         )
         runtime = RuntimeResources(
             settings=active_settings,
