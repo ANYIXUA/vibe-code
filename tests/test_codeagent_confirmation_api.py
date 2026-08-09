@@ -253,6 +253,7 @@ def test_confirmation_maps_exhausted_task_conflict_and_keeps_tool_call_pending(
 def test_confirmation_tool_conflict_rolls_back_task_transition_atomically(
     monkeypatch,
     bound_test_runtime,
+    caplog,
 ) -> None:
     _, db = _make_test_db()
     task, call = _make_waiting_call(db)
@@ -279,8 +280,9 @@ def test_confirmation_tool_conflict_rolls_back_task_transition_atomically(
         "_conditional_tool_call_update",
         conflict_once,
     )
+    monkeypatch.setattr("app.api.routes.code_agent.get_trace_id", lambda: "trace-confirm-1")
 
-    with pytest.raises(HTTPException) as exc_info:
+    with caplog.at_level("WARNING"), pytest.raises(HTTPException) as exc_info:
         confirm_codeagent_tool_call(
             task.id,
             ConfirmToolCallRequest(
@@ -302,3 +304,12 @@ def test_confirmation_tool_conflict_rolls_back_task_transition_atomically(
     db.expire_all()
     assert db.query(CodeAgentTask).filter_by(id=task.id).one().status == "waiting_confirmation"
     assert db.query(CodeAgentToolCall).filter_by(id=call.id).one().status == "waiting_confirmation"
+    record = next(
+        item
+        for item in caplog.records
+        if getattr(item, "event", "") == "codeagent_confirmation_tool_state_conflict"
+    )
+    assert record.trace_id == "trace-confirm-1"
+    assert record.task_id == task.id
+    assert record.attempt == 1
+    assert record.metadata == {"tool_call_id": call.tool_call_id}

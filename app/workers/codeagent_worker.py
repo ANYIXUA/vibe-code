@@ -5,6 +5,7 @@ import logging
 import os
 import socket
 import time
+import uuid
 from datetime import timedelta
 
 from sqlalchemy import func
@@ -251,7 +252,7 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         if task.status == "running" and not _task_is_running_stale(task.updated_at):
             return False
 
-        update_codeagent_task_running(db, task)
+        update_codeagent_task_running(db, task, claim_id=str(uuid.uuid4()))
         if _worker_force_fail():
             raise RuntimeError("Forced worker failure.")
 

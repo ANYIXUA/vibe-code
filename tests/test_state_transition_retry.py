@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
@@ -12,7 +14,12 @@ from app.core.retry import ExponentialBackoff
 from app.core.runtime import bind_runtime
 from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
-from app.services.persistence import TaskStateConflict, transition_codeagent_task
+from app.services.persistence import (
+    TaskStateConflict,
+    transition_codeagent_task,
+    update_codeagent_task_failed,
+    update_codeagent_task_retry_scheduled,
+)
 from app.services.task_queue import CodeAgentQueueMessage
 
 
@@ -115,6 +122,100 @@ def test_task_transition_increments_version_exactly_once() -> None:
     assert result.state_version == 1
 
 
+def test_only_the_matching_task_execution_claim_is_idempotent() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+
+    claimed = transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=0,
+        allowed_statuses={"queued", "running"},
+        next_status="running",
+        updates={"execution_claim_id": "claim-a"},
+        retry_policy=_no_jitter_policy(),
+        max_attempts=3,
+        sleep=pytest.fail,
+    )
+    repeated = transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=0,
+        allowed_statuses={"queued", "running"},
+        next_status="running",
+        updates={"execution_claim_id": "claim-a"},
+        retry_policy=_no_jitter_policy(),
+        max_attempts=3,
+        sleep=pytest.fail,
+    )
+
+    assert claimed.execution_claim_id == "claim-a"
+    assert repeated.execution_claim_id == "claim-a"
+    assert repeated.state_version == 1
+
+    with pytest.raises(TaskStateConflict) as exc_info:
+        transition_codeagent_task(
+            db,
+            task.id,
+            expected_version=0,
+            allowed_statuses={"queued", "running"},
+            next_status="running",
+            updates={"execution_claim_id": "claim-b"},
+            retry_policy=_no_jitter_policy(),
+            max_attempts=3,
+            sleep=pytest.fail,
+        )
+
+    assert exc_info.value.attempts == 1
+    db.expire_all()
+    assert db.query(CodeAgentTask).filter_by(id=task.id).one().execution_claim_id == "claim-a"
+
+
+def test_replaced_task_claim_cannot_complete_the_new_owners_work() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    first_claim = transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=0,
+        allowed_statuses={"queued", "running"},
+        next_status="running",
+        updates={"execution_claim_id": "claim-a"},
+    )
+    first_claim_version = first_claim.state_version
+    second_claim = transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=first_claim_version,
+        allowed_statuses={"running"},
+        next_status="running",
+        updates={"execution_claim_id": "claim-b"},
+    )
+
+    with pytest.raises(TaskStateConflict):
+        transition_codeagent_task(
+            db,
+            task.id,
+            expected_version=first_claim_version,
+            expected_claim_id="claim-a",
+            allowed_statuses={"running"},
+            next_status="completed",
+            updates={
+                "final_report": "stale owner result",
+                "execution_claim_id": "claim-a",
+            },
+            retry_policy=_no_jitter_policy(),
+            max_attempts=3,
+            sleep=pytest.fail,
+        )
+
+    db.expire_all()
+    persisted = db.query(CodeAgentTask).filter_by(id=task.id).one()
+    assert persisted.status == "running"
+    assert persisted.execution_claim_id == "claim-b"
+    assert persisted.state_version == second_claim.state_version
+
+
 def test_task_transition_is_idempotent_only_when_target_fields_match() -> None:
     db = _make_test_db()
     task = _make_task(db, status="completed", state_version=4)
@@ -168,6 +269,60 @@ def test_terminal_incompatible_task_transition_does_not_sleep_or_retry() -> None
         )
 
     assert exc_info.value.attempts == 1
+
+
+def test_retry_schedule_recomputes_relative_count_after_a_cas_conflict(
+    tmp_path,
+    bound_test_runtime,
+) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'state-retry.sqlite3'}")
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    creator = factory()
+    task = _make_task(creator)
+    first = factory()
+    second = factory()
+    first_task = first.query(CodeAgentTask).filter_by(id=task.id).one()
+    stale_task = second.query(CodeAgentTask).filter_by(id=task.id).one()
+
+    update_codeagent_task_retry_scheduled(first, first_task, "first", 1)
+    with bind_runtime(bound_test_runtime):
+        result = update_codeagent_task_retry_scheduled(second, stale_task, "second", 2)
+
+    assert result.retry_count == 2
+    assert result.last_error == "second"
+    assert result.state_version == 2
+
+
+def test_stale_unclaimed_task_cannot_fail_a_new_execution_owner(
+    tmp_path,
+    bound_test_runtime,
+) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'state-owner.sqlite3'}")
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    creator = factory()
+    task = _make_task(creator)
+    stale_session = factory()
+    owner_session = factory()
+    stale_task = stale_session.query(CodeAgentTask).filter_by(id=task.id).one()
+    owner_task = owner_session.query(CodeAgentTask).filter_by(id=task.id).one()
+    transition_codeagent_task(
+        owner_session,
+        task.id,
+        expected_version=owner_task.state_version,
+        allowed_statuses={"queued", "running"},
+        next_status="running",
+        updates={"execution_claim_id": "claim-b"},
+    )
+
+    with bind_runtime(bound_test_runtime), pytest.raises(TaskStateConflict):
+        update_codeagent_task_failed(stale_session, stale_task, "stale failure")
+
+    owner_session.expire_all()
+    persisted = owner_session.query(CodeAgentTask).filter_by(id=task.id).one()
+    assert persisted.status == "running"
+    assert persisted.execution_claim_id == "claim-b"
 
 
 def test_exhausted_task_transition_logs_safe_attempt_without_sleep(
@@ -239,3 +394,53 @@ def test_worker_does_not_schedule_business_retry_for_state_conflicts(
         )
 
     assert result is should_acknowledge
+
+
+def test_two_workers_claiming_one_task_execute_the_workflow_once(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    bound_test_runtime,
+) -> None:
+    from app.workers import codeagent_worker
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'worker-claim.sqlite3'}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    setup = factory()
+    task = _make_task(setup)
+    workflow_started = threading.Event()
+    release_workflow = threading.Event()
+    workflow_calls: list[str] = []
+
+    def run_workflow(db, claimed_task, **kwargs):
+        workflow_calls.append(claimed_task.id)
+        workflow_started.set()
+        assert release_workflow.wait(timeout=5)
+        return {"plan": [], "findings": [], "final_report": "done"}
+
+    monkeypatch.setattr(
+        codeagent_worker,
+        "_run_workflow_with_event_persistence",
+        run_workflow,
+    )
+    monkeypatch.setattr(codeagent_worker, "create_message", lambda *args, **kwargs: None)
+    monkeypatch.setattr(codeagent_worker, "_task_is_running_stale", lambda updated_at: False)
+    runtime = replace(bound_test_runtime, session_factory=factory)
+    message = CodeAgentQueueMessage(message_id="claim-race", task_id=task.id, source="test")
+
+    def process() -> bool:
+        with bind_runtime(runtime):
+            return codeagent_worker.process_queue_message(message)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(process)
+        assert workflow_started.wait(timeout=5)
+        second = executor.submit(process)
+        assert second.result(timeout=5) is False
+        release_workflow.set()
+        assert first.result(timeout=5) is True
+
+    assert workflow_calls == [task.id]

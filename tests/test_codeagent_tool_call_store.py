@@ -153,6 +153,7 @@ def test_repeated_tool_transition_to_the_same_target_is_idempotent() -> None:
         tool_call_id=call.tool_call_id,
         expected_status="received",
         next_status="executing",
+        execution_claim_id="claim-a",
     )
     repeated = transition_tool_call(
         db,
@@ -161,10 +162,30 @@ def test_repeated_tool_transition_to_the_same_target_is_idempotent() -> None:
         tool_call_id=call.tool_call_id,
         expected_status="received",
         next_status="executing",
+        execution_claim_id="claim-a",
     )
 
     assert first.status == "executing"
     assert repeated.status == "executing"
+    assert repeated.execution_claim_id == "claim-a"
+
+    with pytest.raises(ToolCallStateConflict) as exc_info:
+        transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=call.tool_call_id,
+            expected_status="received",
+            next_status="executing",
+            execution_claim_id="claim-b",
+            retry_policy=ExponentialBackoff(0.01, 1.0, 2.0, 0.0, lambda: 0.0),
+            max_attempts=3,
+            sleep=pytest.fail,
+        )
+
+    assert exc_info.value.attempts == 1
+    db.expire_all()
+    assert db.query(CodeAgentToolCall).filter_by(id=call.id).one().execution_claim_id == "claim-a"
 
 
 def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
@@ -192,6 +213,41 @@ def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
             max_attempts=3,
             sleep=pytest.fail,
         )
+
+
+def test_only_the_execution_claim_owner_can_finalize_a_tool_call() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+    transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="executing",
+        execution_claim_id="claim-a",
+    )
+
+    with pytest.raises(ToolCallStateConflict):
+        transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=call.tool_call_id,
+            expected_status="executing",
+            expected_claim_id="claim-b",
+            next_status="succeeded",
+            execution_claim_id="claim-b",
+            result_summary={"summary": "wrong owner"},
+            retry_policy=ExponentialBackoff(0.01, 1.0, 2.0, 0.0, lambda: 0.0),
+            max_attempts=3,
+            sleep=pytest.fail,
+        )
+
+    persisted = db.query(CodeAgentToolCall).filter_by(id=call.id).one()
+    assert persisted.status == "executing"
+    assert persisted.execution_claim_id == "claim-a"
 
 
 def test_tool_transition_retries_a_transient_zero_row_update(

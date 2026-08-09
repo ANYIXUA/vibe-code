@@ -70,7 +70,9 @@ _TRANSITION_FIELDS = {
     "confirmation_expires_at",
     "result_summary",
     "error_message",
+    "execution_claim_id",
 }
+_TOOL_EXCLUSIVE_CLAIM_TARGETS = {"executing": "execution_claim_id"}
 
 
 def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
@@ -123,19 +125,19 @@ def _conditional_tool_call_update(
     task_id: str,
     tool_call_id: str,
     expected_status: str,
+    expected_claim_id: str | None,
     next_status: str,
     fields: Mapping[str, object],
 ) -> int:
-    return int(
-        db.query(CodeAgentToolCall)
-        .filter(
-            CodeAgentToolCall.tenant_id == tenant_id,
-            CodeAgentToolCall.task_id == task_id,
-            CodeAgentToolCall.tool_call_id == tool_call_id,
-            CodeAgentToolCall.status == expected_status,
-        )
-        .update({"status": next_status, **fields}, synchronize_session=False)
+    query = db.query(CodeAgentToolCall).filter(
+        CodeAgentToolCall.tenant_id == tenant_id,
+        CodeAgentToolCall.task_id == task_id,
+        CodeAgentToolCall.tool_call_id == tool_call_id,
+        CodeAgentToolCall.status == expected_status,
     )
+    if expected_claim_id is not None:
+        query = query.filter(CodeAgentToolCall.execution_claim_id == expected_claim_id)
+    return int(query.update({"status": next_status, **fields}, synchronize_session=False))
 
 
 def _query_tool_call(db: Session, request: ToolCallCreateRequest):
@@ -238,6 +240,7 @@ def transition_tool_call(
     tool_call_id: str,
     expected_status: str,
     next_status: str,
+    expected_claim_id: str | None = None,
     commit: bool = True,
     retry_policy: ExponentialBackoff | None = None,
     sleep: Callable[[float], object] = time.sleep,
@@ -262,6 +265,7 @@ def transition_tool_call(
             task_id=task_id,
             tool_call_id=tool_call_id,
             expected_status=expected_status,
+            expected_claim_id=expected_claim_id,
             next_status=next_status,
             fields=fields,
         )
@@ -303,16 +307,32 @@ def transition_tool_call(
             tool_call_id=tool_call_id,
         )
         current_status = None if current is None else str(current.status)
-        if (
-            current is not None
-            and current_status == next_status
-            and _tool_transition_values_match(current, fields)
-        ):
-            return current
+        exclusive_claim_field = _TOOL_EXCLUSIVE_CLAIM_TARGETS.get(next_status)
+        ownership_matches = (
+            expected_claim_id is None
+            or (
+                current is not None
+                and str(current.execution_claim_id or "") == expected_claim_id
+            )
+        )
+        if current is not None and current_status == next_status:
+            claim_matches = True
+            if exclusive_claim_field is not None:
+                requested_claim = str(fields.get(exclusive_claim_field) or "")
+                persisted_claim = str(getattr(current, exclusive_claim_field) or "")
+                claim_matches = bool(requested_claim) and requested_claim == persisted_claim
+            if (
+                ownership_matches
+                and claim_matches
+                and _tool_transition_values_match(current, fields)
+            ):
+                return current
         incompatible = (
             current is None
             or current_status in TOOL_CALL_TERMINAL_STATUSES
             or current_status != expected_status
+            or not ownership_matches
+            or (exclusive_claim_field is not None and current_status == next_status)
         )
         if incompatible or attempt >= attempt_limit:
             logger.warning(

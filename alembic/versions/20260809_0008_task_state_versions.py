@@ -35,7 +35,17 @@ def upgrade() -> None:
         nullable=False,
         server_default=sa.text("0"),
     )
+    op.add_column(
+        "codeagent_tasks",
+        sa.Column("execution_claim_id", sa.String(length=64), nullable=True),
+    )
+    op.add_column(
+        "codeagent_tool_calls",
+        sa.Column("execution_claim_id", sa.String(length=64), nullable=True),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("codeagent_tool_calls", "execution_claim_id")
+    op.drop_column("codeagent_tasks", "execution_claim_id")
     op.drop_column("codeagent_tasks", "state_version")

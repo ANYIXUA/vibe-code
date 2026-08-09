@@ -897,6 +897,22 @@ def confirm_codeagent_tool_call(
             max_attempts=1,
         )
     except ToolCallStateConflict as exc:
+        log_exception(
+            logger,
+            event="codeagent_confirmation_tool_state_conflict",
+            component="api",
+            error_code=ErrorCode.TASK_STATE_CONFLICT.value,
+            exception=exc,
+            safe_fields={
+                "trace_id": get_trace_id(),
+                "task_id": task_id,
+                "operation": "confirm_tool_call",
+                "attempt": exc.attempts,
+                "retry_delay_ms": 0,
+                "metadata": {"tool_call_id": payload.tool_call_id},
+            },
+            level=logging.WARNING,
+        )
         raise ApiError(
             409,
             ErrorCode.TASK_STATE_CONFLICT,

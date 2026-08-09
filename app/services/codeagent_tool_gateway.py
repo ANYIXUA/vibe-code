@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -371,6 +372,7 @@ class ToolPolicyGateway:
 
         was_human_approved = ledger.status == "approved" and decision.permission_action == "ask"
         expected_status = "approved" if ledger.status == "approved" else "received"
+        execution_claim_id = str(uuid.uuid4())
         try:
             ledger = transition_tool_call(
                 self.db,
@@ -379,6 +381,7 @@ class ToolPolicyGateway:
                 tool_call_id=request.tool_call_id,
                 expected_status=expected_status,
                 next_status="executing",
+                execution_claim_id=execution_claim_id,
             )
         except ToolCallStateConflict:
             return self._state_conflict_observation(request, decision)
@@ -423,9 +426,11 @@ class ToolPolicyGateway:
             task_id=request.context.task_id,
             tool_call_id=request.tool_call_id,
             expected_status="executing",
+            expected_claim_id=execution_claim_id,
             next_status=final_status,
             result_summary=result,
             error_message=None if final_status == "succeeded" else str(result.get("summary") or "failed"),
+            execution_claim_id=execution_claim_id,
             commit=False,
         )
         duration_ms = int((time.perf_counter() - started_at) * 1000)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import random
 import time
+import uuid
 from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -34,8 +35,11 @@ _TASK_TRANSITION_FIELDS = frozenset(
         "plan",
         "findings",
         "final_report",
+        "execution_claim_id",
     }
 )
+_TASK_EXCLUSIVE_CLAIM_TARGETS = {"running": "execution_claim_id"}
+_EXPECTED_CLAIM_UNSET = object()
 
 
 class TaskStateConflict(RuntimeError):
@@ -69,6 +73,28 @@ def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
     )
 
 
+def _validate_task_transition_updates(updates: Mapping[str, object]) -> None:
+    unsupported_fields = sorted(set(updates) - _TASK_TRANSITION_FIELDS)
+    if unsupported_fields:
+        raise ValueError(
+            f"Unsupported task transition fields: {', '.join(unsupported_fields)}"
+        )
+
+
+def _resolve_task_transition_updates(
+    updates: Mapping[str, object] | Callable[[CodeAgentTask], Mapping[str, object]],
+    task: CodeAgentTask | None,
+) -> dict[str, object]:
+    if callable(updates):
+        if task is None:
+            return {}
+        resolved = dict(updates(task))
+    else:
+        resolved = dict(updates)
+    _validate_task_transition_updates(resolved)
+    return resolved
+
+
 def _transition_values_match(task: CodeAgentTask, updates: Mapping[str, object]) -> bool:
     for name, expected in updates.items():
         actual = getattr(task, name)
@@ -90,6 +116,7 @@ def _conditional_task_update(
     *,
     task_id: str,
     observed_version: int,
+    expected_claim_id: object,
     allowed_statuses: Collection[str],
     next_status: str,
     updates: Mapping[str, object],
@@ -99,15 +126,14 @@ def _conditional_task_update(
         CodeAgentTask.state_version: CodeAgentTask.state_version + 1,
     }
     values.update({getattr(CodeAgentTask, name): value for name, value in updates.items()})
-    return int(
-        db.query(CodeAgentTask)
-        .filter(
-            CodeAgentTask.id == task_id,
-            CodeAgentTask.state_version == observed_version,
-            CodeAgentTask.status.in_(tuple(allowed_statuses)),
-        )
-        .update(values, synchronize_session=False)
+    query = db.query(CodeAgentTask).filter(
+        CodeAgentTask.id == task_id,
+        CodeAgentTask.state_version == observed_version,
+        CodeAgentTask.status.in_(tuple(allowed_statuses)),
     )
+    if expected_claim_id is not _EXPECTED_CLAIM_UNSET:
+        query = query.filter(CodeAgentTask.execution_claim_id == expected_claim_id)
+    return int(query.update(values, synchronize_session=False))
 
 
 def transition_codeagent_task(
@@ -117,17 +143,15 @@ def transition_codeagent_task(
     expected_version: int,
     allowed_statuses: Collection[str],
     next_status: str,
-    updates: Mapping[str, object],
+    updates: Mapping[str, object] | Callable[[CodeAgentTask], Mapping[str, object]],
+    expected_claim_id: object = _EXPECTED_CLAIM_UNSET,
     retry_policy: ExponentialBackoff | None = None,
     sleep: Callable[[float], object] = time.sleep,
     max_attempts: int | None = None,
     commit: bool = True,
 ) -> CodeAgentTask:
-    unsupported_fields = sorted(set(updates) - _TASK_TRANSITION_FIELDS)
-    if unsupported_fields:
-        raise ValueError(
-            f"Unsupported task transition fields: {', '.join(unsupported_fields)}"
-        )
+    if not callable(updates):
+        _validate_task_transition_updates(updates)
     if not allowed_statuses:
         raise ValueError("allowed_statuses must not be empty")
     default_policy, default_attempts = _default_transition_retry()
@@ -138,13 +162,16 @@ def transition_codeagent_task(
 
     observed_version = expected_version
     for attempt in range(1, attempt_limit + 1):
+        source_task = _load_task_fresh(db, task_id) if callable(updates) else None
+        resolved_updates = _resolve_task_transition_updates(updates, source_task)
         updated = _conditional_task_update(
             db,
             task_id=task_id,
             observed_version=observed_version,
+            expected_claim_id=expected_claim_id,
             allowed_statuses=allowed_statuses,
             next_status=next_status,
-            updates=updates,
+            updates=resolved_updates,
         )
         if updated == 1:
             if commit:
@@ -169,16 +196,33 @@ def transition_codeagent_task(
         db.rollback()
         current = _load_task_fresh(db, task_id)
         current_status = None if current is None else str(current.status)
-        if (
-            current is not None
-            and current_status == next_status
-            and _transition_values_match(current, updates)
-        ):
-            return current
+        current_updates = _resolve_task_transition_updates(updates, current)
+        exclusive_claim_field = _TASK_EXCLUSIVE_CLAIM_TARGETS.get(next_status)
+        ownership_matches = (
+            expected_claim_id is _EXPECTED_CLAIM_UNSET
+            or (
+                current is not None
+                and current.execution_claim_id == expected_claim_id
+            )
+        )
+        if current is not None and current_status == next_status:
+            claim_matches = True
+            if exclusive_claim_field is not None:
+                requested_claim = str(current_updates.get(exclusive_claim_field) or "")
+                persisted_claim = str(getattr(current, exclusive_claim_field) or "")
+                claim_matches = bool(requested_claim) and requested_claim == persisted_claim
+            if (
+                ownership_matches
+                and claim_matches
+                and _transition_values_match(current, current_updates)
+            ):
+                return current
         incompatible = (
             current is None
             or current_status in TASK_TERMINAL_STATUSES
             or current_status not in allowed_statuses
+            or not ownership_matches
+            or (exclusive_claim_field is not None and current_status == next_status)
         )
         if incompatible or attempt >= attempt_limit:
             logger.warning(
@@ -492,10 +536,12 @@ def update_codeagent_task_success(
     final_report: str,
 ) -> CodeAgentTask:
     # 成功后清理 last_error 和 next_retry_at，任务进入终态 completed。
+    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
+        expected_claim_id=claim_id,
         allowed_statuses={"running"},
         next_status="completed",
         updates={
@@ -504,18 +550,25 @@ def update_codeagent_task_success(
             "final_report": final_report,
             "last_error": None,
             "next_retry_at": None,
+            "execution_claim_id": claim_id,
         },
     )
 
 
-def update_codeagent_task_running(db: Session, task: CodeAgentTask) -> CodeAgentTask:
+def update_codeagent_task_running(
+    db: Session,
+    task: CodeAgentTask,
+    *,
+    claim_id: str | None = None,
+) -> CodeAgentTask:
+    active_claim_id = claim_id or str(uuid.uuid4())
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
         allowed_statuses={"queued", "running"},
         next_status="running",
-        updates={"next_retry_at": None},
+        updates={"next_retry_at": None, "execution_claim_id": active_claim_id},
     )
 
 
@@ -525,13 +578,19 @@ def update_codeagent_task_waiting_confirmation(
     *,
     commit: bool = True,
 ) -> CodeAgentTask:
+    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
+        expected_claim_id=claim_id,
         allowed_statuses={"queued", "running"},
         next_status="waiting_confirmation",
-        updates={"last_error": None, "next_retry_at": None},
+        updates={
+            "last_error": None,
+            "next_retry_at": None,
+            "execution_claim_id": claim_id,
+        },
         commit=commit,
     )
 
@@ -545,13 +604,19 @@ def update_codeagent_task_queued_after_confirmation(
     # Keep a durable recovery marker until a worker actually starts the task.
     # If Redis enqueue fails after confirmation, the normal overdue-retry
     # recovery cycle will redispatch this queued task.
+    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
+        expected_claim_id=claim_id,
         allowed_statuses={"waiting_confirmation"},
         next_status="queued",
-        updates={"last_error": None, "next_retry_at": utc_now()},
+        updates={
+            "last_error": None,
+            "next_retry_at": utc_now(),
+            "execution_claim_id": None,
+        },
         commit=commit,
     )
 
@@ -563,17 +628,24 @@ def update_codeagent_task_retry_scheduled(
     backoff_seconds: int | float,
 ) -> CodeAgentTask:
     # 失败但还没超过重试上限时，任务仍保持 queued，并记录下一次重试时间。
+    claim_id = str(task.execution_claim_id or "") or None
+
+    def retry_updates(current: CodeAgentTask) -> Mapping[str, object]:
+        return {
+            "retry_count": int(current.retry_count or 0) + 1,
+            "last_error": error_message,
+            "next_retry_at": utc_now() + timedelta(seconds=backoff_seconds),
+            "execution_claim_id": None,
+        }
+
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
+        expected_claim_id=claim_id,
         allowed_statuses={"queued", "running"},
         next_status="queued",
-        updates={
-            "retry_count": int(task.retry_count or 0) + 1,
-            "last_error": error_message,
-            "next_retry_at": utc_now() + timedelta(seconds=backoff_seconds),
-        },
+        updates=retry_updates,
     )
 
 
@@ -582,13 +654,19 @@ def update_codeagent_task_failed(
     task: CodeAgentTask,
     error_message: str,
 ) -> CodeAgentTask:
+    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
+        expected_claim_id=claim_id,
         allowed_statuses={"queued", "running", "waiting_confirmation"},
         next_status="failed",
-        updates={"last_error": error_message, "final_report": ""},
+        updates={
+            "last_error": error_message,
+            "final_report": "",
+            "execution_claim_id": claim_id,
+        },
     )
 
 
@@ -640,7 +718,7 @@ def reset_codeagent_task_for_manual_replay(db: Session, task: CodeAgentTask) -> 
         expected_version=int(task.state_version or 0),
         allowed_statuses={"failed"},
         next_status="queued",
-        updates={"next_retry_at": None},
+        updates={"next_retry_at": None, "execution_claim_id": None},
     )
 
 

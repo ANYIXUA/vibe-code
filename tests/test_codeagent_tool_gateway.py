@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,13 +21,19 @@ from app.db.models import (
 )
 from app.services import deepresearch_retrieval
 from app.services.codeagent_mcp_tools import MCPToolResult, execute_mcp_tool
+from app.services import codeagent_tool_call_store as tool_call_store_module
+from app.services import codeagent_tool_gateway as tool_gateway_module
+from app.services import opencode_agent_config as opencode_agent_config_module
+from app.services.codeagent_tool_call_store import (
+    ToolCallCreateRequest,
+    create_or_get_tool_call,
+)
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
     ToolCallRequest,
     ToolPolicyGateway,
 )
 from app.services.codeagent_rbac import clear_rbac_policy_cache
-from app.services import opencode_agent_config as opencode_agent_config_module
 from app.services.opencode_agent_config import clear_opencode_project_config_cache
 from app.services.policy_availability import (
     PolicyUnavailableError,
@@ -586,6 +594,98 @@ def test_repeated_succeeded_call_returns_ledger_result_without_second_mcp_call()
     assert first.status == "succeeded"
     assert second.status == "succeeded"
     assert len(fake_mcp.calls) == 1
+
+
+def test_two_gateways_competing_for_execution_call_mcp_once(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    bound_test_runtime,
+) -> None:
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'tool-claim.sqlite3'}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    setup = factory()
+    task = _make_task(setup)
+    request = _request(task)
+    decision = ToolPolicyGateway(db=setup, mcp_call=FakeMCP()).decide(request)
+    normalized, arguments_hash = tool_gateway_module._canonical_arguments(request.arguments)
+    create_or_get_tool_call(
+        setup,
+        ToolCallCreateRequest(
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            session_id=task.session_id,
+            tool_call_id=request.tool_call_id,
+            requested_by=task.requested_by,
+            agent_name=task.agent_name,
+            tool_name=request.tool_name,
+            permission_tags=list(task.permission_tags),
+            normalized_arguments=normalized,
+            policy_version=decision.policy_version,
+            permission_action="allow",
+        ),
+        arguments_hash,
+    )
+
+    real_update = tool_call_store_module._conditional_tool_call_update
+    claim_barrier = threading.Barrier(2)
+    mcp_started = threading.Event()
+    release_mcp = threading.Event()
+    counter_lock = threading.Lock()
+    executing_attempts = 0
+    mcp_calls: list[str] = []
+
+    def coordinate_claim(*args, **kwargs):
+        nonlocal executing_attempts
+        if kwargs.get("next_status") != "executing":
+            return real_update(*args, **kwargs)
+        with counter_lock:
+            executing_attempts += 1
+            attempt_number = executing_attempts
+        claim_barrier.wait(timeout=5)
+        if attempt_number == 1:
+            return real_update(*args, **kwargs)
+        assert mcp_started.wait(timeout=5)
+        return 0
+
+    def blocking_mcp(tool_name: str, arguments: dict[str, object]) -> MCPToolResult:
+        mcp_calls.append(tool_name)
+        mcp_started.set()
+        assert release_mcp.wait(timeout=5)
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=arguments,
+            status="success",
+            result={"status": "success", "summary": "claimed once"},
+        )
+
+    monkeypatch.setattr(
+        tool_call_store_module,
+        "_conditional_tool_call_update",
+        coordinate_claim,
+    )
+
+    def execute() -> object:
+        db = factory()
+        try:
+            with bind_runtime(bound_test_runtime):
+                return ToolPolicyGateway(db=db, mcp_call=blocking_mcp).execute(request)
+        finally:
+            db.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = {executor.submit(execute), executor.submit(execute)}
+        assert mcp_started.wait(timeout=5)
+        completed, pending = wait(futures, timeout=5, return_when=FIRST_COMPLETED)
+        assert len(completed) == 1
+        release_mcp.set()
+        observations = [future.result(timeout=5) for future in completed | pending]
+
+    assert sorted(observation.status for observation in observations) == ["conflict", "succeeded"]
+    assert mcp_calls == [request.tool_name]
 
 
 def test_context_tenant_mismatch_is_rejected_before_ledger_or_mcp() -> None:
