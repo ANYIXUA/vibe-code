@@ -2,8 +2,46 @@ from __future__ import annotations
 
 import pytest
 import pytest_socket
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from app.core.network_policy import golden_offline_enabled
+
+
+class _FakeRedis:
+    def close(self) -> None:
+        pass
+
+
+class _FakeModelGateway:
+    pass
+
+
+@pytest.fixture
+def make_test_runtime():
+    """Create isolated RuntimeResources and dispose their in-memory engines after a test."""
+    from app.core.config import Settings
+    from app.core.runtime import RuntimeResources
+
+    runtimes: list[RuntimeResources] = []
+
+    def _make() -> RuntimeResources:
+        engine = create_engine("sqlite:///:memory:")
+        runtime = RuntimeResources(
+            settings=Settings(database_url_override="sqlite:///:memory:"),
+            engine=engine,
+            session_factory=sessionmaker(bind=engine, autoflush=False, autocommit=False),
+            redis_client=_FakeRedis(),
+            model_gateway=_FakeModelGateway(),
+            readonly_engine=None,
+        )
+        runtimes.append(runtime)
+        return runtime
+
+    yield _make
+
+    for runtime in runtimes:
+        runtime.engine.dispose()
 
 
 @pytest.fixture(autouse=True)
