@@ -12,6 +12,11 @@ class ExponentialBackoff:
     jitter_ratio: float
     random_float: Callable[[], float]
 
+    def __post_init__(self) -> None:
+        for field_name in ("base_seconds", "max_seconds", "multiplier", "jitter_ratio"):
+            if getattr(self, field_name) < 0:
+                raise ValueError(f"{field_name} must be non-negative")
+
     def delay_for_attempt(self, attempt: int) -> float:
         if attempt < 1:
             raise ValueError("attempt must be at least 1")

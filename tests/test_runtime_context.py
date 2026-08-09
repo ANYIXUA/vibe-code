@@ -20,6 +20,16 @@ def test_runtime_is_available_only_inside_its_bound_context(make_test_runtime) -
         get_runtime()
 
 
+def test_nested_runtime_bindings_restore_the_outer_runtime(make_test_runtime) -> None:
+    outer_resources = make_test_runtime()
+    inner_resources = make_test_runtime()
+
+    with bind_runtime(outer_resources):
+        with bind_runtime(inner_resources):
+            assert get_runtime() is inner_resources
+        assert get_runtime() is outer_resources
+
+
 async def _read_runtime(resources: RuntimeResources) -> bool:
     return get_runtime() is resources
 
