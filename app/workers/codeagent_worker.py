@@ -3,15 +3,18 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import random
 import socket
 import time
 import uuid
+from collections.abc import Callable
 from datetime import timedelta
 
 from sqlalchemy import func
 
 from app.core.config import Settings, load_settings
 from app.core.logging import log_exception, setup_logging
+from app.core.retry import ExponentialBackoff
 from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources, get_runtime
 from app.db.session import init_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
@@ -382,6 +385,56 @@ def _consume_single_batch(consumer_name: str) -> bool:
     return False
 
 
+def run_worker_loop(
+    consumer_name: str,
+    consume_once: Callable[[str], object],
+    sleep: Callable[[float], object],
+    should_stop: Callable[[], bool],
+) -> None:
+    settings = _settings()
+    retry_policy = ExponentialBackoff(
+        base_seconds=settings.worker_error_backoff_initial_seconds,
+        max_seconds=settings.worker_error_backoff_max_seconds,
+        multiplier=settings.worker_error_backoff_multiplier,
+        jitter_ratio=settings.worker_error_backoff_jitter_ratio,
+        random_float=random.random,
+    )
+    consecutive_failures = 0
+    while not should_stop():
+        try:
+            consume_once(consumer_name)
+        except KeyboardInterrupt:
+            return
+        except Exception as exc:
+            consecutive_failures += 1
+            delay = retry_policy.delay_for_attempt(consecutive_failures)
+            safe_fields: dict[str, object] = {
+                "attempt": consecutive_failures,
+                "retry_delay_ms": round(delay * 1000),
+            }
+            trace_id = getattr(exc, "trace_id", None)
+            if trace_id:
+                safe_fields["trace_id"] = trace_id
+            log_exception(
+                logger,
+                event="worker_loop_error",
+                component="worker",
+                error_code="WORKER_LOOP_ERROR",
+                exception=exc,
+                safe_fields=safe_fields,
+            )
+            if should_stop():
+                return
+            try:
+                sleep(delay)
+            except KeyboardInterrupt:
+                return
+            if should_stop():
+                return
+        else:
+            consecutive_failures = 0
+
+
 def worker_main(
     settings: Settings | None = None,
     resources: RuntimeResources | None = None,
@@ -401,18 +454,21 @@ def worker_main(
                 _consume_single_batch(consumer_name)
                 return
             last_recovery_at = 0.0
-            while True:
-                try:
-                    now = time.monotonic()
-                    if now - last_recovery_at >= runtime.settings.codeagent_recovery_interval_seconds:
-                        _run_recovery_cycle()
-                        last_recovery_at = now
-                    _consume_single_batch(consumer_name)
-                except KeyboardInterrupt:
-                    break
-                except Exception:
-                    logger.exception("Worker loop error")
-                    time.sleep(1)
+
+            def consume_once(active_consumer_name: str) -> bool:
+                nonlocal last_recovery_at
+                now = time.monotonic()
+                if now - last_recovery_at >= runtime.settings.codeagent_recovery_interval_seconds:
+                    _run_recovery_cycle()
+                    last_recovery_at = now
+                return _consume_single_batch(active_consumer_name)
+
+            run_worker_loop(
+                consumer_name,
+                consume_once=consume_once,
+                sleep=time.sleep,
+                should_stop=lambda: False,
+            )
     finally:
         try:
             close_codeagent_mcp_client()
