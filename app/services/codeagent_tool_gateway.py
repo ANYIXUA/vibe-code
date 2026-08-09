@@ -183,7 +183,6 @@ class ToolPolicyGateway:
                 policy_version=self.policy_version,
                 reason=agent_access.reason,
             )
-            self._decision_cache[decision_key] = decision
             return decision
 
         try:

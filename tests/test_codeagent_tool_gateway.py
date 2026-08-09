@@ -164,6 +164,25 @@ def test_unavailable_policy_returns_safe_denial_without_executing_tool(
     assert fake_mcp.calls == []
 
 
+def test_role_agent_denial_returns_permission_denied_without_calling_mcp() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    task.agent_name = "sql_analyst"
+    db.commit()
+    db.refresh(task)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+
+    observation = gateway.execute(
+        _request(task, user_role="user", agent_name="sql_analyst")
+    )
+
+    assert observation.status == "permission_denied"
+    assert observation.permission_action == "deny"
+    assert observation.error_code is None
+    assert fake_mcp.calls == []
+
+
 def test_default_gateway_refreshes_deleted_and_repaired_rbac_policy(
     bound_test_runtime,
     tmp_path: Path,

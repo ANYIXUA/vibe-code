@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.services import policy_availability as policy_availability_module
 from app.api.dependencies.auth import get_current_user
 from app.main import create_app
 from app.services.policy_availability import (
@@ -164,6 +165,9 @@ def test_older_slow_success_cannot_overwrite_newer_invalid_policy_state(
     release_old_parser = threading.Event()
     old_results: list[dict[str, object]] = []
     old_errors: list[BaseException] = []
+    new_results: list[dict[str, object]] = []
+    new_errors: list[BaseException] = []
+    new_loader_started = threading.Event()
 
     def blocking_parser(text: str) -> dict[str, object]:
         value = _json_object(text)
@@ -178,20 +182,32 @@ def test_older_slow_success_cannot_overwrite_newer_invalid_policy_state(
         except BaseException as exc:
             old_errors.append(exc)
 
+    def load_new_policy() -> None:
+        new_loader_started.set()
+        try:
+            new_results.append(load_policy_file("rbac", policy_path, blocking_parser))
+        except BaseException as exc:
+            new_errors.append(exc)
+
     old_thread = threading.Thread(target=load_old_policy)
     old_thread.start()
     assert parser_started.wait(timeout=5)
     policy_path.write_text("{invalid-json", encoding="utf-8")
-
-    with pytest.raises(PolicyUnavailableError):
-        load_policy_file("rbac", policy_path, blocking_parser)
+    new_thread = threading.Thread(target=load_new_policy)
+    new_thread.start()
+    assert new_loader_started.wait(timeout=5)
     release_old_parser.set()
     old_thread.join(timeout=5)
+    new_thread.join(timeout=5)
 
     assert old_thread.is_alive() is False
+    assert new_thread.is_alive() is False
     assert old_results == []
     assert len(old_errors) == 1
     assert isinstance(old_errors[0], PolicyUnavailableError)
+    assert new_results == []
+    assert len(new_errors) == 1
+    assert isinstance(new_errors[0], PolicyUnavailableError)
     assert policy_readiness_snapshot()["policies"]["rbac"] == {
         "status": "unavailable",
         "reason": "invalid",
@@ -207,6 +223,9 @@ def test_older_slow_failure_cannot_overwrite_newer_recovered_policy(
     release_old_parser = threading.Event()
     old_results: list[dict[str, object]] = []
     old_errors: list[BaseException] = []
+    new_results: list[dict[str, object]] = []
+    new_errors: list[BaseException] = []
+    new_loader_started = threading.Event()
 
     def blocking_parser(text: str) -> dict[str, object]:
         if text == "invalid-v1":
@@ -221,17 +240,62 @@ def test_older_slow_failure_cannot_overwrite_newer_recovered_policy(
         except BaseException as exc:
             old_errors.append(exc)
 
+    def load_new_policy() -> None:
+        new_loader_started.set()
+        try:
+            new_results.append(load_policy_file("sql_tool", policy_path, blocking_parser))
+        except BaseException as exc:
+            new_errors.append(exc)
+
     old_thread = threading.Thread(target=load_old_policy)
     old_thread.start()
     assert parser_started.wait(timeout=5)
     policy_path.write_text('{"version": 2}', encoding="utf-8")
-    assert load_policy_file("sql_tool", policy_path, blocking_parser) == {"version": 2}
+    new_thread = threading.Thread(target=load_new_policy)
+    new_thread.start()
+    assert new_loader_started.wait(timeout=5)
     release_old_parser.set()
     old_thread.join(timeout=5)
+    new_thread.join(timeout=5)
 
     assert old_thread.is_alive() is False
+    assert new_thread.is_alive() is False
     assert old_errors == []
     assert old_results == [{"version": 2}]
+    assert new_errors == []
+    assert new_results == [{"version": 2}]
     assert policy_readiness_snapshot()["policies"]["sql_tool"] == {
         "status": "available"
+    }
+
+
+def test_source_change_between_final_check_and_commit_cannot_publish_old_value(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "commit-race.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+    changed = False
+
+    def change_source_before_commit(*_args: object) -> None:
+        nonlocal changed
+        if changed:
+            return
+        changed = True
+        policy_path.write_text("{invalid-json", encoding="utf-8")
+
+    monkeypatch.setattr(
+        policy_availability_module,
+        "_before_policy_commit",
+        change_source_before_commit,
+        raising=False,
+    )
+
+    with pytest.raises(PolicyUnavailableError):
+        load_policy_file("opencode", policy_path, _json_object)
+
+    assert changed is True
+    assert policy_readiness_snapshot()["policies"]["opencode"] == {
+        "status": "unavailable",
+        "reason": "invalid",
     }

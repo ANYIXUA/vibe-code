@@ -36,149 +36,192 @@ class _PolicyState:
     fingerprint: str
 
 
+@dataclass(frozen=True)
+class _PolicySource:
+    status: str
+    fingerprint: str
+    text: str | None = None
+    error: OSError | None = None
+
+
 _lock = RLock()
 _cache: dict[tuple[str, Path], _CachedPolicy] = {}
 _states: dict[tuple[str, Path], _PolicyState] = {}
-_generations: dict[tuple[str, Path], int] = {}
+_identity_locks: dict[tuple[str, Path], RLock] = {}
+_MAX_STABLE_READ_ATTEMPTS = 32
 
 
 def _identity(policy_name: str, path: Path) -> tuple[str, Path]:
     return policy_name.strip(), path.expanduser().resolve(strict=False)
 
 
-def _record_failure(
+def _identity_lock(identity: tuple[str, Path]) -> RLock:
+    with _lock:
+        return _identity_locks.setdefault(identity, RLock())
+
+
+def _read_policy_source(path: Path) -> _PolicySource:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        return _PolicySource(status="missing", fingerprint="missing", error=exc)
+    except OSError as exc:
+        return _PolicySource(
+            status="unreadable",
+            fingerprint=f"unreadable:{type(exc).__name__}",
+            error=exc,
+        )
+    return _PolicySource(
+        status="available",
+        fingerprint=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        text=text,
+    )
+
+
+def _same_source(left: _PolicySource, right: _PolicySource) -> bool:
+    return left.status == right.status and left.fingerprint == right.fingerprint
+
+
+def _before_policy_commit(
     identity: tuple[str, Path],
-    *,
-    generation: int,
     fingerprint: str,
+) -> None:
+    """Test seam for a source mutation at the final commit boundary."""
+
+
+def _source_stable_at_commit(
+    identity: tuple[str, Path],
+    expected: _PolicySource,
+) -> bool:
+    preliminary = _read_policy_source(identity[1])
+    if not _same_source(preliminary, expected):
+        return False
+    _before_policy_commit(identity, expected.fingerprint)
+    authoritative = _read_policy_source(identity[1])
+    return _same_source(authoritative, expected)
+
+
+def _drop_other_policy_states(identity: tuple[str, Path]) -> None:
+    for other in [key for key in _states if key[0] == identity[0] and key != identity]:
+        _states.pop(other, None)
+
+
+def _warn_policy_unavailable(identity: tuple[str, Path], reason: str, event: str) -> None:
+    logger.warning(
+        event,
+        extra={
+            "event": event,
+            "component": "policy",
+            "error_code": "POLICY_UNAVAILABLE",
+            "metadata": {"policy_name": identity[0], "reason": reason},
+        },
+    )
+
+
+def _commit_unavailable_if_stable(
+    identity: tuple[str, Path],
+    source: _PolicySource,
+    *,
     reason: str,
     event: str,
 ) -> bool:
-    state = _PolicyState(status="unavailable", reason=reason, fingerprint=fingerprint)
+    state = _PolicyState(status="unavailable", reason=reason, fingerprint=source.fingerprint)
     with _lock:
-        if _generations.get(identity) != generation:
+        if not _source_stable_at_commit(identity, source):
             return False
         previous = _states.get(identity)
-        for other in [key for key in _states if key[0] == identity[0] and key != identity]:
-            _states.pop(other, None)
+        _drop_other_policy_states(identity)
         _states[identity] = state
         _cache.pop(identity, None)
         should_warn = previous != state
     if should_warn:
-        logger.warning(
-            event,
-            extra={
-                "event": event,
-                "component": "policy",
-                "error_code": "POLICY_UNAVAILABLE",
-                "metadata": {"policy_name": identity[0], "reason": reason},
-            },
-        )
+        _warn_policy_unavailable(identity, reason, event)
     return True
 
 
-def _begin_load(identity: tuple[str, Path]) -> int:
+def _commit_available_if_stable(
+    identity: tuple[str, Path],
+    source: _PolicySource,
+    value: object,
+) -> bool:
     with _lock:
-        generation = _generations.get(identity, 0) + 1
-        _generations[identity] = generation
-        return generation
+        if not _source_stable_at_commit(identity, source):
+            return False
+        _cache[identity] = _CachedPolicy(fingerprint=source.fingerprint, value=value)
+        _drop_other_policy_states(identity)
+        _states[identity] = _PolicyState(
+            status="available",
+            reason=None,
+            fingerprint=source.fingerprint,
+        )
+        return True
 
 
-def _source_snapshot(path: Path) -> tuple[str, str]:
-    text = path.read_text(encoding="utf-8")
-    return text, hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def _source_matches(path: Path, fingerprint: str) -> bool:
-    try:
-        _text, current_fingerprint = _source_snapshot(path)
-    except OSError:
-        return False
-    return current_fingerprint == fingerprint
+def _commit_unstable(identity: tuple[str, Path]) -> None:
+    source = _read_policy_source(identity[1])
+    state = _PolicyState(
+        status="unavailable",
+        reason="unstable",
+        fingerprint=f"unstable:{source.fingerprint}",
+    )
+    with _lock:
+        previous = _states.get(identity)
+        _drop_other_policy_states(identity)
+        _states[identity] = state
+        _cache.pop(identity, None)
+    if previous != state:
+        _warn_policy_unavailable(identity, "unstable", "policy_file_invalid")
 
 
 def load_policy_file(policy_name: str, path: str | Path, parser: Callable[[str], T]) -> T:
     """Load a policy by content fingerprint and never reuse stale authorization state."""
 
     identity = _identity(policy_name, Path(path))
-    while True:
-        generation = _begin_load(identity)
-        try:
-            text, fingerprint = _source_snapshot(identity[1])
-        except FileNotFoundError as exc:
-            if _record_failure(
-                identity,
-                generation=generation,
-                fingerprint="missing",
-                reason="missing",
-                event="policy_file_missing",
-            ):
-                raise PolicyUnavailableError(identity[0], identity[1], "missing") from exc
-            continue
-        except OSError as exc:
-            if _record_failure(
-                identity,
-                generation=generation,
-                fingerprint=f"unreadable:{type(exc).__name__}",
-                reason="unreadable",
-                event="policy_file_invalid",
-            ):
-                raise PolicyUnavailableError(identity[0], identity[1], "unreadable") from exc
-            continue
+    with _identity_lock(identity):
+        for _attempt in range(_MAX_STABLE_READ_ATTEMPTS):
+            source = _read_policy_source(identity[1])
+            if source.status != "available":
+                reason = source.status
+                event = "policy_file_missing" if reason == "missing" else "policy_file_invalid"
+                if not _commit_unavailable_if_stable(
+                    identity,
+                    source,
+                    reason=reason,
+                    event=event,
+                ):
+                    continue
+                error = PolicyUnavailableError(identity[0], identity[1], reason)
+                if source.error is not None:
+                    raise error from source.error
+                raise error
 
-        with _lock:
-            if _generations.get(identity) != generation:
-                continue
-            cached = _cache.get(identity)
-            if cached is not None and cached.fingerprint == fingerprint:
-                for other in [
-                    key for key in _states if key[0] == identity[0] and key != identity
-                ]:
-                    _states.pop(other, None)
-                _states[identity] = _PolicyState(
-                    status="available",
-                    reason=None,
-                    fingerprint=fingerprint,
-                )
-                return cached.value  # type: ignore[return-value]
-
-        try:
-            value = parser(text)
-        except PolicyUnavailableError:
             with _lock:
-                is_current = _generations.get(identity) == generation
-            if is_current:
-                raise
-            continue
-        except Exception as exc:
-            if not _source_matches(identity[1], fingerprint):
+                cached = _cache.get(identity)
+            if cached is not None and cached.fingerprint == source.fingerprint:
+                if _commit_available_if_stable(identity, source, cached.value):
+                    return cached.value  # type: ignore[return-value]
                 continue
-            if _record_failure(
-                identity,
-                generation=generation,
-                fingerprint=fingerprint,
-                reason="invalid",
-                event="policy_file_invalid",
-            ):
-                raise PolicyUnavailableError(identity[0], identity[1], "invalid") from exc
-            continue
 
-        if not _source_matches(identity[1], fingerprint):
-            continue
-        with _lock:
-            if _generations.get(identity) != generation:
-                continue
-            _cache[identity] = _CachedPolicy(fingerprint=fingerprint, value=value)
-            for other in [
-                key for key in _states if key[0] == identity[0] and key != identity
-            ]:
-                _states.pop(other, None)
-            _states[identity] = _PolicyState(
-                status="available",
-                reason=None,
-                fingerprint=fingerprint,
-            )
-            return value
+            assert source.text is not None
+            try:
+                value = parser(source.text)
+            except PolicyUnavailableError:
+                raise
+            except Exception as exc:
+                if not _commit_unavailable_if_stable(
+                    identity,
+                    source,
+                    reason="invalid",
+                    event="policy_file_invalid",
+                ):
+                    continue
+                raise PolicyUnavailableError(identity[0], identity[1], "invalid") from exc
+
+            if _commit_available_if_stable(identity, source, value):
+                return value
+
+        _commit_unstable(identity)
+        raise PolicyUnavailableError(identity[0], identity[1], "unstable")
 
 
 def policy_readiness_snapshot() -> dict[str, object]:
@@ -209,11 +252,10 @@ def clear_policy_availability_state(
     with _lock:
         identities = [
             identity
-            for identity in set(_cache) | set(_states) | set(_generations)
+            for identity in set(_cache) | set(_states)
             if (policy_name is None or identity[0] == policy_name)
             and (resolved_path is None or identity[1] == resolved_path)
         ]
         for identity in identities:
             _cache.pop(identity, None)
             _states.pop(identity, None)
-            _generations.pop(identity, None)
