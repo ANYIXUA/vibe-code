@@ -380,3 +380,99 @@ def test_change_after_authoritative_read_before_publish_is_rolled_back(
         "status": "unavailable",
         "reason": "invalid",
     }
+
+
+def test_non_utf8_policy_invalidates_cached_value_without_leaking_details(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "private-policy.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+    assert load_policy_file("rbac", policy_path, _json_object) == {"version": 1}
+
+    policy_path.write_bytes(b"\xffprivate-policy-content")
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(PolicyUnavailableError) as first:
+            load_policy_file("rbac", policy_path, _json_object)
+        with pytest.raises(PolicyUnavailableError):
+            load_policy_file("rbac", policy_path, _json_object)
+
+    warnings = [
+        record
+        for record in caplog.records
+        if getattr(record, "event", "") == "policy_file_invalid"
+    ]
+    assert first.value.reason == "invalid"
+    assert len(warnings) == 1
+    assert str(policy_path) not in str(first.value)
+    assert str(policy_path) not in caplog.text
+    assert "private-policy-content" not in caplog.text
+    assert policy_readiness_snapshot()["policies"]["rbac"] == {
+        "status": "unavailable",
+        "reason": "invalid",
+    }
+
+
+def test_non_utf8_change_after_publish_rolls_back_old_value(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "post-publish-race.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+    changed = False
+
+    def change_after_publish(*_args: object) -> None:
+        nonlocal changed
+        if changed:
+            return
+        changed = True
+        policy_path.write_bytes(b"\xff")
+
+    monkeypatch.setattr(
+        policy_availability_module,
+        "_after_policy_publish",
+        change_after_publish,
+        raising=False,
+    )
+
+    with pytest.raises(PolicyUnavailableError):
+        load_policy_file("opencode", policy_path, _json_object)
+
+    assert changed is True
+    assert policy_readiness_snapshot()["policies"]["opencode"] == {
+        "status": "unavailable",
+        "reason": "invalid",
+    }
+
+
+def test_dependency_exception_after_publish_rolls_back_and_fails_closed(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "rbac.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+    dependency_calls = 0
+
+    def failing_post_publish_dependency() -> str:
+        nonlocal dependency_calls
+        dependency_calls += 1
+        if dependency_calls >= 3:
+            raise RuntimeError("private-dependency-content")
+        return "dependency-v1"
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(PolicyUnavailableError) as caught:
+            load_policy_file(
+                "rbac",
+                policy_path,
+                _json_object,
+                dependency_version_loader=failing_post_publish_dependency,
+            )
+
+    assert caught.value.reason == "dependency_unavailable"
+    assert "private-dependency-content" not in str(caught.value)
+    assert "private-dependency-content" not in caplog.text
+    assert policy_readiness_snapshot()["policies"]["rbac"] == {
+        "status": "unavailable",
+        "reason": "dependency_unavailable",
+    }

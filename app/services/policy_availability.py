@@ -44,7 +44,7 @@ class _PolicySource:
     status: str
     fingerprint: str
     text: str | None = None
-    error: OSError | None = None
+    error: Exception | None = None
 
 
 _lock = RLock()
@@ -65,7 +65,7 @@ def _identity_lock(identity: tuple[str, Path]) -> RLock:
 
 def _read_policy_source(path: Path) -> _PolicySource:
     try:
-        text = path.read_text(encoding="utf-8")
+        content = path.read_bytes()
     except FileNotFoundError as exc:
         return _PolicySource(status="missing", fingerprint="missing", error=exc)
     except OSError as exc:
@@ -74,11 +74,31 @@ def _read_policy_source(path: Path) -> _PolicySource:
             fingerprint=f"unreadable:{type(exc).__name__}",
             error=exc,
         )
+    fingerprint = hashlib.sha256(content).hexdigest()
+    try:
+        text = content.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        return _PolicySource(
+            status="invalid",
+            fingerprint=fingerprint,
+            error=exc,
+        )
     return _PolicySource(
         status="available",
-        fingerprint=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        fingerprint=fingerprint,
         text=text,
     )
+
+
+def _probe_policy_source(path: Path) -> _PolicySource:
+    try:
+        return _read_policy_source(path)
+    except Exception as exc:
+        return _PolicySource(
+            status="unreadable",
+            fingerprint=f"probe_error:{type(exc).__name__}",
+            error=exc,
+        )
 
 
 def _same_source(left: _PolicySource, right: _PolicySource) -> bool:
@@ -99,18 +119,28 @@ def _after_authoritative_policy_read(
     """Test seam after the last pre-publication read and before publication."""
 
 
+def _after_policy_publish(
+    identity: tuple[str, Path],
+    fingerprint: str,
+) -> None:
+    """Test seam after publication and before authoritative post-verification."""
+
+
 def _source_stable_before_publish(
     identity: tuple[str, Path],
     expected: _PolicySource,
 ) -> bool:
-    preliminary = _read_policy_source(identity[1])
-    if not _same_source(preliminary, expected):
+    try:
+        preliminary = _probe_policy_source(identity[1])
+        if not _same_source(preliminary, expected):
+            return False
+        _before_policy_commit(identity, expected.fingerprint)
+        authoritative = _probe_policy_source(identity[1])
+        if not _same_source(authoritative, expected):
+            return False
+        _after_authoritative_policy_read(identity, expected.fingerprint)
+    except Exception:
         return False
-    _before_policy_commit(identity, expected.fingerprint)
-    authoritative = _read_policy_source(identity[1])
-    if not _same_source(authoritative, expected):
-        return False
-    _after_authoritative_policy_read(identity, expected.fingerprint)
     return True
 
 
@@ -133,12 +163,12 @@ def _warn_policy_unavailable(identity: tuple[str, Path], reason: str, event: str
 
 def _dependency_version(
     loader: Callable[[], str] | None,
-) -> tuple[str | None, PolicyUnavailableError | None]:
+) -> tuple[str | None, Exception | None]:
     if loader is None:
         return None, None
     try:
         return loader(), None
-    except PolicyUnavailableError as exc:
+    except Exception as exc:
         return None, exc
 
 
@@ -189,7 +219,17 @@ def _publish_unavailable_if_stable(
         _states[identity] = state
         _cache.pop(identity, None)
 
-    observed = _read_policy_source(identity[1])
+    try:
+        _after_policy_publish(identity, source.fingerprint)
+    except Exception as exc:
+        observed = _PolicySource(
+            status="unreadable",
+            fingerprint=f"publication_probe_error:{type(exc).__name__}",
+            error=exc,
+        )
+        _rollback_publication(identity, publication, observed)
+        return False
+    observed = _probe_policy_source(identity[1])
     _dependency_value, dependency_error = _dependency_version(dependency_loader)
     dependency_stable = (
         dependency_error is not None
@@ -232,7 +272,17 @@ def _publish_available_if_stable(
             publication=publication,
         )
 
-    observed = _read_policy_source(identity[1])
+    try:
+        _after_policy_publish(identity, source.fingerprint)
+    except Exception as exc:
+        observed = _PolicySource(
+            status="unreadable",
+            fingerprint=f"publication_probe_error:{type(exc).__name__}",
+            error=exc,
+        )
+        _rollback_publication(identity, publication, observed)
+        return False
+    observed = _probe_policy_source(identity[1])
     if not _same_source(observed, source) or not _dependency_matches(
         dependency_loader,
         dependency_version,
@@ -243,7 +293,7 @@ def _publish_available_if_stable(
 
 
 def _commit_unstable(identity: tuple[str, Path]) -> None:
-    source = _read_policy_source(identity[1])
+    source = _probe_policy_source(identity[1])
     state = _PolicyState(
         status="unavailable",
         reason="unstable",
@@ -273,7 +323,7 @@ def load_policy_file(
             dependency_value, dependency_error = _dependency_version(
                 dependency_version_loader
             )
-            source = _read_policy_source(identity[1])
+            source = _probe_policy_source(identity[1])
             if dependency_error is not None:
                 if not _publish_unavailable_if_stable(
                     identity,

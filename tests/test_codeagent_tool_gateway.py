@@ -27,7 +27,10 @@ from app.services.codeagent_tool_gateway import (
 from app.services.codeagent_rbac import clear_rbac_policy_cache
 from app.services import opencode_agent_config as opencode_agent_config_module
 from app.services.opencode_agent_config import clear_opencode_project_config_cache
-from app.services.policy_availability import PolicyUnavailableError
+from app.services.policy_availability import (
+    PolicyUnavailableError,
+    policy_readiness_snapshot,
+)
 
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
@@ -323,6 +326,50 @@ def test_default_gateway_blocks_when_opencode_dependency_revokes_rbac_agent(
         "search_code",
         "code_symbol_search",
     ]
+
+
+def test_default_gateway_blocks_non_utf8_opencode_dependency_without_leaking(
+    bound_test_runtime,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    root = Path(__file__).resolve().parents[1]
+    opencode_path = tmp_path / "private-opencode.json"
+    opencode_path.write_bytes((root / "opencode.json").read_bytes())
+    rbac_path = tmp_path / "private-rbac.json"
+    rbac_path.write_bytes((root / "config" / "rbac_policy.json").read_bytes())
+    monkeypatch.setattr(opencode_agent_config_module, "DEFAULT_CONFIG_PATH", opencode_path)
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(rbac_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    clear_opencode_project_config_cache()
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+        allowed = gateway.execute(
+            _request(task, tool_call_id="non-utf8-dependency-allow")
+        )
+        opencode_path.write_bytes(b"\xffprivate-opencode-content")
+        denied = gateway.execute(
+            _request(
+                task,
+                tool_name="api_doc_search",
+                tool_call_id="non-utf8-dependency-denied",
+            )
+        )
+
+    assert allowed.status == "succeeded"
+    assert denied.status == "permission_denied"
+    assert denied.error_code == "POLICY_UNAVAILABLE"
+    assert str(tmp_path) not in denied.reason
+    assert "private-opencode-content" not in denied.reason
+    assert policy_readiness_snapshot()["policies"]["rbac"]["status"] == "unavailable"
+    assert fake_mcp.calls == [("search_code", {"query": "planner"})]
 
 
 def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:
