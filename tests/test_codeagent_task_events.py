@@ -175,7 +175,12 @@ def test_failed_task_records_error_without_final_report() -> None:
     db = _make_test_db()
     task = _make_task(db, requested_by="alice")
 
-    updated = update_codeagent_task_failed(db, task, "retrieval gate blocked")
+    updated = update_codeagent_task_failed(
+        db,
+        task,
+        "retrieval gate blocked",
+        required_claim_id=None,
+    )
 
     assert updated.status == "failed"
     assert updated.last_error == "retrieval gate blocked"
@@ -227,7 +232,12 @@ def test_worker_persists_streamed_workflow_events(monkeypatch) -> None:
     monkeypatch.setattr("app.workers.codeagent_worker.DatabaseEventSink", FakeSink)
     monkeypatch.setattr("app.workers.codeagent_worker._event_sink_start_sequence", lambda db, task: 1)
 
-    result = _run_workflow_with_event_persistence(object(), task, runtime=FakeRuntime())
+    result = _run_workflow_with_event_persistence(
+        object(),
+        task,
+        required_claim_id=None,
+        runtime=FakeRuntime(),
+    )
 
     assert result["final_report"] == "answer"
     assert [event.event for event in captured] == ["workflow_started", "completed"]

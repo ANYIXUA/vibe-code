@@ -705,11 +705,21 @@ def queue_codeagent_task(
         #任务队列
         enqueue_codeagent_task(task.id, reason="codeagent_request")
     except RedisError:
-        update_codeagent_task_failed(db, task, "CodeAgent task queueing failed.")
+        update_codeagent_task_failed(
+            db,
+            task,
+            "CodeAgent task queueing failed.",
+            required_claim_id=None,
+        )
         raise
     except Exception as exc:
         #入队失败，task更新为失败
-        update_codeagent_task_failed(db, task, "CodeAgent task queueing failed.")
+        update_codeagent_task_failed(
+            db,
+            task,
+            "CodeAgent task queueing failed.",
+            required_claim_id=None,
+        )
         log_exception(
             logger,
             event="codeagent_task_queue_failed",
@@ -777,10 +787,20 @@ def fork_codeagent_task(
     try:
         enqueue_codeagent_task(child.id, reason="codeagent_fork")
     except RedisError:
-        update_codeagent_task_failed(db, child, "CodeAgent fork queueing failed.")
+        update_codeagent_task_failed(
+            db,
+            child,
+            "CodeAgent fork queueing failed.",
+            required_claim_id=None,
+        )
         raise
     except Exception as exc:
-        update_codeagent_task_failed(db, child, "CodeAgent fork queueing failed.")
+        update_codeagent_task_failed(
+            db,
+            child,
+            "CodeAgent fork queueing failed.",
+            required_claim_id=None,
+        )
         log_exception(
             logger,
             event="codeagent_fork_queue_failed",
@@ -858,7 +878,12 @@ def confirm_codeagent_tool_call(
         }
     )
     try:
-        update_codeagent_task_queued_after_confirmation(db, task, commit=False)
+        update_codeagent_task_queued_after_confirmation(
+            db,
+            task,
+            required_claim_id=None,
+            commit=False,
+        )
     except TaskStateConflict as exc:
         log_exception(
             logger,
@@ -925,10 +950,20 @@ def confirm_codeagent_tool_call(
     try:
         enqueue_codeagent_task(task.id, reason=reason)
     except RedisError:
-        update_codeagent_task_failed(db, task, "Confirmed task could not be requeued.")
+        update_codeagent_task_failed(
+            db,
+            task,
+            "Confirmed task could not be requeued.",
+            required_claim_id=None,
+        )
         raise
     except Exception as exc:
-        update_codeagent_task_failed(db, task, "Confirmed task could not be requeued.")
+        update_codeagent_task_failed(
+            db,
+            task,
+            "Confirmed task could not be requeued.",
+            required_claim_id=None,
+        )
         log_exception(
             logger,
             event="codeagent_confirmation_requeue_failed",

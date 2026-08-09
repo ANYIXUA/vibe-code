@@ -141,7 +141,14 @@ def _recover_stale_tasks() -> None:
             settings.codeagent_recovery_batch_size,
         )
         for task in stale_running:
-            update_codeagent_task_retry_scheduled(db, task, "Running task timed out and was recovered.", 0)
+            stale_claim_id = task.execution_claim_id
+            update_codeagent_task_retry_scheduled(
+                db,
+                task,
+                "Running task timed out and was recovered.",
+                0,
+                required_claim_id=stale_claim_id,
+            )
             enqueue_codeagent_task(task.id, settings=settings, reason="stale_running_recovery")
 
         overdue = list_overdue_retry_tasks(
@@ -159,15 +166,33 @@ def _recover_stale_tasks() -> None:
         db.close()
 
 
-def _schedule_retry_or_dead_letter(db, task, queue_message: CodeAgentQueueMessage, error_message: str) -> None:
+def _schedule_retry_or_dead_letter(
+    db,
+    task,
+    queue_message: CodeAgentQueueMessage,
+    error_message: str,
+    *,
+    required_claim_id: str | None,
+) -> None:
     settings = _settings()
     current_retry_count = int(task.retry_count or 0)
     if current_retry_count < settings.codeagent_max_retries:
         backoff_seconds = settings.codeagent_retry_backoff_seconds * (2**current_retry_count)
-        update_codeagent_task_retry_scheduled(db, task, error_message, backoff_seconds)
+        update_codeagent_task_retry_scheduled(
+            db,
+            task,
+            error_message,
+            backoff_seconds,
+            required_claim_id=required_claim_id,
+        )
         schedule_codeagent_task_retry(task.id, settings=settings, delay_seconds=backoff_seconds)
         return
-    update_codeagent_task_failed(db, task, error_message)
+    update_codeagent_task_failed(
+        db,
+        task,
+        error_message,
+        required_claim_id=required_claim_id,
+    )
     push_codeagent_task_to_dlq(
         task.id,
         error_message,
@@ -198,6 +223,7 @@ def _run_workflow_with_event_persistence(
     db,
     task,
     *,
+    required_claim_id: str | None,
     runtime: AgentRuntime | None = None,
 ) -> dict[str, object]:
     terminal_result: dict[str, object] | None = None
@@ -213,6 +239,7 @@ def _run_workflow_with_event_persistence(
         user_role=user_role,
         agent_name=getattr(task, "agent_name", "general"),
         runtime_version=getattr(task, "runtime_version", CURRENT_RUNTIME_VERSION),
+        execution_claim_id=required_claim_id,
     )
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):
@@ -231,7 +258,13 @@ def _run_workflow_with_event_persistence(
                 event.payload.get("stop_reason") or event.event
             )
             if event.event == "human_confirm_required":
-                update_codeagent_task_waiting_confirmation(db, task)
+                db.refresh(task)
+                if task.status != "waiting_confirmation":
+                    update_codeagent_task_waiting_confirmation(
+                        db,
+                        task,
+                        required_claim_id=required_claim_id,
+                    )
     if terminal_result is None:
         raise RuntimeError("CodeAgent workflow finished without a terminal event.")
     return terminal_result
@@ -240,6 +273,7 @@ def _run_workflow_with_event_persistence(
 def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
     settings = _settings()
     db = get_runtime().session_factory()
+    execution_claim_id: str | None = None
     try:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
         if not task or task.is_deleted or task.status in {"completed", "failed"}:
@@ -252,11 +286,17 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         if task.status == "running" and not _task_is_running_stale(task.updated_at):
             return False
 
-        update_codeagent_task_running(db, task, claim_id=str(uuid.uuid4()))
+        candidate_claim_id = str(uuid.uuid4())
+        update_codeagent_task_running(db, task, claim_id=candidate_claim_id)
+        execution_claim_id = candidate_claim_id
         if _worker_force_fail():
             raise RuntimeError("Forced worker failure.")
 
-        result = _run_workflow_with_event_persistence(db, task)
+        result = _run_workflow_with_event_persistence(
+            db,
+            task,
+            required_claim_id=execution_claim_id,
+        )
         if result.get("stop_reason") == "waiting_confirmation":
             return True
         update_codeagent_task_success(
@@ -265,13 +305,22 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             result.get("plan", []),
             result.get("findings", []),
             result.get("final_report", ""),
+            required_claim_id=execution_claim_id,
         )
         create_message(db, task.session_id, "assistant", result.get("final_report", ""), task.requested_by)
         return True
     except TerminalWorkflowError as exc:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
         if task and not task.is_deleted and task.status != "completed":
-            update_codeagent_task_failed(db, task, str(exc))
+            try:
+                update_codeagent_task_failed(
+                    db,
+                    task,
+                    str(exc),
+                    required_claim_id=execution_claim_id,
+                )
+            except TaskStateConflict as state_exc:
+                return _handle_task_state_conflict(state_exc)
         logger.info(
             "Worker recorded a governed terminal task outcome",
             extra={"task_id": queue_message.task_id},
@@ -283,7 +332,13 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
         if task and not task.is_deleted and task.status != "completed":
             try:
-                _schedule_retry_or_dead_letter(db, task, queue_message, str(exc))
+                _schedule_retry_or_dead_letter(
+                    db,
+                    task,
+                    queue_message,
+                    str(exc),
+                    required_claim_id=execution_claim_id,
+                )
             except TaskStateConflict as state_exc:
                 return _handle_task_state_conflict(state_exc)
         logger.exception("Worker failed to process task", extra={"task_id": queue_message.task_id})

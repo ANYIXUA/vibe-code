@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import random
 import time
-import uuid
 from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -81,6 +80,24 @@ def _validate_task_transition_updates(updates: Mapping[str, object]) -> None:
         )
 
 
+def _validate_exclusive_task_claim(
+    next_status: str,
+    updates: Mapping[str, object],
+) -> None:
+    if next_status not in _TASK_EXCLUSIVE_CLAIM_TARGETS:
+        return
+    claim_id = updates.get("execution_claim_id")
+    if (
+        not isinstance(claim_id, str)
+        or not claim_id.strip()
+        or len(claim_id) > 64
+    ):
+        raise ValueError(
+            "execution_claim_id must be a non-empty string of at most 64 characters "
+            f"when transitioning to {next_status}"
+        )
+
+
 def _resolve_task_transition_updates(
     updates: Mapping[str, object] | Callable[[CodeAgentTask], Mapping[str, object]],
     task: CodeAgentTask | None,
@@ -152,6 +169,7 @@ def transition_codeagent_task(
 ) -> CodeAgentTask:
     if not callable(updates):
         _validate_task_transition_updates(updates)
+        _validate_exclusive_task_claim(next_status, updates)
     if not allowed_statuses:
         raise ValueError("allowed_statuses must not be empty")
     default_policy, default_attempts = _default_transition_retry()
@@ -164,6 +182,7 @@ def transition_codeagent_task(
     for attempt in range(1, attempt_limit + 1):
         source_task = _load_task_fresh(db, task_id) if callable(updates) else None
         resolved_updates = _resolve_task_transition_updates(updates, source_task)
+        _validate_exclusive_task_claim(next_status, resolved_updates)
         updated = _conditional_task_update(
             db,
             task_id=task_id,
@@ -534,14 +553,15 @@ def update_codeagent_task_success(
     plan: list[str],
     findings: list[str],
     final_report: str,
+    *,
+    required_claim_id: str,
 ) -> CodeAgentTask:
     # 成功后清理 last_error 和 next_retry_at，任务进入终态 completed。
-    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
-        expected_claim_id=claim_id,
+        expected_claim_id=required_claim_id,
         allowed_statuses={"running"},
         next_status="completed",
         updates={
@@ -550,7 +570,7 @@ def update_codeagent_task_success(
             "final_report": final_report,
             "last_error": None,
             "next_retry_at": None,
-            "execution_claim_id": claim_id,
+            "execution_claim_id": required_claim_id,
         },
     )
 
@@ -559,16 +579,15 @@ def update_codeagent_task_running(
     db: Session,
     task: CodeAgentTask,
     *,
-    claim_id: str | None = None,
+    claim_id: str,
 ) -> CodeAgentTask:
-    active_claim_id = claim_id or str(uuid.uuid4())
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
         allowed_statuses={"queued", "running"},
         next_status="running",
-        updates={"next_retry_at": None, "execution_claim_id": active_claim_id},
+        updates={"next_retry_at": None, "execution_claim_id": claim_id},
     )
 
 
@@ -576,20 +595,20 @@ def update_codeagent_task_waiting_confirmation(
     db: Session,
     task: CodeAgentTask,
     *,
+    required_claim_id: str | None,
     commit: bool = True,
 ) -> CodeAgentTask:
-    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
-        expected_claim_id=claim_id,
+        expected_claim_id=required_claim_id,
         allowed_statuses={"queued", "running"},
         next_status="waiting_confirmation",
         updates={
             "last_error": None,
             "next_retry_at": None,
-            "execution_claim_id": claim_id,
+            "execution_claim_id": None,
         },
         commit=commit,
     )
@@ -599,17 +618,17 @@ def update_codeagent_task_queued_after_confirmation(
     db: Session,
     task: CodeAgentTask,
     *,
+    required_claim_id: None,
     commit: bool = True,
 ) -> CodeAgentTask:
     # Keep a durable recovery marker until a worker actually starts the task.
     # If Redis enqueue fails after confirmation, the normal overdue-retry
     # recovery cycle will redispatch this queued task.
-    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
-        expected_claim_id=claim_id,
+        expected_claim_id=required_claim_id,
         allowed_statuses={"waiting_confirmation"},
         next_status="queued",
         updates={
@@ -626,10 +645,10 @@ def update_codeagent_task_retry_scheduled(
     task: CodeAgentTask,
     error_message: str,
     backoff_seconds: int | float,
+    *,
+    required_claim_id: str | None,
 ) -> CodeAgentTask:
     # 失败但还没超过重试上限时，任务仍保持 queued，并记录下一次重试时间。
-    claim_id = str(task.execution_claim_id or "") or None
-
     def retry_updates(current: CodeAgentTask) -> Mapping[str, object]:
         return {
             "retry_count": int(current.retry_count or 0) + 1,
@@ -642,7 +661,7 @@ def update_codeagent_task_retry_scheduled(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
-        expected_claim_id=claim_id,
+        expected_claim_id=required_claim_id,
         allowed_statuses={"queued", "running"},
         next_status="queued",
         updates=retry_updates,
@@ -653,19 +672,20 @@ def update_codeagent_task_failed(
     db: Session,
     task: CodeAgentTask,
     error_message: str,
+    *,
+    required_claim_id: str | None,
 ) -> CodeAgentTask:
-    claim_id = str(task.execution_claim_id or "") or None
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
-        expected_claim_id=claim_id,
+        expected_claim_id=required_claim_id,
         allowed_statuses={"queued", "running", "waiting_confirmation"},
         next_status="failed",
         updates={
             "last_error": error_message,
             "final_report": "",
-            "execution_claim_id": claim_id,
+            "execution_claim_id": required_claim_id,
         },
     )
 

@@ -51,6 +51,7 @@ class AgentRunRequest:
     user_role: str
     agent_name: str
     runtime_version: str = CURRENT_RUNTIME_VERSION
+    execution_claim_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1171,7 +1172,12 @@ class AgentRuntime:
             .one()
         )
         try:
-            update_codeagent_task_waiting_confirmation(db, task, commit=False)
+            update_codeagent_task_waiting_confirmation(
+                db,
+                task,
+                required_claim_id=request.execution_claim_id,
+                commit=False,
+            )
             token = issue_confirmation_token(
                 db,
                 tool_call,

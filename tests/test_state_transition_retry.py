@@ -91,7 +91,7 @@ def test_task_transition_retries_a_stale_compare_and_swap_version() -> None:
         expected_version=-1,
         allowed_statuses={"queued"},
         next_status="running",
-        updates={"next_retry_at": None},
+        updates={"next_retry_at": None, "execution_claim_id": "claim-a"},
         retry_policy=_no_jitter_policy(),
         max_attempts=2,
         sleep=delays.append,
@@ -112,7 +112,7 @@ def test_task_transition_increments_version_exactly_once() -> None:
         expected_version=task.state_version,
         allowed_statuses={"queued"},
         next_status="running",
-        updates={},
+        updates={"execution_claim_id": "claim-a"},
         retry_policy=_no_jitter_policy(),
         max_attempts=3,
         sleep=pytest.fail,
@@ -120,6 +120,38 @@ def test_task_transition_increments_version_exactly_once() -> None:
 
     assert result.status == "running"
     assert result.state_version == 1
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {},
+        {"execution_claim_id": ""},
+        {"execution_claim_id": "   "},
+        {"execution_claim_id": 42},
+        {"execution_claim_id": "x" * 65},
+    ],
+)
+def test_running_transition_requires_a_valid_execution_claim(
+    updates: dict[str, object],
+) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+
+    with pytest.raises(ValueError, match="execution_claim_id"):
+        transition_codeagent_task(
+            db,
+            task.id,
+            expected_version=task.state_version,
+            allowed_statuses={"queued"},
+            next_status="running",
+            updates=updates,
+        )
+
+    db.expire_all()
+    persisted = db.query(CodeAgentTask).filter_by(id=task.id).one()
+    assert persisted.status == "queued"
+    assert persisted.state_version == 0
 
 
 def test_only_the_matching_task_execution_claim_is_idempotent() -> None:
@@ -262,7 +294,7 @@ def test_terminal_incompatible_task_transition_does_not_sleep_or_retry() -> None
             expected_version=1,
             allowed_statuses={"queued"},
             next_status="running",
-            updates={},
+            updates={"execution_claim_id": "claim-a"},
             retry_policy=_no_jitter_policy(),
             max_attempts=3,
             sleep=pytest.fail,
@@ -285,9 +317,21 @@ def test_retry_schedule_recomputes_relative_count_after_a_cas_conflict(
     first_task = first.query(CodeAgentTask).filter_by(id=task.id).one()
     stale_task = second.query(CodeAgentTask).filter_by(id=task.id).one()
 
-    update_codeagent_task_retry_scheduled(first, first_task, "first", 1)
+    update_codeagent_task_retry_scheduled(
+        first,
+        first_task,
+        "first",
+        1,
+        required_claim_id=None,
+    )
     with bind_runtime(bound_test_runtime):
-        result = update_codeagent_task_retry_scheduled(second, stale_task, "second", 2)
+        result = update_codeagent_task_retry_scheduled(
+            second,
+            stale_task,
+            "second",
+            2,
+            required_claim_id=None,
+        )
 
     assert result.retry_count == 2
     assert result.last_error == "second"
@@ -317,7 +361,12 @@ def test_stale_unclaimed_task_cannot_fail_a_new_execution_owner(
     )
 
     with bind_runtime(bound_test_runtime), pytest.raises(TaskStateConflict):
-        update_codeagent_task_failed(stale_session, stale_task, "stale failure")
+        update_codeagent_task_failed(
+            stale_session,
+            stale_task,
+            "stale failure",
+            required_claim_id=None,
+        )
 
     owner_session.expire_all()
     persisted = owner_session.query(CodeAgentTask).filter_by(id=task.id).one()
@@ -338,7 +387,7 @@ def test_exhausted_task_transition_logs_safe_attempt_without_sleep(
             expected_version=-1,
             allowed_statuses={"queued"},
             next_status="running",
-            updates={},
+            updates={"execution_claim_id": "claim-a"},
             retry_policy=_no_jitter_policy(),
             max_attempts=1,
             sleep=pytest.fail,
@@ -444,3 +493,88 @@ def test_two_workers_claiming_one_task_execute_the_workflow_once(
         assert first.result(timeout=5) is True
 
     assert workflow_calls == [task.id]
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    ["success", "terminal_failure", "retry_failure"],
+)
+def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
+    outcome: str,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    bound_test_runtime,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.workers import codeagent_worker
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / f'worker-takeover-{outcome}.sqlite3'}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    setup = factory()
+    task = _make_task(setup)
+    workflow_started = threading.Event()
+    release_workflow = threading.Event()
+
+    def run_workflow(db, claimed_task, **kwargs):
+        workflow_started.set()
+        assert release_workflow.wait(timeout=5)
+        db.expire(claimed_task)
+        db.refresh(claimed_task)
+        assert claimed_task.execution_claim_id == "claim-b"
+        if outcome == "terminal_failure":
+            raise codeagent_worker.TerminalWorkflowError("terminal")
+        if outcome == "retry_failure":
+            raise RuntimeError("retry")
+        return {"plan": [], "findings": [], "final_report": "stale result"}
+
+    monkeypatch.setattr(
+        codeagent_worker,
+        "_run_workflow_with_event_persistence",
+        run_workflow,
+    )
+    monkeypatch.setattr(codeagent_worker, "create_message", lambda *args, **kwargs: None)
+    monkeypatch.setattr(codeagent_worker, "schedule_codeagent_task_retry", lambda *args, **kwargs: None)
+    monkeypatch.setattr(codeagent_worker.uuid, "uuid4", lambda: "claim-a")
+    runtime = replace(bound_test_runtime, session_factory=factory)
+    message = CodeAgentQueueMessage(
+        message_id=f"takeover-{outcome}",
+        task_id=task.id,
+        source="test",
+    )
+
+    def process() -> bool:
+        with bind_runtime(runtime):
+            return codeagent_worker.process_queue_message(message)
+
+    with caplog.at_level(logging.WARNING), ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(process)
+        assert workflow_started.wait(timeout=5)
+        takeover_db = factory()
+        current = takeover_db.query(CodeAgentTask).filter_by(id=task.id).one()
+        transition_codeagent_task(
+            takeover_db,
+            task.id,
+            expected_version=current.state_version,
+            allowed_statuses={"running"},
+            next_status="running",
+            updates={"execution_claim_id": "claim-b"},
+        )
+        release_workflow.set()
+        assert future.result(timeout=5) is False
+
+    verification_db = factory()
+    persisted = verification_db.query(CodeAgentTask).filter_by(id=task.id).one()
+    assert persisted.status == "running"
+    assert persisted.execution_claim_id == "claim-b"
+    conflicts = [
+        record
+        for record in caplog.records
+        if getattr(record, "event", "") == "task_state_transition_exhausted"
+        and getattr(record, "task_id", "") == task.id
+    ]
+    assert len(conflicts) == 1
+    assert conflicts[0].attempt == 1

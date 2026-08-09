@@ -188,6 +188,38 @@ def test_repeated_tool_transition_to_the_same_target_is_idempotent() -> None:
     assert db.query(CodeAgentToolCall).filter_by(id=call.id).one().execution_claim_id == "claim-a"
 
 
+@pytest.mark.parametrize(
+    "execution_claim_id",
+    [None, "", "   ", 42, "x" * 65],
+)
+def test_executing_transition_requires_a_valid_execution_claim(
+    execution_claim_id: object,
+) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+
+    fields = (
+        {}
+        if execution_claim_id is None
+        else {"execution_claim_id": execution_claim_id}
+    )
+    with pytest.raises(ValueError, match="execution_claim_id"):
+        transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=call.tool_call_id,
+            expected_status="received",
+            next_status="executing",
+            **fields,
+        )
+
+    db.expire_all()
+    persisted = db.query(CodeAgentToolCall).filter_by(id=call.id).one()
+    assert persisted.status == "received"
+
+
 def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
     db = _make_test_db()
     task = _make_task(db)
@@ -209,6 +241,7 @@ def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
             tool_call_id=call.tool_call_id,
             expected_status="received",
             next_status="executing",
+            execution_claim_id="claim-a",
             retry_policy=ExponentialBackoff(0.01, 1.0, 2.0, 0.0, lambda: 0.0),
             max_attempts=3,
             sleep=pytest.fail,
@@ -280,6 +313,7 @@ def test_tool_transition_retries_a_transient_zero_row_update(
         tool_call_id=call.tool_call_id,
         expected_status="received",
         next_status="executing",
+        execution_claim_id="claim-a",
         retry_policy=ExponentialBackoff(0.01, 1.0, 2.0, 0.0, lambda: 0.0),
         max_attempts=2,
         sleep=delays.append,

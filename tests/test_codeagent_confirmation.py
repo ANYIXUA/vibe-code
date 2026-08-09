@@ -347,6 +347,7 @@ def test_runtime_persists_checkpoint_and_resumes_confirmed_call_once(
     first_result = _run_workflow_with_event_persistence(
         db,
         task,
+        required_claim_id=None,
         runtime=AgentRuntime(
             model=SequenceModel([sql_tool_decision()]),
             gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp),
@@ -392,6 +393,7 @@ def test_runtime_persists_checkpoint_and_resumes_confirmed_call_once(
     resumed = _run_workflow_with_event_persistence(
         db,
         task,
+        required_claim_id=None,
         runtime=AgentRuntime(
             model=SequenceModel([finish_decision()]),
             gateway=ToolPolicyGateway(db=db, mcp_call=fake_mcp),

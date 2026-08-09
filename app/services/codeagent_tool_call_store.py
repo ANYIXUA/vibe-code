@@ -75,6 +75,24 @@ _TRANSITION_FIELDS = {
 _TOOL_EXCLUSIVE_CLAIM_TARGETS = {"executing": "execution_claim_id"}
 
 
+def _validate_exclusive_tool_claim(
+    next_status: str,
+    fields: Mapping[str, object],
+) -> None:
+    if next_status not in _TOOL_EXCLUSIVE_CLAIM_TARGETS:
+        return
+    claim_id = fields.get("execution_claim_id")
+    if (
+        not isinstance(claim_id, str)
+        or not claim_id.strip()
+        or len(claim_id) > 64
+    ):
+        raise ValueError(
+            "execution_claim_id must be a non-empty string of at most 64 characters "
+            f"when transitioning to {next_status}"
+        )
+
+
 def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
     try:
         settings = get_runtime().settings
@@ -252,6 +270,7 @@ def transition_tool_call(
     unsupported_fields = sorted(set(fields) - _TRANSITION_FIELDS)
     if unsupported_fields:
         raise ValueError(f"Unsupported tool call transition fields: {', '.join(unsupported_fields)}")
+    _validate_exclusive_tool_claim(next_status, fields)
     default_policy, default_attempts = _default_transition_retry()
     active_policy = retry_policy or default_policy
     attempt_limit = default_attempts if max_attempts is None else max_attempts
