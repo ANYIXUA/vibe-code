@@ -261,6 +261,44 @@ def test_task_reads_and_events_require_matching_tenant_even_for_same_owner() -> 
     }
 
 
+def test_task_status_counts_exclude_soft_deleted_tasks() -> None:
+    db = _make_test_db()
+    session = ChatSession(owner_username="alice", tenant_id="tenant-a")
+    db.add(session)
+    db.commit()
+    db.add_all(
+        [
+            CodeAgentTask(
+                session_id=session.id,
+                requested_by="alice",
+                topic="visible task",
+                tenant_id="tenant-a",
+                status="running",
+            ),
+            CodeAgentTask(
+                session_id=session.id,
+                requested_by="alice",
+                topic="deleted task",
+                tenant_id="tenant-a",
+                status="failed",
+                is_deleted=True,
+            ),
+        ]
+    )
+    db.commit()
+
+    assert count_owned_codeagent_tasks_by_status(
+        db,
+        "alice",
+        tenant_id="tenant-a",
+    ) == {
+        "queued": 0,
+        "running": 1,
+        "completed": 0,
+        "failed": 0,
+    }
+
+
 def test_authenticated_user_returns_stored_tenant_and_permission_tags(
     monkeypatch: pytest.MonkeyPatch,
     bound_test_runtime,

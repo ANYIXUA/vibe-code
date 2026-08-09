@@ -7,6 +7,7 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -476,15 +477,18 @@ def count_owned_codeagent_tasks_by_status(
     tenant_id: str,
 ) -> dict[str, int]:
     counts = {status: 0 for status in ("queued", "running", "completed", "failed")}
-    query = db.query(CodeAgentTask.status, CodeAgentTask.id).filter(
-        CodeAgentTask.requested_by == owner_username,
-        CodeAgentTask.is_deleted.is_(False),
-    )
-    query = query.filter(CodeAgentTask.tenant_id == tenant_id)
-    rows = query.all()
-    for status, _task_id in rows:
+    rows = db.execute(
+        select(CodeAgentTask.status, func.count(CodeAgentTask.id))
+        .where(
+            CodeAgentTask.requested_by == owner_username,
+            CodeAgentTask.tenant_id == tenant_id,
+            CodeAgentTask.is_deleted.is_(False),
+        )
+        .group_by(CodeAgentTask.status)
+    ).all()
+    for status, total in rows:
         status_text = str(status or "queued")
-        counts[status_text] = counts.get(status_text, 0) + 1
+        counts[status_text] = counts.get(status_text, 0) + int(total)
     return counts
 
 
