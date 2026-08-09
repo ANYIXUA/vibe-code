@@ -227,3 +227,19 @@ def test_rbac_readiness_missing_policy_uses_observable_loader(
     assert len(
         [record for record in caplog.records if getattr(record, "event", "") == "policy_file_missing"]
     ) == 1
+
+
+def test_rbac_readiness_does_not_serialize_absolute_policy_path(tmp_path: Path) -> None:
+    absolute_policy = tmp_path / "private" / "rbac.json"
+    absolute_policy.parent.mkdir()
+    absolute_policy.write_text(POLICY.read_text(encoding="utf-8"), encoding="utf-8")
+
+    report = evaluate_rbac_readiness(
+        production_like_settings(),
+        policy_path=absolute_policy,
+    )
+
+    assert report["ready_for_pilot"] is True
+    assert report["policy_name"] == "rbac"
+    assert "policy_path" not in report
+    assert str(tmp_path) not in json.dumps(report)

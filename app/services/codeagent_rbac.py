@@ -352,7 +352,7 @@ def evaluate_rbac_readiness(
         "ready_for_pilot": not missing_controls,
         "missing_controls": missing_controls,
         "policy_errors": policy_errors,
-        "policy_path": str(configured_path).replace("\\", "/"),
+        "policy_name": "rbac",
         "role_count": role_count,
         "required_roles": sorted(REQUIRED_ROLES),
     }

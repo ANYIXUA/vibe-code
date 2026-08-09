@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from app.services.codeagent_tool_gateway import (
     ToolCallRequest,
     ToolPolicyGateway,
 )
+from app.services.codeagent_rbac import clear_rbac_policy_cache
 from app.services.policy_availability import PolicyUnavailableError
 
 
@@ -160,6 +162,82 @@ def test_unavailable_policy_returns_safe_denial_without_executing_tool(
     assert observation.permission_action == "deny"
     assert "private-policy.json" not in observation.reason
     assert fake_mcp.calls == []
+
+
+def test_default_gateway_refreshes_deleted_and_repaired_rbac_policy(
+    bound_test_runtime,
+    tmp_path: Path,
+) -> None:
+    source_policy = Path(__file__).resolve().parents[1] / "config" / "rbac_policy.json"
+    policy_path = tmp_path / "rbac-policy.json"
+    policy_text = source_policy.read_text(encoding="utf-8")
+    policy_path.write_text(policy_text, encoding="utf-8")
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(policy_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+        first = gateway.execute(_request(task, tool_call_id="call-allow"))
+        policy_path.unlink()
+        denied = gateway.execute(
+            _request(
+                task,
+                tool_name="api_doc_search",
+                tool_call_id="call-denied",
+            )
+        )
+        policy_path.write_text(policy_text, encoding="utf-8")
+        recovered = gateway.execute(
+            _request(
+                task,
+                tool_name="code_symbol_search",
+                tool_call_id="call-recovered",
+            )
+        )
+
+    assert first.status == "succeeded"
+    assert denied.status == "permission_denied"
+    assert denied.error_code == "POLICY_UNAVAILABLE"
+    assert recovered.status == "succeeded"
+    assert [tool_name for tool_name, _arguments in fake_mcp.calls] == [
+        "search_code",
+        "code_symbol_search",
+    ]
+
+
+def test_default_gateway_does_not_reuse_decision_cache_after_policy_version_changes(
+    bound_test_runtime,
+    tmp_path: Path,
+) -> None:
+    source_policy = Path(__file__).resolve().parents[1] / "config" / "rbac_policy.json"
+    payload = json.loads(source_policy.read_text(encoding="utf-8"))
+    policy_path = tmp_path / "rbac-policy.json"
+    policy_path.write_text(json.dumps(payload), encoding="utf-8")
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(policy_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    request = _request(task)
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=FakeMCP())
+        allowed = gateway.decide(request)
+        payload["roles"]["developer"]["tools"]["search_code"] = "deny"
+        policy_path.write_text(json.dumps(payload), encoding="utf-8")
+        revoked = gateway.decide(request)
+
+    assert allowed.permission_action == "allow"
+    assert revoked.permission_action == "deny"
+    assert revoked.policy_version != allowed.policy_version
 
 
 def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:

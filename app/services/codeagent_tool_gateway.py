@@ -119,6 +119,7 @@ class ToolPolicyGateway:
     ) -> None:
         self.db = db
         self.mcp_call = mcp_call
+        self._dynamic_policy = policy is None
         self.policy_unavailable: PolicyUnavailableError | None = None
         if policy is not None:
             self.policy = policy
@@ -135,12 +136,14 @@ class ToolPolicyGateway:
         self._validators: dict[str, Draft202012Validator] = {}
         self._task_context_cache: dict[str, tuple[object, ...] | None] = {}
         self._decision_cache: dict[tuple[object, ...], ToolPolicyDecision] = {}
+        self._agent_policy_versions: dict[str, str] = {}
 
     def decide(self, request: ToolCallRequest) -> ToolPolicyDecision:
         envelope_error = self._validate_envelope(request)
         if envelope_error is not None:
             return self._invalid_decision(request, envelope_error[0], envelope_error[1])
 
+        self._refresh_dynamic_policy()
         if self.policy is None:
             return self._invalid_decision(
                 request,
@@ -162,11 +165,6 @@ class ToolPolicyGateway:
                 "CONTEXT_BOUNDARY_MISMATCH",
                 "Tool call context does not match the persisted task boundary.",
             )
-
-        decision_key = self._decision_cache_key(request)
-        cached = self._decision_cache.get(decision_key)
-        if cached is not None:
-            return cached
 
         agent_access = evaluate_role_agent_access(
             self.policy,
@@ -198,6 +196,26 @@ class ToolPolicyGateway:
                 "POLICY_UNAVAILABLE",
                 "Required agent authorization policy is unavailable.",
             )
+        agent_policy_version = hashlib.sha256(
+            json.dumps(
+                {
+                    "name": agent.name,
+                    "tools": dict(sorted(agent.tools.items())),
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        previous_agent_version = self._agent_policy_versions.get(agent.name)
+        if previous_agent_version is not None and previous_agent_version != agent_policy_version:
+            self._decision_cache.clear()
+        self._agent_policy_versions[agent.name] = agent_policy_version
+
+        decision_key = self._decision_cache_key(request)
+        cached = self._decision_cache.get(decision_key)
+        if cached is not None:
+            return cached
         access = resolve_role_tool_access(
             self.policy,
             request.context.user_role,
@@ -226,6 +244,25 @@ class ToolPolicyGateway:
         )
         self._decision_cache[decision_key] = decision
         return decision
+
+    def _refresh_dynamic_policy(self) -> None:
+        if not self._dynamic_policy:
+            return
+        try:
+            policy = load_rbac_policy()
+        except PolicyUnavailableError as exc:
+            self.policy = None
+            self.policy_unavailable = exc
+            if self.policy_version != "unavailable":
+                self._decision_cache.clear()
+            self.policy_version = "unavailable"
+            return
+        policy_version = rbac_policy_version(policy)
+        if policy_version != self.policy_version:
+            self._decision_cache.clear()
+        self.policy = policy
+        self.policy_unavailable = None
+        self.policy_version = policy_version
 
     def execute(self, request: ToolCallRequest) -> ToolObservation:
         started_at = time.perf_counter()

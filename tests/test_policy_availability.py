@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -152,3 +153,85 @@ def test_health_stays_live_while_readiness_reports_unavailable_controls(
     assert health.json()["policies"]["ready"] is False
     assert readiness.status_code == 503
     assert readiness.json()["error"]["code"] == "POLICY_UNAVAILABLE"
+
+
+def test_older_slow_success_cannot_overwrite_newer_invalid_policy_state(
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "racing-policy.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+    parser_started = threading.Event()
+    release_old_parser = threading.Event()
+    old_results: list[dict[str, object]] = []
+    old_errors: list[BaseException] = []
+
+    def blocking_parser(text: str) -> dict[str, object]:
+        value = _json_object(text)
+        if value == {"version": 1}:
+            parser_started.set()
+            assert release_old_parser.wait(timeout=5)
+        return value
+
+    def load_old_policy() -> None:
+        try:
+            old_results.append(load_policy_file("rbac", policy_path, blocking_parser))
+        except BaseException as exc:
+            old_errors.append(exc)
+
+    old_thread = threading.Thread(target=load_old_policy)
+    old_thread.start()
+    assert parser_started.wait(timeout=5)
+    policy_path.write_text("{invalid-json", encoding="utf-8")
+
+    with pytest.raises(PolicyUnavailableError):
+        load_policy_file("rbac", policy_path, blocking_parser)
+    release_old_parser.set()
+    old_thread.join(timeout=5)
+
+    assert old_thread.is_alive() is False
+    assert old_results == []
+    assert len(old_errors) == 1
+    assert isinstance(old_errors[0], PolicyUnavailableError)
+    assert policy_readiness_snapshot()["policies"]["rbac"] == {
+        "status": "unavailable",
+        "reason": "invalid",
+    }
+
+
+def test_older_slow_failure_cannot_overwrite_newer_recovered_policy(
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "recovering-policy.json"
+    policy_path.write_text("invalid-v1", encoding="utf-8")
+    parser_started = threading.Event()
+    release_old_parser = threading.Event()
+    old_results: list[dict[str, object]] = []
+    old_errors: list[BaseException] = []
+
+    def blocking_parser(text: str) -> dict[str, object]:
+        if text == "invalid-v1":
+            parser_started.set()
+            assert release_old_parser.wait(timeout=5)
+            raise ValueError("invalid policy")
+        return _json_object(text)
+
+    def load_old_policy() -> None:
+        try:
+            old_results.append(load_policy_file("sql_tool", policy_path, blocking_parser))
+        except BaseException as exc:
+            old_errors.append(exc)
+
+    old_thread = threading.Thread(target=load_old_policy)
+    old_thread.start()
+    assert parser_started.wait(timeout=5)
+    policy_path.write_text('{"version": 2}', encoding="utf-8")
+    assert load_policy_file("sql_tool", policy_path, blocking_parser) == {"version": 2}
+    release_old_parser.set()
+    old_thread.join(timeout=5)
+
+    assert old_thread.is_alive() is False
+    assert old_errors == []
+    assert old_results == [{"version": 2}]
+    assert policy_readiness_snapshot()["policies"]["sql_tool"] == {
+        "status": "available"
+    }
