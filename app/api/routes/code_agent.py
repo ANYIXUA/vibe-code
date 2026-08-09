@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import random
 import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
+import anyio
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -15,6 +20,7 @@ from app.api.dependencies.auth import AuthenticatedUser, get_current_user
 from app.core.errors import ApiError, ErrorCode
 from app.core.logging import log_exception
 from app.core.observability import get_trace_id
+from app.core.retry import ExponentialBackoff
 from app.core.runtime import get_runtime
 from app.db.session import get_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
@@ -271,6 +277,117 @@ def _task_event_sse_payload(event) -> dict[str, object]:
     payload.setdefault("message", event.message)
     payload["created_at"] = event.created_at.isoformat() if event.created_at else None
     return payload
+
+
+@dataclass(frozen=True)
+class _TaskEventSnapshot:
+    sequence: int
+    event: str
+    stage: str
+    message: str
+    payload: dict[str, object]
+    created_at: object
+
+
+def _read_events_once(
+    session_factory: Callable[[], Session],
+    task_id: str,
+    owner_username: str,
+    tenant_id: str,
+    after_sequence: int,
+) -> tuple[tuple[_TaskEventSnapshot, ...], bool]:
+    db = session_factory()
+    try:
+        events = list_codeagent_task_events(
+            db,
+            task_id,
+            owner_username,
+            tenant_id=tenant_id,
+            after_sequence=after_sequence,
+            limit=100,
+        )
+        task = get_owned_task(
+            db,
+            task_id,
+            owner_username,
+            tenant_id=tenant_id,
+        )
+        snapshots = tuple(
+            _TaskEventSnapshot(
+                sequence=int(event.sequence),
+                event=str(event.event),
+                stage=str(event.stage),
+                message=str(event.message),
+                payload=dict(event.payload or {}),
+                created_at=event.created_at,
+            )
+            for event in events
+        )
+        task_is_terminal = task is None or task.status in {"completed", "failed"}
+        return snapshots, task_is_terminal
+    finally:
+        db.close()
+
+
+async def stream_task_events(
+    task_id: str,
+    owner_username: str,
+    tenant_id: str,
+    after_sequence: int,
+    max_wait_seconds: int,
+    session_factory: Callable[[], Session],
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> AsyncIterator[str]:
+    """Stream owned task events with a fresh database session for every poll.
+
+    A non-positive wait is an authorized, empty stream: it performs no polling
+    and does not sleep. Positive waits are capped at five minutes.
+    """
+
+    if max_wait_seconds <= 0:
+        return
+
+    settings = get_runtime().settings
+    backoff = ExponentialBackoff(
+        base_seconds=settings.sse_poll_initial_seconds,
+        max_seconds=settings.sse_poll_max_seconds,
+        multiplier=settings.sse_poll_multiplier,
+        jitter_ratio=settings.sse_poll_jitter_ratio,
+        random_float=random.random,
+    )
+    last_sequence = int(after_sequence)
+    deadline = clock() + min(float(max_wait_seconds), 300.0)
+    delay_attempt = 1
+
+    while clock() < deadline:
+        events, task_is_terminal = await anyio.to_thread.run_sync(
+            _read_events_once,
+            session_factory,
+            task_id,
+            owner_username,
+            tenant_id,
+            last_sequence,
+        )
+        if events:
+            delay_attempt = 1
+            for event in events:
+                last_sequence = max(last_sequence, event.sequence)
+                yield format_sse_event(_task_event_sse_payload(event))
+                if event.event in {"completed", "failed"}:
+                    return
+            if task_is_terminal:
+                return
+            continue
+        if task_is_terminal:
+            return
+
+        remaining_seconds = max(0.0, deadline - clock())
+        if remaining_seconds <= 0:
+            return
+        delay = min(backoff.delay_for_attempt(delay_attempt), remaining_seconds)
+        delay_attempt += 1
+        await sleep(delay)
 
 
 def _audit_runtime_tool(
@@ -1032,41 +1149,35 @@ def stream_codeagent_task_events_for_task(
     after_sequence: int | None = None,
     max_wait_seconds: int = 30,
     current_user: AuthenticatedUser = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    task = get_owned_task(
-        db,
-        task_id,
-        current_user["username"],
-        tenant_id=current_user["tenant_id"],
-    )
+    runtime = get_runtime()
+    owner_username = str(current_user["username"])
+    tenant_id = str(current_user["tenant_id"])
+    authorization_db = runtime.session_factory()
+    try:
+        task = get_owned_task(
+            authorization_db,
+            task_id,
+            owner_username,
+            tenant_id=tenant_id,
+        )
+    finally:
+        authorization_db.close()
     if not task:
         raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
 
-    def event_stream():
-        last_sequence = int(after_sequence or 0)
-        deadline = time.monotonic() + max(1, min(max_wait_seconds, 300))
-        while True:
-            events = list_codeagent_task_events(
-                db,
-                task.id,
-                current_user["username"],
-                tenant_id=current_user["tenant_id"],
-                after_sequence=last_sequence,
-                limit=100,
-            )
-            for event in events:
-                last_sequence = max(last_sequence, int(event.sequence))
-                yield format_sse_event(_task_event_sse_payload(event))
-                if event.event in {"completed", "failed"}:
-                    return
-            db.expire(task)
-            if task.status in {"completed", "failed"} or time.monotonic() >= deadline:
-                return
-            time.sleep(0.5)
+    authorized_task_id = str(task.id)
+    copied_after_sequence = int(after_sequence or 0)
 
     return StreamingResponse(
-        event_stream(),
+        stream_task_events(
+            task_id=authorized_task_id,
+            owner_username=owner_username,
+            tenant_id=tenant_id,
+            after_sequence=copied_after_sequence,
+            max_wait_seconds=max_wait_seconds,
+            session_factory=runtime.session_factory,
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

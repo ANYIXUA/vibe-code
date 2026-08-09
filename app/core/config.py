@@ -154,6 +154,27 @@ class Settings(BaseSettings):
         le=1.0,
         allow_inf_nan=False,
     )
+    sse_poll_initial_seconds: float = Field(
+        default=0.25,
+        gt=0.0,
+        allow_inf_nan=False,
+    )
+    sse_poll_max_seconds: float = Field(
+        default=2.0,
+        gt=0.0,
+        allow_inf_nan=False,
+    )
+    sse_poll_multiplier: float = Field(
+        default=2.0,
+        ge=1.0,
+        allow_inf_nan=False,
+    )
+    sse_poll_jitter_ratio: float = Field(
+        default=0.1,
+        ge=0.0,
+        le=1.0,
+        allow_inf_nan=False,
+    )
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
     codeagent_max_agent_turns: int = Field(default=8, ge=1, le=50)
@@ -283,6 +304,11 @@ class Settings(BaseSettings):
             raise ValueError(
                 "WORKER_ERROR_BACKOFF_MAX_SECONDS must be greater than or equal to "
                 "WORKER_ERROR_BACKOFF_INITIAL_SECONDS."
+            )
+        if self.sse_poll_max_seconds < self.sse_poll_initial_seconds:
+            raise ValueError(
+                "SSE_POLL_MAX_SECONDS must be greater than or equal to "
+                "SSE_POLL_INITIAL_SECONDS."
             )
         cleanup_margin_seconds = 15
         if (
