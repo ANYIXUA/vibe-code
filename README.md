@@ -49,8 +49,14 @@ PowerShell：
 
 ```powershell
 Copy-Item .env.example .env
+# 分别运行三次，为 JWT_SECRET_KEY、ALERT_WEBHOOK_TOKEN 和
+# CODEAGENT_CONFIRMATION_SECRET 生成独立随机值，并手动写入 .env。
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+# 同时为 POSTGRES_PASSWORD 与 Grafana 管理账号设置独立强凭证。
 docker compose up --build
 ```
+
+仓库和示例文件不会提供可运行的密钥、数据库密码或登录账号。首次启动前必须填写上述必填值；如需创建初始登录用户，显式设置 `AUTH_BOOTSTRAP_ENABLED=true`、`AUTH_BOOTSTRAP_USERNAME` 和至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`。默认关闭 bootstrap，登录接口永远不会隐式创建账户；也可以使用 `python -m app.cli.create_user` 创建用户。
 
 常用入口：
 

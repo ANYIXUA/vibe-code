@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import getpass
 
-from app.core.config import Settings
+from app.core.config import load_settings
 from app.core.logging import setup_logging
 from app.core.runtime import bind_runtime, create_runtime_resources
 from app.db.session import init_db
@@ -21,9 +21,9 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    settings = Settings()
+    settings = load_settings()
     setup_logging(settings.log_level)
-    settings.validate_production_safety()
+    settings.validate_runtime_security()
     password = args.password or getpass.getpass("Password: ")
     runtime = create_runtime_resources(settings)
     try:

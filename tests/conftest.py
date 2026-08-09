@@ -27,7 +27,12 @@ def make_test_runtime():
 
     def _make(settings: Settings | None = None) -> RuntimeResources:
         engine = create_engine("sqlite:///:memory:")
-        active_settings = settings or Settings(database_url_override="sqlite:///:memory:")
+        active_settings = settings or Settings(
+            database_url_override="sqlite:///:memory:",
+            jwt_secret_key="test-runtime-jwt-secret-" + "j" * 32,
+            alert_webhook_token="test-runtime-alert-token-" + "a" * 32,
+            codeagent_confirmation_secret="test-runtime-confirmation-secret-" + "c" * 32,
+        )
         runtime = RuntimeResources(
             settings=active_settings,
             engine=engine,

@@ -10,7 +10,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from app.api.router import api_router
-from app.core.config import Settings
+from app.core.config import Settings, load_settings
 from app.core.logging import setup_logging
 from app.core.observability import metrics_response, observability_middleware
 from app.core.runtime import (
@@ -20,6 +20,7 @@ from app.core.runtime import (
     get_runtime,
 )
 from app.db.session import init_db
+from app.services.users import ensure_development_demo_user
 
 
 logger = logging.getLogger(__name__)
@@ -34,11 +35,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(active_app: FastAPI):
-        active_settings = resources.settings if resources is not None else settings or Settings()
+        active_settings = resources.settings if resources is not None else settings or load_settings()
+        setup_logging(active_settings.log_level)
+        active_settings.validate_runtime_security()
         runtime = resources or create_runtime_resources(active_settings)
         try:
-            setup_logging(runtime.settings.log_level)
-            runtime.settings.validate_production_safety()
             active_app.title = runtime.settings.app_name
             if not getattr(active_app.state, "runtime_routes_configured", False):
                 active_app.include_router(api_router, prefix=runtime.settings.api_v1_prefix)
@@ -53,6 +54,12 @@ def create_app(
                 active_app.state.runtime = runtime
                 if runtime.settings.should_auto_init_db:
                     init_db()
+                if runtime.settings.auth_bootstrap_enabled:
+                    db = runtime.session_factory()
+                    try:
+                        ensure_development_demo_user(db, runtime.settings)
+                    finally:
+                        db.close()
                 yield
         finally:
             active_app.state.runtime = None

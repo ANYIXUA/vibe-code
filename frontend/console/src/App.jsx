@@ -186,7 +186,7 @@ function buildStepCards(events = [], finalResult = {}) {
 export default function App() {
   const [health, setHealth] = useState({ text: "Checking", state: "" });
   const [auth, setAuth] = useState({ token: "", user: null, state: "signed_out", pill: "未登录" });
-  const [credentials, setCredentials] = useState({ username: "admin", password: "admin123456" });
+  const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [roleSummary, setRoleSummary] = useState(null);
   const [agents, setAgents] = useState(FALLBACK_AGENTS);
   const [agentName, setAgentName] = useState("general");

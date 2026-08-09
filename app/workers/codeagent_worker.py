@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from sqlalchemy import func
 
-from app.core.config import Settings
+from app.core.config import Settings, load_settings
 from app.core.logging import setup_logging
 from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources, get_runtime
 from app.db.session import init_db
@@ -307,11 +307,11 @@ def worker_main(
     resources: RuntimeResources | None = None,
 ) -> None:
     args = parse_args()
-    active_settings = resources.settings if resources is not None else settings or Settings()
+    active_settings = resources.settings if resources is not None else settings or load_settings()
+    setup_logging(active_settings.log_level)
+    active_settings.validate_runtime_security()
     runtime = resources or create_runtime_resources(active_settings)
     try:
-        setup_logging(runtime.settings.log_level)
-        runtime.settings.validate_production_safety()
         with bind_runtime(runtime):
             init_db()
             ensure_codeagent_consumer_group(settings=runtime.settings)

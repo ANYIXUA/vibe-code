@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-codeagent}
       POSTGRES_USER: ${POSTGRES_USER:-codeagent}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeagent}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -42,18 +42,20 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-codeagent}
       POSTGRES_USER: ${POSTGRES_USER:-codeagent}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeagent}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
       READONLY_DATABASE_URL: ${READONLY_DATABASE_URL:-}
       READONLY_SQL_TIMEOUT_SECONDS: ${READONLY_SQL_TIMEOUT_SECONDS:-5}
       READONLY_SQL_MAX_ROWS: ${READONLY_SQL_MAX_ROWS:-100}
       SQL_TOOL_POLICY_PATH: ${SQL_TOOL_POLICY_PATH:-config/sql_tool_policy.json}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
-      AUTH_DEMO_USERNAME: ${AUTH_DEMO_USERNAME:-admin}
-      AUTH_DEMO_PASSWORD: ${AUTH_DEMO_PASSWORD:-admin123456}
-      AUTH_DEMO_ROLE: ${AUTH_DEMO_ROLE:-admin}
-      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-local-alertmanager-token}
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}"
+      AUTH_BOOTSTRAP_ENABLED: ${AUTH_BOOTSTRAP_ENABLED:-false}
+      AUTH_BOOTSTRAP_USERNAME: ${AUTH_BOOTSTRAP_USERNAME:-}
+      AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-}
+      AUTH_BOOTSTRAP_ROLE: ${AUTH_BOOTSTRAP_ROLE:-admin}
+      ALERT_WEBHOOK_TOKEN: "${ALERT_WEBHOOK_TOKEN:?ALERT_WEBHOOK_TOKEN is required}"
+      CODEAGENT_CONFIRMATION_SECRET: "${CODEAGENT_CONFIRMATION_SECRET:?CODEAGENT_CONFIRMATION_SECRET is required}"
       PRODUCTION_INTEGRATIONS_REQUIRED: ${PRODUCTION_INTEGRATIONS_REQUIRED:-false}
       LOG_QUERY_ENDPOINT: ${LOG_QUERY_ENDPOINT:-}
       LOG_QUERY_API_KEY: ${LOG_QUERY_API_KEY:-}
@@ -115,18 +117,20 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-codeagent}
       POSTGRES_USER: ${POSTGRES_USER:-codeagent}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeagent}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
       READONLY_DATABASE_URL: ${READONLY_DATABASE_URL:-}
       READONLY_SQL_TIMEOUT_SECONDS: ${READONLY_SQL_TIMEOUT_SECONDS:-5}
       READONLY_SQL_MAX_ROWS: ${READONLY_SQL_MAX_ROWS:-100}
       SQL_TOOL_POLICY_PATH: ${SQL_TOOL_POLICY_PATH:-config/sql_tool_policy.json}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
-      AUTH_DEMO_USERNAME: ${AUTH_DEMO_USERNAME:-admin}
-      AUTH_DEMO_PASSWORD: ${AUTH_DEMO_PASSWORD:-admin123456}
-      AUTH_DEMO_ROLE: ${AUTH_DEMO_ROLE:-admin}
-      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-local-alertmanager-token}
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}"
+      AUTH_BOOTSTRAP_ENABLED: ${AUTH_BOOTSTRAP_ENABLED:-false}
+      AUTH_BOOTSTRAP_USERNAME: ${AUTH_BOOTSTRAP_USERNAME:-}
+      AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-}
+      AUTH_BOOTSTRAP_ROLE: ${AUTH_BOOTSTRAP_ROLE:-admin}
+      ALERT_WEBHOOK_TOKEN: "${ALERT_WEBHOOK_TOKEN:?ALERT_WEBHOOK_TOKEN is required}"
+      CODEAGENT_CONFIRMATION_SECRET: "${CODEAGENT_CONFIRMATION_SECRET:?CODEAGENT_CONFIRMATION_SECRET is required}"
       PRODUCTION_INTEGRATIONS_REQUIRED: ${PRODUCTION_INTEGRATIONS_REQUIRED:-false}
       LOG_QUERY_ENDPOINT: ${LOG_QUERY_ENDPOINT:-}
       LOG_QUERY_API_KEY: ${LOG_QUERY_API_KEY:-}
@@ -224,6 +228,8 @@ services:
     container_name: codeagent-alertmanager
     volumes:
       - ./ops/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    secrets:
+      - alert_webhook_token
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
     ports:
@@ -233,8 +239,8 @@ services:
     image: grafana/grafana:11.1.0
     container_name: codeagent-grafana
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER is required}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}"
     volumes:
       - ./ops/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./ops/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -248,3 +254,7 @@ volumes:
     name: codeagent-postgres-data
   codeagent-redis-data:
     name: codeagent-redis-data
+
+secrets:
+  alert_webhook_token:
+    environment: ALERT_WEBHOOK_TOKEN

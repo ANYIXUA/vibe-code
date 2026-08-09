@@ -1,4 +1,4 @@
-from functools import lru_cache
+from hashlib import sha256
 from typing import NamedTuple, Self
 
 from pydantic import AliasChoices, Field, model_validator
@@ -7,13 +7,43 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 
-DEFAULT_JWT_SECRET_KEY = "change-me-in-production"
-DEFAULT_POSTGRES_PASSWORD = "codeagent"
-DEFAULT_AUTH_DEMO_USERNAME = "admin"
-DEFAULT_AUTH_DEMO_PASSWORD = "admin123456"
-DEFAULT_ALERT_WEBHOOK_TOKEN = "local-alertmanager-token"
-DEFAULT_CODEAGENT_CONFIRMATION_SECRET = "local-codeagent-confirmation-secret"
-MIN_PRODUCTION_SECRET_LENGTH = 32
+MIN_RUNTIME_SECRET_LENGTH = 32
+MIN_BOOTSTRAP_PASSWORD_LENGTH = 16
+# Stable identifiers for historical/common placeholder credentials. Keeping only
+# digests prevents an insecure value from remaining copyable in runtime source.
+KNOWN_UNSAFE_SECRET_DIGESTS = frozenset(
+    {
+        "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
+        "ac0e7d037817094e9e0b4441f9bae3209d67b02fa484917065f71b16109a1a78",
+        "92809ab604c9377285fbbcf82c4f30db65f107ecfd7217c7e62c17a2b3be7633",
+        "057ba03d6c44104863dc7361fe4578965d1887360f90a0895882e58a6248fc86",
+        "3de2d4236d01364753986e1be2bd96528d6dce6e699f13d6320d5ecafd5a089a",
+        "8ad6813ebbd284b86034c13dbc80bf4bcb75dc02d08128e8755b02a7317494ea",
+        "04c9e98f3e4b37933ee31f407494cb9bcd3e2e4e1896bc465da48d2eed2e9f32",
+        "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8",
+        "2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b",
+    }
+)
+
+
+def _is_placeholder(value: str) -> bool:
+    normalized = value.strip().casefold()
+    return (
+        sha256(normalized.encode("utf-8")).hexdigest() in KNOWN_UNSAFE_SECRET_DIGESTS
+        or normalized.startswith("replace-with-")
+        or normalized.startswith("your-")
+    )
+
+
+def _required_secret_errors(name: str, value: str) -> list[str]:
+    normalized = value.strip()
+    if not normalized:
+        return [f"{name} must be set."]
+    if _is_placeholder(normalized):
+        return [f"{name} must not use a placeholder or known default value."]
+    if len(normalized) < MIN_RUNTIME_SECRET_LENGTH:
+        return [f"{name} must be at least {MIN_RUNTIME_SECRET_LENGTH} characters."]
+    return []
 
 
 class _DatabaseRoleIdentity(NamedTuple):
@@ -47,7 +77,7 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     postgres_db: str = "codeagent"
     postgres_user: str = "codeagent"
-    postgres_password: str = DEFAULT_POSTGRES_PASSWORD
+    postgres_password: str = ""
     database_url_override: str = Field(
         default="",
         validation_alias=AliasChoices("DATABASE_URL", "DATABASE_URL_OVERRIDE"),
@@ -75,7 +105,7 @@ class Settings(BaseSettings):
     codeagent_running_timeout_seconds: int = 300
     codeagent_recovery_interval_seconds: int = 10
     codeagent_recovery_batch_size: int = 50
-    codeagent_confirmation_secret: str = DEFAULT_CODEAGENT_CONFIRMATION_SECRET
+    codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
     codeagent_max_agent_turns: int = Field(default=8, ge=1, le=50)
     codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=3600)
@@ -131,14 +161,15 @@ class Settings(BaseSettings):
     rag_node_permission_tags: str = "public"
     rag_node_fail_open: bool = True
 
-    jwt_secret_key: str = DEFAULT_JWT_SECRET_KEY
+    jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
-    auth_demo_username: str = DEFAULT_AUTH_DEMO_USERNAME
-    auth_demo_password: str = DEFAULT_AUTH_DEMO_PASSWORD
-    auth_demo_role: str = "admin"
+    auth_bootstrap_enabled: bool = False
+    auth_bootstrap_username: str = ""
+    auth_bootstrap_password: str = ""
+    auth_bootstrap_role: str = "admin"
 
-    alert_webhook_token: str = DEFAULT_ALERT_WEBHOOK_TOKEN
+    alert_webhook_token: str = ""
     alert_delivery_stream: str = "alertmanager_deliveries"
 
     model_provider: str = ""
@@ -297,36 +328,49 @@ class Settings(BaseSettings):
             )
         )
 
-    def validate_production_safety(self) -> None:
-        if not self.is_production:
-            return
-
+    def validate_runtime_security(self) -> None:
         errors: list[str] = []
-        if self.jwt_secret_key == DEFAULT_JWT_SECRET_KEY:
-            errors.append("JWT_SECRET_KEY must be changed for production.")
-        if len(self.jwt_secret_key) < MIN_PRODUCTION_SECRET_LENGTH:
-            errors.append(
-                f"JWT_SECRET_KEY must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters."
+        errors.extend(_required_secret_errors("JWT_SECRET_KEY", self.jwt_secret_key))
+        errors.extend(_required_secret_errors("ALERT_WEBHOOK_TOKEN", self.alert_webhook_token))
+        errors.extend(
+            _required_secret_errors(
+                "CODEAGENT_CONFIRMATION_SECRET",
+                self.codeagent_confirmation_secret,
             )
-        if self.postgres_password == DEFAULT_POSTGRES_PASSWORD:
-            errors.append("POSTGRES_PASSWORD must be changed for production.")
-        if (
-            self.auth_demo_username == DEFAULT_AUTH_DEMO_USERNAME
-            and self.auth_demo_password == DEFAULT_AUTH_DEMO_PASSWORD
-        ):
-            errors.append("Default demo auth credentials are not allowed in production.")
-        if self.alert_webhook_token == DEFAULT_ALERT_WEBHOOK_TOKEN:
-            errors.append("ALERT_WEBHOOK_TOKEN must be changed for production.")
-        if len(self.alert_webhook_token) < MIN_PRODUCTION_SECRET_LENGTH:
-            errors.append(
-                f"ALERT_WEBHOOK_TOKEN must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters."
-            )
-        if self.codeagent_confirmation_secret == DEFAULT_CODEAGENT_CONFIRMATION_SECRET:
-            errors.append("CODEAGENT_CONFIRMATION_SECRET must be changed for production.")
-        if len(self.codeagent_confirmation_secret) < MIN_PRODUCTION_SECRET_LENGTH:
-            errors.append(
-                f"CODEAGENT_CONFIRMATION_SECRET must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters."
-            )
+        )
+        try:
+            database_url = make_url(self.database_url)
+        except ArgumentError:
+            errors.append("DATABASE_URL must be a valid database DSN.")
+        else:
+            if database_url.get_backend_name() != "sqlite":
+                password = database_url.password or ""
+                if not password:
+                    errors.append("POSTGRES_PASSWORD must be set for a server database.")
+                elif _is_placeholder(password):
+                    errors.append(
+                        "POSTGRES_PASSWORD must not use a placeholder or known default value."
+                    )
+        if self.auth_bootstrap_enabled:
+            if not self.auth_bootstrap_username.strip():
+                errors.append("AUTH_BOOTSTRAP_USERNAME must be set when bootstrap is enabled.")
+            password = self.auth_bootstrap_password.strip()
+            if not password:
+                errors.append("AUTH_BOOTSTRAP_PASSWORD must be set when bootstrap is enabled.")
+            elif _is_placeholder(password) or len(password) < MIN_BOOTSTRAP_PASSWORD_LENGTH:
+                errors.append(
+                    "AUTH_BOOTSTRAP_PASSWORD must be a non-placeholder password of at least "
+                    f"{MIN_BOOTSTRAP_PASSWORD_LENGTH} characters."
+                )
+
+        if self.is_production:
+            errors.extend(self._production_safety_errors())
+
+        if errors:
+            raise RuntimeError("Unsafe runtime configuration: " + " ".join(errors))
+
+    def _production_safety_errors(self) -> list[str]:
+        errors: list[str] = []
         readonly_database_url = self.readonly_database_url.strip()
         if not readonly_database_url:
             errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
@@ -359,10 +403,12 @@ class Settings(BaseSettings):
         if sandbox_mutation_enabled and not self.codeagent_sandbox_workspace_isolated:
             errors.append("Production sandbox tools require an isolated task workspace.")
 
-        if errors:
-            raise RuntimeError("Unsafe production configuration: " + " ".join(errors))
+        return errors
+
+    def validate_production_safety(self) -> None:
+        """Backward-compatible validation entrypoint for existing operators/tests."""
+        self.validate_runtime_security()
 
 
-@lru_cache
-def get_settings() -> Settings:
+def load_settings() -> Settings:
     return Settings()

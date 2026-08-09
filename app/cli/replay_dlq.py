@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import argparse
 
-from app.core.config import Settings
+from app.core.config import load_settings
 from app.core.logging import setup_logging
 from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.task_queue import list_codeagent_dlq_entries, replay_codeagent_dlq_entry
@@ -18,9 +18,9 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    settings = Settings()
+    settings = load_settings()
     setup_logging(settings.log_level)
-    settings.validate_production_safety()
+    settings.validate_runtime_security()
     runtime = create_runtime_resources(settings)
     try:
         with bind_runtime(runtime):

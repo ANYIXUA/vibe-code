@@ -40,7 +40,12 @@ def test_mcp_stdio_entrypoint_binds_and_closes_its_runtime(monkeypatch) -> None:
 
     events: list[str] = []
     resources = SimpleNamespace(
-        settings=Settings(),
+        settings=Settings(
+            database_url_override="sqlite:///:memory:",
+            jwt_secret_key="j" * 48,
+            alert_webhook_token="a" * 48,
+            codeagent_confirmation_secret="c" * 48,
+        ),
         close=lambda: events.append("runtime_closed"),
     )
 
@@ -54,6 +59,7 @@ def test_mcp_stdio_entrypoint_binds_and_closes_its_runtime(monkeypatch) -> None:
         lambda settings: resources,
         raising=False,
     )
+    monkeypatch.setattr(codeagent_server, "load_settings", lambda: resources.settings)
     monkeypatch.setattr(codeagent_server, "run_stdio_server", run_server)
     monkeypatch.setattr(
         codeagent_server,

@@ -6,7 +6,7 @@ import copy
 import json
 from typing import Any
 
-from app.core.config import Settings
+from app.core.config import load_settings
 from app.core.network_policy import install_offline_socket_guard
 from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_sandbox_tools import close_sandbox_tool_executor
@@ -119,7 +119,9 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(build_tool_catalog(), ensure_ascii=False, indent=2))
         return
 
-    runtime = create_runtime_resources(Settings())
+    settings = load_settings()
+    settings.validate_runtime_security()
+    runtime = create_runtime_resources(settings)
     try:
         with bind_runtime(runtime):
             asyncio.run(run_stdio_server())
