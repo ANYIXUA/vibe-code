@@ -25,16 +25,39 @@ class RuntimeResources:
     readonly_engine: Engine | None
 
     def close(self) -> None:
-        try:
-            self.redis_client.close()
-        finally:
-            self.engine.dispose()
-            if self.readonly_engine is not None and self.readonly_engine is not self.engine:
-                self.readonly_engine.dispose()
+        errors = _cleanup_runtime_resources(
+            redis_client=self.redis_client,
+            engine=self.engine,
+            readonly_engine=self.readonly_engine,
+        )
+        if errors:
+            raise errors[0]
 
 
 class RuntimeContextNotBound(RuntimeError):
     pass
+
+
+def _cleanup_runtime_resources(
+    *,
+    redis_client: Redis | None,
+    engine: Engine | None,
+    readonly_engine: Engine | None,
+) -> list[Exception]:
+    errors: list[Exception] = []
+    cleanup_steps = []
+    if redis_client is not None:
+        cleanup_steps.append(redis_client.close)
+    if engine is not None:
+        cleanup_steps.append(engine.dispose)
+    if readonly_engine is not None and readonly_engine is not engine:
+        cleanup_steps.append(readonly_engine.dispose)
+    for cleanup in cleanup_steps:
+        try:
+            cleanup()
+        except Exception as exc:
+            errors.append(exc)
+    return errors
 
 
 def create_database_engine(settings: Settings, *, readonly: bool = False) -> Engine:
@@ -52,15 +75,30 @@ def create_database_engine(settings: Settings, *, readonly: bool = False) -> Eng
 
 
 def create_runtime_resources(settings: Settings) -> RuntimeResources:
-    engine = create_database_engine(settings)
-    readonly_database_url = settings.readonly_database_url.strip()
-    readonly_engine = create_database_engine(settings, readonly=True) if readonly_database_url else None
+    engine: Engine | None = None
+    readonly_engine: Engine | None = None
+    redis_client: Redis | None = None
+    try:
+        engine = create_database_engine(settings)
+        readonly_database_url = settings.readonly_database_url.strip()
+        readonly_engine = (
+            create_database_engine(settings, readonly=True) if readonly_database_url else None
+        )
+        redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+        model_gateway = ModelGateway(settings)
+    except Exception:
+        _cleanup_runtime_resources(
+            redis_client=redis_client,
+            engine=engine,
+            readonly_engine=readonly_engine,
+        )
+        raise
     return RuntimeResources(
         settings=settings,
         engine=engine,
         session_factory=sessionmaker(bind=engine, autoflush=False, autocommit=False),
-        redis_client=Redis.from_url(settings.redis_url, decode_responses=True),
-        model_gateway=ModelGateway(settings),
+        redis_client=redis_client,
+        model_gateway=model_gateway,
         readonly_engine=readonly_engine,
     )
 

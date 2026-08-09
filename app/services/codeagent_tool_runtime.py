@@ -177,7 +177,16 @@ def execute_readonly_sql(
 ) -> RuntimeToolResult:
     # SQL 执行只能使用只读 DSN；主库 Session 不进入这个函数。
     runtime = get_runtime()
-    active_settings = settings or runtime.settings
+    if (
+        settings is not None
+        and settings.readonly_database_url.strip() != runtime.settings.readonly_database_url.strip()
+    ):
+        return RuntimeToolResult(
+            "blocked",
+            "Readonly SQL settings do not match the bound readonly database engine.",
+            {"validation": None, "columns": [], "rows": [], "row_count": 0},
+        )
+    active_settings = runtime.settings
     readonly_database_url = active_settings.readonly_database_url.strip()
     if not readonly_database_url or runtime.readonly_engine is None:
         return RuntimeToolResult(

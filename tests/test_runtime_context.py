@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 import app.core.runtime as runtime_module
+from app.services import model_gateway, task_queue
 from app.core.config import Settings
 from app.core.runtime import (
     RuntimeContextNotBound,
@@ -87,8 +88,10 @@ def test_sqlite_engine_does_not_receive_queue_pool_arguments(monkeypatch) -> Non
 
     create_database_engine(Settings(database_url_override="sqlite:///:memory:"))
 
+    assert "pool_size" not in calls
     assert "max_overflow" not in calls
     assert "pool_timeout" not in calls
+    assert "pool_recycle" not in calls
 
 
 def test_session_dependency_uses_the_bound_runtime_factory(make_test_runtime) -> None:
@@ -133,3 +136,156 @@ def test_runtime_close_closes_redis_and_disposes_both_engines() -> None:
     assert redis_client.closed is True
     assert engine.disposed is True
     assert readonly_engine.disposed is True
+
+
+def test_runtime_close_attempts_all_cleanup_when_each_resource_fails() -> None:
+    cleanup_attempts: list[str] = []
+
+    class FailingRedis:
+        def close(self) -> None:
+            cleanup_attempts.append("redis")
+            raise RuntimeError("redis close failed")
+
+    class FailingEngine:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def dispose(self) -> None:
+            cleanup_attempts.append(self.name)
+            raise RuntimeError(f"{self.name} dispose failed")
+
+    runtime = RuntimeResources(
+        settings=Settings(),
+        engine=FailingEngine("primary"),  # type: ignore[arg-type]
+        session_factory=None,  # type: ignore[arg-type]
+        redis_client=FailingRedis(),  # type: ignore[arg-type]
+        model_gateway=None,  # type: ignore[arg-type]
+        readonly_engine=FailingEngine("readonly"),  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(RuntimeError, match="redis close failed"):
+        runtime.close()
+
+    assert cleanup_attempts == ["redis", "primary", "readonly"]
+
+
+def test_runtime_creation_disposes_primary_engine_when_readonly_engine_creation_fails(monkeypatch) -> None:
+    class TrackableEngine:
+        disposed = False
+
+        def dispose(self) -> None:
+            self.disposed = True
+
+    primary_engine = TrackableEngine()
+    monkeypatch.setattr(
+        runtime_module,
+        "create_database_engine",
+        lambda settings, readonly=False: (
+            primary_engine if not readonly else (_ for _ in ()).throw(RuntimeError("readonly failed"))
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="readonly failed"):
+        runtime_module.create_runtime_resources(
+            Settings(readonly_database_url="postgresql+psycopg://readonly:pass@db/app")
+        )
+
+    assert primary_engine.disposed is True
+
+
+def test_runtime_creation_closes_created_resources_when_redis_creation_fails(monkeypatch) -> None:
+    class TrackableEngine:
+        def __init__(self) -> None:
+            self.disposed = False
+
+        def dispose(self) -> None:
+            self.disposed = True
+
+    primary_engine = TrackableEngine()
+    readonly_engine = TrackableEngine()
+    engines = iter([primary_engine, readonly_engine])
+    monkeypatch.setattr(runtime_module, "create_database_engine", lambda settings, readonly=False: next(engines))
+    monkeypatch.setattr(
+        runtime_module.Redis,
+        "from_url",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("redis failed")),
+    )
+
+    with pytest.raises(RuntimeError, match="redis failed"):
+        runtime_module.create_runtime_resources(
+            Settings(readonly_database_url="postgresql+psycopg://readonly:pass@db/app")
+        )
+
+    assert primary_engine.disposed is True
+    assert readonly_engine.disposed is True
+
+
+def test_runtime_creation_closes_redis_and_engines_when_model_creation_fails(monkeypatch) -> None:
+    class TrackableEngine:
+        def __init__(self) -> None:
+            self.disposed = False
+
+        def dispose(self) -> None:
+            self.disposed = True
+
+    class TrackableRedis:
+        closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    primary_engine = TrackableEngine()
+    readonly_engine = TrackableEngine()
+    redis_client = TrackableRedis()
+    engines = iter([primary_engine, readonly_engine])
+    monkeypatch.setattr(runtime_module, "create_database_engine", lambda settings, readonly=False: next(engines))
+    monkeypatch.setattr(runtime_module.Redis, "from_url", lambda *args, **kwargs: redis_client)
+    monkeypatch.setattr(
+        runtime_module,
+        "ModelGateway",
+        lambda settings: (_ for _ in ()).throw(RuntimeError("model failed")),
+    )
+
+    with pytest.raises(RuntimeError, match="model failed"):
+        runtime_module.create_runtime_resources(
+            Settings(readonly_database_url="postgresql+psycopg://readonly:pass@db/app")
+        )
+
+    assert redis_client.closed is True
+    assert primary_engine.disposed is True
+    assert readonly_engine.disposed is True
+
+
+def test_runtime_bound_queue_and_model_defaults_never_read_global_settings() -> None:
+    class RecordingRedis:
+        def __init__(self) -> None:
+            self.stream: str | None = None
+
+        def xadd(self, stream: str, payload: dict[str, str]) -> str:
+            self.stream = stream
+            return "1-0"
+
+    runtime_settings = Settings(
+        database_url_override="sqlite:///:memory:",
+        redis_codeagent_stream="bound-runtime-stream",
+        model_provider="vllm",
+        model_api_key="test-key",
+        model_base_url="https://models.invalid/v1",
+        model_chat_model="bound-chat-model",
+    )
+    redis_client = RecordingRedis()
+    runtime = RuntimeResources(
+        settings=runtime_settings,
+        engine=None,  # type: ignore[arg-type]
+        session_factory=None,  # type: ignore[arg-type]
+        redis_client=redis_client,  # type: ignore[arg-type]
+        model_gateway=None,  # type: ignore[arg-type]
+        readonly_engine=None,
+    )
+    with bind_runtime(runtime):
+        entry_id = task_queue.enqueue_codeagent_task("task-1")
+        status = model_gateway.model_status()
+
+    assert entry_id == "1-0"
+    assert redis_client.stream == "bound-runtime-stream"
+    assert status["model"] == "bound-chat-model"
