@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 import json
 from pathlib import Path
 

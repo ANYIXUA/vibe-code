@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from app.db.models import CodeAgentTaskEvent
 from app.services.codeagent_event_sink import stable_event_payload
 from app.workers.codeagent_worker import _run_workflow_with_event_persistence

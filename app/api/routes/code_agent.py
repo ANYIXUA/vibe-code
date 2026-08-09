@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import AuthenticatedUser, get_current_user
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 from app.db.session import get_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
 from app.services.codeagent_confirmation import (
@@ -77,7 +77,7 @@ from app.services.rag_knowledge_client import (
     normalize_public_rag_status,
     project_public_rag_trace,
 )
-from app.services.task_queue import enqueue_codeagent_task, get_redis_client
+from app.services.task_queue import enqueue_codeagent_task
 
 
 router = APIRouter()
@@ -85,7 +85,7 @@ RETRIEVAL_STRATEGY = "local_keyword"
 
 
 def _external_rag_strategy_suffix() -> str:
-    return "+external_rag" if get_settings().rag_node_enabled else ""
+    return "+external_rag" if get_runtime().settings.rag_node_enabled else ""
 
 
 def _retrieval_strategy() -> str:
@@ -301,8 +301,8 @@ def _pending_count_from_xpending(value: object) -> int:
 
 
 def _codeagent_queue_status() -> dict[str, object]:
-    settings = get_settings()
-    client = get_redis_client()
+    settings = get_runtime().settings
+    client = get_runtime().redis_client
     pending = client.xpending(settings.redis_codeagent_stream, settings.redis_codeagent_group)
     return {
         "stream": settings.redis_codeagent_stream,
@@ -772,7 +772,7 @@ def confirm_codeagent_tool_call(
             payload.confirmation_token,
             tool_call,
             current_user["username"],
-            get_settings().codeagent_confirmation_secret,
+            get_runtime().settings.codeagent_confirmation_secret,
         )
     except InvalidConfirmationToken as exc:
         raise _forbidden(str(exc)) from exc
@@ -920,7 +920,7 @@ def validate_sql_tool_request(
 ) -> dict[str, object]:
     _require_tool_not_denied(current_user, "readonly_sql_query")
     started_at = time.perf_counter()
-    settings = get_settings()
+    settings = get_runtime().settings
     validation = validate_readonly_sql(payload.sql, min(payload.max_rows, settings.readonly_sql_max_rows))
     validation_payload = sql_validation_to_dict(validation)
     audit = audit_agent_tool_call(

@@ -7,8 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Header, HTTPException, status
 from pydantic import BaseModel
 
-from app.core.config import get_settings
-from app.services.task_queue import get_redis_client
+from app.core.runtime import get_runtime
 
 
 router = APIRouter()
@@ -23,7 +22,7 @@ def _utc_now_iso() -> str:
 
 
 def _require_alert_webhook_token(authorization: str | None) -> None:
-    expected = f"Bearer {get_settings().alert_webhook_token}"
+    expected = f"Bearer {get_runtime().settings.alert_webhook_token}"
     if authorization != expected:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid alert webhook token")
 
@@ -57,8 +56,8 @@ async def receive_alertmanager_webhook(
     authorization: str | None = Header(default=None),
 ) -> dict[str, object]:
     _require_alert_webhook_token(authorization)
-    settings = get_settings()
-    entry_id = get_redis_client().xadd(
+    settings = get_runtime().settings
+    entry_id = get_runtime().redis_client.xadd(
         settings.alert_delivery_stream,
         {
             "received_at": _utc_now_iso(),
@@ -72,15 +71,18 @@ async def receive_alertmanager_webhook(
 
 @router.get("/deliveries/latest")
 def list_latest_alert_deliveries(limit: int = 20) -> dict[str, object]:
-    settings = get_settings()
-    entries = get_redis_client().xrevrange(settings.alert_delivery_stream, count=max(1, min(limit, 100)))
+    settings = get_runtime().settings
+    entries = get_runtime().redis_client.xrevrange(
+        settings.alert_delivery_stream,
+        count=max(1, min(limit, 100)),
+    )
     return {"deliveries": [_delivery_from_stream_entry(str(entry_id), fields) for entry_id, fields in entries]}
 
 
 @router.post("/deliveries/{entry_id}/ack")
 def acknowledge_alert_delivery(entry_id: str, payload: AlertAckRequest) -> dict[str, object]:
-    settings = get_settings()
-    client = get_redis_client()
+    settings = get_runtime().settings
+    client = get_runtime().redis_client
     raw = client.xrange(settings.alert_delivery_stream, min=entry_id, max=entry_id, count=1)
     if not raw:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert delivery not found")
@@ -93,4 +95,3 @@ def acknowledge_alert_delivery(entry_id: str, payload: AlertAckRequest) -> dict[
         },
     )
     return {"status": "acknowledged", "entry_id": entry_id, "acknowledged_by": payload.acknowledged_by}
-

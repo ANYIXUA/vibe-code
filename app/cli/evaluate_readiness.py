@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from app.core.config import Settings
 from app.services.commercial_readiness import (
     DEFAULT_PILOT_READINESS_GATE_PATH,
     evaluate_pilot_readiness,
@@ -23,7 +24,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    report = evaluate_pilot_readiness(gate_path=args.config)
+    report = evaluate_pilot_readiness(Settings(), gate_path=args.config)
     indent = 2 if args.pretty else None
     print(json.dumps(report, ensure_ascii=True, indent=indent))
     if args.gate and report["status"] != "pilot_ready":

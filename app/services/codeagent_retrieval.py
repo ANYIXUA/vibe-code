@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 from app.services.rag_knowledge_client import RAGKnowledgeClient, RAGNodeSettings
 
 
@@ -75,9 +75,8 @@ class RetrievalBatch:
     fallback_strategy: str | None = None
 
 
-@lru_cache(maxsize=1)
 def get_rag_knowledge_client() -> RAGKnowledgeClient:
-    settings = get_settings()
+    settings = get_runtime().settings
     return RAGKnowledgeClient(
         RAGNodeSettings(
             enabled=settings.rag_node_enabled,
@@ -426,4 +425,3 @@ def retrieve_context_for_tools(query: str, tool_names: list[str], top_k: int = 5
 
 def clear_retrieval_cache() -> None:
     _cached_chunks.cache_clear()
-    get_rag_knowledge_client.cache_clear()

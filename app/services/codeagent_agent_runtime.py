@@ -6,7 +6,8 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Callable, Iterator
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context
@@ -28,7 +29,6 @@ from app.services.model_gateway import (
     AgentDecision,
     ModelAgentResponse,
     ModelGatewayError,
-    get_model_gateway,
 )
 from app.services.codeagent_verifier import (
     RAG_DEGRADED_DISCLOSURE,
@@ -85,7 +85,7 @@ class AgentRuntime:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.gateway = gateway
-        self.settings = settings or get_settings()
+        self.settings = settings or get_runtime().settings
         self.model = model
         self.max_turns = max_turns or self.settings.codeagent_max_agent_turns
         self.total_timeout_seconds = (
@@ -125,7 +125,7 @@ class AgentRuntime:
         selected_model = self.model
         if selected_model is None:
             try:
-                selected_model = get_model_gateway()
+                selected_model = get_runtime().model_gateway
             except Exception as exc:
                 yield self._dynamic_terminal(
                     request,

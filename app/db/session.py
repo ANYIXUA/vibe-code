@@ -6,11 +6,6 @@ from sqlalchemy.orm import Session
 from app.core.runtime import get_runtime
 
 
-def SessionLocal() -> Session:
-    """Compatibility session accessor while entrypoints migrate to RuntimeResources."""
-    return get_runtime().session_factory()
-
-
 def init_db() -> None:
     from app.db import models  # noqa: F401
     from app.db.base import Base

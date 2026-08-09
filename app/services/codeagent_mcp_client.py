@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import atexit
 import concurrent.futures
 import json
 import os
@@ -15,7 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.core.config import get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.core.observability import (
     record_mcp_backpressure,
     record_mcp_call_duration,
@@ -95,27 +95,28 @@ class _CodeAgentMCPClient:
         startup_timeout_seconds: float | None = None,
         max_result_bytes: int | None = None,
         session_context_factory: SessionContextFactory | None = None,
+        settings: Settings | None = None,
     ) -> None:
-        settings = get_settings()
+        active_settings = settings or get_runtime().settings
         self._max_pending_calls = int(
             max_pending_calls
             if max_pending_calls is not None
-            else settings.codeagent_mcp_max_pending_calls
+            else active_settings.codeagent_mcp_max_pending_calls
         )
         self._call_timeout_seconds = float(
             call_timeout_seconds
             if call_timeout_seconds is not None
-            else settings.codeagent_mcp_call_timeout_seconds
+            else active_settings.codeagent_mcp_call_timeout_seconds
         )
         self._startup_timeout_seconds = float(
             startup_timeout_seconds
             if startup_timeout_seconds is not None
-            else settings.codeagent_mcp_startup_timeout_seconds
+            else active_settings.codeagent_mcp_startup_timeout_seconds
         )
         self._max_result_bytes = int(
             max_result_bytes
             if max_result_bytes is not None
-            else settings.codeagent_mcp_max_result_bytes
+            else active_settings.codeagent_mcp_max_result_bytes
         )
         if self._max_pending_calls < 1:
             raise ValueError("max_pending_calls must be positive.")
@@ -493,17 +494,32 @@ def _failed_result(
     )
 
 
-_CLIENT = _CodeAgentMCPClient()
-atexit.register(_CLIENT.close)
+_CLIENT: _CodeAgentMCPClient | None = None
+_CLIENT_LOCK = threading.Lock()
+
+
+def _get_codeagent_mcp_client() -> _CodeAgentMCPClient:
+    global _CLIENT
+    if _CLIENT is not None:
+        return _CLIENT
+    with _CLIENT_LOCK:
+        if _CLIENT is None:
+            _CLIENT = _CodeAgentMCPClient(settings=get_runtime().settings)
+        return _CLIENT
 
 
 def call_codeagent_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
-    return _CLIENT.call_tool(tool_name, payload)
+    return _get_codeagent_mcp_client().call_tool(tool_name, payload)
 
 
 def codeagent_mcp_health_snapshot() -> dict[str, object]:
-    return _CLIENT.health_snapshot()
+    return _get_codeagent_mcp_client().health_snapshot()
 
 
 def close_codeagent_mcp_client() -> None:
-    _CLIENT.close()
+    global _CLIENT
+    with _CLIENT_LOCK:
+        client = _CLIENT
+        _CLIENT = None
+    if client is not None:
+        client.close()

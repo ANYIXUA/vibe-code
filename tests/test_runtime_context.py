@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,6 +18,68 @@ from app.core.runtime import (
     get_runtime,
 )
 from app.db.session import get_db
+
+
+def test_importing_main_does_not_construct_or_validate_runtime(monkeypatch) -> None:
+    monkeypatch.setattr(runtime_module, "create_runtime_resources", pytest.fail)
+
+    module = importlib.reload(importlib.import_module("app.main"))
+
+    assert callable(module.create_app)
+
+
+def test_runtime_entrypoints_do_not_import_get_settings_or_sessionlocal() -> None:
+    for path in ("app/main.py", "app/workers/codeagent_worker.py", "app/db/session.py"):
+        source = Path(path).read_text(encoding="utf-8")
+        assert "get_settings" not in source
+        assert "SessionLocal" not in source
+
+
+def test_mcp_stdio_entrypoint_binds_and_closes_its_runtime(monkeypatch) -> None:
+    from app.mcp import codeagent_server
+
+    events: list[str] = []
+    resources = SimpleNamespace(
+        settings=Settings(),
+        close=lambda: events.append("runtime_closed"),
+    )
+
+    async def run_server() -> None:
+        assert get_runtime() is resources
+        events.append("server_ran")
+
+    monkeypatch.setattr(
+        codeagent_server,
+        "create_runtime_resources",
+        lambda settings: resources,
+        raising=False,
+    )
+    monkeypatch.setattr(codeagent_server, "run_stdio_server", run_server)
+    monkeypatch.setattr(
+        codeagent_server,
+        "close_sandbox_tool_executor",
+        lambda: events.append("sandbox_closed"),
+        raising=False,
+    )
+
+    codeagent_server.main([])
+
+    assert events == ["server_ran", "sandbox_closed", "runtime_closed"]
+
+
+def test_mcp_list_tools_does_not_construct_runtime(monkeypatch, capsys) -> None:
+    from app.mcp import codeagent_server
+
+    monkeypatch.setattr(
+        codeagent_server,
+        "create_runtime_resources",
+        pytest.fail,
+        raising=False,
+    )
+
+    codeagent_server.main(["--list-tools"])
+
+    assert "error_code_query" in capsys.readouterr().out
 
 
 def test_runtime_is_available_only_inside_its_bound_context(make_test_runtime) -> None:

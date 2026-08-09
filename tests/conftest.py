@@ -25,10 +25,11 @@ def make_test_runtime():
 
     runtimes: list[RuntimeResources] = []
 
-    def _make() -> RuntimeResources:
+    def _make(settings: Settings | None = None) -> RuntimeResources:
         engine = create_engine("sqlite:///:memory:")
+        active_settings = settings or Settings(database_url_override="sqlite:///:memory:")
         runtime = RuntimeResources(
-            settings=Settings(database_url_override="sqlite:///:memory:"),
+            settings=active_settings,
             engine=engine,
             session_factory=sessionmaker(bind=engine, autoflush=False, autocommit=False),
             redis_client=_FakeRedis(),
@@ -42,6 +43,21 @@ def make_test_runtime():
 
     for runtime in runtimes:
         runtime.engine.dispose()
+
+
+@pytest.fixture
+def bound_test_runtime(make_test_runtime):
+    """Bind explicit process resources for direct service-function tests."""
+    from app.core.runtime import bind_runtime
+    from app.services.codeagent_mcp_client import close_codeagent_mcp_client
+    from app.services.codeagent_sandbox_tools import close_sandbox_tool_executor
+
+    with bind_runtime(make_test_runtime()) as runtime:
+        try:
+            yield runtime
+        finally:
+            close_codeagent_mcp_client()
+            close_sandbox_tool_executor()
 
 
 @pytest.fixture(autouse=True)

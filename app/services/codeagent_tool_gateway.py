@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from jsonschema import Draft202012Validator
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
@@ -336,7 +336,7 @@ class ToolPolicyGateway:
                 observation_status = "failed"
                 error_code = "MCP_EXECUTION_FAILED"
         definition = get_mcp_tool_definition(request.tool_name)
-        configured_limit = get_settings().codeagent_mcp_max_result_bytes
+        configured_limit = get_runtime().settings.codeagent_mcp_max_result_bytes
         tool_limit = definition.max_result_bytes if definition is not None else configured_limit
         max_result_bytes = min(tool_limit, configured_limit)
         result = bound_mcp_result_payload(raw_result, max_bytes=max_result_bytes)

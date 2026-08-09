@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 import json
 import subprocess
 import sys

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 from app.core.config import Settings
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime

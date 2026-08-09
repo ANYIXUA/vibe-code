@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.services.commercial_readiness import (
     DEFAULT_PILOT_READINESS_GATE_PATH,
     evaluate_pilot_readiness,
@@ -22,7 +23,7 @@ def build_pilot_delivery_report(
 ) -> dict[str, Any]:
     """Build the current DeepResearch readiness report from the active gate."""
 
-    active_settings = settings or get_settings()
+    active_settings = settings or get_runtime().settings
     readiness = evaluate_pilot_readiness(active_settings, root=root, gate_path=gate_path)
     checks = list(readiness["checks"])
 

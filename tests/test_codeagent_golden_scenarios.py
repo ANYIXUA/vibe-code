@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 from app.core.config import Settings
 from app.services.model_gateway import ModelGateway

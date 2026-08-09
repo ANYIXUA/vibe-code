@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 

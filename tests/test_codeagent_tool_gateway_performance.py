@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from app.cli.benchmark_tool_gateway import benchmark_gateway
 
 

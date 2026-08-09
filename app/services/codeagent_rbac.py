@@ -7,7 +7,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.services.codeagent_tools import TOOL_REGISTRY
 from app.services.opencode_agent_config import (
     AgentProfile,
@@ -133,7 +134,7 @@ def _load_rbac_policy_cached(path: str) -> RbacPolicy:
 
 
 def load_rbac_policy(path: str | Path | None = None) -> RbacPolicy:
-    active_path = Path(path) if path else Path(get_settings().rbac_policy_path)
+    active_path = Path(path) if path else Path(get_runtime().settings.rbac_policy_path)
     if not active_path.is_absolute():
         active_path = PROJECT_ROOT / active_path
     return _load_rbac_policy_cached(str(active_path))
@@ -287,7 +288,7 @@ def evaluate_rbac_readiness(
     root: str | Path = ".",
     policy_path: str | Path | None = None,
 ) -> dict[str, object]:
-    active_settings = settings or get_settings()
+    active_settings = settings or get_runtime().settings
     root_path = Path(root)
     configured_path = Path(policy_path or active_settings.rbac_policy_path)
     resolved_path = configured_path if configured_path.is_absolute() else root_path / configured_path

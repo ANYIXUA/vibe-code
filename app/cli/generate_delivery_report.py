@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from app.core.config import Settings
 from app.services.commercial_readiness import DEFAULT_PILOT_READINESS_GATE_PATH
 from app.services.pilot_delivery_report import (
     build_pilot_delivery_report,
@@ -26,7 +27,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    report = build_pilot_delivery_report(gate_path=args.config)
+    report = build_pilot_delivery_report(Settings(), gate_path=args.config)
     content = (
         render_delivery_report_markdown(report)
         if args.markdown

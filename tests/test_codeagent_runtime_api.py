@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.api.routes.code_agent import get_codeagent_runtime_status, list_codeagent_tasks_for_user
+from app.core.runtime import bind_runtime
 from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 def _make_test_db():
@@ -94,23 +100,23 @@ def test_list_tasks_endpoint_filters_status() -> None:
     assert response["total"] == 1
 
 
-def test_runtime_status_reports_task_counts_and_queue_metrics(monkeypatch) -> None:
+def test_runtime_status_reports_task_counts_and_queue_metrics(bound_test_runtime) -> None:
     db = _make_test_db()
     _make_task(db, "alice", "排队任务", status="queued")
     _make_task(db, "alice", "运行任务", status="running")
     _make_task(db, "bob", "其他用户失败任务", status="failed")
 
-    monkeypatch.setattr("app.api.routes.code_agent.get_redis_client", lambda: FakeRedis())
-
-    response = get_codeagent_runtime_status(
-        current_user={
-            "username": "alice",
-            "role": "admin",
-            "tenant_id": "default",
-            "permission_tags": ["public"],
-        },
-        db=db,
-    )
+    runtime = replace(bound_test_runtime, redis_client=FakeRedis())
+    with bind_runtime(runtime):
+        response = get_codeagent_runtime_status(
+            current_user={
+                "username": "alice",
+                "role": "admin",
+                "tenant_id": "default",
+                "permission_tags": ["public"],
+            },
+            db=db,
+        )
 
     assert response["requested_by"] == "alice"
     assert response["task_status"] == {

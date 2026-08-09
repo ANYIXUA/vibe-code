@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
+from app.core.config import Settings
+from app.core.runtime import bind_runtime
 from app.db.models import (
     CodeAgentAuditOutbox,
     CodeAgentTask,
@@ -20,6 +22,9 @@ from app.services.codeagent_tool_gateway import (
     ToolCallRequest,
     ToolPolicyGateway,
 )
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 class FakeMCP:
@@ -211,14 +216,12 @@ def test_deepresearch_without_scopes_passes_gateway_and_reaches_handler_inferenc
     ]
 
 
-def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) -> None:
+def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
     db = _make_test_db()
     task = _make_task(db)
-    monkeypatch.setattr(
-        "app.services.codeagent_tool_gateway.get_settings",
-        lambda: SimpleNamespace(codeagent_mcp_max_result_bytes=512),
-    )
-
     def large_sensitive_result(tool_name, arguments):
         return MCPToolResult(
             tool_name=tool_name,
@@ -232,7 +235,14 @@ def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) 
             },
         )
 
-    observation = ToolPolicyGateway(db=db, mcp_call=large_sensitive_result).execute(_request(task))
+    runtime = replace(
+        bound_test_runtime,
+        settings=Settings(codeagent_mcp_max_result_bytes=512),
+    )
+    with bind_runtime(runtime):
+        observation = ToolPolicyGateway(db=db, mcp_call=large_sensitive_result).execute(
+            _request(task)
+        )
 
     ledger = db.query(CodeAgentToolCall).one()
     execution_outbox = (

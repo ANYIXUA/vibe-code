@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from app.services.codeagent_tools import SqlToolPolicy, get_tool_spec, list_tool_specs, validate_readonly_sql
 from app.services.codeagent_tool_runtime import _mask_value
 

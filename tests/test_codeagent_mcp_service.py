@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from app.services.codeagent_mcp_tools import execute_mcp_tool, list_mcp_tools
 from app.services.codeagent_tools import list_tool_specs
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool

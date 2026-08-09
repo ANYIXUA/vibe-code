@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 
+from app.core.config import Settings
+from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_rag_eval import (
     DEFAULT_RAG_EVAL_CASES_PATH,
     DEFAULT_RAG_QUALITY_GATE_PATH,
@@ -29,15 +31,20 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    cases = load_rag_eval_cases(args.cases)
-    report = evaluate_rag_cases(cases, top_k=args.top_k)
-    if args.gate:
-        thresholds = load_rag_quality_thresholds(args.thresholds)
-        report["quality_gate"] = evaluate_rag_quality_gate(report, thresholds)
-    indent = 2 if args.pretty else None
-    print(json.dumps(report, ensure_ascii=True, indent=indent))
-    if args.gate and not report["quality_gate"]["passed"]:
-        raise SystemExit(1)
+    runtime = create_runtime_resources(Settings())
+    try:
+        with bind_runtime(runtime):
+            cases = load_rag_eval_cases(args.cases)
+            report = evaluate_rag_cases(cases, top_k=args.top_k)
+            if args.gate:
+                thresholds = load_rag_quality_thresholds(args.thresholds)
+                report["quality_gate"] = evaluate_rag_quality_gate(report, thresholds)
+            indent = 2 if args.pretty else None
+            print(json.dumps(report, ensure_ascii=True, indent=indent))
+            if args.gate and not report["quality_gate"]["passed"]:
+                raise SystemExit(1)
+    finally:
+        runtime.close()
 
 
 if __name__ == "__main__":

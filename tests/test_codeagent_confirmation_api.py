@@ -14,13 +14,19 @@ from app.services.codeagent_confirmation import (
 from app.services.codeagent_mcp_tools import MCPToolResult
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
 
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from test_codeagent_confirmation import _make_test_db, _make_waiting_call
 
 
-def test_approve_confirmation_is_one_time_and_requeues_task(monkeypatch) -> None:
+def test_approve_confirmation_is_one_time_and_requeues_task(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
     _, db = _make_test_db()
     task, call = _make_waiting_call(db)
-    secret = "s" * 32
+    secret = bound_test_runtime.settings.codeagent_confirmation_secret
     now = datetime.now(timezone.utc)
     token = create_confirmation_token(call, secret, 300, now=now)
     call.confirmation_token_hash = hash_confirmation_token(token)
@@ -34,9 +40,6 @@ def test_approve_confirmation_is_one_time_and_requeues_task(monkeypatch) -> None
         "app.api.routes.code_agent.enqueue_codeagent_task",
         lambda task_id, reason: queued.append((task_id, reason)) or "2-0",
     )
-    monkeypatch.setattr("app.api.routes.code_agent.get_settings", lambda: type("S", (), {
-        "codeagent_confirmation_secret": secret,
-    })())
     current_user = {
         "username": "alice",
         "role": "developer",
@@ -90,20 +93,19 @@ def validate_exp(token: str) -> int:
     return int(json.loads(base64.urlsafe_b64decode(payload))["expires_at"])
 
 
-def test_rejected_confirmation_is_observed_without_reasking_or_execution(monkeypatch) -> None:
+def test_rejected_confirmation_is_observed_without_reasking_or_execution(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
     _, db = _make_test_db()
     task, call = _make_waiting_call(db)
-    secret = "s" * 32
+    secret = bound_test_runtime.settings.codeagent_confirmation_secret
     token = issue_confirmation_token(db, call, secret, 300)
     task.status = "waiting_confirmation"
     db.commit()
     monkeypatch.setattr(
         "app.api.routes.code_agent.enqueue_codeagent_task",
         lambda task_id, reason: "3-0",
-    )
-    monkeypatch.setattr(
-        "app.api.routes.code_agent.get_settings",
-        lambda: type("S", (), {"codeagent_confirmation_secret": secret})(),
     )
     current_user = {
         "username": "alice",
@@ -173,17 +175,14 @@ def test_rejected_confirmation_is_observed_without_reasking_or_execution(monkeyp
 def test_confirmation_api_enforces_tenant_and_permission_tag_boundaries(
     monkeypatch,
     boundary_user,
+    bound_test_runtime,
 ) -> None:
     _, db = _make_test_db()
     task, call = _make_waiting_call(db)
-    secret = "s" * 32
+    secret = bound_test_runtime.settings.codeagent_confirmation_secret
     token = issue_confirmation_token(db, call, secret, 300)
     task.status = "waiting_confirmation"
     db.commit()
-    monkeypatch.setattr(
-        "app.api.routes.code_agent.get_settings",
-        lambda: type("S", (), {"codeagent_confirmation_secret": secret})(),
-    )
 
     with pytest.raises(HTTPException) as exc:
         confirm_codeagent_tool_call(

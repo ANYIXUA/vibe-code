@@ -12,6 +12,9 @@ from app.services.codeagent_tool_gateway import ToolObservation, ToolPolicyGatew
 from app.services.model_gateway import AgentDecision, ModelAgentResponse
 
 
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
+
 class FinishModel:
     def chat_with_tools(self, *, messages, tools, model=None):
         return ModelAgentResponse(

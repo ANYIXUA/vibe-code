@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -8,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
+from app.core.runtime import bind_runtime
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentToolCall, UserAccount
 from app.db.models import CodeAgentTaskCheckpoint
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
@@ -21,6 +23,9 @@ from app.services.codeagent_mcp_tools import execute_mcp_tool
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
 from app.services.model_gateway import AgentDecision, ModelAgentResponse, ModelToolCall
 from app.services.task_queue import CodeAgentQueueMessage
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 def _make_test_db():
@@ -112,7 +117,10 @@ def test_expired_confirmation_token_is_rejected() -> None:
         )
 
 
-def test_waiting_confirmation_is_not_retried_or_dead_lettered(monkeypatch) -> None:
+def test_waiting_confirmation_is_not_retried_or_dead_lettered(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
     from app.services.codeagent_agent_runtime import AgentEvent
     from app.workers import codeagent_worker
 
@@ -136,7 +144,6 @@ def test_waiting_confirmation_is_not_retried_or_dead_lettered(monkeypatch) -> No
                 },
             )
 
-    monkeypatch.setattr(codeagent_worker, "SessionLocal", factory)
     monkeypatch.setattr(codeagent_worker, "AgentRuntime", WaitingRuntime)
     monkeypatch.setattr(
         codeagent_worker,
@@ -144,9 +151,11 @@ def test_waiting_confirmation_is_not_retried_or_dead_lettered(monkeypatch) -> No
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not retry")),
     )
 
-    processed = codeagent_worker.process_queue_message(
-        CodeAgentQueueMessage(message_id="1-0", task_id=task.id, source="test")
-    )
+    runtime = replace(bound_test_runtime, session_factory=factory)
+    with bind_runtime(runtime):
+        processed = codeagent_worker.process_queue_message(
+            CodeAgentQueueMessage(message_id="1-0", task_id=task.id, source="test")
+        )
     verify = factory()
     persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
 
@@ -163,6 +172,7 @@ def test_waiting_confirmation_is_not_retried_or_dead_lettered(monkeypatch) -> No
 def test_governed_failure_is_terminal_without_retry_or_dead_letter(
     monkeypatch,
     stop_reason: str,
+    bound_test_runtime,
 ) -> None:
     from app.services.codeagent_agent_runtime import AgentEvent
     from app.workers import codeagent_worker
@@ -207,7 +217,6 @@ def test_governed_failure_is_terminal_without_retry_or_dead_letter(
                 },
             )
 
-    monkeypatch.setattr(codeagent_worker, "SessionLocal", factory)
     monkeypatch.setattr(codeagent_worker, "AgentRuntime", DeniedRuntime)
     monkeypatch.setattr(
         codeagent_worker,
@@ -215,9 +224,11 @@ def test_governed_failure_is_terminal_without_retry_or_dead_letter(
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not retry")),
     )
 
-    processed = codeagent_worker.process_queue_message(
-        CodeAgentQueueMessage(message_id="deny-1", task_id=task.id, source="test")
-    )
+    runtime = replace(bound_test_runtime, session_factory=factory)
+    with bind_runtime(runtime):
+        processed = codeagent_worker.process_queue_message(
+            CodeAgentQueueMessage(message_id="deny-1", task_id=task.id, source="test")
+        )
     verify = factory()
     persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
 

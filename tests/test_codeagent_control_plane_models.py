@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -10,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from app.api.dependencies import auth as auth_dependency
 from app.api.routes.code_agent import CodeAgentTaskRequest, queue_codeagent_task
 from app.core.config import Settings
+from app.core.runtime import bind_runtime
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models import (
@@ -23,6 +25,9 @@ from app.db.models import (
     UserAccount,
 )
 from app.services.codeagent_tool_audit import audit_workflow_tool_decision
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 from app.services.persistence import (
     count_owned_codeagent_tasks_by_status,
     create_codeagent_task_event,
@@ -258,6 +263,7 @@ def test_task_reads_and_events_require_matching_tenant_even_for_same_owner() -> 
 
 def test_authenticated_user_returns_stored_tenant_and_permission_tags(
     monkeypatch: pytest.MonkeyPatch,
+    bound_test_runtime,
 ) -> None:
     db = _make_test_db()
     settings = Settings(jwt_secret_key="golden-control-plane-secret-key")
@@ -270,10 +276,11 @@ def test_authenticated_user_returns_stored_tenant_and_permission_tags(
     )
     db.add(user)
     db.commit()
-    monkeypatch.setattr(auth_dependency, "get_settings", lambda: settings)
     token = create_access_token("alice", settings, role="developer")
 
-    current_user = auth_dependency.get_current_user(token=token, db=db)
+    runtime = replace(bound_test_runtime, settings=settings)
+    with bind_runtime(runtime):
+        current_user = auth_dependency.get_current_user(token=token, db=db)
 
     assert current_user == {
         "username": "alice",

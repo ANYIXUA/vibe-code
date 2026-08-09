@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.services.commercial_readiness import DEFAULT_PILOT_READINESS_GATE_PATH
 from app.services.pilot_delivery_report import build_pilot_delivery_report
 
@@ -36,7 +37,7 @@ def build_pilot_acceptance_package(
 ) -> dict[str, Any]:
     """Convert the current readiness report into a compact acceptance package."""
 
-    active_settings = settings or get_settings()
+    active_settings = settings or get_runtime().settings
     delivery_report = build_pilot_delivery_report(active_settings, root=root, gate_path=gate_path)
     acceptance_items = [_acceptance_item(row, delivery_report) for row in delivery_report["evidence_matrix"]]
     no_go_reasons = [

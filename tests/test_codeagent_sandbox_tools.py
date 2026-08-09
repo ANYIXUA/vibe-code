@@ -313,7 +313,10 @@ def test_registered_coding_tools_are_closed_schema_and_write_tools_are_t3() -> N
         assert CODEAGENT_EXECUTION_CONTEXT_KEY not in definition.input_schema["properties"]
 
 
-def test_sandbox_block_is_persisted_without_internal_context_leak(tmp_path: Path) -> None:
+def test_sandbox_block_is_persisted_without_internal_context_leak(
+    tmp_path: Path,
+    bound_test_runtime,
+) -> None:
     _, _, executor, manager, _ = _executor(tmp_path)
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)

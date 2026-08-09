@@ -9,7 +9,7 @@ from typing import Any
 
 import sqlparse
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 
 
 FORBIDDEN_SQL_PATTERNS = re.compile(
@@ -249,7 +249,7 @@ def _load_sql_tool_policy_cached(path: str) -> SqlToolPolicy:
 
 
 def load_sql_tool_policy(path: str | Path | None = None) -> SqlToolPolicy:
-    active_path = str(path or get_settings().sql_tool_policy_path)
+    active_path = str(path or get_runtime().settings.sql_tool_policy_path)
     return _load_sql_tool_policy_cached(active_path)
 
 

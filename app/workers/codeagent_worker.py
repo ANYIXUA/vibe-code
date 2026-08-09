@@ -9,13 +9,15 @@ from datetime import timedelta
 
 from sqlalchemy import func
 
-from app.core.config import get_settings
+from app.core.config import Settings
 from app.core.logging import setup_logging
-from app.db.session import SessionLocal, init_db
+from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources, get_runtime
+from app.db.session import init_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
+from app.services.codeagent_mcp_client import close_codeagent_mcp_client
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.persistence import (
     clear_codeagent_task_next_retry_at_by_task_ids,
@@ -44,11 +46,7 @@ from app.services.task_queue import (
 from app.services.users import get_user_by_username
 
 
-settings = get_settings()
-setup_logging(settings.log_level)
-settings.validate_production_safety()
 logger = logging.getLogger(__name__)
-WORKER_FORCE_FAIL = os.getenv("CODEAGENT_WORKER_FORCE_FAIL", "").strip().lower() in {"1", "true", "yes", "on"}
 NON_RETRYABLE_STOP_REASONS = frozenset(
     {
         "claim_without_observation",
@@ -79,17 +77,33 @@ def _build_consumer_name() -> str:
     return f"{socket.gethostname()}-{os.getpid()}"
 
 
+def _settings() -> Settings:
+    return get_runtime().settings
+
+
+def _worker_force_fail() -> bool:
+    return os.getenv("CODEAGENT_WORKER_FORCE_FAIL", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 def _task_is_running_stale(task_updated_at) -> bool:
     if not task_updated_at:
         return True
-    return task_updated_at <= utc_now() - timedelta(seconds=settings.codeagent_running_timeout_seconds)
+    return task_updated_at <= utc_now() - timedelta(
+        seconds=_settings().codeagent_running_timeout_seconds
+    )
 
 
 def _recover_scheduled_retries() -> None:
+    settings = _settings()
     due_task_ids = flush_due_codeagent_retries(settings=settings, limit=settings.codeagent_recovery_batch_size)
     if not due_task_ids:
         return
-    db = SessionLocal()
+    db = get_runtime().session_factory()
     try:
         clear_codeagent_task_next_retry_at_by_task_ids(db, due_task_ids)
         logger.info("Dispatched scheduled retry tasks", extra={"count": len(due_task_ids)})
@@ -98,7 +112,8 @@ def _recover_scheduled_retries() -> None:
 
 
 def _recover_stale_tasks() -> None:
-    db = SessionLocal()
+    settings = _settings()
+    db = get_runtime().session_factory()
     try:
         stale_running = list_stale_running_tasks(
             db,
@@ -125,6 +140,7 @@ def _recover_stale_tasks() -> None:
 
 
 def _schedule_retry_or_dead_letter(db, task, queue_message: CodeAgentQueueMessage, error_message: str) -> None:
+    settings = _settings()
     current_retry_count = int(task.retry_count or 0)
     if current_retry_count < settings.codeagent_max_retries:
         backoff_seconds = settings.codeagent_retry_backoff_seconds * (2**current_retry_count)
@@ -202,7 +218,8 @@ def _run_workflow_with_event_persistence(
 
 
 def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
-    db = SessionLocal()
+    settings = _settings()
+    db = get_runtime().session_factory()
     try:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
         if not task or task.is_deleted or task.status in {"completed", "failed"}:
@@ -216,7 +233,7 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             return False
 
         update_codeagent_task_running(db, task)
-        if WORKER_FORCE_FAIL:
+        if _worker_force_fail():
             raise RuntimeError("Forced worker failure.")
 
         result = _run_workflow_with_event_persistence(db, task)
@@ -252,13 +269,14 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
 
 def _process_and_ack(queue_message: CodeAgentQueueMessage) -> None:
     if process_queue_message(queue_message):
-        acknowledge_codeagent_task_message(queue_message.message_id, settings=settings)
+        acknowledge_codeagent_task_message(queue_message.message_id, settings=_settings())
 
 
 def _run_recovery_cycle() -> None:
+    settings = _settings()
     _recover_scheduled_retries()
     _recover_stale_tasks()
-    db = SessionLocal()
+    db = get_runtime().session_factory()
     try:
         published = flush_audit_outbox(db, batch_size=settings.codeagent_recovery_batch_size)
         if published:
@@ -268,6 +286,7 @@ def _run_recovery_cycle() -> None:
 
 
 def _consume_single_batch(consumer_name: str) -> bool:
+    settings = _settings()
     reclaimed_messages = claim_stale_codeagent_task_messages(
         consumer_name,
         settings=settings,
@@ -283,28 +302,46 @@ def _consume_single_batch(consumer_name: str) -> bool:
     return False
 
 
-def main() -> None:
+def worker_main(
+    settings: Settings | None = None,
+    resources: RuntimeResources | None = None,
+) -> None:
     args = parse_args()
-    init_db()
-    ensure_codeagent_consumer_group(settings=settings)
-    consumer_name = _build_consumer_name()
-    if args.once:
-        _run_recovery_cycle()
-        _consume_single_batch(consumer_name)
-        return
-    last_recovery_at = 0.0
-    while True:
-        try:
-            now = time.monotonic()
-            if now - last_recovery_at >= settings.codeagent_recovery_interval_seconds:
+    active_settings = resources.settings if resources is not None else settings or Settings()
+    runtime = resources or create_runtime_resources(active_settings)
+    try:
+        setup_logging(runtime.settings.log_level)
+        runtime.settings.validate_production_safety()
+        with bind_runtime(runtime):
+            init_db()
+            ensure_codeagent_consumer_group(settings=runtime.settings)
+            consumer_name = _build_consumer_name()
+            if args.once:
                 _run_recovery_cycle()
-                last_recovery_at = now
-            _consume_single_batch(consumer_name)
-        except KeyboardInterrupt:
-            break
-        except Exception:
-            logger.exception("Worker loop error")
-            time.sleep(1)
+                _consume_single_batch(consumer_name)
+                return
+            last_recovery_at = 0.0
+            while True:
+                try:
+                    now = time.monotonic()
+                    if now - last_recovery_at >= runtime.settings.codeagent_recovery_interval_seconds:
+                        _run_recovery_cycle()
+                        last_recovery_at = now
+                    _consume_single_batch(consumer_name)
+                except KeyboardInterrupt:
+                    break
+                except Exception:
+                    logger.exception("Worker loop error")
+                    time.sleep(1)
+    finally:
+        try:
+            close_codeagent_mcp_client()
+        finally:
+            runtime.close()
+
+
+def main() -> None:
+    worker_main()
 
 
 if __name__ == "__main__":
