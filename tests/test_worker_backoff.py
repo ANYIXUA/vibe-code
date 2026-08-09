@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 
 import pytest
 from pydantic import ValidationError
@@ -193,3 +194,38 @@ def test_worker_backoff_delays_must_be_strictly_positive(
         _worker_settings(**{field_name: invalid_value})
 
     assert field_name.upper() in str(exc_info.value).upper()
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "worker_error_backoff_initial_seconds",
+        "worker_error_backoff_max_seconds",
+        "worker_error_backoff_multiplier",
+        "worker_error_backoff_jitter_ratio",
+    ],
+)
+@pytest.mark.parametrize("invalid_value", [math.inf, math.nan])
+def test_worker_backoff_settings_reject_non_finite_values_without_echoing_input(
+    field_name: str,
+    invalid_value: float,
+) -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        _worker_settings(**{field_name: invalid_value})
+
+    assert any(error["loc"] == (field_name,) for error in exc_info.value.errors())
+    assert "input_value=" not in str(exc_info.value)
+
+
+def test_worker_backoff_settings_accept_finite_boundaries() -> None:
+    settings = _worker_settings(
+        worker_error_backoff_initial_seconds=2.0,
+        worker_error_backoff_max_seconds=2.0,
+        worker_error_backoff_multiplier=1e308,
+        worker_error_backoff_jitter_ratio=1.0,
+    )
+
+    assert settings.worker_error_backoff_initial_seconds == 2.0
+    assert settings.worker_error_backoff_max_seconds == 2.0
+    assert settings.worker_error_backoff_multiplier == 1e308
+    assert settings.worker_error_backoff_jitter_ratio == 1.0

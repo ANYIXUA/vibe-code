@@ -133,10 +133,27 @@ class Settings(BaseSettings):
     state_transition_backoff_max_seconds: float = Field(default=0.25, ge=0.0)
     state_transition_backoff_multiplier: float = Field(default=2.0, ge=1.0)
     state_transition_backoff_jitter_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
-    worker_error_backoff_initial_seconds: float = Field(default=1.0, gt=0.0)
-    worker_error_backoff_max_seconds: float = Field(default=30.0, gt=0.0)
-    worker_error_backoff_multiplier: float = Field(default=2.0, ge=1.0)
-    worker_error_backoff_jitter_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
+    worker_error_backoff_initial_seconds: float = Field(
+        default=1.0,
+        gt=0.0,
+        allow_inf_nan=False,
+    )
+    worker_error_backoff_max_seconds: float = Field(
+        default=30.0,
+        gt=0.0,
+        allow_inf_nan=False,
+    )
+    worker_error_backoff_multiplier: float = Field(
+        default=2.0,
+        ge=1.0,
+        allow_inf_nan=False,
+    )
+    worker_error_backoff_jitter_ratio: float = Field(
+        default=0.1,
+        ge=0.0,
+        le=1.0,
+        allow_inf_nan=False,
+    )
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
     codeagent_max_agent_turns: int = Field(default=8, ge=1, le=50)
@@ -246,6 +263,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        hide_input_in_errors=True,
         populate_by_name=True,
     )
 
