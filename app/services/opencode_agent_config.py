@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+
+from app.services.policy_availability import (
+    clear_policy_availability_state,
+    load_policy_file,
+)
 
 
 PermissionAction = Literal["allow", "ask", "deny"]
@@ -31,127 +35,13 @@ class ToolPermissionDecision:
     reason: str
 
 
-# 默认配置用于兜底：即使 opencode.json 丢失，本地沙盒仍然能启动并保持安全边界。
-DEFAULT_PROJECT_CONFIG: dict[str, object] = {
-    "schema": "codeagent.opencode.v1",
-    "default_agent": "general",
-    "instructions": [
-        "Use local code, docs and controlled tools before answering engineering questions.",
-        "Disclose missing evidence and tool failures in the final report.",
-    ],
-    "mcp": {
-        "enabled": True,
-        "servers": {
-            "codeagent-tools": {
-                "transport": "stdio",
-                "command": "python",
-                "args": ["-m", "app.mcp.codeagent_server"],
-                "description": "Expose CodeAgent retrieval, code, log and governed runtime tools through MCP.",
-            }
-        },
-    },
-    "agents": {
-        "general": {
-            "description": "通用工程助手，适合代码、文档和普通排障问题。",
-            "model": "default",
-            "tools": {
-                "*": "ask",
-                "search_knowledge_base": "allow",
-                "deepresearch_retrieval": "allow",
-                "web_search_engine": "allow",
-                "grep_search_pattern": "allow",
-                "view_source_code": "allow",
-                "read_file": "allow",
-                "git_diff": "allow",
-                "apply_patch": "ask",
-                "run_test": "ask",
-                "run_build": "ask",
-                "fetch_latest_logs": "ask",
-                "search_code": "allow",
-                "api_doc_search": "allow",
-                "code_symbol_search": "allow",
-                "call_graph_query": "allow",
-                "knowledge_search": "allow",
-                "coding_standard_search": "allow",
-                "error_code_query": "allow",
-                "log_query": "ask",
-                "ticket_query": "ask",
-                "readonly_sql_query": "ask",
-            },
-        },
-        "debugger": {
-            "description": "接口报错和线上问题排查助手，可自动查代码、文档和错误码，日志与工单需要确认。",
-            "model": "default",
-            "tools": {
-                "*": "deny",
-                "search_knowledge_base": "allow",
-                "deepresearch_retrieval": "allow",
-                "web_search_engine": "allow",
-                "grep_search_pattern": "allow",
-                "view_source_code": "allow",
-                "read_file": "allow",
-                "git_diff": "allow",
-                "apply_patch": "ask",
-                "run_test": "ask",
-                "run_build": "ask",
-                "fetch_latest_logs": "ask",
-                "search_code": "allow",
-                "api_doc_search": "allow",
-                "code_symbol_search": "allow",
-                "call_graph_query": "allow",
-                "knowledge_search": "allow",
-                "error_code_query": "allow",
-                "log_query": "ask",
-                "ticket_query": "ask",
-            },
-        },
-        "reviewer": {
-            "description": "只读代码审查助手，只允许检索代码、文档、规范和调用图。",
-            "model": "default",
-            "tools": {
-                "*": "deny",
-                "search_knowledge_base": "allow",
-                "deepresearch_retrieval": "allow",
-                "web_search_engine": "allow",
-                "grep_search_pattern": "allow",
-                "view_source_code": "allow",
-                "read_file": "allow",
-                "git_diff": "allow",
-                "search_code": "allow",
-                "api_doc_search": "allow",
-                "code_symbol_search": "allow",
-                "call_graph_query": "allow",
-                "knowledge_search": "allow",
-                "coding_standard_search": "allow",
-            },
-        },
-        "sql_analyst": {
-            "description": "只读 SQL 分析助手，SQL 执行必须走人工确认和审计。",
-            "model": "default",
-            "tools": {
-                "*": "deny",
-                "search_knowledge_base": "allow",
-                "deepresearch_retrieval": "allow",
-                "web_search_engine": "allow",
-                "table_schema_search": "allow",
-                "knowledge_search": "allow",
-                "ticket_query": "ask",
-                "readonly_sql_query": "ask",
-            },
-        },
-    },
-}
-
-
-@lru_cache(maxsize=1)
 def load_opencode_project_config(path: str | Path | None = None) -> dict[str, object]:
-    # 配置加载做了缓存，避免每次任务执行都重复读取 JSON 文件。
     config_path = Path(path) if path else DEFAULT_CONFIG_PATH
-    if not config_path.exists():
-        return dict(DEFAULT_PROJECT_CONFIG)
-    with config_path.open("r", encoding="utf-8") as file:
-        config = json.load(file)
-    return _normalize_config(config)
+    return load_policy_file("opencode", config_path, _parse_config)
+
+
+def clear_opencode_project_config_cache() -> None:
+    clear_policy_availability_state("opencode")
 
 
 def list_agent_profiles(config: dict[str, object] | None = None) -> list[dict[str, object]]:
@@ -172,15 +62,11 @@ def get_agent_profile(agent_name: str | None = None, config: dict[str, object] |
     # 未传或传错 agent 时回退到 default_agent，防止用户输入导致工作流中断。
     active_config = config or load_opencode_project_config()
     agents = active_config.get("agents", {})
-    #配置异常时回退到默认配置
-    if not isinstance(agents, dict) or not agents:
-        active_config = DEFAULT_PROJECT_CONFIG
-        agents = active_config["agents"]
     default_agent = str(active_config.get("default_agent") or "general")
     #决定用户真正请求的Agent
     requested = (agent_name or default_agent).strip() or default_agent
     #获取Agent具体配置
-    raw_profile = agents.get(requested) or agents.get(default_agent) or DEFAULT_PROJECT_CONFIG["agents"]["general"]
+    raw_profile = agents.get(requested) or agents[default_agent]
     profile_name = requested if requested in agents else default_agent
     #字典转为标准的AgentProfile对象
     return _agent_from_mapping(profile_name, raw_profile if isinstance(raw_profile, dict) else {})
@@ -206,15 +92,42 @@ def serialize_agent_profile(profile: AgentProfile) -> dict[str, object]:
 
 
 def _normalize_config(config: dict[str, object]) -> dict[str, object]:
-    normalized = dict(DEFAULT_PROJECT_CONFIG)
-    normalized.update(config)
-    if not isinstance(normalized.get("agents"), dict):
-        normalized["agents"] = DEFAULT_PROJECT_CONFIG["agents"]
-    if not normalized.get("default_agent"):
-        normalized["default_agent"] = "general"
-    if not normalized.get("schema"):
-        normalized["schema"] = "codeagent.opencode.v1"
-    return normalized
+    return {
+        "schema": config["schema"],
+        "default_agent": config["default_agent"],
+        "instructions": list(config.get("instructions", [])),
+        "mcp": dict(config.get("mcp", {})),
+        "agents": dict(config["agents"]),
+    }
+
+
+def _parse_config(text: str) -> dict[str, object]:
+    config = json.loads(text)
+    if not isinstance(config, dict):
+        raise ValueError("agent config root must be an object")
+    if config.get("schema") != "codeagent.opencode.v1":
+        raise ValueError("agent config schema is invalid")
+    agents = config.get("agents")
+    if not isinstance(agents, dict) or not agents:
+        raise ValueError("agent config must define agents")
+    default_agent = config.get("default_agent")
+    if not isinstance(default_agent, str) or default_agent not in agents:
+        raise ValueError("agent config default_agent must reference a configured agent")
+    instructions = config.get("instructions", [])
+    if not isinstance(instructions, list) or not all(isinstance(item, str) for item in instructions):
+        raise ValueError("agent config instructions must be a list of strings")
+    mcp = config.get("mcp", {})
+    if not isinstance(mcp, dict):
+        raise ValueError("agent config mcp must be an object")
+    for agent_name, value in agents.items():
+        if not isinstance(agent_name, str) or not isinstance(value, dict):
+            raise ValueError("agent config entries must be objects")
+        tools = value.get("tools")
+        if not isinstance(tools, dict):
+            raise ValueError("agent tools must be an object")
+        if any(str(action) not in VALID_ACTIONS for action in tools.values()):
+            raise ValueError("agent tool action is invalid")
+    return _normalize_config(config)
 
 
 def _agent_from_mapping(name: str, value: dict[str, object]) -> AgentProfile:

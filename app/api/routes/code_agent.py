@@ -58,11 +58,11 @@ from app.services.codeagent_tool_runtime import (
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
 from app.services.opencode_agent_config import (
-    get_agent_profile,
-    list_agent_profiles,
+    get_agent_profile as _load_agent_profile,
     load_opencode_project_config,
     serialize_agent_profile,
 )
+from app.services.policy_availability import PolicyUnavailableError
 from app.services.persistence import (
     count_owned_codeagent_tasks_by_status,
     create_message,
@@ -201,7 +201,25 @@ def _serialize_task(task) -> dict[str, object]:
 
 
 def _current_policy():
-    return load_rbac_policy()
+    try:
+        return load_rbac_policy()
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
+
+
+def _policy_unavailable_error() -> ApiError:
+    return ApiError(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        code=ErrorCode.POLICY_UNAVAILABLE,
+        message="A required authorization policy is unavailable.",
+    )
+
+
+def _get_agent_profile(agent_name: str | None = None):
+    try:
+        return _load_agent_profile(agent_name)
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
 
 
 def _forbidden(detail: str) -> ApiError:
@@ -219,7 +237,7 @@ def _require_agent_access(current_user: AuthenticatedUser, agent_name: str) -> N
 
 
 def _serialize_agent_for_role(role: str, agent_payload: dict[str, object]) -> dict[str, object]:
-    agent = get_agent_profile(str(agent_payload.get("name") or "general"))
+    agent = _get_agent_profile(str(agent_payload.get("name") or "general"))
     tools = {
         tool_name: serialize_tool_access(resolve_role_tool_access(_current_policy(), role, agent, tool_name))
         for tool_name in agent.tools
@@ -232,7 +250,7 @@ def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, ag
     decision = resolve_role_tool_access(
         _current_policy(),
         current_user["role"],
-        get_agent_profile(agent_name),
+        _get_agent_profile(agent_name),
         tool_name,
     )
     if decision.action == "deny":
@@ -338,7 +356,7 @@ def preview_intent(
 @router.get("/tools")
 def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     role = current_user["role"]
-    agent = get_agent_profile("general")
+    agent = _get_agent_profile("general")
     tools = []
     for spec in list_tool_specs():
         tool_name = str(spec.get("name") or "")
@@ -363,13 +381,17 @@ def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) 
 
 @router.get("/agents")
 def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
-    config = load_opencode_project_config()
+    try:
+        config = load_opencode_project_config()
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
     policy = _current_policy()
     role = current_user["role"]
-    allowed_agents = [
-        _serialize_agent_for_role(role, agent)
-        for agent in resolve_role_agent_profiles(policy, role)
-    ]
+    try:
+        role_agents = resolve_role_agent_profiles(policy, role)
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
+    allowed_agents = [_serialize_agent_for_role(role, agent) for agent in role_agents]
     default_agent = str(config.get("default_agent") or "general")
     if allowed_agents and default_agent not in {str(agent.get("name")) for agent in allowed_agents}:
         default_agent = str(allowed_agents[0].get("name"))
@@ -640,7 +662,7 @@ def queue_codeagent_task(
     """
     _require_agent_access(current_user, payload.agent)
     #加载用户选取的Agent配置
-    agent = get_agent_profile(payload.agent)
+    agent = _get_agent_profile(payload.agent)
     #获取session
     if payload.session_id:
         session = get_owned_session(
@@ -730,7 +752,7 @@ def fork_codeagent_task(
 
     agent_name = payload.agent or parent.agent_name
     _require_agent_access(current_user, agent_name)
-    agent = get_agent_profile(agent_name)
+    agent = _get_agent_profile(agent_name)
     intent = classify_codeagent_intent(payload.query)
     child = persist_codeagent_task(
         db,
@@ -985,7 +1007,13 @@ def validate_sql_tool_request(
     _require_tool_not_denied(current_user, "readonly_sql_query")
     started_at = time.perf_counter()
     settings = get_runtime().settings
-    validation = validate_readonly_sql(payload.sql, min(payload.max_rows, settings.readonly_sql_max_rows))
+    try:
+        validation = validate_readonly_sql(
+            payload.sql,
+            min(payload.max_rows, settings.readonly_sql_max_rows),
+        )
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
     validation_payload = sql_validation_to_dict(validation)
     audit = audit_agent_tool_call(
         db=db,
@@ -1020,7 +1048,10 @@ def execute_sql_tool_request(
             "data": {"rows": [], "row_count": 0},
         }
     else:
-        result = runtime_result_to_dict(execute_readonly_sql(payload.sql, payload.max_rows))
+        try:
+            result = runtime_result_to_dict(execute_readonly_sql(payload.sql, payload.max_rows))
+        except PolicyUnavailableError as exc:
+            raise _policy_unavailable_error() from exc
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],

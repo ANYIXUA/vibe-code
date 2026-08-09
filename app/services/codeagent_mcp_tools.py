@@ -29,6 +29,7 @@ from app.services.codeagent_tool_runtime import (
     runtime_result_to_dict,
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
+from app.services.policy_availability import PolicyUnavailableError
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -576,6 +577,17 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
             payload=normalized_payload,
             status=str(result.get("status") or "success"),
             result=result,
+        )
+    except PolicyUnavailableError:
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=normalized_payload,
+            status="failed",
+            result={
+                "status": "failed",
+                "summary": "Required tool authorization policy is unavailable.",
+                "error_code": "POLICY_UNAVAILABLE",
+            },
         )
     except ValueError as exc:
         return MCPToolResult(

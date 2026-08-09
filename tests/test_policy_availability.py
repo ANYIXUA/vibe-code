@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.dependencies.auth import get_current_user
+from app.main import create_app
+from app.services.policy_availability import (
+    PolicyUnavailableError,
+    clear_policy_availability_state,
+    load_policy_file,
+    policy_readiness_snapshot,
+)
+
+
+@pytest.fixture(autouse=True)
+def _reset_policy_availability() -> None:
+    clear_policy_availability_state()
+    yield
+    clear_policy_availability_state()
+
+
+def _json_object(text: str) -> dict[str, object]:
+    value = json.loads(text)
+    if not isinstance(value, dict):
+        raise ValueError("policy root must be an object")
+    return value
+
+
+def test_missing_policy_warns_once_and_is_reported_unavailable(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    missing = tmp_path / "missing.json"
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(PolicyUnavailableError) as first:
+            load_policy_file("sql_tool", missing, _json_object)
+        with pytest.raises(PolicyUnavailableError):
+            load_policy_file("sql_tool", missing, _json_object)
+
+    warnings = [
+        record
+        for record in caplog.records
+        if getattr(record, "event", "") == "policy_file_missing"
+    ]
+    assert len(warnings) == 1
+    assert first.value.policy_name == "sql_tool"
+    assert first.value.reason == "missing"
+    assert "missing.json" not in caplog.text
+    assert policy_readiness_snapshot() == {
+        "ready": False,
+        "policies": {"sql_tool": {"status": "unavailable", "reason": "missing"}},
+    }
+
+
+def test_changed_policy_fingerprint_reloads_and_warning_state_recovers(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    policy_path = tmp_path / "policy.json"
+    policy_path.write_text('{"version": 1}', encoding="utf-8")
+
+    first = load_policy_file("opencode", policy_path, _json_object)
+    policy_path.write_text("{not-json", encoding="utf-8")
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(PolicyUnavailableError):
+            load_policy_file("opencode", policy_path, _json_object)
+        with pytest.raises(PolicyUnavailableError):
+            load_policy_file("opencode", policy_path, _json_object)
+    policy_path.write_text('{"version": 2}', encoding="utf-8")
+    recovered = load_policy_file("opencode", policy_path, _json_object)
+    policy_path.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(PolicyUnavailableError):
+        load_policy_file("opencode", policy_path, _json_object)
+
+    warnings = [
+        record
+        for record in caplog.records
+        if getattr(record, "event", "") == "policy_file_invalid"
+    ]
+    assert first == {"version": 1}
+    assert recovered == {"version": 2}
+    assert len(warnings) == 2
+    assert policy_readiness_snapshot()["ready"] is False
+
+
+def test_loader_does_not_reuse_a_cached_value_after_file_is_deleted(tmp_path: Path) -> None:
+    policy_path = tmp_path / "policy.json"
+    policy_path.write_text('{"enabled": true}', encoding="utf-8")
+    assert load_policy_file("rbac", policy_path, _json_object) == {"enabled": True}
+
+    policy_path.unlink()
+
+    with pytest.raises(PolicyUnavailableError):
+        load_policy_file("rbac", policy_path, _json_object)
+
+
+def test_policy_unavailable_maps_to_canonical_http_503(
+    make_test_runtime,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = make_test_runtime()
+    app = create_app(resources=runtime)
+    app.dependency_overrides[get_current_user] = lambda: {
+        "username": "alice",
+        "role": "developer",
+        "tenant_id": "tenant-a",
+        "permission_tags": ["public"],
+    }
+    monkeypatch.setattr(
+        "app.api.routes.code_agent.load_opencode_project_config",
+        lambda: (_ for _ in ()).throw(
+            PolicyUnavailableError("opencode", Path("private-agent-policy.json"), "missing")
+        ),
+    )
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/api/v1/code-agent/agents")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "POLICY_UNAVAILABLE"
+    assert "private-agent-policy.json" not in response.text
+    assert "detail" not in response.json()
+
+
+def test_health_stays_live_while_readiness_reports_unavailable_controls(
+    make_test_runtime,
+    tmp_path: Path,
+) -> None:
+    base_runtime = make_test_runtime()
+    settings = base_runtime.settings.model_copy(
+        update={
+            "rbac_policy_path": str(tmp_path / "missing-rbac.json"),
+            "sql_tool_policy_path": str(tmp_path / "missing-sql.json"),
+        }
+    )
+    runtime = replace(base_runtime, settings=settings)
+    app = create_app(resources=runtime)
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        health = client.get("/api/v1/health")
+        readiness = client.get("/api/v1/ready")
+
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert health.json()["policies"]["ready"] is False
+    assert readiness.status_code == 503
+    assert readiness.json()["error"]["code"] == "POLICY_UNAVAILABLE"

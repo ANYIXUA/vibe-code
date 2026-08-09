@@ -3,13 +3,16 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict, dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import sqlparse
 
 from app.core.runtime import get_runtime
+from app.services.policy_availability import (
+    clear_policy_availability_state,
+    load_policy_file,
+)
 
 
 FORBIDDEN_SQL_PATTERNS = re.compile(
@@ -65,24 +68,6 @@ class SqlValidationResult:
 
 RUNTIME_OUTPUT_SCHEMA = {"status": "string", "summary": "string", "data": "object"}
 RETRIEVAL_OUTPUT_SCHEMA = {"hits": "list[retrieval_hit]", "status": "string"}
-
-
-DEFAULT_SQL_TOOL_POLICY = SqlToolPolicy(
-    allowed_tables=["user_accounts", "chat_sessions", "chat_messages", "codeagent_tasks", "agent_tool_audit_logs"],
-    blocked_tables=[],
-    allowed_fields={
-        "user_accounts": ["id", "username", "role", "is_active", "created_at", "updated_at", "email", "phone"],
-    },
-    blocked_fields={
-        "*": ["password", "password_hash", "passwd", "secret", "token", "access_key", "private_key"],
-        "user_accounts": ["password_hash"],
-    },
-    masked_fields={
-        "*": ["email", "phone", "mobile"],
-        "user_accounts": ["email", "phone"],
-    },
-    allow_select_star_tables=[],
-)
 
 
 TOOL_REGISTRY = [
@@ -240,21 +225,47 @@ def _policy_from_mapping(mapping: dict[str, Any]) -> SqlToolPolicy:
     )
 
 
-@lru_cache(maxsize=8)
-def _load_sql_tool_policy_cached(path: str) -> SqlToolPolicy:
-    policy_path = Path(path)
-    if not policy_path.exists():
-        return DEFAULT_SQL_TOOL_POLICY
-    return _policy_from_mapping(json.loads(policy_path.read_text(encoding="utf-8")))
+def _parse_sql_tool_policy(text: str) -> SqlToolPolicy:
+    mapping = json.loads(text)
+    if not isinstance(mapping, dict):
+        raise ValueError("SQL tool policy root must be an object")
+    list_fields = ("allowed_tables", "blocked_tables", "allow_select_star_tables")
+    mapping_fields = ("allowed_fields", "blocked_fields", "masked_fields")
+    if not isinstance(mapping.get("allowed_tables"), list) or not mapping["allowed_tables"]:
+        raise ValueError("SQL tool policy must define allowed_tables")
+    if any(not isinstance(mapping.get(field), list) for field in list_fields):
+        raise ValueError("SQL tool policy table fields must be arrays")
+    if any(
+        not isinstance(item, str) or not item.strip()
+        for field in list_fields
+        for item in mapping[field]
+    ):
+        raise ValueError("SQL tool policy table identifiers must be strings")
+    for field in mapping_fields:
+        value = mapping.get(field)
+        if not isinstance(value, dict) or any(
+            not isinstance(items, list) for items in value.values()
+        ):
+            raise ValueError("SQL tool policy field controls must be objects of arrays")
+        if any(
+            not isinstance(table, str)
+            or not table.strip()
+            or any(not isinstance(item, str) or not item.strip() for item in items)
+            for table, items in value.items()
+        ):
+            raise ValueError("SQL tool policy field identifiers must be strings")
+    return _policy_from_mapping(mapping)
 
 
 def load_sql_tool_policy(path: str | Path | None = None) -> SqlToolPolicy:
-    active_path = str(path or get_runtime().settings.sql_tool_policy_path)
-    return _load_sql_tool_policy_cached(active_path)
+    active_path = Path(path or get_runtime().settings.sql_tool_policy_path)
+    if not active_path.is_absolute():
+        active_path = Path(__file__).resolve().parents[2] / active_path
+    return load_policy_file("sql_tool", active_path, _parse_sql_tool_policy)
 
 
 def clear_sql_tool_policy_cache() -> None:
-    _load_sql_tool_policy_cached.cache_clear()
+    clear_policy_availability_state("sql_tool")
 
 
 def _effective_max_rows(max_rows: int) -> int:

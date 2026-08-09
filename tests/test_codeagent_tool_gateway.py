@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
@@ -22,6 +23,7 @@ from app.services.codeagent_tool_gateway import (
     ToolCallRequest,
     ToolPolicyGateway,
 )
+from app.services.policy_availability import PolicyUnavailableError
 
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
@@ -136,6 +138,28 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     assert outbox.event_type == "tool_policy.decided"
     assert outbox.payload["permission_action"] == "allow"
     assert execution_outbox.payload["status"] == "succeeded"
+
+
+def test_unavailable_policy_returns_safe_denial_without_executing_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    monkeypatch.setattr(
+        "app.services.codeagent_tool_gateway.load_rbac_policy",
+        lambda: (_ for _ in ()).throw(
+            PolicyUnavailableError("rbac", Path("private-policy.json"), "missing")
+        ),
+    )
+
+    observation = ToolPolicyGateway(db=db, mcp_call=fake_mcp).execute(_request(task))
+
+    assert observation.status == "permission_denied"
+    assert observation.error_code == "POLICY_UNAVAILABLE"
+    assert observation.permission_action == "deny"
+    assert "private-policy.json" not in observation.reason
+    assert fake_mcp.calls == []
 
 
 def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:

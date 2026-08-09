@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import hashlib
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -15,6 +14,11 @@ from app.services.opencode_agent_config import (
     VALID_ACTIONS,
     list_agent_profiles,
     load_opencode_project_config,
+)
+from app.services.policy_availability import (
+    PolicyUnavailableError,
+    clear_policy_availability_state,
+    load_policy_file,
 )
 
 
@@ -108,9 +112,35 @@ class PermissionTagDecision:
     reason: str
 
 
-@lru_cache(maxsize=8)
-def _load_rbac_policy_cached(path: str) -> RbacPolicy:
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+def _parse_rbac_policy(text: str) -> RbacPolicy:
+    raw = json.loads(text)
+    if not isinstance(raw, dict):
+        raise ValueError("RBAC policy root must be an object")
+    if raw.get("schema") != "codeagent.rbac.v1":
+        raise ValueError("RBAC policy schema is invalid")
+    if not isinstance(raw.get("roles"), dict):
+        raise ValueError("RBAC policy roles must be an object")
+    if not isinstance(raw.get("domain_permission_tags"), dict):
+        raise ValueError("RBAC policy domain_permission_tags must be an object")
+    for domain, tags in raw["domain_permission_tags"].items():
+        if not isinstance(domain, str) or not isinstance(tags, list) or any(
+            not isinstance(tag, str) or not tag.strip() for tag in tags
+        ):
+            raise ValueError("RBAC domain permission tags must be arrays of strings")
+    for role_name, role_value in raw["roles"].items():
+        if not isinstance(role_name, str) or not isinstance(role_value, dict):
+            raise ValueError("RBAC roles must contain role objects")
+        agents = role_value.get("agents")
+        tools = role_value.get("tools")
+        if not isinstance(agents, list) or any(
+            not isinstance(agent, str) or not agent.strip() for agent in agents
+        ):
+            raise ValueError("RBAC role agents must be an array of strings")
+        if not isinstance(tools, dict) or any(
+            not isinstance(tool_name, str) or str(action) not in VALID_ACTIONS
+            for tool_name, action in tools.items()
+        ):
+            raise ValueError("RBAC role tool actions are invalid")
     roles: dict[str, RolePolicy] = {}
     raw_roles = raw.get("roles", {})
     if isinstance(raw_roles, dict):
@@ -125,23 +155,29 @@ def _load_rbac_policy_cached(path: str) -> RbacPolicy:
         for domain, tags in raw_domain_tags.items()
         if isinstance(tags, list)
     }
-    return RbacPolicy(
-        schema=str(raw.get("schema") or "codeagent.rbac.v1"),
-        default_role=str(raw.get("default_role") or "user"),
+    policy = RbacPolicy(
+        schema=str(raw["schema"]),
+        default_role=str(raw.get("default_role") or ""),
         domain_permission_tags=domain_permission_tags,
         roles=roles,
     )
+    errors = validate_rbac_policy(policy)
+    if policy.default_role not in policy.roles:
+        errors.append("default_role must reference a configured role")
+    if errors:
+        raise ValueError("; ".join(errors))
+    return policy
 
 
 def load_rbac_policy(path: str | Path | None = None) -> RbacPolicy:
     active_path = Path(path) if path else Path(get_runtime().settings.rbac_policy_path)
     if not active_path.is_absolute():
         active_path = PROJECT_ROOT / active_path
-    return _load_rbac_policy_cached(str(active_path))
+    return load_policy_file("rbac", active_path, _parse_rbac_policy)
 
 
 def clear_rbac_policy_cache() -> None:
-    _load_rbac_policy_cached.cache_clear()
+    clear_policy_availability_state("rbac")
 
 
 def evaluate_role_agent_access(policy: RbacPolicy, role: str, agent_name: str) -> AgentAccessDecision:
@@ -299,18 +335,17 @@ def evaluate_rbac_readiness(
     if not active_settings.rbac_enforced:
         missing_controls.append("rbac_not_enforced")
 
-    if not resolved_path.exists():
-        missing_controls.append("rbac_policy_missing")
-    else:
-        try:
-            policy = load_rbac_policy(resolved_path)
-            role_count = len(policy.roles)
-            policy_errors = validate_rbac_policy(policy)
-            if policy_errors:
-                missing_controls.append("rbac_policy_invalid")
-        except Exception as exc:
+    try:
+        policy = load_rbac_policy(resolved_path)
+        role_count = len(policy.roles)
+        policy_errors = validate_rbac_policy(policy)
+        if policy_errors:
             missing_controls.append("rbac_policy_invalid")
-            policy_errors.append(str(exc))
+    except PolicyUnavailableError as exc:
+        missing_controls.append(
+            "rbac_policy_missing" if exc.reason == "missing" else "rbac_policy_invalid"
+        )
+        policy_errors.append(f"RBAC policy is unavailable: {exc.reason}")
 
     return {
         "status": "passed" if not missing_controls else "warning",

@@ -3,6 +3,7 @@ import pytest
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 import json
+import logging
 from pathlib import Path
 
 from app.core.config import Settings
@@ -18,6 +19,7 @@ from app.services.codeagent_rbac import (
 )
 from app.services.commercial_readiness import evaluate_pilot_readiness
 from app.services.opencode_agent_config import get_agent_profile
+from app.services.policy_availability import PolicyUnavailableError, clear_policy_availability_state
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,10 +151,8 @@ def test_invalid_domain_permission_tag_shape_is_reported_not_crashed(tmp_path: P
     invalid_policy_path = tmp_path / "invalid-rbac.json"
     invalid_policy_path.write_text(json.dumps(payload), encoding="utf-8")
 
-    policy = load_rbac_policy(invalid_policy_path)
-    errors = validate_rbac_policy(policy)
-
-    assert any(error.startswith("missing domain permission tags:") for error in errors)
+    with pytest.raises(PolicyUnavailableError):
+        load_rbac_policy(invalid_policy_path)
 
 
 def test_developer_coding_tools_use_workspace_domains_and_staged_actions() -> None:
@@ -171,3 +171,59 @@ def test_developer_coding_tools_use_workspace_domains_and_staged_actions() -> No
     assert write_access.domain == "workspace_write"
     assert policy.domain_permission_tags[write_access.domain] == ("workspace:write",)
     assert reviewer_write.action == "deny"
+
+
+def test_missing_rbac_policy_fails_closed(tmp_path: Path) -> None:
+    with pytest.raises(PolicyUnavailableError):
+        load_rbac_policy(tmp_path / "missing-rbac.json")
+
+
+def test_invalid_rbac_schema_fails_closed(tmp_path: Path) -> None:
+    invalid = tmp_path / "invalid-rbac.json"
+    invalid.write_text(
+        json.dumps(
+            {
+                "schema": "codeagent.rbac.v0",
+                "default_role": "user",
+                "domain_permission_tags": {},
+                "roles": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PolicyUnavailableError):
+        load_rbac_policy(invalid)
+
+
+def test_invalid_rbac_permission_action_is_not_normalized_into_a_live_policy(
+    tmp_path: Path,
+) -> None:
+    payload = json.loads(POLICY.read_text(encoding="utf-8"))
+    payload["roles"]["developer"]["tools"]["read_file"] = "permit"
+    invalid = tmp_path / "invalid-action-rbac.json"
+    invalid.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(PolicyUnavailableError):
+        load_rbac_policy(invalid)
+
+
+def test_rbac_readiness_missing_policy_uses_observable_loader(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    clear_policy_availability_state("rbac")
+    missing = tmp_path / "missing-rbac.json"
+
+    with caplog.at_level(logging.WARNING):
+        report = evaluate_rbac_readiness(
+            production_like_settings(),
+            root=tmp_path,
+            policy_path=missing,
+        )
+
+    assert report["ready_for_pilot"] is False
+    assert "rbac_policy_missing" in report["missing_controls"]
+    assert len(
+        [record for record in caplog.records if getattr(record, "event", "") == "policy_file_missing"]
+    ) == 1

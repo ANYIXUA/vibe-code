@@ -39,6 +39,7 @@ from app.services.codeagent_tool_call_store import (
     transition_tool_call,
 )
 from app.services.opencode_agent_config import get_agent_profile
+from app.services.policy_availability import PolicyUnavailableError
 
 
 MCPCall = Callable[[str, dict[str, object]], MCPToolResult]
@@ -118,8 +119,18 @@ class ToolPolicyGateway:
     ) -> None:
         self.db = db
         self.mcp_call = mcp_call
-        self.policy = policy or load_rbac_policy()
-        self.policy_version = rbac_policy_version(self.policy)
+        self.policy_unavailable: PolicyUnavailableError | None = None
+        if policy is not None:
+            self.policy = policy
+        else:
+            try:
+                self.policy = load_rbac_policy()
+            except PolicyUnavailableError as exc:
+                self.policy = None
+                self.policy_unavailable = exc
+        self.policy_version = (
+            rbac_policy_version(self.policy) if self.policy is not None else "unavailable"
+        )
         self.confirmation_validator = confirmation_validator or (lambda request, ledger: False)
         self._validators: dict[str, Draft202012Validator] = {}
         self._task_context_cache: dict[str, tuple[object, ...] | None] = {}
@@ -129,6 +140,13 @@ class ToolPolicyGateway:
         envelope_error = self._validate_envelope(request)
         if envelope_error is not None:
             return self._invalid_decision(request, envelope_error[0], envelope_error[1])
+
+        if self.policy is None:
+            return self._invalid_decision(
+                request,
+                "POLICY_UNAVAILABLE",
+                "Required tool authorization policy is unavailable.",
+            )
 
         definition = get_mcp_tool_definition(request.tool_name)
         if definition is None:
@@ -174,6 +192,12 @@ class ToolPolicyGateway:
             agent = get_agent_profile(request.context.agent_name)
         except KeyError:
             return self._invalid_decision(request, "UNKNOWN_AGENT", "Agent profile is not registered.")
+        except PolicyUnavailableError:
+            return self._invalid_decision(
+                request,
+                "POLICY_UNAVAILABLE",
+                "Required agent authorization policy is unavailable.",
+            )
         access = resolve_role_tool_access(
             self.policy,
             request.context.user_role,
@@ -211,7 +235,7 @@ class ToolPolicyGateway:
                 "invalid_arguments"
                 if decision.error_code == "INVALID_TOOL_ARGUMENTS"
                 else "permission_denied"
-                if decision.error_code == "CONTEXT_BOUNDARY_MISMATCH"
+                if decision.error_code in {"CONTEXT_BOUNDARY_MISMATCH", "POLICY_UNAVAILABLE"}
                 else "invalid_request"
             )
             return self._observation(request, decision, status=status, error_code=decision.error_code)
