@@ -5,7 +5,6 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Any, Literal
 
 from app.core.config import Settings, get_settings
@@ -435,6 +434,7 @@ def model_status(settings: Settings | None = None) -> dict[str, object]:
     }
 
 
-@lru_cache(maxsize=1)
 def get_model_gateway() -> ModelGateway:
-    return ModelGateway(get_settings())
+    from app.core.runtime import get_runtime
+
+    return get_runtime().model_gateway

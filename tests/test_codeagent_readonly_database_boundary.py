@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import Settings
+from app.core.runtime import RuntimeResources, bind_runtime
 from app.services import codeagent_tool_runtime
 from app.services.codeagent_tool_runtime import (
     _apply_readonly_transaction,
@@ -113,7 +114,6 @@ def test_database_readonly_transaction_blocks_dml_even_if_validator_is_bypassed(
         def begin(self):
             yield connection
 
-    monkeypatch.setattr(codeagent_tool_runtime, "_readonly_engine", lambda database_url: FakeEngine())
     monkeypatch.setattr(
         codeagent_tool_runtime,
         "validate_readonly_sql",
@@ -130,15 +130,25 @@ def test_database_readonly_transaction_blocks_dml_even_if_validator_is_bypassed(
         ),
     )
 
-    result = execute_readonly_sql(
-        "select id from user_accounts",
-        max_rows=1,
-        settings=Settings(
-            readonly_database_url="postgresql+psycopg://readonly:pass@postgres/codeagent",
-            readonly_sql_timeout_seconds=3,
-        ),
-        policy=_permissive_policy(),
+    settings = Settings(
+        readonly_database_url="postgresql+psycopg://readonly:pass@postgres/codeagent",
+        readonly_sql_timeout_seconds=3,
     )
+    runtime = RuntimeResources(
+        settings=settings,
+        engine=FakeEngine(),  # type: ignore[arg-type]
+        session_factory=None,  # type: ignore[arg-type]
+        redis_client=None,  # type: ignore[arg-type]
+        model_gateway=None,  # type: ignore[arg-type]
+        readonly_engine=FakeEngine(),  # type: ignore[arg-type]
+    )
+    with bind_runtime(runtime):
+        result = execute_readonly_sql(
+            "select id from user_accounts",
+            max_rows=1,
+            settings=settings,
+            policy=_permissive_policy(),
+        )
 
     assert result.status == "failed"
     assert "read-only transaction" in result.summary

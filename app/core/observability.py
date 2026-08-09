@@ -182,13 +182,12 @@ def _route_path(request: Request) -> str:
 
 
 def refresh_operational_metrics() -> None:
-    from app.core.config import get_settings
+    from app.core.runtime import get_runtime
     from app.db.models import CodeAgentTask
-    from app.db.session import SessionLocal
-    from app.services.task_queue import get_redis_client
 
-    settings = get_settings()
-    db = SessionLocal()
+    runtime = get_runtime()
+    settings = runtime.settings
+    db = runtime.session_factory()
     try:
         status_rows = db.execute(
             select(CodeAgentTask.status, func.count(CodeAgentTask.id))
@@ -212,7 +211,7 @@ def refresh_operational_metrics() -> None:
     finally:
         db.close()
 
-    redis_client = get_redis_client()
+    redis_client = runtime.redis_client
     try:
         CODEAGENT_STREAM_LENGTH_GAUGE.set(redis_client.xlen(settings.redis_codeagent_stream))
     except ResponseError:

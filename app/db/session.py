@@ -1,25 +1,26 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import inspect, text
+from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 
 
-settings = get_settings()
-engine = create_engine(settings.database_url, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+def SessionLocal() -> Session:
+    """Compatibility session accessor while entrypoints migrate to RuntimeResources."""
+    return get_runtime().session_factory()
 
 
 def init_db() -> None:
     from app.db import models  # noqa: F401
     from app.db.base import Base
 
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=get_runtime().engine)
     _ensure_local_sqlite_schema()
 
 
 def _ensure_local_sqlite_schema() -> None:
+    engine = get_runtime().engine
     if engine.dialect.name != "sqlite":
         return
     inspector = inspect(engine)
@@ -34,7 +35,7 @@ def _ensure_local_sqlite_schema() -> None:
 
 
 def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
+    db = get_runtime().session_factory()
     try:
         yield db
     finally:

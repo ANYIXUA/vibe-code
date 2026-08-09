@@ -3,13 +3,13 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Connection, Engine
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.services.codeagent_retrieval import search_api_docs
 from app.services.codeagent_tools import (
     SENSITIVE_FIELD_PATTERNS,
@@ -133,11 +133,6 @@ def query_api_reference(query: str, top_k: int = 5) -> RuntimeToolResult:
     return RuntimeToolResult("success", f"Matched {len(hits)} API references.", {"hits": hits})
 
 
-@lru_cache(maxsize=8)
-def _readonly_engine(database_url: str) -> Engine:
-    return create_engine(database_url, pool_pre_ping=True)
-
-
 def _mask_value(field_name: str, value: Any, force: bool = False) -> Any:
     if value is None:
         return None
@@ -181,9 +176,10 @@ def execute_readonly_sql(
     policy: SqlToolPolicy | None = None,
 ) -> RuntimeToolResult:
     # SQL 执行只能使用只读 DSN；主库 Session 不进入这个函数。
-    active_settings = settings or get_settings()
+    runtime = get_runtime()
+    active_settings = settings or runtime.settings
     readonly_database_url = active_settings.readonly_database_url.strip()
-    if not readonly_database_url:
+    if not readonly_database_url or runtime.readonly_engine is None:
         return RuntimeToolResult(
             "blocked",
             "READONLY_DATABASE_URL is not configured for readonly SQL execution.",
@@ -202,8 +198,7 @@ def execute_readonly_sql(
         )
 
     try:
-        engine = _readonly_engine(readonly_database_url)
-        with engine.begin() as connection:
+        with runtime.readonly_engine.begin() as connection:
             _apply_readonly_transaction(connection, active_settings)
             result = connection.execute(text(validation.normalized_sql))
             rows = result.fetchmany(validation.effective_max_rows)

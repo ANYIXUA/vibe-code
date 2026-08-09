@@ -1,15 +1,17 @@
 from sqlalchemy import create_engine, text
 
 from app.core.config import Settings
+from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_tool_runtime import execute_readonly_sql
 from app.services.codeagent_tools import SqlToolPolicy
 
 
-def test_readonly_sql_execution_requires_readonly_database_url() -> None:
-    result = execute_readonly_sql(
-        "select id from user_accounts",
-        settings=Settings(readonly_database_url=""),
-    )
+def test_readonly_sql_execution_requires_readonly_database_url(make_test_runtime) -> None:
+    with bind_runtime(make_test_runtime()):
+        result = execute_readonly_sql(
+            "select id from user_accounts",
+            settings=Settings(readonly_database_url=""),
+        )
 
     assert result.status == "blocked"
     assert "READONLY_DATABASE_URL" in result.summary
@@ -39,12 +41,17 @@ def test_readonly_sql_execution_uses_readonly_dsn_max_rows_and_masking(tmp_path)
     )
     settings = Settings(readonly_database_url=f"sqlite:///{db_path}", readonly_sql_max_rows=2)
 
-    result = execute_readonly_sql(
-        "select id, email, username from customers limit 99",
-        max_rows=10,
-        settings=settings,
-        policy=policy,
-    )
+    runtime = create_runtime_resources(settings)
+    try:
+        with bind_runtime(runtime):
+            result = execute_readonly_sql(
+                "select id, email, username from customers limit 99",
+                max_rows=10,
+                settings=settings,
+                policy=policy,
+            )
+    finally:
+        runtime.close()
 
     assert result.status == "success"
     assert result.data["row_count"] == 2

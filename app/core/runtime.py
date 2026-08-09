@@ -8,6 +8,7 @@ from typing import Any
 
 from redis import Redis
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
@@ -23,17 +24,37 @@ class RuntimeResources:
     model_gateway: ModelGateway
     readonly_engine: Engine | None
 
+    def close(self) -> None:
+        try:
+            self.redis_client.close()
+        finally:
+            self.engine.dispose()
+            if self.readonly_engine is not None and self.readonly_engine is not self.engine:
+                self.readonly_engine.dispose()
+
 
 class RuntimeContextNotBound(RuntimeError):
     pass
 
 
-def create_runtime_resources(settings: Settings) -> RuntimeResources:
-    engine = create_engine(settings.database_url, pool_pre_ping=True)
-    readonly_database_url = settings.readonly_database_url.strip()
-    readonly_engine = (
-        create_engine(readonly_database_url, pool_pre_ping=True) if readonly_database_url else None
+def create_database_engine(settings: Settings, *, readonly: bool = False) -> Engine:
+    url = settings.readonly_database_url if readonly else settings.database_url
+    if make_url(url).get_backend_name() == "sqlite":
+        return create_engine(url, pool_pre_ping=settings.db_pool_pre_ping)
+    return create_engine(
+        url,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout_seconds,
+        pool_recycle=settings.db_pool_recycle_seconds,
+        pool_pre_ping=settings.db_pool_pre_ping,
     )
+
+
+def create_runtime_resources(settings: Settings) -> RuntimeResources:
+    engine = create_database_engine(settings)
+    readonly_database_url = settings.readonly_database_url.strip()
+    readonly_engine = create_database_engine(settings, readonly=True) if readonly_database_url else None
     return RuntimeResources(
         settings=settings,
         engine=engine,
