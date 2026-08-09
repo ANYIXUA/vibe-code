@@ -316,11 +316,26 @@ class ToolPolicyGateway:
             )
 
         if created:
-            ledger.permission_action = decision.permission_action
             if decision.permission_action == "deny":
-                ledger.status = "denied"
+                ledger = transition_tool_call(
+                    self.db,
+                    tenant_id=request.context.tenant_id,
+                    task_id=request.context.task_id,
+                    tool_call_id=request.tool_call_id,
+                    expected_status="received",
+                    next_status="denied",
+                    commit=False,
+                )
             elif decision.permission_action == "ask":
-                ledger.status = "waiting_confirmation"
+                ledger = transition_tool_call(
+                    self.db,
+                    tenant_id=request.context.tenant_id,
+                    task_id=request.context.task_id,
+                    tool_call_id=request.tool_call_id,
+                    expected_status="received",
+                    next_status="waiting_confirmation",
+                    commit=False,
+                )
             self.db.add(self._decision_outbox(request, decision, ledger))
             self.db.commit()
             self.db.refresh(ledger)

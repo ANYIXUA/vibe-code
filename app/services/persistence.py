@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import logging
+import random
+import time
+from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.retry import ExponentialBackoff
+from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.db.models import (
     CURRENT_RUNTIME_VERSION,
     DEFAULT_PERMISSION_TAGS,
@@ -15,6 +22,198 @@ from app.db.models import (
     CodeAgentTask,
     CodeAgentTaskEvent,
 )
+
+
+logger = logging.getLogger(__name__)
+TASK_TERMINAL_STATUSES = frozenset({"completed", "failed"})
+_TASK_TRANSITION_FIELDS = frozenset(
+    {
+        "retry_count",
+        "last_error",
+        "next_retry_at",
+        "plan",
+        "findings",
+        "final_report",
+    }
+)
+
+
+class TaskStateConflict(RuntimeError):
+    def __init__(
+        self,
+        task_id: str,
+        *,
+        attempts: int,
+        current_status: str | None = None,
+    ) -> None:
+        super().__init__(f"CodeAgent task state conflict: {task_id}")
+        self.task_id = task_id
+        self.attempts = attempts
+        self.current_status = current_status
+
+
+def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
+    try:
+        settings = get_runtime().settings
+    except RuntimeContextNotBound:
+        return ExponentialBackoff(0.0, 0.0, 2.0, 0.0, lambda: 0.0), 1
+    return (
+        ExponentialBackoff(
+            settings.state_transition_backoff_initial_seconds,
+            settings.state_transition_backoff_max_seconds,
+            settings.state_transition_backoff_multiplier,
+            settings.state_transition_backoff_jitter_ratio,
+            random.random,
+        ),
+        settings.state_transition_max_attempts,
+    )
+
+
+def _transition_values_match(task: CodeAgentTask, updates: Mapping[str, object]) -> bool:
+    for name, expected in updates.items():
+        actual = getattr(task, name)
+        if isinstance(actual, datetime) and isinstance(expected, datetime):
+            actual = actual.replace(tzinfo=actual.tzinfo or timezone.utc)
+            expected = expected.replace(tzinfo=expected.tzinfo or timezone.utc)
+        if actual != expected:
+            return False
+    return True
+
+
+def _load_task_fresh(db: Session, task_id: str) -> CodeAgentTask | None:
+    db.expire_all()
+    return db.query(CodeAgentTask).filter(CodeAgentTask.id == task_id).one_or_none()
+
+
+def _conditional_task_update(
+    db: Session,
+    *,
+    task_id: str,
+    observed_version: int,
+    allowed_statuses: Collection[str],
+    next_status: str,
+    updates: Mapping[str, object],
+) -> int:
+    values: dict[Any, object] = {
+        CodeAgentTask.status: next_status,
+        CodeAgentTask.state_version: CodeAgentTask.state_version + 1,
+    }
+    values.update({getattr(CodeAgentTask, name): value for name, value in updates.items()})
+    return int(
+        db.query(CodeAgentTask)
+        .filter(
+            CodeAgentTask.id == task_id,
+            CodeAgentTask.state_version == observed_version,
+            CodeAgentTask.status.in_(tuple(allowed_statuses)),
+        )
+        .update(values, synchronize_session=False)
+    )
+
+
+def transition_codeagent_task(
+    db: Session,
+    task_id: str,
+    *,
+    expected_version: int,
+    allowed_statuses: Collection[str],
+    next_status: str,
+    updates: Mapping[str, object],
+    retry_policy: ExponentialBackoff | None = None,
+    sleep: Callable[[float], object] = time.sleep,
+    max_attempts: int | None = None,
+    commit: bool = True,
+) -> CodeAgentTask:
+    unsupported_fields = sorted(set(updates) - _TASK_TRANSITION_FIELDS)
+    if unsupported_fields:
+        raise ValueError(
+            f"Unsupported task transition fields: {', '.join(unsupported_fields)}"
+        )
+    if not allowed_statuses:
+        raise ValueError("allowed_statuses must not be empty")
+    default_policy, default_attempts = _default_transition_retry()
+    active_policy = retry_policy or default_policy
+    attempt_limit = default_attempts if max_attempts is None else max_attempts
+    if attempt_limit < 1:
+        raise ValueError("max_attempts must be at least 1")
+
+    observed_version = expected_version
+    for attempt in range(1, attempt_limit + 1):
+        updated = _conditional_task_update(
+            db,
+            task_id=task_id,
+            observed_version=observed_version,
+            allowed_statuses=allowed_statuses,
+            next_status=next_status,
+            updates=updates,
+        )
+        if updated == 1:
+            if commit:
+                db.commit()
+            task = _load_task_fresh(db, task_id)
+            if task is None:
+                db.rollback()
+                raise TaskStateConflict(task_id, attempts=attempt)
+            if attempt > 1:
+                logger.info(
+                    "Task state transition succeeded after retry",
+                    extra={
+                        "event": "task_state_transition_retried",
+                        "component": "persistence",
+                        "task_id": task_id,
+                        "attempt": attempt,
+                        "retry_delay_ms": 0,
+                    },
+                )
+            return task
+
+        db.rollback()
+        current = _load_task_fresh(db, task_id)
+        current_status = None if current is None else str(current.status)
+        if (
+            current is not None
+            and current_status == next_status
+            and _transition_values_match(current, updates)
+        ):
+            return current
+        incompatible = (
+            current is None
+            or current_status in TASK_TERMINAL_STATUSES
+            or current_status not in allowed_statuses
+        )
+        if incompatible or attempt >= attempt_limit:
+            logger.warning(
+                "Task state transition conflict",
+                extra={
+                    "event": "task_state_transition_exhausted",
+                    "component": "persistence",
+                    "task_id": task_id,
+                    "attempt": attempt,
+                    "retry_delay_ms": 0,
+                    "error_code": "TASK_STATE_CONFLICT",
+                },
+            )
+            raise TaskStateConflict(
+                task_id,
+                attempts=attempt,
+                current_status=current_status,
+            )
+
+        delay = active_policy.delay_for_attempt(attempt)
+        logger.warning(
+            "Retrying task state transition",
+            extra={
+                "event": "task_state_transition_conflict",
+                "component": "persistence",
+                "task_id": task_id,
+                "attempt": attempt,
+                "retry_delay_ms": round(delay * 1000),
+                "error_code": "TASK_STATE_CONFLICT",
+            },
+        )
+        sleep(delay)
+        observed_version = int(current.state_version)
+
+    raise AssertionError("unreachable")
 
 
 def utc_now() -> datetime:
@@ -293,23 +492,31 @@ def update_codeagent_task_success(
     final_report: str,
 ) -> CodeAgentTask:
     # 成功后清理 last_error 和 next_retry_at，任务进入终态 completed。
-    task.status = "completed"
-    task.plan = plan
-    task.findings = findings
-    task.final_report = final_report
-    task.last_error = None
-    task.next_retry_at = None
-    db.commit()
-    db.refresh(task)
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"running"},
+        next_status="completed",
+        updates={
+            "plan": list(plan),
+            "findings": list(findings),
+            "final_report": final_report,
+            "last_error": None,
+            "next_retry_at": None,
+        },
+    )
 
 
 def update_codeagent_task_running(db: Session, task: CodeAgentTask) -> CodeAgentTask:
-    task.status = "running"
-    task.next_retry_at = None
-    db.commit()
-    db.refresh(task)
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"queued", "running"},
+        next_status="running",
+        updates={"next_retry_at": None},
+    )
 
 
 def update_codeagent_task_waiting_confirmation(
@@ -318,15 +525,15 @@ def update_codeagent_task_waiting_confirmation(
     *,
     commit: bool = True,
 ) -> CodeAgentTask:
-    task.status = "waiting_confirmation"
-    task.last_error = None
-    task.next_retry_at = None
-    if commit:
-        db.commit()
-        db.refresh(task)
-    else:
-        db.flush()
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"queued", "running"},
+        next_status="waiting_confirmation",
+        updates={"last_error": None, "next_retry_at": None},
+        commit=commit,
+    )
 
 
 def update_codeagent_task_queued_after_confirmation(
@@ -335,18 +542,18 @@ def update_codeagent_task_queued_after_confirmation(
     *,
     commit: bool = True,
 ) -> CodeAgentTask:
-    task.status = "queued"
-    task.last_error = None
     # Keep a durable recovery marker until a worker actually starts the task.
     # If Redis enqueue fails after confirmation, the normal overdue-retry
     # recovery cycle will redispatch this queued task.
-    task.next_retry_at = utc_now()
-    if commit:
-        db.commit()
-        db.refresh(task)
-    else:
-        db.flush()
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"waiting_confirmation"},
+        next_status="queued",
+        updates={"last_error": None, "next_retry_at": utc_now()},
+        commit=commit,
+    )
 
 
 def update_codeagent_task_retry_scheduled(
@@ -356,13 +563,18 @@ def update_codeagent_task_retry_scheduled(
     backoff_seconds: int | float,
 ) -> CodeAgentTask:
     # 失败但还没超过重试上限时，任务仍保持 queued，并记录下一次重试时间。
-    task.status = "queued"
-    task.retry_count = int(task.retry_count or 0) + 1
-    task.last_error = error_message
-    task.next_retry_at = utc_now() + timedelta(seconds=backoff_seconds)
-    db.commit()
-    db.refresh(task)
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"queued", "running"},
+        next_status="queued",
+        updates={
+            "retry_count": int(task.retry_count or 0) + 1,
+            "last_error": error_message,
+            "next_retry_at": utc_now() + timedelta(seconds=backoff_seconds),
+        },
+    )
 
 
 def update_codeagent_task_failed(
@@ -370,12 +582,14 @@ def update_codeagent_task_failed(
     task: CodeAgentTask,
     error_message: str,
 ) -> CodeAgentTask:
-    task.status = "failed"
-    task.last_error = error_message
-    task.final_report = ""
-    db.commit()
-    db.refresh(task)
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"queued", "running", "waiting_confirmation"},
+        next_status="failed",
+        updates={"last_error": error_message, "final_report": ""},
+    )
 
 
 def clear_codeagent_task_next_retry_at_by_task_ids(db: Session, task_ids: list[str]) -> int:
@@ -420,11 +634,14 @@ def list_overdue_retry_tasks(db: Session, overdue_seconds: int, limit: int) -> l
 
 
 def reset_codeagent_task_for_manual_replay(db: Session, task: CodeAgentTask) -> CodeAgentTask:
-    task.status = "queued"
-    task.next_retry_at = None
-    db.commit()
-    db.refresh(task)
-    return task
+    return transition_codeagent_task(
+        db,
+        task.id,
+        expected_version=int(task.state_version or 0),
+        allowed_statuses={"failed"},
+        next_status="queued",
+        updates={"next_retry_at": None},
+    )
 
 
 def get_owned_task(

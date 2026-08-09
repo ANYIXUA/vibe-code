@@ -128,6 +128,11 @@ class Settings(BaseSettings):
     codeagent_running_timeout_seconds: int = 300
     codeagent_recovery_interval_seconds: int = 10
     codeagent_recovery_batch_size: int = 50
+    state_transition_max_attempts: int = Field(default=3, ge=1, le=20)
+    state_transition_backoff_initial_seconds: float = Field(default=0.01, ge=0.0)
+    state_transition_backoff_max_seconds: float = Field(default=0.25, ge=0.0)
+    state_transition_backoff_multiplier: float = Field(default=2.0, ge=1.0)
+    state_transition_backoff_jitter_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
     codeagent_max_agent_turns: int = Field(default=8, ge=1, le=50)
@@ -242,6 +247,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_sandbox_timeout_order(self) -> Self:
+        if (
+            self.state_transition_backoff_max_seconds
+            < self.state_transition_backoff_initial_seconds
+        ):
+            raise ValueError(
+                "state transition backoff maximum must be at least the initial delay"
+            )
         cleanup_margin_seconds = 15
         if (
             self.codeagent_mcp_call_timeout_seconds

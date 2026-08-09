@@ -1170,33 +1170,37 @@ class AgentRuntime:
             )
             .one()
         )
-        token = issue_confirmation_token(
-            db,
-            tool_call,
-            self.settings.codeagent_confirmation_secret,
-            self.settings.codeagent_confirmation_ttl_seconds,
-            commit=False,
-        )
-        latest_checkpoint = get_latest_task_checkpoint(db, task.id)
-        checkpoint_version = (
-            1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version
-        )
-        if latest_checkpoint is None or latest_checkpoint.pending_tool_call_id != tool_call.id:
-            checkpoint_version = (
-                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1
-            )
-            checkpoint_state = dict(state)
-            checkpoint_state.pop("tool_gateway", None)
-            save_task_checkpoint(
+        try:
+            update_codeagent_task_waiting_confirmation(db, task, commit=False)
+            token = issue_confirmation_token(
                 db,
-                task.id,
-                checkpoint_version,
-                checkpoint_state,
-                tool_call.id,
+                tool_call,
+                self.settings.codeagent_confirmation_secret,
+                self.settings.codeagent_confirmation_ttl_seconds,
                 commit=False,
             )
-        update_codeagent_task_waiting_confirmation(db, task, commit=False)
-        db.commit()
+            latest_checkpoint = get_latest_task_checkpoint(db, task.id)
+            checkpoint_version = (
+                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version
+            )
+            if latest_checkpoint is None or latest_checkpoint.pending_tool_call_id != tool_call.id:
+                checkpoint_version = (
+                    1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1
+                )
+                checkpoint_state = dict(state)
+                checkpoint_state.pop("tool_gateway", None)
+                save_task_checkpoint(
+                    db,
+                    task.id,
+                    checkpoint_version,
+                    checkpoint_state,
+                    tool_call.id,
+                    commit=False,
+                )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
         db.refresh(tool_call)
         db.refresh(task)
         return {

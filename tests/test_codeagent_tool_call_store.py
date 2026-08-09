@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
+from app.core.retry import ExponentialBackoff
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentToolCall
 from app.services.codeagent_tool_call_store import (
     ToolCallConflict,
@@ -16,6 +17,7 @@ from app.services.codeagent_tool_call_store import (
     save_task_checkpoint,
     transition_tool_call,
 )
+from app.services import codeagent_tool_call_store as tool_call_store_module
 
 
 def _make_test_db():
@@ -137,6 +139,99 @@ def test_transition_uses_compare_and_swap_and_full_tenant_identity() -> None:
             expected_status="received",
             next_status="approved",
         )
+
+
+def test_repeated_tool_transition_to_the_same_target_is_idempotent() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+
+    first = transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="executing",
+    )
+    repeated = transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="executing",
+    )
+
+    assert first.status == "executing"
+    assert repeated.status == "executing"
+
+
+def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+    transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="failed",
+    )
+
+    with pytest.raises(ToolCallStateConflict):
+        transition_tool_call(
+            db,
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            tool_call_id=call.tool_call_id,
+            expected_status="received",
+            next_status="executing",
+            retry_policy=ExponentialBackoff(0.01, 1.0, 2.0, 0.0, lambda: 0.0),
+            max_attempts=3,
+            sleep=pytest.fail,
+        )
+
+
+def test_tool_transition_retries_a_transient_zero_row_update(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
+    real_update = tool_call_store_module._conditional_tool_call_update
+    attempts = 0
+    delays: list[float] = []
+
+    def conflict_once(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return 0
+        return real_update(*args, **kwargs)
+
+    monkeypatch.setattr(
+        tool_call_store_module,
+        "_conditional_tool_call_update",
+        conflict_once,
+    )
+
+    updated = transition_tool_call(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call_id=call.tool_call_id,
+        expected_status="received",
+        next_status="executing",
+        retry_policy=ExponentialBackoff(0.01, 1.0, 2.0, 0.0, lambda: 0.0),
+        max_attempts=2,
+        sleep=delays.append,
+    )
+
+    assert updated.status == "executing"
+    assert attempts == 2
+    assert delays == [0.01]
 
 
 def test_checkpoint_copies_task_boundary_and_is_unique_by_version() -> None:

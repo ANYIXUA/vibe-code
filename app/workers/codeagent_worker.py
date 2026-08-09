@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import func
 
 from app.core.config import Settings, load_settings
-from app.core.logging import setup_logging
+from app.core.logging import log_exception, setup_logging
 from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources, get_runtime
 from app.db.session import init_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
@@ -20,6 +20,7 @@ from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_mcp_client import close_codeagent_mcp_client
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.persistence import (
+    TaskStateConflict,
     clear_codeagent_task_next_retry_at_by_task_ids,
     create_message,
     get_task_by_id,
@@ -65,6 +66,24 @@ NON_RETRYABLE_STOP_REASONS = frozenset(
 
 class TerminalWorkflowError(RuntimeError):
     """A governed terminal outcome that must not be retried or dead-lettered."""
+
+
+def _handle_task_state_conflict(exc: TaskStateConflict) -> bool:
+    log_exception(
+        logger,
+        event="worker_task_state_conflict",
+        component="worker",
+        error_code="TASK_STATE_CONFLICT",
+        exception=exc,
+        safe_fields={
+            "task_id": exc.task_id,
+            "operation": "process_queue_message",
+            "attempt": exc.attempts,
+            "retry_delay_ms": 0,
+        },
+        level=logging.WARNING,
+    )
+    return exc.current_status in {"completed", "failed", "waiting_confirmation"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -257,10 +276,15 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             extra={"task_id": queue_message.task_id},
         )
         return True
+    except TaskStateConflict as exc:
+        return _handle_task_state_conflict(exc)
     except Exception as exc:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
         if task and not task.is_deleted and task.status != "completed":
-            _schedule_retry_or_dead_letter(db, task, queue_message, str(exc))
+            try:
+                _schedule_retry_or_dead_letter(db, task, queue_message, str(exc))
+            except TaskStateConflict as state_exc:
+                return _handle_task_state_conflict(state_exc)
         logger.exception("Worker failed to process task", extra={"task_id": queue_message.task_id})
         return True
     finally:

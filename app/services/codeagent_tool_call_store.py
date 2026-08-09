@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+import logging
+import random
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.retry import ExponentialBackoff
+from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.db.models import (
     TOOL_CALL_STATUSES,
     CodeAgentTask,
@@ -12,12 +19,34 @@ from app.db.models import (
 )
 
 
+logger = logging.getLogger(__name__)
+TOOL_CALL_TERMINAL_STATUSES = frozenset(
+    {"denied", "succeeded", "failed", "canceled"}
+)
+
+
 class ToolCallConflict(RuntimeError):
     pass
 
 
 class ToolCallStateConflict(RuntimeError):
-    pass
+    def __init__(
+        self,
+        tenant_id: str,
+        task_id: str,
+        tool_call_id: str,
+        *,
+        attempts: int,
+        current_status: str | None = None,
+    ) -> None:
+        super().__init__(
+            f"Tool call state conflict: {tenant_id}/{task_id}/{tool_call_id}"
+        )
+        self.tenant_id = tenant_id
+        self.task_id = task_id
+        self.tool_call_id = tool_call_id
+        self.attempts = attempts
+        self.current_status = current_status
 
 
 @dataclass(frozen=True)
@@ -42,6 +71,71 @@ _TRANSITION_FIELDS = {
     "result_summary",
     "error_message",
 }
+
+
+def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
+    try:
+        settings = get_runtime().settings
+    except RuntimeContextNotBound:
+        return ExponentialBackoff(0.0, 0.0, 2.0, 0.0, lambda: 0.0), 1
+    return (
+        ExponentialBackoff(
+            settings.state_transition_backoff_initial_seconds,
+            settings.state_transition_backoff_max_seconds,
+            settings.state_transition_backoff_multiplier,
+            settings.state_transition_backoff_jitter_ratio,
+            random.random,
+        ),
+        settings.state_transition_max_attempts,
+    )
+
+
+def _load_tool_call_fresh(
+    db: Session,
+    *,
+    tenant_id: str,
+    task_id: str,
+    tool_call_id: str,
+) -> CodeAgentToolCall | None:
+    db.expire_all()
+    return (
+        db.query(CodeAgentToolCall)
+        .filter(
+            CodeAgentToolCall.tenant_id == tenant_id,
+            CodeAgentToolCall.task_id == task_id,
+            CodeAgentToolCall.tool_call_id == tool_call_id,
+        )
+        .one_or_none()
+    )
+
+
+def _tool_transition_values_match(
+    tool_call: CodeAgentToolCall,
+    fields: Mapping[str, object],
+) -> bool:
+    return all(getattr(tool_call, name) == expected for name, expected in fields.items())
+
+
+def _conditional_tool_call_update(
+    db: Session,
+    *,
+    tenant_id: str,
+    task_id: str,
+    tool_call_id: str,
+    expected_status: str,
+    next_status: str,
+    fields: Mapping[str, object],
+) -> int:
+    return int(
+        db.query(CodeAgentToolCall)
+        .filter(
+            CodeAgentToolCall.tenant_id == tenant_id,
+            CodeAgentToolCall.task_id == task_id,
+            CodeAgentToolCall.tool_call_id == tool_call_id,
+            CodeAgentToolCall.status == expected_status,
+        )
+        .update({"status": next_status, **fields}, synchronize_session=False)
+    )
 
 
 def _query_tool_call(db: Session, request: ToolCallCreateRequest):
@@ -145,6 +239,9 @@ def transition_tool_call(
     expected_status: str,
     next_status: str,
     commit: bool = True,
+    retry_policy: ExponentialBackoff | None = None,
+    sleep: Callable[[float], object] = time.sleep,
+    max_attempts: int | None = None,
     **fields: object,
 ) -> CodeAgentToolCall:
     if next_status not in TOOL_CALL_STATUSES:
@@ -152,35 +249,106 @@ def transition_tool_call(
     unsupported_fields = sorted(set(fields) - _TRANSITION_FIELDS)
     if unsupported_fields:
         raise ValueError(f"Unsupported tool call transition fields: {', '.join(unsupported_fields)}")
+    default_policy, default_attempts = _default_transition_retry()
+    active_policy = retry_policy or default_policy
+    attempt_limit = default_attempts if max_attempts is None else max_attempts
+    if attempt_limit < 1:
+        raise ValueError("max_attempts must be at least 1")
 
-    updated = (
-        db.query(CodeAgentToolCall)
-        .filter(
-            CodeAgentToolCall.tenant_id == tenant_id,
-            CodeAgentToolCall.task_id == task_id,
-            CodeAgentToolCall.tool_call_id == tool_call_id,
-            CodeAgentToolCall.status == expected_status,
+    for attempt in range(1, attempt_limit + 1):
+        updated = _conditional_tool_call_update(
+            db,
+            tenant_id=tenant_id,
+            task_id=task_id,
+            tool_call_id=tool_call_id,
+            expected_status=expected_status,
+            next_status=next_status,
+            fields=fields,
         )
-        .update({"status": next_status, **fields}, synchronize_session="fetch")
-    )
-    if updated != 1:
+        if updated == 1:
+            if commit:
+                db.commit()
+            tool_call = _load_tool_call_fresh(
+                db,
+                tenant_id=tenant_id,
+                task_id=task_id,
+                tool_call_id=tool_call_id,
+            )
+            if tool_call is None:
+                db.rollback()
+                raise ToolCallStateConflict(
+                    tenant_id,
+                    task_id,
+                    tool_call_id,
+                    attempts=attempt,
+                )
+            if attempt > 1:
+                logger.info(
+                    "Tool call state transition succeeded after retry",
+                    extra={
+                        "event": "tool_call_state_transition_retried",
+                        "component": "tool_call_store",
+                        "task_id": task_id,
+                        "attempt": attempt,
+                        "retry_delay_ms": 0,
+                    },
+                )
+            return tool_call
+
         db.rollback()
-        raise ToolCallStateConflict(
-            f"Tool call state changed before transition: {tenant_id}/{task_id}/{tool_call_id}"
+        current = _load_tool_call_fresh(
+            db,
+            tenant_id=tenant_id,
+            task_id=task_id,
+            tool_call_id=tool_call_id,
         )
-    if commit:
-        db.commit()
-    else:
-        db.flush()
-    return (
-        db.query(CodeAgentToolCall)
-        .filter(
-            CodeAgentToolCall.tenant_id == tenant_id,
-            CodeAgentToolCall.task_id == task_id,
-            CodeAgentToolCall.tool_call_id == tool_call_id,
+        current_status = None if current is None else str(current.status)
+        if (
+            current is not None
+            and current_status == next_status
+            and _tool_transition_values_match(current, fields)
+        ):
+            return current
+        incompatible = (
+            current is None
+            or current_status in TOOL_CALL_TERMINAL_STATUSES
+            or current_status != expected_status
         )
-        .one()
-    )
+        if incompatible or attempt >= attempt_limit:
+            logger.warning(
+                "Tool call state transition conflict",
+                extra={
+                    "event": "tool_call_state_transition_exhausted",
+                    "component": "tool_call_store",
+                    "task_id": task_id,
+                    "attempt": attempt,
+                    "retry_delay_ms": 0,
+                    "error_code": "TOOL_CALL_STATE_CONFLICT",
+                },
+            )
+            raise ToolCallStateConflict(
+                tenant_id,
+                task_id,
+                tool_call_id,
+                attempts=attempt,
+                current_status=current_status,
+            )
+
+        delay = active_policy.delay_for_attempt(attempt)
+        logger.warning(
+            "Retrying tool call state transition",
+            extra={
+                "event": "tool_call_state_transition_conflict",
+                "component": "tool_call_store",
+                "task_id": task_id,
+                "attempt": attempt,
+                "retry_delay_ms": round(delay * 1000),
+                "error_code": "TOOL_CALL_STATE_CONFLICT",
+            },
+        )
+        sleep(delay)
+
+    raise AssertionError("unreachable")
 
 
 def save_task_checkpoint(

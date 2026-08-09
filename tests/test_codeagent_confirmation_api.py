@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.routes.code_agent import ConfirmToolCallRequest, confirm_codeagent_tool_call, router
+from app.db.models import CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_confirmation import (
     create_confirmation_token,
     hash_confirmation_token,
@@ -13,6 +14,8 @@ from app.services.codeagent_confirmation import (
 )
 from app.services.codeagent_mcp_tools import MCPToolResult
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
+from app.services.persistence import TaskStateConflict
+from app.services import codeagent_tool_call_store as tool_call_store_module
 
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
@@ -198,3 +201,104 @@ def test_confirmation_api_enforces_tenant_and_permission_tag_boundaries(
 
     assert exc.value.status_code in {403, 404}
     assert call.status == "waiting_confirmation"
+
+
+def test_confirmation_maps_exhausted_task_conflict_and_keeps_tool_call_pending(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
+    _, db = _make_test_db()
+    task, call = _make_waiting_call(db)
+    token = issue_confirmation_token(
+        db,
+        call,
+        bound_test_runtime.settings.codeagent_confirmation_secret,
+        300,
+    )
+    task.status = "waiting_confirmation"
+    db.commit()
+
+    def fail_task_transition(*args, **kwargs):
+        db.rollback()
+        raise TaskStateConflict(task.id, attempts=3)
+
+    monkeypatch.setattr(
+        "app.api.routes.code_agent.update_codeagent_task_queued_after_confirmation",
+        fail_task_transition,
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        confirm_codeagent_tool_call(
+            task.id,
+            ConfirmToolCallRequest(
+                tool_call_id=call.tool_call_id,
+                decision="approve",
+                confirmation_token=token,
+            ),
+            current_user={
+                "username": "alice",
+                "role": "developer",
+                "tenant_id": "tenant-a",
+                "permission_tags": ["public", "runtime:read"],
+            },
+            db=db,
+        )
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.code.value == "TASK_STATE_CONFLICT"
+    db.expire_all()
+    assert db.query(CodeAgentToolCall).filter_by(id=call.id).one().status == "waiting_confirmation"
+
+
+def test_confirmation_tool_conflict_rolls_back_task_transition_atomically(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
+    _, db = _make_test_db()
+    task, call = _make_waiting_call(db)
+    token = issue_confirmation_token(
+        db,
+        call,
+        bound_test_runtime.settings.codeagent_confirmation_secret,
+        300,
+    )
+    task.status = "waiting_confirmation"
+    db.commit()
+    real_update = tool_call_store_module._conditional_tool_call_update
+    attempts = 0
+
+    def conflict_once(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return 0
+        return real_update(*args, **kwargs)
+
+    monkeypatch.setattr(
+        tool_call_store_module,
+        "_conditional_tool_call_update",
+        conflict_once,
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        confirm_codeagent_tool_call(
+            task.id,
+            ConfirmToolCallRequest(
+                tool_call_id=call.tool_call_id,
+                decision="approve",
+                confirmation_token=token,
+            ),
+            current_user={
+                "username": "alice",
+                "role": "developer",
+                "tenant_id": "tenant-a",
+                "permission_tags": ["public", "runtime:read"],
+            },
+            db=db,
+        )
+
+    assert exc_info.value.status_code == 409
+    assert attempts == 1
+    db.expire_all()
+    assert db.query(CodeAgentTask).filter_by(id=task.id).one().status == "waiting_confirmation"
+    assert db.query(CodeAgentToolCall).filter_by(id=call.id).one().status == "waiting_confirmation"

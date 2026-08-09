@@ -64,6 +64,7 @@ from app.services.opencode_agent_config import (
 )
 from app.services.policy_availability import PolicyUnavailableError
 from app.services.persistence import (
+    TaskStateConflict,
     count_owned_codeagent_tasks_by_status,
     create_message,
     create_codeagent_task as persist_codeagent_task,
@@ -857,6 +858,29 @@ def confirm_codeagent_tool_call(
         }
     )
     try:
+        update_codeagent_task_queued_after_confirmation(db, task, commit=False)
+    except TaskStateConflict as exc:
+        log_exception(
+            logger,
+            event="codeagent_confirmation_state_conflict",
+            component="api",
+            error_code=ErrorCode.TASK_STATE_CONFLICT.value,
+            exception=exc,
+            safe_fields={
+                "trace_id": get_trace_id(),
+                "task_id": task_id,
+                "operation": "confirm_tool_call",
+                "attempt": exc.attempts,
+                "retry_delay_ms": 0,
+            },
+            level=logging.WARNING,
+        )
+        raise ApiError(
+            409,
+            ErrorCode.TASK_STATE_CONFLICT,
+            "Task confirmation conflicted with a concurrent state change.",
+        ) from exc
+    try:
         tool_call = transition_tool_call(
             db,
             tenant_id=task.tenant_id,
@@ -868,6 +892,9 @@ def confirm_codeagent_tool_call(
             confirmation_expires_at=None,
             result_summary=result_summary,
             commit=False,
+            # The task transition above shares this transaction. A retry after
+            # rollback would approve the tool without reapplying the task state.
+            max_attempts=1,
         )
     except ToolCallStateConflict as exc:
         raise ApiError(
@@ -875,7 +902,6 @@ def confirm_codeagent_tool_call(
             ErrorCode.TASK_STATE_CONFLICT,
             "Tool call confirmation was already consumed.",
         ) from exc
-    update_codeagent_task_queued_after_confirmation(db, task, commit=False)
     db.commit()
     db.refresh(task)
     db.refresh(tool_call)
