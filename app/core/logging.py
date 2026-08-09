@@ -46,20 +46,25 @@ _SENSITIVE_NAME_PATTERN = (
     r"access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|"
     r"database[_-]?url|private[_-]?key|authorization|credential|password|secret|cookie|token|dsn"
 )
+_SENSITIVE_KEY_PATTERN = (
+    rf'(?:"(?:{_SENSITIVE_NAME_PATTERN})"|'
+    rf"'(?:{_SENSITIVE_NAME_PATTERN})'|"
+    rf"\b(?:{_SENSITIVE_NAME_PATTERN})\b)"
+)
 _DOUBLE_QUOTED_SECRET = re.compile(
-    rf'(?i)(?P<prefix>"(?:{_SENSITIVE_NAME_PATTERN})"\s*:\s*)'
+    rf"(?i)(?P<prefix>{_SENSITIVE_KEY_PATTERN}\s*[:=]\s*)"
     r'"(?P<value>(?:\\.|[^"\\])*)"'
 )
 _SINGLE_QUOTED_SECRET = re.compile(
-    rf"(?i)(?P<prefix>'(?:{_SENSITIVE_NAME_PATTERN})'\s*:\s*)"
+    rf"(?i)(?P<prefix>{_SENSITIVE_KEY_PATTERN}\s*[:=]\s*)"
     r"'(?P<value>(?:\\.|[^'\\])*)'"
 )
 _QUERY_SECRET = re.compile(
     rf"(?i)(?P<prefix>[?&](?:{_SENSITIVE_NAME_PATTERN})=)[^&#\s\"']+"
 )
 _NAMED_SECRET = re.compile(
-    rf"(?i)\b(?P<name>{_SENSITIVE_NAME_PATTERN})\b\s*[:=]\s*"
-    r"(?:\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
+    rf"(?i)(?P<prefix>{_SENSITIVE_KEY_PATTERN}\s*[:=]\s*)"
+    r"(?![\"'])(?P<value>[^\s,;}]+)"
 )
 _COMPACT_JWT = re.compile(
     r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\."
@@ -91,7 +96,7 @@ def _redact_text(value: str) -> str:
         redacted,
     )
     redacted = _NAMED_SECRET.sub(
-        lambda match: f"{match.group('name')}={REDACTED}",
+        lambda match: f"{match.group('prefix')}{REDACTED}",
         redacted,
     )
     return _COMPACT_JWT.sub(REDACTED, redacted)

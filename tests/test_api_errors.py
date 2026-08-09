@@ -417,6 +417,48 @@ def test_json_formatter_redacts_escaped_quotes_in_quoted_secret_values() -> None
     assert parsed["message"].count("[REDACTED]") == len(leak_markers)
 
 
+def test_json_formatter_redacts_escape_aware_named_and_mixed_quote_assignments() -> None:
+    leak_markers = tuple(f"named_tail_{index}_" + "y" * 12 for index in range(4))
+    message = " ".join(
+        (
+            f'password="prefix\\\"{leak_markers[0]}"',
+            f"token='prefix\\'{leak_markers[1]}'",
+            f'"password": \'prefix\\\\\\\'{leak_markers[2]}\'',
+            f"'token': \"prefix\\\\\\\"{leak_markers[3]}\"",
+        )
+    )
+    json_markers = tuple(f"json_tail_{index}_" + "z" * 12 for index in range(2))
+    json_message = json.dumps(
+        {
+            "password": 'prefix"' + json_markers[0],
+            "refresh_token": 'prefix\\\\"' + json_markers[1],
+        }
+    )
+    output = StringIO()
+    logger = logging.getLogger("tests.api-errors.named-escaped-formatted")
+    logger.propagate = False
+    logger.setLevel(logging.ERROR)
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(JsonFormatter())
+    logger.addHandler(handler)
+    try:
+        logger.error(json_message)
+        logger.error(message)
+    finally:
+        logger.removeHandler(handler)
+        logger.propagate = True
+
+    rendered = output.getvalue()
+    if any(marker in rendered for marker in (*leak_markers, *json_markers)):
+        pytest.fail("formatted log contained an unredacted named secret")
+    records = [json.loads(line) for line in rendered.splitlines()]
+    assert json.loads(records[0]["message"]) == {
+        "password": "[REDACTED]",
+        "refresh_token": "[REDACTED]",
+    }
+    assert records[1]["message"].count("[REDACTED]") == len(leak_markers)
+
+
 def test_console_fetch_helper_reads_only_canonical_errors_and_has_generic_fallback() -> None:
     source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
 
