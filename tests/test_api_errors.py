@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import logging
+from io import StringIO
 from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
@@ -16,6 +18,7 @@ from app.core.config import Settings
 from app.core.logging import JsonFormatter, log_exception
 from app.core.runtime import RuntimeResources
 from app.db.base import Base
+from app.db.models import CodeAgentTask
 from app.main import create_app
 from app.services.users import create_user_account
 
@@ -187,7 +190,7 @@ def test_unhandled_exception_is_generic_and_logged_without_secret(
     caplog: pytest.LogCaptureFixture,
     client: TestClient,
 ) -> None:
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.INFO):
         response = client.get(
             "/test/unhandled-error",
             headers={"X-Trace-ID": "trace-unhandled"},
@@ -198,6 +201,72 @@ def test_unhandled_exception_is_generic_and_logged_without_secret(
     assert "database-password" not in response.text
     assert "database-password" not in caplog.text
     assert "trace-unhandled" in caplog.text
+    exception_record = next(
+        record for record in caplog.records if getattr(record, "event", "") == "api_unhandled_error"
+    )
+    request_record = next(
+        record
+        for record in caplog.records
+        if record.name == "app.core.observability" and getattr(record, "status_code", None) == 500
+    )
+    assert error["trace_id"] == exception_record.trace_id == request_record.trace_id
+
+
+def test_generated_trace_id_is_shared_by_request_log_exception_log_body_and_header(
+    caplog: pytest.LogCaptureFixture,
+    client: TestClient,
+) -> None:
+    with caplog.at_level(logging.INFO):
+        response = client.get("/test/unhandled-error")
+
+    trace_id = response.json()["error"]["trace_id"]
+    exception_record = next(
+        record for record in caplog.records if getattr(record, "event", "") == "api_unhandled_error"
+    )
+    request_record = next(
+        record
+        for record in caplog.records
+        if record.name == "app.core.observability" and getattr(record, "status_code", None) == 500
+    )
+    assert trace_id == response.headers["X-Trace-ID"]
+    assert trace_id == exception_record.trace_id
+    assert trace_id == request_record.trace_id
+
+
+def test_redis_enqueue_failure_returns_dependency_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
+) -> None:
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "alice", "password": "test-login-password"},
+    )
+    token = login.json()["access_token"]
+    monkeypatch.setattr(
+        "app.api.routes.code_agent.enqueue_codeagent_task",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RedisConnectionError("redis-password")),
+    )
+
+    response = client.post(
+        "/api/v1/code-agent/tasks",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"query": "exercise redis dependency classification", "agent": "general"},
+    )
+
+    _assert_canonical_error(
+        response,
+        code="DEPENDENCY_UNAVAILABLE",
+        status_code=503,
+    )
+    db = client.app.state.runtime.session_factory()
+    try:
+        task = db.query(CodeAgentTask).filter_by(
+            topic="exercise redis dependency classification"
+        ).one()
+        assert task.status == "failed"
+        assert task.last_error == "CodeAgent task queueing failed."
+    finally:
+        db.close()
 
 
 def test_classified_dependency_error_is_503_and_redacted(
@@ -263,6 +332,52 @@ def test_json_formatter_and_log_exception_recursively_redact_sensitive_fields(
     assert "must-not-be-emitted" not in serialized
 
 
+def test_json_formatter_redacts_secrets_embedded_in_message_query_and_path() -> None:
+    password_value = "value-" + "p" * 24
+    access_value = "value-" + "a" * 24
+    refresh_value = "value-" + "r" * 24
+    jwt_value = ".".join(
+        (
+            "eyJhbGciOiJIUzI1NiJ9",
+            "eyJzdWIiOiJhbGljZSJ9",
+            "signaturevalue",
+        )
+    )
+    message = (
+        json.dumps(
+            {
+                "password": password_value,
+                "access_token": access_value,
+                "refresh_token": refresh_value,
+            }
+        )
+        + f" callback?refresh_token={refresh_value}"
+        + f" Authorization: Bearer {access_value}"
+        + f" dsn=postgresql://user:{password_value}@db/app"
+        + f" compact={jwt_value}"
+    )
+    output = StringIO()
+    logger = logging.getLogger("tests.api-errors.formatted")
+    logger.propagate = False
+    logger.setLevel(logging.ERROR)
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(JsonFormatter())
+    logger.addHandler(handler)
+    try:
+        logger.error(
+            message,
+            extra={"path": f"/callback/{jwt_value}?refresh_token={refresh_value}"},
+        )
+    finally:
+        logger.removeHandler(handler)
+        logger.propagate = True
+
+    rendered = output.getvalue()
+    for sensitive_value in (password_value, access_value, refresh_value, jwt_value):
+        assert sensitive_value not in rendered
+    assert rendered.count("[REDACTED]") >= 6
+
+
 def test_console_fetch_helper_reads_only_canonical_errors_and_has_generic_fallback() -> None:
     source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
 
@@ -270,8 +385,24 @@ def test_console_fetch_helper_reads_only_canonical_errors_and_has_generic_fallba
         "async function checkHealth",
         1,
     )[0]
-    assert "body?.error?.code" in request_block
-    assert "body?.error?.message" in request_block
+    assert "responseError(body, response.status)" in request_block
+    assert "canonicalErrorBody" in source
     assert "Request failed with status" in source
     assert "body.detail" not in request_block
     assert "JSON.parse(text)" not in request_block
+
+
+def test_console_sse_handshake_uses_the_strict_canonical_error_validator() -> None:
+    source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
+    response_error_block = source.split("function responseError", 1)[1].split(
+        "export default function App",
+        1,
+    )[0]
+    stream_block = source.split("async function streamSse", 1)[1].split(
+        "function handleSseChunk",
+        1,
+    )[0]
+
+    assert "canonicalErrorBody(body)" in response_error_block
+    assert "errorBody?.error?.message" in response_error_block
+    assert "responseError(body, response.status)" in stream_block

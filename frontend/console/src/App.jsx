@@ -195,12 +195,25 @@ async function readJsonResponse(response) {
   }
 }
 
+function canonicalErrorBody(body) {
+  const code = body?.error?.code;
+  const message = body?.error?.message;
+  if (typeof code !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(code)) {
+    return null;
+  }
+  if (typeof message !== "string" || !message.trim()) {
+    return null;
+  }
+  return body;
+}
+
 function responseError(body, status) {
-  const code = body?.error?.code || "HTTP_ERROR";
-  const message = body?.error?.message || `Request failed with status ${status}`;
+  const errorBody = canonicalErrorBody(body);
+  const code = errorBody?.error?.code || "HTTP_ERROR";
+  const message = errorBody?.error?.message || `Request failed with status ${status}`;
   const error = new Error(message);
   error.code = code;
-  error.traceId = body?.error?.trace_id || "";
+  error.traceId = errorBody?.error?.trace_id || "";
   return error;
 }
 
@@ -279,9 +292,7 @@ export default function App() {
     const response = await fetch(path, { ...options, headers });
     const body = await readJsonResponse(response);
     if (!response.ok) {
-      const code = body?.error?.code;
-      const message = body?.error?.message;
-      throw responseError(code && message ? body : null, response.status);
+      throw responseError(body, response.status);
     }
     return body || {};
   }

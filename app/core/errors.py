@@ -52,7 +52,12 @@ class ApiError(HTTPException):
 
 
 def _request_trace_id(request: Request) -> str:
-    return get_trace_id() or request.headers.get("X-Trace-ID") or str(uuid.uuid4())
+    return (
+        getattr(request.state, "trace_id", None)
+        or get_trace_id()
+        or request.headers.get("X-Trace-ID")
+        or str(uuid.uuid4())
+    )
 
 
 def error_response(error: ApiError, request: Request) -> JSONResponse:

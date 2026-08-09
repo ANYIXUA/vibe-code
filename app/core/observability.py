@@ -237,6 +237,7 @@ async def observability_middleware(
     call_next: RequestResponseEndpoint,
 ) -> Response:
     trace_id = request.headers.get("X-Trace-ID") or str(uuid.uuid4())
+    request.state.trace_id = trace_id
     token = trace_id_var.set(trace_id)
     start = time.perf_counter()
     status_code = 500

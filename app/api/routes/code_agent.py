@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import AuthenticatedUser, get_current_user
@@ -680,6 +681,9 @@ def queue_codeagent_task(
     try:
         #任务队列
         enqueue_codeagent_task(task.id, reason="codeagent_request")
+    except RedisError:
+        update_codeagent_task_failed(db, task, "CodeAgent task queueing failed.")
+        raise
     except Exception as exc:
         #入队失败，task更新为失败
         update_codeagent_task_failed(db, task, "CodeAgent task queueing failed.")
@@ -749,6 +753,9 @@ def fork_codeagent_task(
     )
     try:
         enqueue_codeagent_task(child.id, reason="codeagent_fork")
+    except RedisError:
+        update_codeagent_task_failed(db, child, "CodeAgent fork queueing failed.")
+        raise
     except Exception as exc:
         update_codeagent_task_failed(db, child, "CodeAgent fork queueing failed.")
         log_exception(
@@ -853,7 +860,11 @@ def confirm_codeagent_tool_call(
     reason = f"human_confirmation_{'approved' if payload.decision == 'approve' else 'rejected'}"
     try:
         enqueue_codeagent_task(task.id, reason=reason)
+    except RedisError:
+        update_codeagent_task_failed(db, task, "Confirmed task could not be requeued.")
+        raise
     except Exception as exc:
+        update_codeagent_task_failed(db, task, "Confirmed task could not be requeued.")
         log_exception(
             logger,
             event="codeagent_confirmation_requeue_failed",

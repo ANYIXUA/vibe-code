@@ -42,8 +42,24 @@ _URL_CREDENTIALS = re.compile(
     re.I,
 )
 _BEARER_VALUE = re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]+")
+_SENSITIVE_NAME_PATTERN = (
+    r"access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|"
+    r"database[_-]?url|private[_-]?key|authorization|credential|password|secret|cookie|token|dsn"
+)
+_QUOTED_SECRET = re.compile(
+    rf"(?i)(?P<prefix>[\"'](?:{_SENSITIVE_NAME_PATTERN})[\"']\s*:\s*)"
+    r"(?P<quote>[\"'])(?P<value>.*?)(?P=quote)"
+)
+_QUERY_SECRET = re.compile(
+    rf"(?i)(?P<prefix>[?&](?:{_SENSITIVE_NAME_PATTERN})=)[^&#\s\"']+"
+)
 _NAMED_SECRET = re.compile(
-    r"(?i)\b(password|secret|token|authorization|cookie|api[_-]?key)\b\s*[:=]\s*[^\s,;}]+"
+    rf"(?i)\b(?P<name>{_SENSITIVE_NAME_PATTERN})\b\s*[:=]\s*"
+    r"(?:\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
+)
+_COMPACT_JWT = re.compile(
+    r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\."
+    r"[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])"
 )
 
 
@@ -53,9 +69,26 @@ def _is_sensitive_key(key: object) -> bool:
 
 
 def _redact_text(value: str) -> str:
-    redacted = _URL_CREDENTIALS.sub(lambda match: f"{match.group('scheme')}[REDACTED]@", value)
+    redacted = _QUOTED_SECRET.sub(
+        lambda match: (
+            f"{match.group('prefix')}{match.group('quote')}{REDACTED}{match.group('quote')}"
+        ),
+        value,
+    )
+    redacted = _QUERY_SECRET.sub(
+        lambda match: f"{match.group('prefix')}{REDACTED}",
+        redacted,
+    )
     redacted = _BEARER_VALUE.sub("Bearer [REDACTED]", redacted)
-    return _NAMED_SECRET.sub(lambda match: f"{match.group(1)}={REDACTED}", redacted)
+    redacted = _URL_CREDENTIALS.sub(
+        lambda match: f"{match.group('scheme')}[REDACTED]@",
+        redacted,
+    )
+    redacted = _NAMED_SECRET.sub(
+        lambda match: f"{match.group('name')}={REDACTED}",
+        redacted,
+    )
+    return _COMPACT_JWT.sub(REDACTED, redacted)
 
 
 def redact_sensitive_data(value: Any) -> Any:
