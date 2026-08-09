@@ -14,6 +14,7 @@ from app.services.codeagent_rag_eval import (
 
 ROOT = Path(__file__).resolve().parents[1]
 THRESHOLDS = ROOT / "config" / "rag_quality_gate.json"
+CASES = ROOT / "tests" / "fixtures" / "rag_eval_cases.json"
 DOC = ROOT / "docs" / "rag-quality-gate.md"
 README = ROOT / "README.md"
 PROGRESS = ROOT / "frontend" / "console" / "src" / "projectProgress.js"
@@ -67,12 +68,17 @@ def test_quality_gate_marks_report_passed_or_failed() -> None:
     assert failed["failed_metrics"][0]["metric"] == "hit_at_k"
 
 
-def test_rag_eval_cli_gate_passes_with_default_thresholds(isolated_runtime_environment) -> None:
+def test_rag_eval_cli_gate_passes_with_default_thresholds(
+    isolated_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
     completed = subprocess.run(
         [
             sys.executable,
             "-m",
             "app.cli.evaluate_rag",
+            "--cases",
+            str(CASES),
             "--top-k",
             "5",
             "--gate",
@@ -83,6 +89,7 @@ def test_rag_eval_cli_gate_passes_with_default_thresholds(isolated_runtime_envir
         capture_output=True,
         check=True,
         env=isolated_runtime_environment,
+        cwd=poison_dotenv_directory,
     )
 
     payload = json.loads(completed.stdout)
@@ -92,6 +99,7 @@ def test_rag_eval_cli_gate_passes_with_default_thresholds(isolated_runtime_envir
 def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(
     tmp_path: Path,
     isolated_runtime_environment,
+    poison_dotenv_directory,
 ) -> None:
     impossible_thresholds = tmp_path / "rag_quality_gate.json"
     impossible_thresholds.write_text(
@@ -115,6 +123,8 @@ def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(
             sys.executable,
             "-m",
             "app.cli.evaluate_rag",
+            "--cases",
+            str(CASES),
             "--top-k",
             "5",
             "--gate",
@@ -125,6 +135,7 @@ def test_rag_eval_cli_gate_fails_when_thresholds_are_too_high(
         capture_output=True,
         check=False,
         env=isolated_runtime_environment,
+        cwd=poison_dotenv_directory,
     )
 
     payload = json.loads(completed.stdout)

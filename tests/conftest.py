@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 import pytest_socket
@@ -8,6 +9,24 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.network_policy import golden_offline_enabled
+
+
+@pytest.fixture
+def poison_dotenv_directory(tmp_path: Path) -> Path:
+    (tmp_path / ".env").write_text(
+        "\n".join(
+            (
+                "APP_ENV=production",
+                "REDIS_HOST=poison-dotenv.invalid",
+                "MODEL_API_KEY=poison-dotenv-model-key",
+                "QWEN_API_KEY=poison-dotenv-qwen-key",
+            )
+        ),
+        encoding="utf-8",
+    )
+    isolated_cwd = tmp_path / "without-dotenv"
+    isolated_cwd.mkdir()
+    return isolated_cwd
 
 
 @pytest.fixture
@@ -20,6 +39,7 @@ def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
         "ALERT_WEBHOOK_TOKEN": "test-cli-alert-token-" + "a" * 32,
         "CODEAGENT_CONFIRMATION_SECRET": "test-cli-confirmation-secret-" + "c" * 32,
         "AUTH_BOOTSTRAP_ENABLED": "false",
+        "REDIS_HOST": "test-redis.invalid",
         "MODEL_PROVIDER": "",
         "MODEL_API_KEY": "",
         "MODEL_BASE_URL": "",
@@ -47,13 +67,13 @@ def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
             "TMP",
             "COMSPEC",
             "PATHEXT",
-            "PYTHONPATH",
             "PYTHONHOME",
             "CODEAGENT_GOLDEN_OFFLINE",
         )
         if name in os.environ
     }
     environment.update(runtime_values)
+    environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
     return environment
 
 
@@ -84,6 +104,7 @@ def make_test_runtime():
             alert_webhook_token="test-runtime-alert-token-" + "a" * 32,
             codeagent_confirmation_secret="test-runtime-confirmation-secret-" + "c" * 32,
             readonly_database_url="",
+            redis_host="test-redis.invalid",
             log_query_endpoint="",
             log_query_api_key="",
             ticket_query_endpoint="",

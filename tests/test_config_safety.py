@@ -1,4 +1,6 @@
 from pathlib import Path
+import runpy
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.engine import make_url
@@ -142,13 +144,54 @@ def test_load_database_settings_validates_before_returning(monkeypatch) -> None:
     assert events == ["load", "validate"]
 
 
-def test_alembic_uses_validated_database_settings_before_engine_creation() -> None:
-    source = (Path(__file__).resolve().parents[1] / "alembic/env.py").read_text(
-        encoding="utf-8"
+@pytest.mark.parametrize("offline", (True, False))
+def test_alembic_validation_failure_prevents_engine_and_context_configuration(
+    monkeypatch,
+    offline: bool,
+) -> None:
+    from alembic import context as alembic_context
+    import sqlalchemy
+
+    events: list[str] = []
+
+    class ExpectedValidationFailure(RuntimeError):
+        pass
+
+    class FakeSettings:
+        def validate_database_security(self) -> None:
+            events.append("validate")
+            raise ExpectedValidationFailure()
+
+    monkeypatch.setattr(
+        config_module,
+        "load_settings",
+        lambda: events.append("load") or FakeSettings(),
+    )
+    monkeypatch.setattr(
+        alembic_context,
+        "config",
+        SimpleNamespace(config_file_name=None),
+        raising=False,
+    )
+    monkeypatch.setattr(alembic_context, "is_offline_mode", lambda: offline)
+    monkeypatch.setattr(
+        alembic_context,
+        "configure",
+        lambda **kwargs: events.append("configure"),
+    )
+    monkeypatch.setattr(
+        sqlalchemy,
+        "engine_from_config",
+        lambda *args, **kwargs: events.append("engine") or object(),
     )
 
-    assert "load_database_settings" in source
-    assert "load_settings" not in source
+    with pytest.raises(ExpectedValidationFailure):
+        runpy.run_path(
+            str(Path(__file__).resolve().parents[1] / "alembic/env.py"),
+            run_name="alembic_env_order_test",
+        )
+
+    assert events == ["load", "validate"]
 
 
 def test_runtime_validation_requires_strong_credentials_when_bootstrap_is_enabled() -> None:

@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import json
 from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -157,11 +160,17 @@ def test_evaluation_cli_validates_settings_before_creating_runtime(
     assert events == ["load", "validate", "create"]
 
 
-def test_default_test_runtime_ignores_host_environment(monkeypatch, make_test_runtime) -> None:
+def test_default_test_runtime_ignores_host_environment(
+    monkeypatch,
+    make_test_runtime,
+    poison_dotenv_directory,
+) -> None:
+    monkeypatch.chdir(poison_dotenv_directory)
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("MODEL_API_KEY", "host-model-secret-must-not-enter-tests")
     monkeypatch.setenv("QWEN_API_KEY", "host-qwen-secret-must-not-enter-tests")
     monkeypatch.setenv("MODEL_BASE_URL", "https://host-model.invalid/v1")
+    monkeypatch.setenv("REDIS_HOST", "host-redis.invalid")
 
     runtime = make_test_runtime()
 
@@ -169,6 +178,37 @@ def test_default_test_runtime_ignores_host_environment(monkeypatch, make_test_ru
     assert runtime.settings.model_api_key == ""
     assert runtime.settings.qwen_api_key == ""
     assert runtime.settings.model_base_url == ""
+    assert runtime.settings.redis_host == "test-redis.invalid"
+
+
+def test_isolated_subprocess_settings_ignore_poison_dotenv(
+    isolated_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
+    assert not (poison_dotenv_directory / ".env").exists()
+    assert (poison_dotenv_directory.parent / ".env").exists()
+    script = (
+        "import json; from app.core.config import load_settings; "
+        "s = load_settings(); print(json.dumps({"
+        "'app_env': s.app_env, 'redis_host': s.redis_host, "
+        "'model_key_empty': not s.model_api_key, 'qwen_key_empty': not s.qwen_api_key}))"
+    )
+
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        text=True,
+        capture_output=True,
+        check=True,
+        env=isolated_runtime_environment,
+        cwd=poison_dotenv_directory,
+    )
+
+    assert json.loads(completed.stdout) == {
+        "app_env": "test",
+        "redis_host": "test-redis.invalid",
+        "model_key_empty": True,
+        "qwen_key_empty": True,
+    }
 
 
 def test_runtime_is_available_only_inside_its_bound_context(make_test_runtime) -> None:

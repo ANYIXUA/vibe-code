@@ -83,11 +83,19 @@ def test_independent_mcp_server_uses_same_tool_registry() -> None:
     assert CODEAGENT_MCP_DEADLINE_KEY not in public_read_file.input_schema["properties"]
 
 
-def test_mcp_client_calls_independent_stdio_server(monkeypatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
-    monkeypatch.setenv("JWT_SECRET_KEY", "j" * 48)
-    monkeypatch.setenv("ALERT_WEBHOOK_TOKEN", "a" * 48)
-    monkeypatch.setenv("CODEAGENT_CONFIRMATION_SECRET", "c" * 48)
+def test_mcp_client_calls_independent_stdio_server(
+    monkeypatch,
+    isolated_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
+    from app.services import codeagent_mcp_client
+
+    monkeypatch.setattr(codeagent_mcp_client, "PROJECT_ROOT", poison_dotenv_directory)
+    monkeypatch.setattr(
+        codeagent_mcp_client,
+        "mcp_server_environment",
+        lambda: dict(isolated_runtime_environment),
+    )
     result = call_codeagent_mcp_tool("error_code_query", {"error_code": "422"})
 
     assert result.tool_name == "error_code_query"
