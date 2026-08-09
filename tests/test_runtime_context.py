@@ -211,6 +211,45 @@ def test_isolated_subprocess_settings_ignore_poison_dotenv(
     }
 
 
+def test_subprocess_cwd_dotenv_isolation_has_an_unshadowed_positive_control(
+    isolated_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
+    unshadowed_environment = dict(isolated_runtime_environment)
+    for name in ("APP_ENV", "REDIS_HOST", "MODEL_API_KEY", "QWEN_API_KEY"):
+        unshadowed_environment.pop(name, None)
+    script = (
+        "import json; from app.core.config import load_settings; "
+        "s = load_settings(); print(json.dumps({"
+        "'app_env': s.app_env, 'redis_host': s.redis_host, "
+        "'model_api_key': s.model_api_key, 'qwen_api_key': s.qwen_api_key}))"
+    )
+
+    def read_settings(cwd: Path) -> dict[str, str]:
+        completed = subprocess.run(
+            [sys.executable, "-c", script],
+            text=True,
+            capture_output=True,
+            check=True,
+            env=unshadowed_environment,
+            cwd=cwd,
+        )
+        return json.loads(completed.stdout)
+
+    assert read_settings(poison_dotenv_directory) == {
+        "app_env": "development",
+        "redis_host": "redis",
+        "model_api_key": "",
+        "qwen_api_key": "",
+    }
+    assert read_settings(poison_dotenv_directory.parent) == {
+        "app_env": "production",
+        "redis_host": "poison-dotenv.invalid",
+        "model_api_key": "poison-dotenv-model-key",
+        "qwen_api_key": "poison-dotenv-qwen-key",
+    }
+
+
 def test_runtime_is_available_only_inside_its_bound_context(make_test_runtime) -> None:
     resources = make_test_runtime()
 
