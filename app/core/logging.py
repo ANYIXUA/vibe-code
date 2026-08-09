@@ -46,9 +46,13 @@ _SENSITIVE_NAME_PATTERN = (
     r"access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|"
     r"database[_-]?url|private[_-]?key|authorization|credential|password|secret|cookie|token|dsn"
 )
-_QUOTED_SECRET = re.compile(
-    rf"(?i)(?P<prefix>[\"'](?:{_SENSITIVE_NAME_PATTERN})[\"']\s*:\s*)"
-    r"(?P<quote>[\"'])(?P<value>.*?)(?P=quote)"
+_DOUBLE_QUOTED_SECRET = re.compile(
+    rf'(?i)(?P<prefix>"(?:{_SENSITIVE_NAME_PATTERN})"\s*:\s*)'
+    r'"(?P<value>(?:\\.|[^"\\])*)"'
+)
+_SINGLE_QUOTED_SECRET = re.compile(
+    rf"(?i)(?P<prefix>'(?:{_SENSITIVE_NAME_PATTERN})'\s*:\s*)"
+    r"'(?P<value>(?:\\.|[^'\\])*)'"
 )
 _QUERY_SECRET = re.compile(
     rf"(?i)(?P<prefix>[?&](?:{_SENSITIVE_NAME_PATTERN})=)[^&#\s\"']+"
@@ -69,11 +73,13 @@ def _is_sensitive_key(key: object) -> bool:
 
 
 def _redact_text(value: str) -> str:
-    redacted = _QUOTED_SECRET.sub(
-        lambda match: (
-            f"{match.group('prefix')}{match.group('quote')}{REDACTED}{match.group('quote')}"
-        ),
+    redacted = _DOUBLE_QUOTED_SECRET.sub(
+        lambda match: f'{match.group("prefix")}"{REDACTED}"',
         value,
+    )
+    redacted = _SINGLE_QUOTED_SECRET.sub(
+        lambda match: f"{match.group('prefix')}'{REDACTED}'",
+        redacted,
     )
     redacted = _QUERY_SECRET.sub(
         lambda match: f"{match.group('prefix')}{REDACTED}",
