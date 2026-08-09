@@ -11,6 +11,7 @@ from starlette.responses import Response
 
 from app.api.router import api_router
 from app.core.config import Settings, load_settings
+from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
 from app.core.observability import metrics_response, observability_middleware
 from app.core.runtime import (
@@ -71,6 +72,7 @@ def create_app(
         description="CodeAgent enterprise engineering assistant",
         lifespan=lifespan,
     )
+    register_exception_handlers(active_app)
 
     async def bind_request_runtime(
         request: Request,

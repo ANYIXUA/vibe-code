@@ -129,8 +129,30 @@
 
 ## 典型错误
 
-- `400/422`：请求或工具参数不合法。
-- `403`：用户/tenant/permission-tag/确认 token 边界不匹配。
-- `404`：任务或 pending tool call 不属于当前边界。
-- `409`：确认已消费、工具状态已迁移或幂等状态冲突。
-- `500`：入队、恢复或基础设施失败；应结合 task events、Ledger、outbox 和 Worker 日志排查。
+所有非 2xx JSON 响应只使用统一的 `error` 信封，不再返回顶层 `detail`。`trace_id` 同时出现在响应头 `X-Trace-ID` 中，两个值完全一致；排障时应记录该值，不要提交密码、JWT、Cookie 或确认 token。
+
+```json
+{
+  "error": {
+    "code": "TASK_NOT_FOUND",
+    "message": "Task not found.",
+    "trace_id": "a5c6a715-fdb2-4ab0-a5ef-46edfa789af8"
+  }
+}
+```
+
+请求校验失败时可额外返回安全的 `details` 数组，每项仅包含 `field`、`code` 和 `message`，不回显输入值。未处理异常固定返回 `INTERNAL_ERROR`，不会把异常文本、堆栈、SQL 或上游响应暴露给客户端。
+
+SSE 建连前的认证、校验和任务不可见错误同样使用上述 JSON 信封；建连成功后的业务终态仍使用既有 `completed` / `failed` SSE 事件，不把 JSON 错误信封混入事件流。
+
+稳定错误码：
+
+- `VALIDATION_ERROR`：请求参数不合法（通常为 `422`）。
+- `AUTH_INVALID_CREDENTIALS` / `AUTH_UNAUTHORIZED` / `AUTH_FORBIDDEN`：登录失败、缺少有效认证或权限边界拒绝。
+- `TASK_NOT_FOUND` / `NOT_FOUND`：任务或其他资源在当前 owner/tenant 边界内不可见。
+- `TASK_STATE_CONFLICT`：确认已消费或状态不兼容（`409`）。
+- `POLICY_UNAVAILABLE`：安全策略不可用并 fail closed。
+- `DEPENDENCY_UNAVAILABLE`：数据库、Redis 等依赖暂不可用（`503`）。
+- `RATE_LIMITED`：请求超过限额（`429`）。
+- `HTTP_ERROR`：尚未分类的遗留 HTTP 错误；其原始 `detail` 不会公开。
+- `INTERNAL_ERROR`：未分类内部错误（`500`），应结合 `trace_id` 查询结构化日志。

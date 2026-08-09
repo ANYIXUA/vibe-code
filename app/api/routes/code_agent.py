@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import AuthenticatedUser, get_current_user
+from app.core.errors import ApiError, ErrorCode
+from app.core.logging import log_exception
+from app.core.observability import get_trace_id
 from app.core.runtime import get_runtime
 from app.db.session import get_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
@@ -81,6 +85,7 @@ from app.services.task_queue import enqueue_codeagent_task
 
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 RETRIEVAL_STRATEGY = "local_keyword"
 
 
@@ -198,8 +203,12 @@ def _current_policy():
     return load_rbac_policy()
 
 
-def _forbidden(detail: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+def _forbidden(detail: str) -> ApiError:
+    return ApiError(
+        status_code=status.HTTP_403_FORBIDDEN,
+        code=ErrorCode.AUTH_FORBIDDEN,
+        message=detail,
+    )
 
 
 def _require_agent_access(current_user: AuthenticatedUser, agent_name: str) -> None:
@@ -640,7 +649,11 @@ def queue_codeagent_task(
             tenant_id=current_user["tenant_id"],
         )
         if not session:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+            raise ApiError(
+                status_code=status.HTTP_404_NOT_FOUND,
+                code=ErrorCode.NOT_FOUND,
+                message="Session not found.",
+            )
     else:
         session = create_session(
             db,
@@ -669,8 +682,16 @@ def queue_codeagent_task(
         enqueue_codeagent_task(task.id, reason="codeagent_request")
     except Exception as exc:
         #入队失败，task更新为失败
-        update_codeagent_task_failed(db, task, str(exc))
-        raise HTTPException(status_code=500, detail="CodeAgent task queueing failed")
+        update_codeagent_task_failed(db, task, "CodeAgent task queueing failed.")
+        log_exception(
+            logger,
+            event="codeagent_task_queue_failed",
+            component="api",
+            error_code=ErrorCode.INTERNAL_ERROR.value,
+            exception=exc,
+            safe_fields={"trace_id": get_trace_id(), "task_id": task.id, "operation": "enqueue"},
+        )
+        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "CodeAgent task queueing failed.") from exc
 
     return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
         "message": "CodeAgent task queued.",
@@ -695,7 +716,11 @@ def fork_codeagent_task(
         tenant_id=current_user["tenant_id"],
     )
     if parent is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent task not found")
+        raise ApiError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.TASK_NOT_FOUND,
+            message="Parent task not found.",
+        )
     if set(parent.permission_tags or []) != set(current_user["permission_tags"]):
         raise _forbidden("Parent task permission tags do not match the active user boundary.")
 
@@ -725,8 +750,20 @@ def fork_codeagent_task(
     try:
         enqueue_codeagent_task(child.id, reason="codeagent_fork")
     except Exception as exc:
-        update_codeagent_task_failed(db, child, str(exc))
-        raise HTTPException(status_code=500, detail="CodeAgent fork queueing failed") from exc
+        update_codeagent_task_failed(db, child, "CodeAgent fork queueing failed.")
+        log_exception(
+            logger,
+            event="codeagent_fork_queue_failed",
+            component="api",
+            error_code=ErrorCode.INTERNAL_ERROR.value,
+            exception=exc,
+            safe_fields={
+                "trace_id": get_trace_id(),
+                "task_id": child.id,
+                "operation": "enqueue_fork",
+            },
+        )
+        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "CodeAgent fork queueing failed.") from exc
 
     return {
         "message": "CodeAgent child task queued.",
@@ -751,7 +788,7 @@ def confirm_codeagent_tool_call(
         tenant_id=current_user["tenant_id"],
     )
     if task is None:
-        raise HTTPException(status_code=404, detail="CodeAgent task not found.")
+        raise ApiError(404, ErrorCode.TASK_NOT_FOUND, "CodeAgent task not found.")
     if set(task.permission_tags or []) != set(current_user["permission_tags"]):
         raise _forbidden("Task permission tags do not match the active user boundary.")
     tool_call = (
@@ -764,9 +801,13 @@ def confirm_codeagent_tool_call(
         .one_or_none()
     )
     if tool_call is None:
-        raise HTTPException(status_code=404, detail="Pending tool call not found.")
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Pending tool call not found.")
     if task.status != "waiting_confirmation" or tool_call.status != "waiting_confirmation":
-        raise HTTPException(status_code=409, detail="Tool call is not waiting for confirmation.")
+        raise ApiError(
+            409,
+            ErrorCode.TASK_STATE_CONFLICT,
+            "Tool call is not waiting for confirmation.",
+        )
     try:
         validate_persisted_confirmation(
             payload.confirmation_token,
@@ -775,7 +816,7 @@ def confirm_codeagent_tool_call(
             get_runtime().settings.codeagent_confirmation_secret,
         )
     except InvalidConfirmationToken as exc:
-        raise _forbidden(str(exc)) from exc
+        raise _forbidden("Confirmation credentials are invalid.") from exc
 
     next_status = "approved" if payload.decision == "approve" else "canceled"
     result_summary = (
@@ -800,7 +841,11 @@ def confirm_codeagent_tool_call(
             commit=False,
         )
     except ToolCallStateConflict as exc:
-        raise HTTPException(status_code=409, detail="Tool call confirmation was already consumed.") from exc
+        raise ApiError(
+            409,
+            ErrorCode.TASK_STATE_CONFLICT,
+            "Tool call confirmation was already consumed.",
+        ) from exc
     update_codeagent_task_queued_after_confirmation(db, task, commit=False)
     db.commit()
     db.refresh(task)
@@ -809,7 +854,15 @@ def confirm_codeagent_tool_call(
     try:
         enqueue_codeagent_task(task.id, reason=reason)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail="Confirmed task could not be requeued.") from exc
+        log_exception(
+            logger,
+            event="codeagent_confirmation_requeue_failed",
+            component="api",
+            error_code=ErrorCode.INTERNAL_ERROR.value,
+            exception=exc,
+            safe_fields={"trace_id": get_trace_id(), "task_id": task.id, "operation": "requeue"},
+        )
+        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "Confirmed task could not be requeued.") from exc
     return {
         "task_id": task.id,
         "tool_call_id": tool_call.tool_call_id,
@@ -831,7 +884,7 @@ def get_codeagent_task(
         tenant_id=current_user["tenant_id"],
     )
     if not task:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
     return {"task": _serialize_task(task), "intent": intent_to_dict(classify_codeagent_intent(task.topic))}
 
 
@@ -850,7 +903,7 @@ def list_codeagent_task_events_for_task(
         tenant_id=current_user["tenant_id"],
     )
     if not task:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
     events = list_codeagent_task_events(
         db,
         task.id,
@@ -877,7 +930,7 @@ def stream_codeagent_task_events_for_task(
         tenant_id=current_user["tenant_id"],
     )
     if not task:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
 
     def event_stream():
         last_sequence = int(after_sequence or 0)

@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import HTTPException, status
+from fastapi import status
 from jose import jwt
 from passlib.context import CryptContext
 
 from app.core.config import Settings
+from app.core.errors import ApiError, ErrorCode
 
 
 password_context = CryptContext(schemes=["bcrypt_sha256"], deprecated="auto")
@@ -29,10 +30,10 @@ def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
     return jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
 
 
-def unauthorized_error() -> HTTPException:
-    return HTTPException(
+def unauthorized_error() -> ApiError:
+    return ApiError(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+        code=ErrorCode.AUTH_UNAUTHORIZED,
+        message="Could not validate credentials.",
         headers={"WWW-Authenticate": "Bearer"},
     )
-

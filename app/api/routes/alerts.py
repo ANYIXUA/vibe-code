@@ -4,9 +4,10 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Header, status
 from pydantic import BaseModel
 
+from app.core.errors import ApiError, ErrorCode
 from app.core.runtime import get_runtime
 
 
@@ -24,7 +25,12 @@ def _utc_now_iso() -> str:
 def _require_alert_webhook_token(authorization: str | None) -> None:
     expected = f"Bearer {get_runtime().settings.alert_webhook_token}"
     if authorization != expected:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid alert webhook token")
+        raise ApiError(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
+            message="Invalid alert webhook credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 def _json_dumps(value: Any) -> str:
@@ -85,7 +91,11 @@ def acknowledge_alert_delivery(entry_id: str, payload: AlertAckRequest) -> dict[
     client = get_runtime().redis_client
     raw = client.xrange(settings.alert_delivery_stream, min=entry_id, max=entry_id, count=1)
     if not raw:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert delivery not found")
+        raise ApiError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.NOT_FOUND,
+            message="Alert delivery not found.",
+        )
     client.xadd(
         settings.alert_delivery_stream,
         {

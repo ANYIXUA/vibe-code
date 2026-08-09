@@ -11,6 +11,8 @@ from redis.exceptions import ResponseError
 from sqlalchemy import func, select
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.core.logging import log_exception
+
 
 trace_id_var: ContextVar[str | None] = ContextVar("trace_id", default=None)
 logger = logging.getLogger(__name__)
@@ -270,6 +272,13 @@ async def observability_middleware(
 def metrics_response() -> Response:
     try:
         refresh_operational_metrics()
-    except Exception:
-        logger.exception("Failed to refresh operational metrics")
+    except Exception as exc:
+        log_exception(
+            logger,
+            event="metrics_refresh_failed",
+            component="observability",
+            error_code="DEPENDENCY_UNAVAILABLE",
+            exception=exc,
+            safe_fields={"trace_id": get_trace_id(), "operation": "refresh_metrics"},
+        )
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

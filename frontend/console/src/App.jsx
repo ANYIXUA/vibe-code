@@ -183,6 +183,27 @@ function buildStepCards(events = [], finalResult = {}) {
   });
 }
 
+async function readJsonResponse(response) {
+  const text = await response.text();
+  if (!text) {
+    return {};
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function responseError(body, status) {
+  const code = body?.error?.code || "HTTP_ERROR";
+  const message = body?.error?.message || `Request failed with status ${status}`;
+  const error = new Error(message);
+  error.code = code;
+  error.traceId = body?.error?.trace_id || "";
+  return error;
+}
+
 export default function App() {
   const [health, setHealth] = useState({ text: "Checking", state: "" });
   const [auth, setAuth] = useState({ token: "", user: null, state: "signed_out", pill: "未登录" });
@@ -256,12 +277,13 @@ export default function App() {
       headers.Authorization = `Bearer ${token}`;
     }
     const response = await fetch(path, { ...options, headers });
-    const text = await response.text();
-    const body = text ? JSON.parse(text) : {};
+    const body = await readJsonResponse(response);
     if (!response.ok) {
-      throw new Error(body.detail || JSON.stringify(body));
+      const code = body?.error?.code;
+      const message = body?.error?.message;
+      throw responseError(code && message ? body : null, response.status);
     }
-    return body;
+    return body || {};
   }
 
   async function checkHealth() {
@@ -469,8 +491,8 @@ export default function App() {
       signal,
     });
     if (!response.ok || !response.body) {
-      const text = await response.text();
-      throw new Error(text || `Stream failed with status ${response.status}`);
+      const body = await readJsonResponse(response);
+      throw responseError(body, response.status);
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
