@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import Settings
-from app.core.runtime import get_runtime
+from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.core.observability import (
     record_mcp_backpressure,
     record_mcp_call_duration,
@@ -494,18 +494,15 @@ def _failed_result(
     )
 
 
-_CLIENT: _CodeAgentMCPClient | None = None
-_CLIENT_LOCK = threading.Lock()
+_MCP_CLIENT_RESOURCE_NAME = "codeagent_mcp_client"
 
 
 def _get_codeagent_mcp_client() -> _CodeAgentMCPClient:
-    global _CLIENT
-    if _CLIENT is not None:
-        return _CLIENT
-    with _CLIENT_LOCK:
-        if _CLIENT is None:
-            _CLIENT = _CodeAgentMCPClient(settings=get_runtime().settings)
-        return _CLIENT
+    runtime = get_runtime()
+    return runtime.get_or_create_managed_resource(
+        _MCP_CLIENT_RESOURCE_NAME,
+        lambda: _CodeAgentMCPClient(settings=runtime.settings),
+    )
 
 
 def call_codeagent_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
@@ -517,9 +514,9 @@ def codeagent_mcp_health_snapshot() -> dict[str, object]:
 
 
 def close_codeagent_mcp_client() -> None:
-    global _CLIENT
-    with _CLIENT_LOCK:
-        client = _CLIENT
-        _CLIENT = None
-    if client is not None:
-        client.close()
+    try:
+        get_runtime().close_managed_resource(_MCP_CLIENT_RESOURCE_NAME)
+    except RuntimeContextNotBound:
+        # Before runtime-scoped ownership there was a process-global client to close.
+        # Without a bound runtime there is now no owned client for this compatibility call.
+        return

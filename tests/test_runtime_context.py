@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
 import sys
@@ -400,6 +401,63 @@ def test_runtime_close_attempts_all_cleanup_when_each_resource_fails() -> None:
         runtime.close()
 
     assert cleanup_attempts == ["redis", "primary", "readonly"]
+
+
+def test_mcp_clients_are_isolated_by_runtime_and_closed_once(make_test_runtime, monkeypatch) -> None:
+    from app.services import codeagent_mcp_client
+
+    created_clients: list[object] = []
+
+    class RecordingMCPClient:
+        def __init__(self, *, settings: Settings) -> None:
+            self.settings = settings
+            self.close_count = 0
+            created_clients.append(self)
+
+        def close(self) -> None:
+            self.close_count += 1
+
+    monkeypatch.setattr(codeagent_mcp_client, "_CodeAgentMCPClient", RecordingMCPClient)
+    first_settings = Settings(
+        _env_file=None,
+        database_url_override="sqlite:///:memory:",
+        codeagent_mcp_max_pending_calls=3,
+    )
+    second_settings = Settings(
+        _env_file=None,
+        database_url_override="sqlite:///:memory:",
+        codeagent_mcp_max_pending_calls=7,
+    )
+    first_runtime = make_test_runtime(first_settings)
+    second_runtime = make_test_runtime(second_settings)
+
+    def get_first_runtime_client() -> object:
+        with bind_runtime(first_runtime):
+            return codeagent_mcp_client._get_codeagent_mcp_client()
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        first_clients = list(executor.map(lambda _: get_first_runtime_client(), range(8)))
+
+    first_client = first_clients[0]
+    assert all(client is first_client for client in first_clients)
+    assert len(created_clients) == 1
+    assert first_client.settings is first_settings  # type: ignore[attr-defined]
+
+    first_runtime.close()
+    first_runtime.close()
+    assert first_client.close_count == 1  # type: ignore[attr-defined]
+
+    with bind_runtime(second_runtime):
+        second_client = codeagent_mcp_client._get_codeagent_mcp_client()
+        codeagent_mcp_client.close_codeagent_mcp_client()
+
+    assert second_client is not first_client
+    assert second_client.settings is second_settings  # type: ignore[attr-defined]
+    assert second_client.close_count == 1  # type: ignore[attr-defined]
+
+    second_runtime.close()
+    second_runtime.close()
+    assert second_client.close_count == 1  # type: ignore[attr-defined]
 
 
 def test_runtime_creation_disposes_primary_engine_when_readonly_engine_creation_fails(monkeypatch) -> None:

@@ -19,13 +19,43 @@ def _ensure_local_sqlite_schema() -> None:
     if engine.dialect.name != "sqlite":
         return
     inspector = inspect(engine)
-    if "codeagent_tasks" not in inspector.get_table_names():
+    table_names = set(inspector.get_table_names())
+    if "codeagent_tasks" not in table_names:
         return
     column_names = {column["name"] for column in inspector.get_columns("codeagent_tasks")}
-    if "agent_name" not in column_names:
-        with engine.begin() as connection:
+    tool_call_columns = (
+        {column["name"] for column in inspector.get_columns("codeagent_tool_calls")}
+        if "codeagent_tool_calls" in table_names
+        else set()
+    )
+    with engine.begin() as connection:
+        if "agent_name" not in column_names:
             connection.execute(
                 text("ALTER TABLE codeagent_tasks ADD COLUMN agent_name VARCHAR(80) DEFAULT 'general'")
+            )
+        if "state_version" not in column_names:
+            connection.execute(
+                text(
+                    "ALTER TABLE codeagent_tasks "
+                    "ADD COLUMN state_version INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+        connection.execute(
+            text("UPDATE codeagent_tasks SET state_version = 0 WHERE state_version IS NULL")
+        )
+        if "execution_claim_id" not in column_names:
+            connection.execute(
+                text("ALTER TABLE codeagent_tasks ADD COLUMN execution_claim_id VARCHAR(64) NULL")
+        )
+        if (
+            "codeagent_tool_calls" in table_names
+            and "execution_claim_id" not in tool_call_columns
+        ):
+            connection.execute(
+                text(
+                    "ALTER TABLE codeagent_tool_calls "
+                    "ADD COLUMN execution_claim_id VARCHAR(64) NULL"
+                )
             )
 
 

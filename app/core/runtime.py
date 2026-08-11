@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from threading import RLock
 from typing import Any
 
 from redis import Redis
@@ -15,6 +16,50 @@ from app.core.config import Settings
 from app.services.model_gateway import ModelGateway
 
 
+class RuntimeManagedResources:
+    """Thread-safe, per-runtime ownership for lazily created process resources."""
+
+    def __init__(self) -> None:
+        self._lock = RLock()
+        self._resources: dict[str, Any] = {}
+        self._closed = False
+
+    def get_or_create(self, name: str, factory: Callable[[], Any]) -> Any:
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("RuntimeResources is already closed.")
+            if name not in self._resources:
+                self._resources[name] = factory()
+            return self._resources[name]
+
+    def close_resource(self, name: str) -> list[Exception]:
+        with self._lock:
+            resource = self._resources.pop(name, None)
+        return _close_managed_resources((resource,))
+
+    def close_all(self) -> list[Exception]:
+        with self._lock:
+            if self._closed:
+                return []
+            self._closed = True
+            resources = tuple(reversed(tuple(self._resources.values())))
+            self._resources.clear()
+        return _close_managed_resources(resources)
+
+
+class _RuntimeCloseState:
+    def __init__(self) -> None:
+        self._lock = RLock()
+        self._closed = False
+
+    def begin_close(self) -> bool:
+        with self._lock:
+            if self._closed:
+                return False
+            self._closed = True
+            return True
+
+
 @dataclass(frozen=True)
 class RuntimeResources:
     settings: Settings
@@ -23,12 +68,36 @@ class RuntimeResources:
     redis_client: Redis
     model_gateway: ModelGateway
     readonly_engine: Engine | None
+    managed_resources: RuntimeManagedResources = field(
+        default_factory=RuntimeManagedResources,
+        repr=False,
+        compare=False,
+    )
+    _close_state: _RuntimeCloseState = field(
+        default_factory=_RuntimeCloseState,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+
+    def get_or_create_managed_resource(self, name: str, factory: Callable[[], Any]) -> Any:
+        return self.managed_resources.get_or_create(name, factory)
+
+    def close_managed_resource(self, name: str) -> None:
+        errors = self.managed_resources.close_resource(name)
+        if errors:
+            raise errors[0]
 
     def close(self) -> None:
-        errors = _cleanup_runtime_resources(
-            redis_client=self.redis_client,
-            engine=self.engine,
-            readonly_engine=self.readonly_engine,
+        if not self._close_state.begin_close():
+            return
+        errors = self.managed_resources.close_all()
+        errors.extend(
+            _cleanup_runtime_resources(
+                redis_client=self.redis_client,
+                engine=self.engine,
+                readonly_engine=self.readonly_engine,
+            )
         )
         if errors:
             raise errors[0]
@@ -55,6 +124,21 @@ def _cleanup_runtime_resources(
     for cleanup in cleanup_steps:
         try:
             cleanup()
+        except Exception as exc:
+            errors.append(exc)
+    return errors
+
+
+def _close_managed_resources(resources: tuple[Any | None, ...]) -> list[Exception]:
+    errors: list[Exception] = []
+    for resource in resources:
+        if resource is None:
+            continue
+        close = getattr(resource, "close", None)
+        if not callable(close):
+            continue
+        try:
+            close()
         except Exception as exc:
             errors.append(exc)
     return errors

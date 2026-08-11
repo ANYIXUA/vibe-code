@@ -273,6 +273,21 @@ def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
         assert compose.count(setting) == 2
 
 
+def test_compose_passes_database_pool_settings_to_api_and_worker() -> None:
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
+        encoding="utf-8"
+    )
+    required = (
+        "DB_POOL_SIZE: ${DB_POOL_SIZE:-5}",
+        "DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}",
+        "DB_POOL_TIMEOUT_SECONDS: ${DB_POOL_TIMEOUT_SECONDS:-30}",
+        "DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}",
+        "DB_POOL_PRE_PING: ${DB_POOL_PRE_PING:-true}",
+    )
+    for setting in required:
+        assert compose.count(setting) == 2
+
+
 def test_rag_node_timeout_default_covers_the_live_rerank_path(monkeypatch) -> None:
     monkeypatch.delenv("RAG_NODE_TIMEOUT_SECONDS", raising=False)
 

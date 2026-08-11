@@ -21,7 +21,6 @@ from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
-from app.services.codeagent_mcp_client import close_codeagent_mcp_client
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.persistence import (
     TaskStateConflict,
@@ -470,10 +469,7 @@ def worker_main(
                 should_stop=lambda: False,
             )
     finally:
-        try:
-            close_codeagent_mcp_client()
-        finally:
-            runtime.close()
+        runtime.close()
 
 
 def main() -> None:
