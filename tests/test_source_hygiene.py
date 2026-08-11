@@ -195,6 +195,7 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
         "redis.from_url": "Redis.from_url",
         "redis.asyncio.from_url": "Redis.from_url",
         "redis.Redis.from_url": "Redis.from_url",
+        "redis.asyncio.Redis.from_url": "Redis.from_url",
     }
     tracked_module_prefixes = (
         "app.core.config",
@@ -203,15 +204,20 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
         "sqlalchemy",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, module_name: str | None = None) -> None:
+        self.module_name = module_name
         self._aliases: dict[str, str] = {}
         self.violations: list[tuple[int, str]] = []
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-        module = node.module or ""
+        module = self._import_module_name(node)
         for imported in node.names:
             local_name = imported.asname or imported.name
-            resolved_name = f"{module}.{imported.name}".strip(".")
+            resolved_name = (
+                f"{module}.{imported.name}"
+                if module
+                else f"__unresolved_relative__.{imported.name}"
+            )
             self._aliases[local_name] = self._normalize_reference(resolved_name)
 
     def visit_Import(self, node: ast.Import) -> None:
@@ -272,7 +278,8 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
 
     def _reference_name(self, expression: ast.expr) -> str | None:
         if isinstance(expression, ast.Name):
-            return self._normalize_reference(self._aliases.get(expression.id, expression.id))
+            reference = self._aliases.get(expression.id)
+            return self._normalize_reference(reference) if reference is not None else None
         if isinstance(expression, ast.Attribute):
             parent = self._reference_name(expression.value)
             if parent is None:
@@ -281,9 +288,19 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
         return None
 
     def _normalize_reference(self, reference: str) -> str:
-        if reference.endswith(".Redis.from_url"):
-            return "Redis.from_url"
         return self.symbol_aliases.get(reference, reference)
+
+    def _import_module_name(self, node: ast.ImportFrom) -> str:
+        if node.level == 0:
+            return node.module or ""
+        if not self.module_name:
+            return ""
+        package_parts = self.module_name.rsplit(".", 1)[0].split(".")
+        keep_parts = len(package_parts) - (node.level - 1)
+        if keep_parts <= 0:
+            return ""
+        base = ".".join(package_parts[:keep_parts])
+        return ".".join(part for part in (base, node.module or "") if part)
 
     def _bind_assignment_alias(self, target: ast.expr, value: ast.expr) -> None:
         if isinstance(target, ast.Name):
@@ -308,6 +325,15 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
 
 def _import_time_violations(source: str) -> list[tuple[int, str]]:
     visitor = _ImportTimeConstructionVisitor()
+    visitor.visit(ast.parse(source))
+    return visitor.violations
+
+
+def _import_time_violations_for_module(
+    source: str,
+    module_name: str,
+) -> list[tuple[int, str]]:
+    visitor = _ImportTimeConstructionVisitor(module_name)
     visitor.visit(ast.parse(source))
     return visitor.violations
 
@@ -385,6 +411,169 @@ def safe_local_body():
     ]
 
 
+def test_import_time_construction_guard_resolves_relative_constructor_imports() -> None:
+    """Only known relative package paths may resolve to guarded constructors."""
+    cases = (
+        (
+            "app.core.runtime",
+            """
+from .config import Settings
+from .config import Settings as Config
+Settings()
+Config()
+""",
+            ["Settings", "Settings"],
+        ),
+        (
+            "app.core.sub.runtime",
+            """
+from ..config import Settings
+from ..config import Settings as Config
+Settings()
+Config()
+""",
+            ["Settings", "Settings"],
+        ),
+        (
+            "app.services.worker",
+            """
+from .model_gateway import ModelGateway
+from .model_gateway import ModelGateway as Gateway
+ModelGateway()
+Gateway()
+""",
+            ["ModelGateway", "ModelGateway"],
+        ),
+        (
+            "app.services.sub.worker",
+            """
+from ..model_gateway import ModelGateway
+from ..model_gateway import ModelGateway as Gateway
+ModelGateway()
+Gateway()
+""",
+            ["ModelGateway", "ModelGateway"],
+        ),
+        (
+            "sqlalchemy.worker",
+            """
+from .engine import create_engine
+from .engine import create_engine as build_engine
+create_engine("sqlite://")
+build_engine("sqlite://")
+""",
+            ["create_engine", "create_engine"],
+        ),
+        (
+            "sqlalchemy.engine.worker",
+            """
+from .. import create_engine
+from .. import create_engine as build_engine
+create_engine("sqlite://")
+build_engine("sqlite://")
+""",
+            ["create_engine", "create_engine"],
+        ),
+        (
+            "sqlalchemy.ext.worker",
+            """
+from .asyncio import create_async_engine
+from .asyncio import create_async_engine as build_async_engine
+create_async_engine("sqlite+aiosqlite://")
+build_async_engine("sqlite+aiosqlite://")
+""",
+            ["create_async_engine", "create_async_engine"],
+        ),
+        (
+            "sqlalchemy.ext.asyncio.sub.worker",
+            """
+from .. import create_async_engine
+from .. import create_async_engine as build_async_engine
+create_async_engine("sqlite+aiosqlite://")
+build_async_engine("sqlite+aiosqlite://")
+""",
+            ["create_async_engine", "create_async_engine"],
+        ),
+        (
+            "sqlalchemy.orm.worker",
+            """
+from . import sessionmaker
+from . import sessionmaker as make_session
+sessionmaker()
+make_session()
+""",
+            ["sessionmaker", "sessionmaker"],
+        ),
+        (
+            "sqlalchemy.orm.sub.worker",
+            """
+from .. import sessionmaker
+from .. import sessionmaker as make_session
+sessionmaker()
+make_session()
+""",
+            ["sessionmaker", "sessionmaker"],
+        ),
+        (
+            "redis.asyncio.worker",
+            """
+from . import from_url
+from . import from_url as open_cache
+from . import Redis
+from . import Redis as Cache
+from_url("redis://direct")
+open_cache("redis://alias")
+Redis.from_url("redis://class-direct")
+Cache.from_url("redis://class-alias")
+""",
+            ["Redis.from_url", "Redis.from_url", "Redis.from_url", "Redis.from_url"],
+        ),
+        (
+            "redis.asyncio.sub.worker",
+            """
+from .. import from_url
+from .. import from_url as open_cache
+from .. import Redis
+from .. import Redis as Cache
+from_url("redis://direct")
+open_cache("redis://alias")
+Redis.from_url("redis://class-direct")
+Cache.from_url("redis://class-alias")
+""",
+            ["Redis.from_url", "Redis.from_url", "Redis.from_url", "Redis.from_url"],
+        ),
+    )
+
+    for module_name, source, expected in cases:
+        names = [
+            name
+            for _, name in _import_time_violations_for_module(source, module_name)
+        ]
+        assert names == expected
+
+
+def test_import_time_construction_guard_keeps_alias_scope_and_redis_paths_precise() -> None:
+    """Class aliases must not leak, reassignment must clear, and foreign Redis classes stay safe."""
+    source = """
+import third_party
+from sqlalchemy import create_engine
+
+class Scoped:
+    factory = create_engine
+    factory("sqlite://class-scope")
+
+factory("sqlite://outside-class")
+factory = create_engine
+factory = harmless
+factory("sqlite://after-clear")
+third_party.Redis.from_url("redis://foreign")
+"""
+
+    names = [name for _, name in _import_time_violations(source)]
+
+    assert names == ["create_engine"]
+
+
 def test_runtime_modules_do_not_construct_global_settings_or_resources() -> None:
     """Import-time runtime singletons would bind stale settings and unreleased resources."""
     offenders: list[str] = []
@@ -394,7 +583,8 @@ def test_runtime_modules_do_not_construct_global_settings_or_resources() -> None
         for legacy_name in ("get_settings", "SessionLocal"):
             if legacy_name in source:
                 offenders.append(f"{relative_path}: legacy {legacy_name}")
-        visitor = _ImportTimeConstructionVisitor()
+        module_name = ".".join(path.relative_to(ROOT).with_suffix("").parts)
+        visitor = _ImportTimeConstructionVisitor(module_name)
         visitor.visit(ast.parse(source, filename=str(path)))
         offenders.extend(
             f"{relative_path}:{line_number}: import-time {called_name}"
