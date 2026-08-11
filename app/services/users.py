@@ -51,13 +51,15 @@ def upsert_user_account(
 
 
 def ensure_development_demo_user(db: Session, settings: Settings) -> UserAccount | None:
-    if settings.is_production:
+    """Create the explicitly configured bootstrap account, if bootstrap is enabled."""
+    if not settings.auth_bootstrap_enabled:
         return None
+    settings.validate_runtime_security()
     return upsert_user_account(
         db=db,
-        username=settings.auth_demo_username,
-        password=settings.auth_demo_password,
-        role=settings.auth_demo_role,
+        username=settings.auth_bootstrap_username,
+        password=settings.auth_bootstrap_password,
+        role=settings.auth_bootstrap_role,
     )
 
 
@@ -68,4 +70,3 @@ def authenticate_user(db: Session, username: str, password: str) -> UserAccount 
     if not verify_password(password, user.password_hash):
         return None
     return user
-

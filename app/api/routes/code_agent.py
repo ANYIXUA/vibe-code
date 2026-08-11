@@ -1,16 +1,27 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
+import random
 import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import anyio
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import AuthenticatedUser, get_current_user
-from app.core.config import get_settings
+from app.core.errors import ApiError, ErrorCode
+from app.core.logging import log_exception
+from app.core.observability import get_trace_id
+from app.core.retry import ExponentialBackoff
+from app.core.runtime import get_runtime
 from app.db.session import get_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
 from app.services.codeagent_confirmation import (
@@ -53,12 +64,13 @@ from app.services.codeagent_tool_runtime import (
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
 from app.services.opencode_agent_config import (
-    get_agent_profile,
-    list_agent_profiles,
+    get_agent_profile as _load_agent_profile,
     load_opencode_project_config,
     serialize_agent_profile,
 )
+from app.services.policy_availability import PolicyUnavailableError
 from app.services.persistence import (
+    TaskStateConflict,
     count_owned_codeagent_tasks_by_status,
     create_message,
     create_codeagent_task as persist_codeagent_task,
@@ -77,15 +89,16 @@ from app.services.rag_knowledge_client import (
     normalize_public_rag_status,
     project_public_rag_trace,
 )
-from app.services.task_queue import enqueue_codeagent_task, get_redis_client
+from app.services.task_queue import enqueue_codeagent_task
 
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 RETRIEVAL_STRATEGY = "local_keyword"
 
 
 def _external_rag_strategy_suffix() -> str:
-    return "+external_rag" if get_settings().rag_node_enabled else ""
+    return "+external_rag" if get_runtime().settings.rag_node_enabled else ""
 
 
 def _retrieval_strategy() -> str:
@@ -195,11 +208,33 @@ def _serialize_task(task) -> dict[str, object]:
 
 
 def _current_policy():
-    return load_rbac_policy()
+    try:
+        return load_rbac_policy()
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
 
 
-def _forbidden(detail: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+def _policy_unavailable_error() -> ApiError:
+    return ApiError(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        code=ErrorCode.POLICY_UNAVAILABLE,
+        message="A required authorization policy is unavailable.",
+    )
+
+
+def _get_agent_profile(agent_name: str | None = None):
+    try:
+        return _load_agent_profile(agent_name)
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
+
+
+def _forbidden(detail: str) -> ApiError:
+    return ApiError(
+        status_code=status.HTTP_403_FORBIDDEN,
+        code=ErrorCode.AUTH_FORBIDDEN,
+        message=detail,
+    )
 
 
 def _require_agent_access(current_user: AuthenticatedUser, agent_name: str) -> None:
@@ -209,7 +244,7 @@ def _require_agent_access(current_user: AuthenticatedUser, agent_name: str) -> N
 
 
 def _serialize_agent_for_role(role: str, agent_payload: dict[str, object]) -> dict[str, object]:
-    agent = get_agent_profile(str(agent_payload.get("name") or "general"))
+    agent = _get_agent_profile(str(agent_payload.get("name") or "general"))
     tools = {
         tool_name: serialize_tool_access(resolve_role_tool_access(_current_policy(), role, agent, tool_name))
         for tool_name in agent.tools
@@ -222,7 +257,7 @@ def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, ag
     decision = resolve_role_tool_access(
         _current_policy(),
         current_user["role"],
-        get_agent_profile(agent_name),
+        _get_agent_profile(agent_name),
         tool_name,
     )
     if decision.action == "deny":
@@ -242,6 +277,117 @@ def _task_event_sse_payload(event) -> dict[str, object]:
     payload.setdefault("message", event.message)
     payload["created_at"] = event.created_at.isoformat() if event.created_at else None
     return payload
+
+
+@dataclass(frozen=True)
+class _TaskEventSnapshot:
+    sequence: int
+    event: str
+    stage: str
+    message: str
+    payload: dict[str, object]
+    created_at: object
+
+
+def _read_events_once(
+    session_factory: Callable[[], Session],
+    task_id: str,
+    owner_username: str,
+    tenant_id: str,
+    after_sequence: int,
+) -> tuple[tuple[_TaskEventSnapshot, ...], bool]:
+    db = session_factory()
+    try:
+        events = list_codeagent_task_events(
+            db,
+            task_id,
+            owner_username,
+            tenant_id=tenant_id,
+            after_sequence=after_sequence,
+            limit=100,
+        )
+        task = get_owned_task(
+            db,
+            task_id,
+            owner_username,
+            tenant_id=tenant_id,
+        )
+        snapshots = tuple(
+            _TaskEventSnapshot(
+                sequence=int(event.sequence),
+                event=str(event.event),
+                stage=str(event.stage),
+                message=str(event.message),
+                payload=dict(event.payload or {}),
+                created_at=event.created_at,
+            )
+            for event in events
+        )
+        task_is_terminal = task is None or task.status in {"completed", "failed"}
+        return snapshots, task_is_terminal
+    finally:
+        db.close()
+
+
+async def stream_task_events(
+    task_id: str,
+    owner_username: str,
+    tenant_id: str,
+    after_sequence: int,
+    max_wait_seconds: int,
+    session_factory: Callable[[], Session],
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> AsyncIterator[str]:
+    """Stream owned task events with a fresh database session for every poll.
+
+    A non-positive wait is an authorized, empty stream: it performs no polling
+    and does not sleep. Positive waits are capped at five minutes.
+    """
+
+    if max_wait_seconds <= 0:
+        return
+
+    settings = get_runtime().settings
+    backoff = ExponentialBackoff(
+        base_seconds=settings.sse_poll_initial_seconds,
+        max_seconds=settings.sse_poll_max_seconds,
+        multiplier=settings.sse_poll_multiplier,
+        jitter_ratio=settings.sse_poll_jitter_ratio,
+        random_float=random.random,
+    )
+    last_sequence = int(after_sequence)
+    deadline = clock() + min(float(max_wait_seconds), 300.0)
+    delay_attempt = 1
+
+    while clock() < deadline:
+        events, task_is_terminal = await anyio.to_thread.run_sync(
+            _read_events_once,
+            session_factory,
+            task_id,
+            owner_username,
+            tenant_id,
+            last_sequence,
+        )
+        if events:
+            delay_attempt = 1
+            for event in events:
+                last_sequence = max(last_sequence, event.sequence)
+                yield format_sse_event(_task_event_sse_payload(event))
+                if event.event in {"completed", "failed"}:
+                    return
+            if task_is_terminal:
+                return
+            continue
+        if task_is_terminal:
+            return
+
+        remaining_seconds = max(0.0, deadline - clock())
+        if remaining_seconds <= 0:
+            return
+        delay = min(backoff.delay_for_attempt(delay_attempt), remaining_seconds)
+        delay_attempt += 1
+        await sleep(delay)
 
 
 def _audit_runtime_tool(
@@ -301,8 +447,8 @@ def _pending_count_from_xpending(value: object) -> int:
 
 
 def _codeagent_queue_status() -> dict[str, object]:
-    settings = get_settings()
-    client = get_redis_client()
+    settings = get_runtime().settings
+    client = get_runtime().redis_client
     pending = client.xpending(settings.redis_codeagent_stream, settings.redis_codeagent_group)
     return {
         "stream": settings.redis_codeagent_stream,
@@ -328,7 +474,7 @@ def preview_intent(
 @router.get("/tools")
 def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     role = current_user["role"]
-    agent = get_agent_profile("general")
+    agent = _get_agent_profile("general")
     tools = []
     for spec in list_tool_specs():
         tool_name = str(spec.get("name") or "")
@@ -353,13 +499,17 @@ def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) 
 
 @router.get("/agents")
 def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
-    config = load_opencode_project_config()
+    try:
+        config = load_opencode_project_config()
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
     policy = _current_policy()
     role = current_user["role"]
-    allowed_agents = [
-        _serialize_agent_for_role(role, agent)
-        for agent in resolve_role_agent_profiles(policy, role)
-    ]
+    try:
+        role_agents = resolve_role_agent_profiles(policy, role)
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
+    allowed_agents = [_serialize_agent_for_role(role, agent) for agent in role_agents]
     default_agent = str(config.get("default_agent") or "general")
     if allowed_agents and default_agent not in {str(agent.get("name")) for agent in allowed_agents}:
         default_agent = str(allowed_agents[0].get("name"))
@@ -630,7 +780,7 @@ def queue_codeagent_task(
     """
     _require_agent_access(current_user, payload.agent)
     #加载用户选取的Agent配置
-    agent = get_agent_profile(payload.agent)
+    agent = _get_agent_profile(payload.agent)
     #获取session
     if payload.session_id:
         session = get_owned_session(
@@ -640,7 +790,11 @@ def queue_codeagent_task(
             tenant_id=current_user["tenant_id"],
         )
         if not session:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+            raise ApiError(
+                status_code=status.HTTP_404_NOT_FOUND,
+                code=ErrorCode.NOT_FOUND,
+                message="Session not found.",
+            )
     else:
         session = create_session(
             db,
@@ -667,10 +821,31 @@ def queue_codeagent_task(
     try:
         #任务队列
         enqueue_codeagent_task(task.id, reason="codeagent_request")
+    except RedisError:
+        update_codeagent_task_failed(
+            db,
+            task,
+            "CodeAgent task queueing failed.",
+            required_claim_id=None,
+        )
+        raise
     except Exception as exc:
         #入队失败，task更新为失败
-        update_codeagent_task_failed(db, task, str(exc))
-        raise HTTPException(status_code=500, detail="CodeAgent task queueing failed")
+        update_codeagent_task_failed(
+            db,
+            task,
+            "CodeAgent task queueing failed.",
+            required_claim_id=None,
+        )
+        log_exception(
+            logger,
+            event="codeagent_task_queue_failed",
+            component="api",
+            error_code=ErrorCode.INTERNAL_ERROR.value,
+            exception=exc,
+            safe_fields={"trace_id": get_trace_id(), "task_id": task.id, "operation": "enqueue"},
+        )
+        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "CodeAgent task queueing failed.") from exc
 
     return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
         "message": "CodeAgent task queued.",
@@ -695,13 +870,17 @@ def fork_codeagent_task(
         tenant_id=current_user["tenant_id"],
     )
     if parent is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent task not found")
+        raise ApiError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.TASK_NOT_FOUND,
+            message="Parent task not found.",
+        )
     if set(parent.permission_tags or []) != set(current_user["permission_tags"]):
         raise _forbidden("Parent task permission tags do not match the active user boundary.")
 
     agent_name = payload.agent or parent.agent_name
     _require_agent_access(current_user, agent_name)
-    agent = get_agent_profile(agent_name)
+    agent = _get_agent_profile(agent_name)
     intent = classify_codeagent_intent(payload.query)
     child = persist_codeagent_task(
         db,
@@ -724,9 +903,34 @@ def fork_codeagent_task(
     )
     try:
         enqueue_codeagent_task(child.id, reason="codeagent_fork")
+    except RedisError:
+        update_codeagent_task_failed(
+            db,
+            child,
+            "CodeAgent fork queueing failed.",
+            required_claim_id=None,
+        )
+        raise
     except Exception as exc:
-        update_codeagent_task_failed(db, child, str(exc))
-        raise HTTPException(status_code=500, detail="CodeAgent fork queueing failed") from exc
+        update_codeagent_task_failed(
+            db,
+            child,
+            "CodeAgent fork queueing failed.",
+            required_claim_id=None,
+        )
+        log_exception(
+            logger,
+            event="codeagent_fork_queue_failed",
+            component="api",
+            error_code=ErrorCode.INTERNAL_ERROR.value,
+            exception=exc,
+            safe_fields={
+                "trace_id": get_trace_id(),
+                "task_id": child.id,
+                "operation": "enqueue_fork",
+            },
+        )
+        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "CodeAgent fork queueing failed.") from exc
 
     return {
         "message": "CodeAgent child task queued.",
@@ -751,7 +955,7 @@ def confirm_codeagent_tool_call(
         tenant_id=current_user["tenant_id"],
     )
     if task is None:
-        raise HTTPException(status_code=404, detail="CodeAgent task not found.")
+        raise ApiError(404, ErrorCode.TASK_NOT_FOUND, "CodeAgent task not found.")
     if set(task.permission_tags or []) != set(current_user["permission_tags"]):
         raise _forbidden("Task permission tags do not match the active user boundary.")
     tool_call = (
@@ -764,18 +968,22 @@ def confirm_codeagent_tool_call(
         .one_or_none()
     )
     if tool_call is None:
-        raise HTTPException(status_code=404, detail="Pending tool call not found.")
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Pending tool call not found.")
     if task.status != "waiting_confirmation" or tool_call.status != "waiting_confirmation":
-        raise HTTPException(status_code=409, detail="Tool call is not waiting for confirmation.")
+        raise ApiError(
+            409,
+            ErrorCode.TASK_STATE_CONFLICT,
+            "Tool call is not waiting for confirmation.",
+        )
     try:
         validate_persisted_confirmation(
             payload.confirmation_token,
             tool_call,
             current_user["username"],
-            get_settings().codeagent_confirmation_secret,
+            get_runtime().settings.codeagent_confirmation_secret,
         )
     except InvalidConfirmationToken as exc:
-        raise _forbidden(str(exc)) from exc
+        raise _forbidden("Confirmation credentials are invalid.") from exc
 
     next_status = "approved" if payload.decision == "approve" else "canceled"
     result_summary = (
@@ -787,29 +995,102 @@ def confirm_codeagent_tool_call(
         }
     )
     try:
+        update_codeagent_task_queued_after_confirmation(
+            db,
+            task,
+            required_claim_id=None,
+            commit=False,
+        )
+    except TaskStateConflict as exc:
+        log_exception(
+            logger,
+            event="codeagent_confirmation_state_conflict",
+            component="api",
+            error_code=ErrorCode.TASK_STATE_CONFLICT.value,
+            exception=exc,
+            safe_fields={
+                "trace_id": get_trace_id(),
+                "task_id": task_id,
+                "operation": "confirm_tool_call",
+                "attempt": exc.attempts,
+                "retry_delay_ms": 0,
+            },
+            level=logging.WARNING,
+        )
+        raise ApiError(
+            409,
+            ErrorCode.TASK_STATE_CONFLICT,
+            "Task confirmation conflicted with a concurrent state change.",
+        ) from exc
+    try:
         tool_call = transition_tool_call(
             db,
             tenant_id=task.tenant_id,
             task_id=task.id,
             tool_call_id=tool_call.tool_call_id,
             expected_status="waiting_confirmation",
+            expected_claim_id=None,
             next_status=next_status,
             confirmation_token_hash=None,
             confirmation_expires_at=None,
             result_summary=result_summary,
             commit=False,
+            # The task transition above shares this transaction. A retry after
+            # rollback would approve the tool without reapplying the task state.
+            max_attempts=1,
         )
     except ToolCallStateConflict as exc:
-        raise HTTPException(status_code=409, detail="Tool call confirmation was already consumed.") from exc
-    update_codeagent_task_queued_after_confirmation(db, task, commit=False)
+        log_exception(
+            logger,
+            event="codeagent_confirmation_tool_state_conflict",
+            component="api",
+            error_code=ErrorCode.TASK_STATE_CONFLICT.value,
+            exception=exc,
+            safe_fields={
+                "trace_id": get_trace_id(),
+                "task_id": task_id,
+                "operation": "confirm_tool_call",
+                "attempt": exc.attempts,
+                "retry_delay_ms": 0,
+                "metadata": {"tool_call_id": payload.tool_call_id},
+            },
+            level=logging.WARNING,
+        )
+        raise ApiError(
+            409,
+            ErrorCode.TASK_STATE_CONFLICT,
+            "Tool call confirmation was already consumed.",
+        ) from exc
     db.commit()
     db.refresh(task)
     db.refresh(tool_call)
     reason = f"human_confirmation_{'approved' if payload.decision == 'approve' else 'rejected'}"
     try:
         enqueue_codeagent_task(task.id, reason=reason)
+    except RedisError:
+        update_codeagent_task_failed(
+            db,
+            task,
+            "Confirmed task could not be requeued.",
+            required_claim_id=None,
+        )
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail="Confirmed task could not be requeued.") from exc
+        update_codeagent_task_failed(
+            db,
+            task,
+            "Confirmed task could not be requeued.",
+            required_claim_id=None,
+        )
+        log_exception(
+            logger,
+            event="codeagent_confirmation_requeue_failed",
+            component="api",
+            error_code=ErrorCode.INTERNAL_ERROR.value,
+            exception=exc,
+            safe_fields={"trace_id": get_trace_id(), "task_id": task.id, "operation": "requeue"},
+        )
+        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "Confirmed task could not be requeued.") from exc
     return {
         "task_id": task.id,
         "tool_call_id": tool_call.tool_call_id,
@@ -831,7 +1112,7 @@ def get_codeagent_task(
         tenant_id=current_user["tenant_id"],
     )
     if not task:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
     return {"task": _serialize_task(task), "intent": intent_to_dict(classify_codeagent_intent(task.topic))}
 
 
@@ -850,7 +1131,7 @@ def list_codeagent_task_events_for_task(
         tenant_id=current_user["tenant_id"],
     )
     if not task:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
     events = list_codeagent_task_events(
         db,
         task.id,
@@ -868,41 +1149,35 @@ def stream_codeagent_task_events_for_task(
     after_sequence: int | None = None,
     max_wait_seconds: int = 30,
     current_user: AuthenticatedUser = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    task = get_owned_task(
-        db,
-        task_id,
-        current_user["username"],
-        tenant_id=current_user["tenant_id"],
-    )
+    runtime = get_runtime()
+    owner_username = str(current_user["username"])
+    tenant_id = str(current_user["tenant_id"])
+    authorization_db = runtime.session_factory()
+    try:
+        task = get_owned_task(
+            authorization_db,
+            task_id,
+            owner_username,
+            tenant_id=tenant_id,
+        )
+    finally:
+        authorization_db.close()
     if not task:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
 
-    def event_stream():
-        last_sequence = int(after_sequence or 0)
-        deadline = time.monotonic() + max(1, min(max_wait_seconds, 300))
-        while True:
-            events = list_codeagent_task_events(
-                db,
-                task.id,
-                current_user["username"],
-                tenant_id=current_user["tenant_id"],
-                after_sequence=last_sequence,
-                limit=100,
-            )
-            for event in events:
-                last_sequence = max(last_sequence, int(event.sequence))
-                yield format_sse_event(_task_event_sse_payload(event))
-                if event.event in {"completed", "failed"}:
-                    return
-            db.expire(task)
-            if task.status in {"completed", "failed"} or time.monotonic() >= deadline:
-                return
-            time.sleep(0.5)
+    authorized_task_id = str(task.id)
+    copied_after_sequence = int(after_sequence or 0)
 
     return StreamingResponse(
-        event_stream(),
+        stream_task_events(
+            task_id=authorized_task_id,
+            owner_username=owner_username,
+            tenant_id=tenant_id,
+            after_sequence=copied_after_sequence,
+            max_wait_seconds=max_wait_seconds,
+            session_factory=runtime.session_factory,
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -920,8 +1195,14 @@ def validate_sql_tool_request(
 ) -> dict[str, object]:
     _require_tool_not_denied(current_user, "readonly_sql_query")
     started_at = time.perf_counter()
-    settings = get_settings()
-    validation = validate_readonly_sql(payload.sql, min(payload.max_rows, settings.readonly_sql_max_rows))
+    settings = get_runtime().settings
+    try:
+        validation = validate_readonly_sql(
+            payload.sql,
+            min(payload.max_rows, settings.readonly_sql_max_rows),
+        )
+    except PolicyUnavailableError as exc:
+        raise _policy_unavailable_error() from exc
     validation_payload = sql_validation_to_dict(validation)
     audit = audit_agent_tool_call(
         db=db,
@@ -956,7 +1237,10 @@ def execute_sql_tool_request(
             "data": {"rows": [], "row_count": 0},
         }
     else:
-        result = runtime_result_to_dict(execute_readonly_sql(payload.sql, payload.max_rows))
+        try:
+            result = runtime_result_to_dict(execute_readonly_sql(payload.sql, payload.max_rows))
+        except PolicyUnavailableError as exc:
+            raise _policy_unavailable_error() from exc
     return _audit_runtime_tool(
         db=db,
         requested_by=current_user["username"],

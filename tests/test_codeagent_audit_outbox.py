@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -7,6 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
+from app.core.runtime import bind_runtime
 from app.db.models import (
     AgentToolAuditLog,
     ChatSession,
@@ -14,6 +16,9 @@ from app.db.models import (
     CodeAgentTask,
     CodeAgentToolCall,
 )
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_mcp_tools import MCPToolResult
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
@@ -140,7 +145,7 @@ def test_flush_audit_outbox_respects_batch_size() -> None:
     assert db.query(AgentToolAuditLog).count() == 100
 
 
-def test_worker_recovery_cycle_flushes_outbox(monkeypatch) -> None:
+def test_worker_recovery_cycle_flushes_outbox(monkeypatch, bound_test_runtime) -> None:
     from app.workers import codeagent_worker
 
     class FakeDb:
@@ -153,14 +158,15 @@ def test_worker_recovery_cycle_flushes_outbox(monkeypatch) -> None:
     calls: list[tuple[object, int]] = []
     monkeypatch.setattr(codeagent_worker, "_recover_scheduled_retries", lambda: None)
     monkeypatch.setattr(codeagent_worker, "_recover_stale_tasks", lambda: None)
-    monkeypatch.setattr(codeagent_worker, "SessionLocal", lambda: db)
     monkeypatch.setattr(
         codeagent_worker,
         "flush_audit_outbox",
         lambda active_db, batch_size: calls.append((active_db, batch_size)) or 2,
     )
 
-    codeagent_worker._run_recovery_cycle()
+    runtime = replace(bound_test_runtime, session_factory=lambda: db)
+    with bind_runtime(runtime):
+        codeagent_worker._run_recovery_cycle()
 
-    assert calls == [(db, codeagent_worker.settings.codeagent_recovery_batch_size)]
+    assert calls == [(db, runtime.settings.codeagent_recovery_batch_size)]
     assert db.closed is True

@@ -5,13 +5,13 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 from app.core.security import decode_access_token, unauthorized_error
 from app.db.session import get_db
 from app.services.users import get_user_by_username
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
 class AuthenticatedUser(TypedDict):
@@ -22,10 +22,12 @@ class AuthenticatedUser(TypedDict):
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> AuthenticatedUser:
-    settings = get_settings()
+    if not token:
+        raise unauthorized_error()
+    settings = get_runtime().settings
     try:
         payload = decode_access_token(token, settings)
     except JWTError:

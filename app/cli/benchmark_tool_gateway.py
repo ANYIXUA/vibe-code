@@ -10,11 +10,14 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.db.base import Base
 from app.db.models import AgentToolAuditLog, ChatSession, CodeAgentTask
 from app.services.codeagent_mcp_tools import get_mcp_tool_definition
 from app.services.codeagent_rbac import (
     evaluate_permission_tags,
+    load_rbac_policy,
     resolve_role_tool_access,
 )
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
@@ -50,7 +53,11 @@ def _measure(iterations: int, operation) -> list[float]:
     return samples
 
 
-def benchmark_gateway(iterations: int = 500, tool_tier: str = "T1") -> GatewayBenchmarkResult:
+def benchmark_gateway(
+    iterations: int = 500,
+    tool_tier: str = "T1",
+    settings: Settings | None = None,
+) -> GatewayBenchmarkResult:
     if iterations < 1:
         raise ValueError("iterations must be at least 1")
     if tool_tier != "T1":
@@ -74,7 +81,11 @@ def benchmark_gateway(iterations: int = 500, tool_tier: str = "T1") -> GatewayBe
     db.add(task)
     db.commit()
     db.refresh(task)
-    gateway = ToolPolicyGateway(db=db)
+    active_settings = settings or get_runtime().settings
+    gateway = ToolPolicyGateway(
+        db=db,
+        policy=load_rbac_policy(active_settings.rbac_policy_path),
+    )
     request = ToolCallRequest(
         tool_call_id="benchmark-call",
         context=ToolCallContext(
@@ -141,7 +152,11 @@ def main() -> None:
     parser.add_argument("--iterations", type=int, default=500)
     parser.add_argument("--tool-tier", default="T1")
     args = parser.parse_args()
-    report = benchmark_gateway(iterations=args.iterations, tool_tier=args.tool_tier)
+    report = benchmark_gateway(
+        iterations=args.iterations,
+        tool_tier=args.tool_tier,
+        settings=Settings(),
+    )
     print(json.dumps(asdict(report), ensure_ascii=False, indent=2))
     raise SystemExit(0 if report.passed else 1)
 

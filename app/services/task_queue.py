@@ -4,12 +4,10 @@ import json
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from functools import lru_cache
-
-from redis import Redis
 from redis.exceptions import ResponseError
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 
 
 @dataclass(frozen=True)
@@ -30,9 +28,13 @@ class CodeAgentDlqEntry:
     failed_at: str | None
 
 
-@lru_cache(maxsize=1)
-def get_redis_client() -> Redis:
-    return Redis.from_url(get_settings().redis_url, decode_responses=True)
+def get_redis_client():
+    """Compatibility accessor for callers pending entrypoint migration."""
+    return get_runtime().redis_client
+
+
+def _active_settings(settings: Settings | None) -> Settings:
+    return settings or get_runtime().settings
 
 
 def _utc_now_iso() -> str:
@@ -41,9 +43,9 @@ def _utc_now_iso() -> str:
 
 def ensure_codeagent_consumer_group(settings: Settings | None = None) -> None:
     # 消费者组不存在时创建；已存在的 BUSYGROUP 异常可以忽略。
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     try:
-        get_redis_client().xgroup_create(
+        get_runtime().redis_client.xgroup_create(
             name=active_settings.redis_codeagent_stream,
             groupname=active_settings.redis_codeagent_group,
             id="0",
@@ -60,9 +62,9 @@ def enqueue_codeagent_task(
     reason: str = "new_request",
 ) -> str:
     # API 入队只写轻量消息，避免 Redis 中保存大段 prompt 或敏感上下文。
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     payload = {"task_id": task_id, "source": reason, "queued_at": _utc_now_iso()}
-    return str(get_redis_client().xadd(active_settings.redis_codeagent_stream, payload))
+    return str(get_runtime().redis_client.xadd(active_settings.redis_codeagent_stream, payload))
 
 
 def _parse_stream_entries(
@@ -88,9 +90,9 @@ def read_codeagent_task_message(
     settings: Settings | None = None,
 ) -> CodeAgentQueueMessage | None:
     # 读取 “>” 表示只取消费者组里的新消息。
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     ensure_codeagent_consumer_group(active_settings)
-    response = get_redis_client().xreadgroup(
+    response = get_runtime().redis_client.xreadgroup(
         groupname=active_settings.redis_codeagent_group,
         consumername=consumer_name,
         streams={active_settings.redis_codeagent_stream: ">"},
@@ -110,9 +112,9 @@ def claim_stale_codeagent_task_messages(
     count: int = 10,
 ) -> list[CodeAgentQueueMessage]:
     # xautoclaim 用来认领长时间 pending 的消息，处理 Worker 崩溃后的恢复。
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     ensure_codeagent_consumer_group(active_settings)
-    _, entries, _ = get_redis_client().xautoclaim(
+    _, entries, _ = get_runtime().redis_client.xautoclaim(
         name=active_settings.redis_codeagent_stream,
         groupname=active_settings.redis_codeagent_group,
         consumername=consumer_name,
@@ -127,9 +129,9 @@ def acknowledge_codeagent_task_message(
     message_id: str,
     settings: Settings | None = None,
 ) -> int:
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     return int(
-        get_redis_client().xack(
+        get_runtime().redis_client.xack(
             active_settings.redis_codeagent_stream,
             active_settings.redis_codeagent_group,
             message_id,
@@ -144,9 +146,9 @@ def schedule_codeagent_task_retry(
     run_at_timestamp: float | None = None,
 ) -> float:
     # 延迟重试放到 ZSET，score 是下次允许重新入队的时间戳。
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     score = run_at_timestamp if run_at_timestamp is not None else time.time() + max(delay_seconds, 0)
-    get_redis_client().zadd(active_settings.redis_codeagent_retry_schedule, {task_id: score})
+    get_runtime().redis_client.zadd(active_settings.redis_codeagent_retry_schedule, {task_id: score})
     return float(score)
 
 
@@ -155,8 +157,8 @@ def flush_due_codeagent_retries(
     limit: int = 100,
 ) -> list[str]:
     # 把到期的重试任务从 ZSET 刷回 Redis Stream，重新进入消费者组处理。
-    active_settings = settings or get_settings()
-    client = get_redis_client()
+    active_settings = _active_settings(settings)
+    client = get_runtime().redis_client
     task_ids = client.zrangebyscore(
         active_settings.redis_codeagent_retry_schedule,
         "-inf",
@@ -185,7 +187,7 @@ def push_codeagent_task_to_dlq(
     settings: Settings | None = None,
 ) -> str:
     # 超过最大重试次数后写入 DLQ，保留错误和原始消息 id 方便运维重放。
-    active_settings = settings or get_settings()
+    active_settings = _active_settings(settings)
     payload = {
         "task_id": task_id,
         "error_message": error_message,
@@ -193,15 +195,15 @@ def push_codeagent_task_to_dlq(
         "source_message_id": source_message_id or "",
         "failed_at": _utc_now_iso(),
     }
-    return str(get_redis_client().xadd(active_settings.redis_codeagent_dlq_stream, payload))
+    return str(get_runtime().redis_client.xadd(active_settings.redis_codeagent_dlq_stream, payload))
 
 
 def list_codeagent_dlq_entries(
     limit: int = 20,
     settings: Settings | None = None,
 ) -> list[CodeAgentDlqEntry]:
-    active_settings = settings or get_settings()
-    raw_entries = get_redis_client().xrevrange(active_settings.redis_codeagent_dlq_stream, count=limit)
+    active_settings = _active_settings(settings)
+    raw_entries = get_runtime().redis_client.xrevrange(active_settings.redis_codeagent_dlq_stream, count=limit)
     return [
         CodeAgentDlqEntry(
             entry_id=str(entry_id),
@@ -220,8 +222,8 @@ def replay_codeagent_dlq_entry(
     settings: Settings | None = None,
     delete_after_replay: bool = False,
 ) -> str:
-    active_settings = settings or get_settings()
-    client = get_redis_client()
+    active_settings = _active_settings(settings)
+    client = get_runtime().redis_client
     raw = client.xrange(active_settings.redis_codeagent_dlq_stream, min=entry_id, max=entry_id, count=1)
     if not raw:
         raise ValueError(f"DLQ entry not found: {entry_id}")
@@ -236,8 +238,8 @@ def replay_codeagent_dlq_entry(
 
 
 def dequeue_codeagent_task(settings: Settings | None = None) -> str | None:
-    active_settings = settings or get_settings()
-    item = get_redis_client().brpop(
+    active_settings = _active_settings(settings)
+    item = get_runtime().redis_client.brpop(
         active_settings.redis_codeagent_queue,
         timeout=active_settings.redis_block_timeout_seconds,
     )

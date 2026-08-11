@@ -1,8 +1,260 @@
 from pathlib import Path
+import runpy
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.engine import make_url
 
+from app.core import config as config_module
 from app.core.config import Settings
+
+
+def _hardened_runtime_settings(**overrides) -> Settings:
+    values = {
+        "app_env": "test",
+        "database_url_override": "sqlite:///:memory:",
+        "jwt_secret_key": "j" * 48,
+        "alert_webhook_token": "a" * 48,
+        "codeagent_confirmation_secret": "c" * 48,
+        "auth_bootstrap_enabled": False,
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
+
+
+def test_sensitive_settings_have_no_operational_defaults(monkeypatch) -> None:
+    for name in (
+        "POSTGRES_PASSWORD",
+        "JWT_SECRET_KEY",
+        "ALERT_WEBHOOK_TOKEN",
+        "CODEAGENT_CONFIRMATION_SECRET",
+        "AUTH_BOOTSTRAP_ENABLED",
+        "AUTH_BOOTSTRAP_USERNAME",
+        "AUTH_BOOTSTRAP_PASSWORD",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings(_env_file=None)
+
+    assert settings.postgres_password == ""
+    assert settings.jwt_secret_key == ""
+    assert settings.alert_webhook_token == ""
+    assert settings.codeagent_confirmation_secret == ""
+    assert settings.auth_bootstrap_enabled is False
+    assert settings.auth_bootstrap_username == ""
+    assert settings.auth_bootstrap_password == ""
+
+
+@pytest.mark.parametrize(
+    ("field_name", "environment_name", "unsafe_value"),
+    (
+        ("jwt_secret_key", "JWT_SECRET_KEY", ""),
+        ("jwt_secret_key", "JWT_SECRET_KEY", "change-me-in-production"),
+        ("jwt_secret_key", "JWT_SECRET_KEY", "x" * 31),
+        ("alert_webhook_token", "ALERT_WEBHOOK_TOKEN", ""),
+        ("alert_webhook_token", "ALERT_WEBHOOK_TOKEN", "local-alertmanager-token"),
+        ("alert_webhook_token", "ALERT_WEBHOOK_TOKEN", "x" * 31),
+        ("codeagent_confirmation_secret", "CODEAGENT_CONFIRMATION_SECRET", ""),
+        (
+            "codeagent_confirmation_secret",
+            "CODEAGENT_CONFIRMATION_SECRET",
+            "local-codeagent-confirmation-secret",
+        ),
+        ("codeagent_confirmation_secret", "CODEAGENT_CONFIRMATION_SECRET", "x" * 31),
+    ),
+)
+def test_runtime_validation_rejects_missing_placeholder_and_short_secrets(
+    field_name: str,
+    environment_name: str,
+    unsafe_value: str,
+) -> None:
+    settings = _hardened_runtime_settings(**{field_name: unsafe_value})
+
+    with pytest.raises(RuntimeError, match=environment_name):
+        settings.validate_runtime_security()
+
+
+def test_runtime_validation_rejects_missing_and_placeholder_server_database_password() -> None:
+    for password in ("", " ", "x", "codeagent", "replace-with-strong-postgres-password"):
+        settings = _hardened_runtime_settings(
+            database_url_override="",
+            postgres_password=password,
+        )
+
+        with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
+            settings.validate_runtime_security()
+
+
+@pytest.mark.parametrize("password", (" ", "x"))
+def test_primary_database_url_rejects_blank_and_short_password(password: str) -> None:
+    settings = _hardened_runtime_settings(
+        database_url_override=(
+            f"postgresql+psycopg://app:{password}@postgres:5432/codeagent"
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="DATABASE_URL") as exc_info:
+        settings.validate_runtime_security()
+
+    if password.strip():
+        assert password.strip() not in str(exc_info.value)
+
+
+def test_component_database_password_is_url_encoded_before_validation() -> None:
+    settings = _hardened_runtime_settings(
+        database_url_override="",
+        postgres_password="valid@strong/passphrase",
+    )
+
+    settings.validate_database_security()
+    assert make_url(settings.database_url).password == "valid@strong/passphrase"
+
+
+@pytest.mark.parametrize("password", ("", " ", "x", "codeagent"))
+def test_production_readonly_database_rejects_missing_short_and_placeholder_password(
+    password: str,
+) -> None:
+    settings = _hardened_production_settings(
+        readonly_database_url=(
+            f"postgresql+psycopg://readonly:{password}@postgres:5432/codeagent"
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="READONLY_DATABASE_URL") as exc_info:
+        settings.validate_runtime_security()
+
+    if password.strip():
+        assert password.strip() not in str(exc_info.value)
+
+
+def test_load_database_settings_validates_before_returning(monkeypatch) -> None:
+    events: list[str] = []
+
+    class FakeSettings:
+        def validate_database_security(self) -> None:
+            events.append("validate")
+
+    settings = FakeSettings()
+    monkeypatch.setattr(
+        config_module,
+        "load_settings",
+        lambda: events.append("load") or settings,
+    )
+
+    assert config_module.load_database_settings() is settings
+    assert events == ["load", "validate"]
+
+
+@pytest.mark.parametrize("offline", (True, False))
+def test_alembic_validation_failure_prevents_engine_and_context_configuration(
+    monkeypatch,
+    offline: bool,
+) -> None:
+    from alembic import context as alembic_context
+    import sqlalchemy
+
+    events: list[str] = []
+
+    class ExpectedValidationFailure(RuntimeError):
+        pass
+
+    class FakeSettings:
+        def validate_database_security(self) -> None:
+            events.append("validate")
+            raise ExpectedValidationFailure()
+
+    monkeypatch.setattr(
+        config_module,
+        "load_settings",
+        lambda: events.append("load") or FakeSettings(),
+    )
+    monkeypatch.setattr(
+        alembic_context,
+        "config",
+        SimpleNamespace(config_file_name=None),
+        raising=False,
+    )
+    monkeypatch.setattr(alembic_context, "is_offline_mode", lambda: offline)
+    monkeypatch.setattr(
+        alembic_context,
+        "configure",
+        lambda **kwargs: events.append("configure"),
+    )
+    monkeypatch.setattr(
+        sqlalchemy,
+        "engine_from_config",
+        lambda *args, **kwargs: events.append("engine") or object(),
+    )
+
+    with pytest.raises(ExpectedValidationFailure):
+        runpy.run_path(
+            str(Path(__file__).resolve().parents[1] / "alembic/env.py"),
+            run_name="alembic_env_order_test",
+        )
+
+    assert events == ["load", "validate"]
+
+
+def test_runtime_validation_requires_strong_credentials_when_bootstrap_is_enabled() -> None:
+    settings = _hardened_runtime_settings(
+        auth_bootstrap_enabled=True,
+        auth_bootstrap_username="",
+        auth_bootstrap_password="admin123456",
+    )
+
+    with pytest.raises(RuntimeError) as exc_info:
+        settings.validate_runtime_security()
+
+    error = str(exc_info.value)
+    assert "AUTH_BOOTSTRAP_USERNAME" in error
+    assert "AUTH_BOOTSTRAP_PASSWORD" in error
+    assert "admin123456" not in error
+
+
+def test_load_settings_returns_fresh_environment_state(monkeypatch) -> None:
+    monkeypatch.setenv("JWT_SECRET_KEY", "a" * 48)
+    first = config_module.load_settings()
+    monkeypatch.setenv("JWT_SECRET_KEY", "b" * 48)
+    second = config_module.load_settings()
+
+    assert first is not second
+    assert first.jwt_secret_key == "a" * 48
+    assert second.jwt_secret_key == "b" * 48
+
+
+def test_examples_compose_readme_and_console_source_have_no_default_credentials() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    text = "\n".join(
+        (repo_root / name).read_text(encoding="utf-8")
+        for name in (
+            ".env.example",
+            ".env.production.example",
+            "docker-compose.yml",
+            "README.md",
+            "frontend/console/src/App.jsx",
+            "ops/monitoring/alertmanager/alertmanager.yml",
+        )
+    )
+    for forbidden in (
+        "change-me-in-production",
+        "admin123456",
+        "local-alertmanager-token",
+        "local-codeagent-confirmation-secret",
+        "POSTGRES_PASSWORD:-codeagent",
+        "GRAFANA_ADMIN_USER:-admin",
+        "GRAFANA_ADMIN_PASSWORD:-admin",
+    ):
+        assert forbidden not in text
+
+    compose = (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
+    for required_name in (
+        "POSTGRES_PASSWORD",
+        "JWT_SECRET_KEY",
+        "ALERT_WEBHOOK_TOKEN",
+        "CODEAGENT_CONFIRMATION_SECRET",
+        "GRAFANA_ADMIN_USER",
+        "GRAFANA_ADMIN_PASSWORD",
+    ):
+        assert f"${{{required_name}:?" in compose
 
 
 def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
@@ -16,6 +268,21 @@ def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
         "RAG_NODE_TENANT_ID: ${RAG_NODE_TENANT_ID:-default}",
         "RAG_NODE_PERMISSION_TAGS: ${RAG_NODE_PERMISSION_TAGS:-public}",
         "RAG_NODE_FAIL_OPEN: ${RAG_NODE_FAIL_OPEN:-true}",
+    )
+    for setting in required:
+        assert compose.count(setting) == 2
+
+
+def test_compose_passes_database_pool_settings_to_api_and_worker() -> None:
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
+        encoding="utf-8"
+    )
+    required = (
+        "DB_POOL_SIZE: ${DB_POOL_SIZE:-5}",
+        "DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}",
+        "DB_POOL_TIMEOUT_SECONDS: ${DB_POOL_TIMEOUT_SECONDS:-30}",
+        "DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}",
+        "DB_POOL_PRE_PING: ${DB_POOL_PRE_PING:-true}",
     )
     for setting in required:
         assert compose.count(setting) == 2
@@ -91,8 +358,7 @@ def _hardened_production_settings(**overrides) -> Settings:
         "jwt_secret_key": "x" * 32,
         "alert_webhook_token": "y" * 32,
         "codeagent_confirmation_secret": "c" * 32,
-        "auth_demo_username": "disabled-admin",
-        "auth_demo_password": "disabled-password",
+        "auth_bootstrap_enabled": False,
         "readonly_database_url": (
             "postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent"
         ),
@@ -109,7 +375,7 @@ def _hardened_production_settings(**overrides) -> Settings:
     return Settings(**values)
 
 
-def test_production_rejects_default_secrets() -> None:
+def test_production_rejects_missing_runtime_secrets() -> None:
     settings = Settings(
         app_env="production",
         qwen_api_key="",
@@ -125,11 +391,10 @@ def test_production_rejects_default_secrets() -> None:
         settings.validate_production_safety()
 
     error = str(exc_info.value)
-    assert "JWT_SECRET_KEY must be changed for production." in error
-    assert "POSTGRES_PASSWORD must be changed for production." in error
-    assert "Default demo auth credentials are not allowed in production." in error
-    assert "ALERT_WEBHOOK_TOKEN must be changed for production." in error
-    assert "CODEAGENT_CONFIRMATION_SECRET must be changed for production." in error
+    assert "JWT_SECRET_KEY must be set." in error
+    assert "POSTGRES_PASSWORD" in error
+    assert "ALERT_WEBHOOK_TOKEN must be set." in error
+    assert "CODEAGENT_CONFIRMATION_SECRET must be set." in error
     assert "READONLY_DATABASE_URL must be set for production readonly SQL execution." in error
 
 
@@ -140,8 +405,7 @@ def test_production_accepts_hardened_secrets_with_generic_model_credentials() ->
         jwt_secret_key="x" * 32,
         alert_webhook_token="y" * 32,
         codeagent_confirmation_secret="c" * 32,
-        auth_demo_username="disabled-admin",
-        auth_demo_password="disabled-password",
+        auth_bootstrap_enabled=False,
         readonly_database_url="postgresql+psycopg://readonly:readonly-pass@postgres:5432/codeagent",
         model_api_key="production-model-token",
         qwen_api_key="",
@@ -163,8 +427,7 @@ def test_production_accepts_generic_model_api_key_for_vllm() -> None:
         jwt_secret_key="x" * 32,
         alert_webhook_token="y" * 32,
         codeagent_confirmation_secret="c" * 32,
-        auth_demo_username="disabled-admin",
-        auth_demo_password="disabled-password",
+        auth_bootstrap_enabled=False,
         model_provider="vllm",
         model_api_key="local-vllm-token",
         model_base_url="http://model-host:8000/v1",
@@ -202,8 +465,7 @@ def test_production_dynamic_runtime_requires_model_credentials() -> None:
         jwt_secret_key="x" * 32,
         alert_webhook_token="y" * 32,
         codeagent_confirmation_secret="c" * 32,
-        auth_demo_username="disabled-admin",
-        auth_demo_password="disabled-password",
+        auth_bootstrap_enabled=False,
         readonly_database_url="postgresql+psycopg://readonly:pass@postgres/codeagent",
         model_api_key="",
         qwen_api_key="",

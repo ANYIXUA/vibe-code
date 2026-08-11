@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import json
+import threading
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import replace
-from types import SimpleNamespace
+from pathlib import Path
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
+from app.core.config import Settings
+from app.core.runtime import bind_runtime
 from app.db.models import (
     CodeAgentAuditOutbox,
     CodeAgentTask,
@@ -15,11 +21,27 @@ from app.db.models import (
 )
 from app.services import deepresearch_retrieval
 from app.services.codeagent_mcp_tools import MCPToolResult, execute_mcp_tool
+from app.services import codeagent_tool_call_store as tool_call_store_module
+from app.services import codeagent_tool_gateway as tool_gateway_module
+from app.services import opencode_agent_config as opencode_agent_config_module
+from app.services.codeagent_tool_call_store import (
+    ToolCallCreateRequest,
+    create_or_get_tool_call,
+)
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
     ToolCallRequest,
     ToolPolicyGateway,
 )
+from app.services.codeagent_rbac import clear_rbac_policy_cache
+from app.services.opencode_agent_config import clear_opencode_project_config_cache
+from app.services.policy_availability import (
+    PolicyUnavailableError,
+    policy_readiness_snapshot,
+)
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 class FakeMCP:
@@ -133,6 +155,231 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
     assert execution_outbox.payload["status"] == "succeeded"
 
 
+def test_unavailable_policy_returns_safe_denial_without_executing_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    monkeypatch.setattr(
+        "app.services.codeagent_tool_gateway.load_rbac_policy",
+        lambda: (_ for _ in ()).throw(
+            PolicyUnavailableError("rbac", Path("private-policy.json"), "missing")
+        ),
+    )
+
+    observation = ToolPolicyGateway(db=db, mcp_call=fake_mcp).execute(_request(task))
+
+    assert observation.status == "permission_denied"
+    assert observation.error_code == "POLICY_UNAVAILABLE"
+    assert observation.permission_action == "deny"
+    assert "private-policy.json" not in observation.reason
+    assert fake_mcp.calls == []
+
+
+def test_role_agent_denial_returns_permission_denied_without_calling_mcp() -> None:
+    db = _make_test_db()
+    task = _make_task(db)
+    task.agent_name = "sql_analyst"
+    db.commit()
+    db.refresh(task)
+    fake_mcp = FakeMCP()
+    gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+
+    observation = gateway.execute(
+        _request(task, user_role="user", agent_name="sql_analyst")
+    )
+
+    assert observation.status == "permission_denied"
+    assert observation.permission_action == "deny"
+    assert observation.error_code is None
+    assert fake_mcp.calls == []
+
+
+def test_default_gateway_refreshes_deleted_and_repaired_rbac_policy(
+    bound_test_runtime,
+    tmp_path: Path,
+) -> None:
+    source_policy = Path(__file__).resolve().parents[1] / "config" / "rbac_policy.json"
+    policy_path = tmp_path / "rbac-policy.json"
+    policy_text = source_policy.read_text(encoding="utf-8")
+    policy_path.write_text(policy_text, encoding="utf-8")
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(policy_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+        first = gateway.execute(_request(task, tool_call_id="call-allow"))
+        policy_path.unlink()
+        denied = gateway.execute(
+            _request(
+                task,
+                tool_name="api_doc_search",
+                tool_call_id="call-denied",
+            )
+        )
+        policy_path.write_text(policy_text, encoding="utf-8")
+        recovered = gateway.execute(
+            _request(
+                task,
+                tool_name="code_symbol_search",
+                tool_call_id="call-recovered",
+            )
+        )
+
+    assert first.status == "succeeded"
+    assert denied.status == "permission_denied"
+    assert denied.error_code == "POLICY_UNAVAILABLE"
+    assert recovered.status == "succeeded"
+    assert [tool_name for tool_name, _arguments in fake_mcp.calls] == [
+        "search_code",
+        "code_symbol_search",
+    ]
+
+
+def test_default_gateway_does_not_reuse_decision_cache_after_policy_version_changes(
+    bound_test_runtime,
+    tmp_path: Path,
+) -> None:
+    source_policy = Path(__file__).resolve().parents[1] / "config" / "rbac_policy.json"
+    payload = json.loads(source_policy.read_text(encoding="utf-8"))
+    policy_path = tmp_path / "rbac-policy.json"
+    policy_path.write_text(json.dumps(payload), encoding="utf-8")
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(policy_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    request = _request(task)
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=FakeMCP())
+        allowed = gateway.decide(request)
+        payload["roles"]["developer"]["tools"]["search_code"] = "deny"
+        policy_path.write_text(json.dumps(payload), encoding="utf-8")
+        revoked = gateway.decide(request)
+
+    assert allowed.permission_action == "allow"
+    assert revoked.permission_action == "deny"
+    assert revoked.policy_version != allowed.policy_version
+
+
+def test_default_gateway_blocks_when_opencode_dependency_revokes_rbac_agent(
+    bound_test_runtime,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    root = Path(__file__).resolve().parents[1]
+    opencode_path = tmp_path / "opencode.json"
+    opencode_text = (root / "opencode.json").read_text(encoding="utf-8")
+    opencode_path.write_text(opencode_text, encoding="utf-8")
+    rbac_path = tmp_path / "rbac.json"
+    rbac_path.write_text(
+        (root / "config" / "rbac_policy.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(opencode_agent_config_module, "DEFAULT_CONFIG_PATH", opencode_path)
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(rbac_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    task.agent_name = "debugger"
+    db.commit()
+    db.refresh(task)
+    fake_mcp = FakeMCP()
+    clear_opencode_project_config_cache()
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+        first = gateway.execute(
+            _request(task, agent_name="debugger", tool_call_id="dependency-allow")
+        )
+        opencode_payload = json.loads(opencode_text)
+        del opencode_payload["agents"]["debugger"]
+        opencode_path.write_text(json.dumps(opencode_payload), encoding="utf-8")
+        denied = gateway.execute(
+            _request(
+                task,
+                agent_name="debugger",
+                tool_name="api_doc_search",
+                tool_call_id="dependency-denied",
+            )
+        )
+        opencode_path.write_text(opencode_text, encoding="utf-8")
+        recovered = gateway.execute(
+            _request(
+                task,
+                agent_name="debugger",
+                tool_name="code_symbol_search",
+                tool_call_id="dependency-recovered",
+            )
+        )
+
+    assert first.status == "succeeded"
+    assert denied.status == "permission_denied"
+    assert denied.error_code == "POLICY_UNAVAILABLE"
+    assert recovered.status == "succeeded"
+    assert [tool_name for tool_name, _arguments in fake_mcp.calls] == [
+        "search_code",
+        "code_symbol_search",
+    ]
+
+
+def test_default_gateway_blocks_non_utf8_opencode_dependency_without_leaking(
+    bound_test_runtime,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    root = Path(__file__).resolve().parents[1]
+    opencode_path = tmp_path / "private-opencode.json"
+    opencode_path.write_bytes((root / "opencode.json").read_bytes())
+    rbac_path = tmp_path / "private-rbac.json"
+    rbac_path.write_bytes((root / "config" / "rbac_policy.json").read_bytes())
+    monkeypatch.setattr(opencode_agent_config_module, "DEFAULT_CONFIG_PATH", opencode_path)
+    settings = bound_test_runtime.settings.model_copy(
+        update={"rbac_policy_path": str(rbac_path)}
+    )
+    runtime = replace(bound_test_runtime, settings=settings)
+    db = _make_test_db()
+    task = _make_task(db)
+    fake_mcp = FakeMCP()
+    clear_opencode_project_config_cache()
+    clear_rbac_policy_cache()
+
+    with bind_runtime(runtime):
+        gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
+        allowed = gateway.execute(
+            _request(task, tool_call_id="non-utf8-dependency-allow")
+        )
+        opencode_path.write_bytes(b"\xffprivate-opencode-content")
+        denied = gateway.execute(
+            _request(
+                task,
+                tool_name="api_doc_search",
+                tool_call_id="non-utf8-dependency-denied",
+            )
+        )
+
+    assert allowed.status == "succeeded"
+    assert denied.status == "permission_denied"
+    assert denied.error_code == "POLICY_UNAVAILABLE"
+    assert str(tmp_path) not in denied.reason
+    assert "private-opencode-content" not in denied.reason
+    assert policy_readiness_snapshot()["policies"]["rbac"]["status"] == "unavailable"
+    assert fake_mcp.calls == [("search_code", {"query": "planner"})]
+
+
 def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:
     db = _make_test_db()
     task = _make_task(db)
@@ -211,14 +458,12 @@ def test_deepresearch_without_scopes_passes_gateway_and_reaches_handler_inferenc
     ]
 
 
-def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) -> None:
+def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(
+    monkeypatch,
+    bound_test_runtime,
+) -> None:
     db = _make_test_db()
     task = _make_task(db)
-    monkeypatch.setattr(
-        "app.services.codeagent_tool_gateway.get_settings",
-        lambda: SimpleNamespace(codeagent_mcp_max_result_bytes=512),
-    )
-
     def large_sensitive_result(tool_name, arguments):
         return MCPToolResult(
             tool_name=tool_name,
@@ -232,7 +477,14 @@ def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(monkeypatch) 
             },
         )
 
-    observation = ToolPolicyGateway(db=db, mcp_call=large_sensitive_result).execute(_request(task))
+    runtime = replace(
+        bound_test_runtime,
+        settings=Settings(codeagent_mcp_max_result_bytes=512),
+    )
+    with bind_runtime(runtime):
+        observation = ToolPolicyGateway(db=db, mcp_call=large_sensitive_result).execute(
+            _request(task)
+        )
 
     ledger = db.query(CodeAgentToolCall).one()
     execution_outbox = (
@@ -342,6 +594,98 @@ def test_repeated_succeeded_call_returns_ledger_result_without_second_mcp_call()
     assert first.status == "succeeded"
     assert second.status == "succeeded"
     assert len(fake_mcp.calls) == 1
+
+
+def test_two_gateways_competing_for_execution_call_mcp_once(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    bound_test_runtime,
+) -> None:
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'tool-claim.sqlite3'}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    setup = factory()
+    task = _make_task(setup)
+    request = _request(task)
+    decision = ToolPolicyGateway(db=setup, mcp_call=FakeMCP()).decide(request)
+    normalized, arguments_hash = tool_gateway_module._canonical_arguments(request.arguments)
+    create_or_get_tool_call(
+        setup,
+        ToolCallCreateRequest(
+            tenant_id=task.tenant_id,
+            task_id=task.id,
+            session_id=task.session_id,
+            tool_call_id=request.tool_call_id,
+            requested_by=task.requested_by,
+            agent_name=task.agent_name,
+            tool_name=request.tool_name,
+            permission_tags=list(task.permission_tags),
+            normalized_arguments=normalized,
+            policy_version=decision.policy_version,
+            permission_action="allow",
+        ),
+        arguments_hash,
+    )
+
+    real_update = tool_call_store_module._conditional_tool_call_update
+    claim_barrier = threading.Barrier(2)
+    mcp_started = threading.Event()
+    release_mcp = threading.Event()
+    counter_lock = threading.Lock()
+    executing_attempts = 0
+    mcp_calls: list[str] = []
+
+    def coordinate_claim(*args, **kwargs):
+        nonlocal executing_attempts
+        if kwargs.get("next_status") != "executing":
+            return real_update(*args, **kwargs)
+        with counter_lock:
+            executing_attempts += 1
+            attempt_number = executing_attempts
+        claim_barrier.wait(timeout=5)
+        if attempt_number == 1:
+            return real_update(*args, **kwargs)
+        assert mcp_started.wait(timeout=5)
+        return 0
+
+    def blocking_mcp(tool_name: str, arguments: dict[str, object]) -> MCPToolResult:
+        mcp_calls.append(tool_name)
+        mcp_started.set()
+        assert release_mcp.wait(timeout=5)
+        return MCPToolResult(
+            tool_name=tool_name,
+            payload=arguments,
+            status="success",
+            result={"status": "success", "summary": "claimed once"},
+        )
+
+    monkeypatch.setattr(
+        tool_call_store_module,
+        "_conditional_tool_call_update",
+        coordinate_claim,
+    )
+
+    def execute() -> object:
+        db = factory()
+        try:
+            with bind_runtime(bound_test_runtime):
+                return ToolPolicyGateway(db=db, mcp_call=blocking_mcp).execute(request)
+        finally:
+            db.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = {executor.submit(execute), executor.submit(execute)}
+        assert mcp_started.wait(timeout=5)
+        completed, pending = wait(futures, timeout=5, return_when=FIRST_COMPLETED)
+        assert len(completed) == 1
+        release_mcp.set()
+        observations = [future.result(timeout=5) for future in completed | pending]
+
+    assert sorted(observation.status for observation in observations) == ["conflict", "succeeded"]
+    assert mcp_calls == [request.tool_name]
 
 
 def test_context_tenant_mismatch_is_rejected_before_ledger_or_mcp() -> None:

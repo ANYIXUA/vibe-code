@@ -6,7 +6,8 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Callable, Iterator
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context
@@ -28,7 +29,6 @@ from app.services.model_gateway import (
     AgentDecision,
     ModelAgentResponse,
     ModelGatewayError,
-    get_model_gateway,
 )
 from app.services.codeagent_verifier import (
     RAG_DEGRADED_DISCLOSURE,
@@ -51,6 +51,7 @@ class AgentRunRequest:
     user_role: str
     agent_name: str
     runtime_version: str = CURRENT_RUNTIME_VERSION
+    execution_claim_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,7 +86,7 @@ class AgentRuntime:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.gateway = gateway
-        self.settings = settings or get_settings()
+        self.settings = settings or get_runtime().settings
         self.model = model
         self.max_turns = max_turns or self.settings.codeagent_max_agent_turns
         self.total_timeout_seconds = (
@@ -125,7 +126,7 @@ class AgentRuntime:
         selected_model = self.model
         if selected_model is None:
             try:
-                selected_model = get_model_gateway()
+                selected_model = get_runtime().model_gateway
             except Exception as exc:
                 yield self._dynamic_terminal(
                     request,
@@ -1170,33 +1171,42 @@ class AgentRuntime:
             )
             .one()
         )
-        token = issue_confirmation_token(
-            db,
-            tool_call,
-            self.settings.codeagent_confirmation_secret,
-            self.settings.codeagent_confirmation_ttl_seconds,
-            commit=False,
-        )
-        latest_checkpoint = get_latest_task_checkpoint(db, task.id)
-        checkpoint_version = (
-            1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version
-        )
-        if latest_checkpoint is None or latest_checkpoint.pending_tool_call_id != tool_call.id:
-            checkpoint_version = (
-                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1
-            )
-            checkpoint_state = dict(state)
-            checkpoint_state.pop("tool_gateway", None)
-            save_task_checkpoint(
+        try:
+            update_codeagent_task_waiting_confirmation(
                 db,
-                task.id,
-                checkpoint_version,
-                checkpoint_state,
-                tool_call.id,
+                task,
+                required_claim_id=request.execution_claim_id,
                 commit=False,
             )
-        update_codeagent_task_waiting_confirmation(db, task, commit=False)
-        db.commit()
+            token = issue_confirmation_token(
+                db,
+                tool_call,
+                self.settings.codeagent_confirmation_secret,
+                self.settings.codeagent_confirmation_ttl_seconds,
+                commit=False,
+            )
+            latest_checkpoint = get_latest_task_checkpoint(db, task.id)
+            checkpoint_version = (
+                1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version
+            )
+            if latest_checkpoint is None or latest_checkpoint.pending_tool_call_id != tool_call.id:
+                checkpoint_version = (
+                    1 if latest_checkpoint is None else latest_checkpoint.checkpoint_version + 1
+                )
+                checkpoint_state = dict(state)
+                checkpoint_state.pop("tool_gateway", None)
+                save_task_checkpoint(
+                    db,
+                    task.id,
+                    checkpoint_version,
+                    checkpoint_state,
+                    tool_call.id,
+                    commit=False,
+                )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
         db.refresh(tool_call)
         db.refresh(task)
         return {

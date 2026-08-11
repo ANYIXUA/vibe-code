@@ -3,9 +3,10 @@ from __future__ import annotations
 import argparse
 import getpass
 
-from app.core.config import get_settings
+from app.core.config import load_settings
 from app.core.logging import setup_logging
-from app.db.session import SessionLocal, init_db
+from app.core.runtime import bind_runtime, create_runtime_resources
+from app.db.session import init_db
 from app.services.users import upsert_user_account
 
 
@@ -20,23 +21,28 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    settings = get_settings()
+    settings = load_settings()
     setup_logging(settings.log_level)
-    settings.validate_production_safety()
+    settings.validate_runtime_security()
     password = args.password or getpass.getpass("Password: ")
-    init_db()
-    db = SessionLocal()
+    runtime = create_runtime_resources(settings)
     try:
-        user = upsert_user_account(
-            db=db,
-            username=args.username,
-            password=password,
-            role=args.role,
-            update_existing=args.update_existing,
-        )
-        print(f"User ready: username={user.username}, role={user.role}, active={user.is_active}")
+        with bind_runtime(runtime):
+            init_db()
+            db = runtime.session_factory()
+            try:
+                user = upsert_user_account(
+                    db=db,
+                    username=args.username,
+                    password=password,
+                    role=args.role,
+                    update_existing=args.update_existing,
+                )
+                print(f"User ready: username={user.username}, role={user.role}, active={user.is_active}")
+            finally:
+                db.close()
     finally:
-        db.close()
+        runtime.close()
 
 
 if __name__ == "__main__":

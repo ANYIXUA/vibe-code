@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from app.services.codeagent_context import assemble_context
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudgeResult
 from app.services.codeagent_verifier import verify_completion

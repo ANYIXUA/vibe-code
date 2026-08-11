@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 from app.services.codeagent_mcp_tools import execute_mcp_tool, list_mcp_tools
 from app.services.codeagent_tools import list_tool_specs
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
@@ -79,7 +83,20 @@ def test_independent_mcp_server_uses_same_tool_registry() -> None:
     assert CODEAGENT_MCP_DEADLINE_KEY not in public_read_file.input_schema["properties"]
 
 
-def test_mcp_client_calls_independent_stdio_server() -> None:
+def test_mcp_client_calls_independent_stdio_server(
+    monkeypatch,
+    unshadowed_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
+    from app.services import codeagent_mcp_client
+
+    monkeypatch.chdir(poison_dotenv_directory.parent)
+    monkeypatch.setattr(codeagent_mcp_client, "PROJECT_ROOT", poison_dotenv_directory)
+    monkeypatch.setattr(
+        codeagent_mcp_client,
+        "mcp_server_environment",
+        lambda: dict(unshadowed_runtime_environment),
+    )
     result = call_codeagent_mcp_tool("error_code_query", {"error_code": "422"})
 
     assert result.tool_name == "error_code_query"

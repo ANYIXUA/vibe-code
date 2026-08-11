@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
 import json
 import subprocess
 import sys
@@ -13,7 +17,7 @@ from app.services.codeagent_rag_eval import (
 )
 
 
-FIXTURE_PATH = Path("tests/fixtures/rag_eval_cases.json")
+FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "rag_eval_cases.json"
 
 
 def test_rag_metrics_calculate_hit_recall_mrr_and_citation_rate() -> None:
@@ -59,12 +63,27 @@ def test_evaluate_rag_cases_returns_stable_report_shape() -> None:
     assert "returned_citations" in report["cases"][0]
 
 
-def test_evaluate_rag_cli_prints_json() -> None:
+def test_evaluate_rag_cli_prints_json(
+    monkeypatch,
+    unshadowed_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
+    monkeypatch.chdir(poison_dotenv_directory.parent)
     completed = subprocess.run(
-        [sys.executable, "-m", "app.cli.evaluate_rag", "--top-k", "3"],
+        [
+            sys.executable,
+            "-m",
+            "app.cli.evaluate_rag",
+            "--cases",
+            str(FIXTURE_PATH.resolve()),
+            "--top-k",
+            "3",
+        ],
         text=True,
         capture_output=True,
         check=True,
+        env=unshadowed_runtime_environment,
+        cwd=poison_dotenv_directory,
     )
 
     payload = json.loads(completed.stdout)

@@ -1,9 +1,15 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from app.services.opencode_agent_config import (
     evaluate_tool_permission,
     get_agent_profile,
     list_agent_profiles,
     load_opencode_project_config,
 )
+from app.services.policy_availability import PolicyUnavailableError
 
 
 def test_project_config_exposes_opencode_style_agents() -> None:
@@ -54,3 +60,27 @@ def test_coding_tools_follow_staged_read_then_write_policy() -> None:
     assert evaluate_tool_permission(general, "apply_patch").action == "ask"
     assert evaluate_tool_permission(general, "run_test").action == "ask"
     assert evaluate_tool_permission(reviewer, "apply_patch").action == "deny"
+
+
+def test_missing_agent_config_never_falls_back_to_builtin_permissions(tmp_path: Path) -> None:
+    with pytest.raises(PolicyUnavailableError) as caught:
+        load_opencode_project_config(tmp_path / "missing-opencode.json")
+
+    assert caught.value.policy_name == "opencode"
+
+
+def test_invalid_agent_config_schema_fails_closed(tmp_path: Path) -> None:
+    invalid = tmp_path / "invalid-opencode.json"
+    invalid.write_text(
+        json.dumps(
+            {
+                "schema": "codeagent.opencode.v1",
+                "default_agent": "general",
+                "agents": {"general": {"tools": {"read_file": "permit"}}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PolicyUnavailableError):
+        load_opencode_project_config(invalid)

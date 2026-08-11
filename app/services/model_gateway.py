@@ -5,10 +5,9 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Any, Literal
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.core.network_policy import assert_network_allowed
 
 
@@ -363,7 +362,7 @@ class ModelGateway:
 
 
 def evaluate_model_governance(settings: Settings | None = None) -> dict[str, object]:
-    active_settings = settings or get_settings()
+    active_settings = settings or _runtime_settings()
     missing_controls: list[str] = []
 
     if not active_settings.model_has_api_key:
@@ -404,7 +403,7 @@ def evaluate_model_governance(settings: Settings | None = None) -> dict[str, obj
 
 
 def model_status(settings: Settings | None = None) -> dict[str, object]:
-    active_settings = settings or get_settings()
+    active_settings = settings or _runtime_settings()
     chat_model = active_settings.active_model_chat_model
     embedding_model = active_settings.active_model_embedding_model
     rerank_model = active_settings.active_model_rerank_model
@@ -435,6 +434,13 @@ def model_status(settings: Settings | None = None) -> dict[str, object]:
     }
 
 
-@lru_cache(maxsize=1)
 def get_model_gateway() -> ModelGateway:
-    return ModelGateway(get_settings())
+    from app.core.runtime import get_runtime
+
+    return get_runtime().model_gateway
+
+
+def _runtime_settings() -> Settings:
+    from app.core.runtime import get_runtime
+
+    return get_runtime().settings

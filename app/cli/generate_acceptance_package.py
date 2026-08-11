@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from app.core.config import Settings
 from app.services.commercial_readiness import DEFAULT_PILOT_READINESS_GATE_PATH
 from app.services.pilot_acceptance_package import (
     build_pilot_acceptance_package,
@@ -26,7 +27,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    package = build_pilot_acceptance_package(gate_path=args.config)
+    package = build_pilot_acceptance_package(Settings(), gate_path=args.config)
     content = (
         render_acceptance_package_markdown(package)
         if args.markdown

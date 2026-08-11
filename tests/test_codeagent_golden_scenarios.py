@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 from app.core.config import Settings
 from app.services.model_gateway import ModelGateway
@@ -108,9 +111,13 @@ def test_mcp_server_environment_preserves_golden_offline_flag(monkeypatch: pytes
     assert environment["CODEAGENT_GOLDEN_OFFLINE"] == "1"
 
 
-def test_cli_failure_writes_markdown_and_json_diff(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    from app.cli.evaluate_golden_scenarios import run
-
+def test_cli_failure_writes_markdown_and_json_diff(
+    tmp_path: Path,
+    monkeypatch,
+    unshadowed_runtime_environment,
+    poison_dotenv_directory,
+) -> None:
+    monkeypatch.chdir(poison_dotenv_directory.parent)
     catalog = tmp_path / "failing-catalog.json"
     catalog.write_text(
         json.dumps(
@@ -149,8 +156,11 @@ def test_cli_failure_writes_markdown_and_json_diff(tmp_path: Path, capsys: pytes
     )
     output_dir = tmp_path / "golden-output"
 
-    exit_code = run(
+    completed = subprocess.run(
         [
+            sys.executable,
+            "-m",
+            "app.cli.evaluate_golden_scenarios",
             "--catalog",
             str(catalog),
             "--output-dir",
@@ -159,11 +169,15 @@ def test_cli_failure_writes_markdown_and_json_diff(tmp_path: Path, capsys: pytes
             "0.80",
             "--require-p0",
             "1.0",
-        ]
+        ],
+        text=True,
+        capture_output=True,
+        check=False,
+        env=unshadowed_runtime_environment,
+        cwd=poison_dotenv_directory,
     )
 
-    console = capsys.readouterr().out
-    assert exit_code == 1
-    assert "# Golden Diff" in console
+    assert completed.returncode == 1
+    assert "# Golden Diff" in completed.stdout
     assert (output_dir / "golden-diff.md").exists()
     assert (output_dir / "golden-diff.json").exists()

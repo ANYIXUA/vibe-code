@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ from datetime import datetime, timezone
 from jsonschema import Draft202012Validator
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
@@ -39,6 +40,7 @@ from app.services.codeagent_tool_call_store import (
     transition_tool_call,
 )
 from app.services.opencode_agent_config import get_agent_profile
+from app.services.policy_availability import PolicyUnavailableError
 
 
 MCPCall = Callable[[str, dict[str, object]], MCPToolResult]
@@ -118,17 +120,37 @@ class ToolPolicyGateway:
     ) -> None:
         self.db = db
         self.mcp_call = mcp_call
-        self.policy = policy or load_rbac_policy()
-        self.policy_version = rbac_policy_version(self.policy)
+        self._dynamic_policy = policy is None
+        self.policy_unavailable: PolicyUnavailableError | None = None
+        if policy is not None:
+            self.policy = policy
+        else:
+            try:
+                self.policy = load_rbac_policy()
+            except PolicyUnavailableError as exc:
+                self.policy = None
+                self.policy_unavailable = exc
+        self.policy_version = (
+            rbac_policy_version(self.policy) if self.policy is not None else "unavailable"
+        )
         self.confirmation_validator = confirmation_validator or (lambda request, ledger: False)
         self._validators: dict[str, Draft202012Validator] = {}
         self._task_context_cache: dict[str, tuple[object, ...] | None] = {}
         self._decision_cache: dict[tuple[object, ...], ToolPolicyDecision] = {}
+        self._agent_policy_versions: dict[str, str] = {}
 
     def decide(self, request: ToolCallRequest) -> ToolPolicyDecision:
         envelope_error = self._validate_envelope(request)
         if envelope_error is not None:
             return self._invalid_decision(request, envelope_error[0], envelope_error[1])
+
+        self._refresh_dynamic_policy()
+        if self.policy is None:
+            return self._invalid_decision(
+                request,
+                "POLICY_UNAVAILABLE",
+                "Required tool authorization policy is unavailable.",
+            )
 
         definition = get_mcp_tool_definition(request.tool_name)
         if definition is None:
@@ -144,11 +166,6 @@ class ToolPolicyGateway:
                 "CONTEXT_BOUNDARY_MISMATCH",
                 "Tool call context does not match the persisted task boundary.",
             )
-
-        decision_key = self._decision_cache_key(request)
-        cached = self._decision_cache.get(decision_key)
-        if cached is not None:
-            return cached
 
         agent_access = evaluate_role_agent_access(
             self.policy,
@@ -167,13 +184,38 @@ class ToolPolicyGateway:
                 policy_version=self.policy_version,
                 reason=agent_access.reason,
             )
-            self._decision_cache[decision_key] = decision
             return decision
 
         try:
             agent = get_agent_profile(request.context.agent_name)
         except KeyError:
             return self._invalid_decision(request, "UNKNOWN_AGENT", "Agent profile is not registered.")
+        except PolicyUnavailableError:
+            return self._invalid_decision(
+                request,
+                "POLICY_UNAVAILABLE",
+                "Required agent authorization policy is unavailable.",
+            )
+        agent_policy_version = hashlib.sha256(
+            json.dumps(
+                {
+                    "name": agent.name,
+                    "tools": dict(sorted(agent.tools.items())),
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        previous_agent_version = self._agent_policy_versions.get(agent.name)
+        if previous_agent_version is not None and previous_agent_version != agent_policy_version:
+            self._decision_cache.clear()
+        self._agent_policy_versions[agent.name] = agent_policy_version
+
+        decision_key = self._decision_cache_key(request)
+        cached = self._decision_cache.get(decision_key)
+        if cached is not None:
+            return cached
         access = resolve_role_tool_access(
             self.policy,
             request.context.user_role,
@@ -203,6 +245,25 @@ class ToolPolicyGateway:
         self._decision_cache[decision_key] = decision
         return decision
 
+    def _refresh_dynamic_policy(self) -> None:
+        if not self._dynamic_policy:
+            return
+        try:
+            policy = load_rbac_policy()
+        except PolicyUnavailableError as exc:
+            self.policy = None
+            self.policy_unavailable = exc
+            if self.policy_version != "unavailable":
+                self._decision_cache.clear()
+            self.policy_version = "unavailable"
+            return
+        policy_version = rbac_policy_version(policy)
+        if policy_version != self.policy_version:
+            self._decision_cache.clear()
+        self.policy = policy
+        self.policy_unavailable = None
+        self.policy_version = policy_version
+
     def execute(self, request: ToolCallRequest) -> ToolObservation:
         started_at = time.perf_counter()
         decision = self.decide(request)
@@ -211,7 +272,7 @@ class ToolPolicyGateway:
                 "invalid_arguments"
                 if decision.error_code == "INVALID_TOOL_ARGUMENTS"
                 else "permission_denied"
-                if decision.error_code == "CONTEXT_BOUNDARY_MISMATCH"
+                if decision.error_code in {"CONTEXT_BOUNDARY_MISMATCH", "POLICY_UNAVAILABLE"}
                 else "invalid_request"
             )
             return self._observation(request, decision, status=status, error_code=decision.error_code)
@@ -256,11 +317,26 @@ class ToolPolicyGateway:
             )
 
         if created:
-            ledger.permission_action = decision.permission_action
             if decision.permission_action == "deny":
-                ledger.status = "denied"
+                ledger = transition_tool_call(
+                    self.db,
+                    tenant_id=request.context.tenant_id,
+                    task_id=request.context.task_id,
+                    tool_call_id=request.tool_call_id,
+                    expected_status="received",
+                    next_status="denied",
+                    commit=False,
+                )
             elif decision.permission_action == "ask":
-                ledger.status = "waiting_confirmation"
+                ledger = transition_tool_call(
+                    self.db,
+                    tenant_id=request.context.tenant_id,
+                    task_id=request.context.task_id,
+                    tool_call_id=request.tool_call_id,
+                    expected_status="received",
+                    next_status="waiting_confirmation",
+                    commit=False,
+                )
             self.db.add(self._decision_outbox(request, decision, ledger))
             self.db.commit()
             self.db.refresh(ledger)
@@ -296,6 +372,7 @@ class ToolPolicyGateway:
 
         was_human_approved = ledger.status == "approved" and decision.permission_action == "ask"
         expected_status = "approved" if ledger.status == "approved" else "received"
+        execution_claim_id = str(uuid.uuid4())
         try:
             ledger = transition_tool_call(
                 self.db,
@@ -304,6 +381,7 @@ class ToolPolicyGateway:
                 tool_call_id=request.tool_call_id,
                 expected_status=expected_status,
                 next_status="executing",
+                execution_claim_id=execution_claim_id,
             )
         except ToolCallStateConflict:
             return self._state_conflict_observation(request, decision)
@@ -336,7 +414,7 @@ class ToolPolicyGateway:
                 observation_status = "failed"
                 error_code = "MCP_EXECUTION_FAILED"
         definition = get_mcp_tool_definition(request.tool_name)
-        configured_limit = get_settings().codeagent_mcp_max_result_bytes
+        configured_limit = get_runtime().settings.codeagent_mcp_max_result_bytes
         tool_limit = definition.max_result_bytes if definition is not None else configured_limit
         max_result_bytes = min(tool_limit, configured_limit)
         result = bound_mcp_result_payload(raw_result, max_bytes=max_result_bytes)
@@ -348,9 +426,11 @@ class ToolPolicyGateway:
             task_id=request.context.task_id,
             tool_call_id=request.tool_call_id,
             expected_status="executing",
+            expected_claim_id=execution_claim_id,
             next_status=final_status,
             result_summary=result,
             error_message=None if final_status == "succeeded" else str(result.get("summary") or "failed"),
+            execution_claim_id=execution_claim_id,
             commit=False,
         )
         duration_ms = int((time.perf_counter() - started_at) * 1000)

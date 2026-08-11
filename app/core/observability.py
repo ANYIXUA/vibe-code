@@ -11,6 +11,8 @@ from redis.exceptions import ResponseError
 from sqlalchemy import func, select
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.core.logging import log_exception
+
 
 trace_id_var: ContextVar[str | None] = ContextVar("trace_id", default=None)
 logger = logging.getLogger(__name__)
@@ -182,13 +184,12 @@ def _route_path(request: Request) -> str:
 
 
 def refresh_operational_metrics() -> None:
-    from app.core.config import get_settings
+    from app.core.runtime import get_runtime
     from app.db.models import CodeAgentTask
-    from app.db.session import SessionLocal
-    from app.services.task_queue import get_redis_client
 
-    settings = get_settings()
-    db = SessionLocal()
+    runtime = get_runtime()
+    settings = runtime.settings
+    db = runtime.session_factory()
     try:
         status_rows = db.execute(
             select(CodeAgentTask.status, func.count(CodeAgentTask.id))
@@ -212,7 +213,7 @@ def refresh_operational_metrics() -> None:
     finally:
         db.close()
 
-    redis_client = get_redis_client()
+    redis_client = runtime.redis_client
     try:
         CODEAGENT_STREAM_LENGTH_GAUGE.set(redis_client.xlen(settings.redis_codeagent_stream))
     except ResponseError:
@@ -236,6 +237,7 @@ async def observability_middleware(
     call_next: RequestResponseEndpoint,
 ) -> Response:
     trace_id = request.headers.get("X-Trace-ID") or str(uuid.uuid4())
+    request.state.trace_id = trace_id
     token = trace_id_var.set(trace_id)
     start = time.perf_counter()
     status_code = 500
@@ -271,6 +273,13 @@ async def observability_middleware(
 def metrics_response() -> Response:
     try:
         refresh_operational_metrics()
-    except Exception:
-        logger.exception("Failed to refresh operational metrics")
+    except Exception as exc:
+        log_exception(
+            logger,
+            event="metrics_refresh_failed",
+            component="observability",
+            error_code="DEPENDENCY_UNAVAILABLE",
+            exception=exc,
+            safe_fields={"trace_id": get_trace_id(), "operation": "refresh_metrics"},
+        )
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

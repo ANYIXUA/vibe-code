@@ -1,5 +1,19 @@
-from app.services.codeagent_tools import SqlToolPolicy, get_tool_spec, list_tool_specs, validate_readonly_sql
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
+
+from app.services.codeagent_tools import (
+    SqlToolPolicy,
+    get_tool_spec,
+    list_tool_specs,
+    load_sql_tool_policy,
+    validate_readonly_sql,
+)
 from app.services.codeagent_tool_runtime import _mask_value
+from app.services.codeagent_mcp_tools import execute_mcp_tool
+from app.services.policy_availability import PolicyUnavailableError
 
 
 def test_readonly_sql_appends_limit() -> None:
@@ -93,3 +107,48 @@ def test_readonly_sql_blocks_sensitive_policy_violations() -> None:
     assert "SELECT * is not allowed for table orders." in blocked_star.policy_violations
     assert masked_field.allowed is True
     assert "Field orders.email will be masked by SQL policy." in masked_field.reasons
+
+
+def test_missing_sql_policy_fails_closed_instead_of_using_default(tmp_path) -> None:
+    with pytest.raises(PolicyUnavailableError):
+        load_sql_tool_policy(tmp_path / "missing-sql-policy.json")
+
+
+def test_invalid_sql_policy_schema_fails_closed(tmp_path) -> None:
+    invalid = tmp_path / "invalid-sql-policy.json"
+    invalid.write_text('{"allowed_tables": "all"}', encoding="utf-8")
+
+    with pytest.raises(PolicyUnavailableError):
+        load_sql_tool_policy(invalid)
+
+
+def test_non_string_sql_policy_identifiers_fail_closed(tmp_path: Path) -> None:
+    invalid = tmp_path / "invalid-sql-identifiers.json"
+    invalid.write_text(
+        '{"allowed_tables":[1],"blocked_tables":[],"allowed_fields":{},'
+        '"blocked_fields":{},"masked_fields":{},"allow_select_star_tables":[]}',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PolicyUnavailableError):
+        load_sql_tool_policy(invalid)
+
+
+def test_mcp_sql_tool_returns_safe_policy_unavailable_observation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.services.codeagent_tools.load_sql_tool_policy",
+        lambda: (_ for _ in ()).throw(
+            PolicyUnavailableError("sql_tool", Path("private-sql.json"), "missing")
+        ),
+    )
+
+    result = execute_mcp_tool(
+        "readonly_sql_query",
+        {"sql": "select id from user_accounts", "max_rows": 10, "human_confirmed": False},
+    )
+
+    assert result.status == "failed"
+    assert result.result["error_code"] == "POLICY_UNAVAILABLE"
+    assert "private-sql.json" not in str(result.result)

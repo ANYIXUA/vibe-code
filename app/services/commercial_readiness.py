@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
+from app.core.runtime import get_runtime
 from app.services.codeagent_rbac import evaluate_rbac_readiness
 from app.services.model_gateway import evaluate_model_governance
 
@@ -75,7 +76,7 @@ def evaluate_pilot_readiness(
     root: str | Path = ".",
     gate_path: str | Path = DEFAULT_PILOT_READINESS_GATE_PATH,
 ) -> dict[str, Any]:
-    active_settings = settings or get_settings()
+    active_settings = settings or get_runtime().settings
     root_path = Path(root)
     gate = load_readiness_gate(gate_path if Path(gate_path).is_absolute() else root_path / gate_path)
 

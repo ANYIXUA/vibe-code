@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import atexit
 import hashlib
 import re
+import threading
 import time
-from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
-from app.core.config import get_settings
+from app.core.runtime import get_runtime
 from app.services.codeagent_sandbox import (
     SandboxAcquireError,
     SandboxCommand,
@@ -455,19 +454,36 @@ class SandboxToolExecutor:
         return max(minimum, min(parsed, maximum))
 
 
-@lru_cache(maxsize=1)
+_SANDBOX_EXECUTOR: SandboxToolExecutor | None = None
+_SANDBOX_EXECUTOR_LOCK = threading.Lock()
+
+
 def get_sandbox_tool_executor() -> SandboxToolExecutor:
-    settings = get_settings()
-    manager = create_sandbox_lease_manager(settings, project_root=PROJECT_ROOT)
-    atexit.register(manager.close)
-    return SandboxToolExecutor(
-        lease_manager=manager,
-        write_enabled=settings.codeagent_sandbox_write_enabled,
-        execution_enabled=settings.codeagent_sandbox_execution_enabled,
-        max_file_bytes=settings.codeagent_sandbox_max_file_bytes,
-        max_patch_bytes=settings.codeagent_sandbox_max_patch_bytes,
-        default_timeout_seconds=settings.codeagent_sandbox_timeout_seconds,
-    )
+    global _SANDBOX_EXECUTOR
+    if _SANDBOX_EXECUTOR is not None:
+        return _SANDBOX_EXECUTOR
+    with _SANDBOX_EXECUTOR_LOCK:
+        if _SANDBOX_EXECUTOR is None:
+            settings = get_runtime().settings
+            manager = create_sandbox_lease_manager(settings, project_root=PROJECT_ROOT)
+            _SANDBOX_EXECUTOR = SandboxToolExecutor(
+                lease_manager=manager,
+                write_enabled=settings.codeagent_sandbox_write_enabled,
+                execution_enabled=settings.codeagent_sandbox_execution_enabled,
+                max_file_bytes=settings.codeagent_sandbox_max_file_bytes,
+                max_patch_bytes=settings.codeagent_sandbox_max_patch_bytes,
+                default_timeout_seconds=settings.codeagent_sandbox_timeout_seconds,
+            )
+        return _SANDBOX_EXECUTOR
+
+
+def close_sandbox_tool_executor() -> None:
+    global _SANDBOX_EXECUTOR
+    with _SANDBOX_EXECUTOR_LOCK:
+        executor = _SANDBOX_EXECUTOR
+        _SANDBOX_EXECUTOR = None
+    if executor is not None:
+        executor.lease_manager.close()
 
 
 def execute_sandbox_tool(

@@ -183,10 +183,44 @@ function buildStepCards(events = [], finalResult = {}) {
   });
 }
 
+async function readJsonResponse(response) {
+  const text = await response.text();
+  if (!text) {
+    return {};
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function canonicalErrorBody(body) {
+  const code = body?.error?.code;
+  const message = body?.error?.message;
+  if (typeof code !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(code)) {
+    return null;
+  }
+  if (typeof message !== "string" || !message.trim()) {
+    return null;
+  }
+  return body;
+}
+
+function responseError(body, status) {
+  const errorBody = canonicalErrorBody(body);
+  const code = errorBody?.error?.code || "HTTP_ERROR";
+  const message = errorBody?.error?.message || `Request failed with status ${status}`;
+  const error = new Error(message);
+  error.code = code;
+  error.traceId = errorBody?.error?.trace_id || "";
+  return error;
+}
+
 export default function App() {
   const [health, setHealth] = useState({ text: "Checking", state: "" });
   const [auth, setAuth] = useState({ token: "", user: null, state: "signed_out", pill: "未登录" });
-  const [credentials, setCredentials] = useState({ username: "admin", password: "admin123456" });
+  const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [roleSummary, setRoleSummary] = useState(null);
   const [agents, setAgents] = useState(FALLBACK_AGENTS);
   const [agentName, setAgentName] = useState("general");
@@ -256,12 +290,11 @@ export default function App() {
       headers.Authorization = `Bearer ${token}`;
     }
     const response = await fetch(path, { ...options, headers });
-    const text = await response.text();
-    const body = text ? JSON.parse(text) : {};
+    const body = await readJsonResponse(response);
     if (!response.ok) {
-      throw new Error(body.detail || JSON.stringify(body));
+      throw responseError(body, response.status);
     }
-    return body;
+    return body || {};
   }
 
   async function checkHealth() {
@@ -469,8 +502,8 @@ export default function App() {
       signal,
     });
     if (!response.ok || !response.body) {
-      const text = await response.text();
-      throw new Error(text || `Stream failed with status ${response.status}`);
+      const body = await readJsonResponse(response);
+      throw responseError(body, response.status);
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();

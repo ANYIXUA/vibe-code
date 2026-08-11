@@ -4,7 +4,9 @@ import argparse
 import json
 from pathlib import Path
 
+from app.core.config import load_settings
 from app.core.network_policy import install_offline_socket_guard
+from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_golden_eval import evaluate_catalog, write_evaluation_report
 from app.services.codeagent_golden_runner import run_golden_scenario
 
@@ -34,7 +36,14 @@ def _summary(report) -> dict[str, object]:
 def run(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     install_offline_socket_guard()
-    report = evaluate_catalog(args.catalog, run_golden_scenario)
+    settings = load_settings()
+    settings.validate_runtime_security()
+    runtime = create_runtime_resources(settings)
+    try:
+        with bind_runtime(runtime):
+            report = evaluate_catalog(args.catalog, run_golden_scenario)
+    finally:
+        runtime.close()
     print(json.dumps(_summary(report), ensure_ascii=False, indent=2))
 
     if not report.meets_gate(

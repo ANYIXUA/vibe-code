@@ -6,7 +6,10 @@ import copy
 import json
 from typing import Any
 
+from app.core.config import load_settings
 from app.core.network_policy import install_offline_socket_guard
+from app.core.runtime import bind_runtime, create_runtime_resources
+from app.services.codeagent_sandbox_tools import close_sandbox_tool_executor
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
     CODEAGENT_MCP_DEADLINE_KEY,
@@ -116,7 +119,17 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(build_tool_catalog(), ensure_ascii=False, indent=2))
         return
 
-    asyncio.run(run_stdio_server())
+    settings = load_settings()
+    settings.validate_runtime_security()
+    runtime = create_runtime_resources(settings)
+    try:
+        with bind_runtime(runtime):
+            asyncio.run(run_stdio_server())
+    finally:
+        try:
+            close_sandbox_tool_executor()
+        finally:
+            runtime.close()
 
 
 if __name__ == "__main__":
