@@ -226,6 +226,45 @@ def test_require_approval_consumes_once_after_explicit_overage_approval(tmp_path
     assert db.query(CodeAgentAuditOutbox).filter_by(event_type="budget_approved").count() == 1
 
 
+def test_approval_does_not_cover_a_newly_exceeded_bucket(tmp_path: Path) -> None:
+    policy_path = tmp_path / "budget.json"
+    _write_policy(
+        policy_path,
+        [
+            {
+                "name": name,
+                "window": "task",
+                "limit": 1,
+                "unit": "count",
+                "on_exceed": "require_approval",
+                "contributors": [{"tools": ["run_test"]}],
+            }
+            for name in ("bucket-a", "bucket-b")
+        ],
+    )
+    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
+    task, first_call = _task_and_call(db, call_id="call-1", tool_name="run_test")
+    evaluate_and_consume_budget(db, tenant_id=task.tenant_id, task_id=task.id, tool_call=first_call, tool_name="run_test", path=policy_path)
+    db.commit()
+    _, second_call = _task_and_call(db, call_id="call-2", tool_name="run_test")
+
+    check = evaluate_and_consume_budget(
+        db,
+        tenant_id=task.tenant_id,
+        task_id=task.id,
+        tool_call=second_call,
+        tool_name="run_test",
+        approved_overage=True,
+        approved_bucket_names=frozenset({"bucket-a"}),
+        path=policy_path,
+    )
+
+    assert check.allowed is False
+    assert check.requires_approval is True
+    assert {usage.bucket_name for usage in check.exceeded} == {"bucket-a", "bucket-b"}
+    assert db.query(CodeAgentBudgetRecord).count() == 2
+
+
 def test_rolling_window_ignores_expired_records(tmp_path: Path) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(

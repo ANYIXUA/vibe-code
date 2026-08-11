@@ -507,6 +507,15 @@ class ToolPolicyGateway:
                 and isinstance(stored_budget_gate, dict)
                 and stored_budget_gate.get("action") == "require_approval"
             )
+            approved_bucket_names = frozenset(
+                str(item.get("bucket_name") or "")
+                for item in (
+                    stored_budget_gate.get("exceeded", [])
+                    if isinstance(stored_budget_gate, dict)
+                    else []
+                )
+                if isinstance(item, dict) and item.get("bucket_name")
+            )
             try:
                 budget_check = evaluate_and_consume_budget(
                     self.db,
@@ -515,6 +524,9 @@ class ToolPolicyGateway:
                     tool_call=ledger,
                     tool_name=request.tool_name,
                     approved_overage=approved_overage,
+                    approved_bucket_names=(
+                        approved_bucket_names if approved_overage else None
+                    ),
                 )
             except PolicyUnavailableError:
                 return self._deny_before_execution(
@@ -526,13 +538,20 @@ class ToolPolicyGateway:
                     reason="Required budget policy became unavailable before execution.",
                 )
             except BudgetConcurrencyError:
-                return self._deny_before_execution(
-                    request,
+                self.db.rollback()
+                denied_decision = replace(
                     decision,
-                    ledger,
-                    expected_status=expected_status,
-                    error_code="BUDGET_CONCURRENCY_DENIED",
+                    permission_action="deny",
+                    requires_human_confirm=False,
                     reason="Task budget could not be reserved safely before execution.",
+                    error_code="BUDGET_CONCURRENCY_DENIED",
+                    decision_escalated=True,
+                )
+                return self._observation(
+                    request,
+                    denied_decision,
+                    status="permission_denied",
+                    error_code="BUDGET_CONCURRENCY_DENIED",
                 )
             if not budget_check.allowed:
                 public_budget = self._budget_payload(budget_check)

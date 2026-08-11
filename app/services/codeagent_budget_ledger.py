@@ -345,6 +345,7 @@ def evaluate_and_consume_budget(
     tool_call: CodeAgentToolCall,
     tool_name: str,
     approved_overage: bool = False,
+    approved_bucket_names: frozenset[str] | None = None,
     path: str | Path | None = None,
     now: datetime | None = None,
 ) -> BudgetCheck:
@@ -409,7 +410,17 @@ def evaluate_and_consume_budget(
         if usage.requested > 0 and usage.would_use > usage.limit
     )
     hard_denial = any(usage.on_exceed == "deny" for usage in exceeded)
-    requires_approval = bool(exceeded) and not hard_denial and not approved_overage
+    approved_names = (
+        frozenset(usage.bucket_name for usage in exceeded)
+        if approved_overage and approved_bucket_names is None
+        else (approved_bucket_names or frozenset())
+    )
+    unapproved_overage = any(
+        usage.on_exceed == "require_approval"
+        and usage.bucket_name not in approved_names
+        for usage in exceeded
+    )
+    requires_approval = bool(exceeded) and not hard_denial and unapproved_overage
     if hard_denial or requires_approval:
         _add_outbox_once(
             db,
