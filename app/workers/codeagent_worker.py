@@ -21,6 +21,7 @@ from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
+from app.services.codeagent_context_trust import clear_context_trust_cache
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.persistence import (
     TaskStateConflict,
@@ -276,6 +277,7 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
     settings = _settings()
     db = get_runtime().session_factory()
     execution_claim_id: str | None = None
+    task = None
     try:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
         if not task or task.is_deleted or task.status in {"completed", "failed"}:
@@ -346,6 +348,14 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         logger.exception("Worker failed to process task", extra={"task_id": queue_message.task_id})
         return True
     finally:
+        try:
+            if task is not None and task.status in {"completed", "failed"}:
+                clear_context_trust_cache(task.id)
+        except Exception:
+            logger.warning(
+                "Context trust cache cleanup could not inspect terminal task state",
+                extra={"task_id": queue_message.task_id},
+            )
         db.close()
 
 

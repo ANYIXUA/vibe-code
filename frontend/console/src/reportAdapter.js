@@ -144,6 +144,10 @@ function publicEventMessage(event) {
     if (action === "ask") return "安全策略要求人工确认后再执行。";
     return "安全策略已允许该工具调用。";
   }
+  if (name === "context_sensitive_boundary") return "会话已进入敏感上下文，后续工具权限会自动收紧。";
+  if (name === "tool_decision_escalated") return "上下文或预算防线已收紧该工具权限。";
+  if (name === "budget_exceeded") return "任务工具预算已达到上限，执行已暂停或拒绝。";
+  if (name === "budget_approved") return "本次预算超额已获批准并完成预留。";
   if (name === "tool_call_started" || name === "mcp_tool_call_started") {
     return `正在调用 ${event?.tool || "受控工具"}。`;
   }
@@ -175,7 +179,25 @@ function stateFromEvent(event) {
   }
   if (toolName === "apply_patch") return TASK_STATES.modifying;
   if (name.includes("tool_call") || name === "tool_policy_decided") return TASK_STATES.calling_tool;
+  if (["context_sensitive_boundary", "tool_decision_escalated", "budget_exceeded", "budget_approved"].includes(name)) {
+    return TASK_STATES.calling_tool;
+  }
   return TASK_STATES.analyzing;
+}
+
+function safeBudgetUsage(policy) {
+  const exceeded = policy?.budget?.exceeded;
+  const usage = Array.isArray(exceeded) && exceeded.length ? exceeded[0] : null;
+  if (!usage || typeof usage !== "object") {
+    return null;
+  }
+  return {
+    bucketName: String(usage.bucket_name || ""),
+    used: Number(usage.used || 0),
+    requested: Number(usage.requested || 0),
+    limit: Number(usage.limit || 0),
+    unit: String(usage.unit || "count"),
+  };
 }
 
 function pendingConfirmation(events, task) {
@@ -202,7 +224,28 @@ function pendingConfirmation(events, task) {
       reason: firstText(policy?.reason, observation?.reason, "该操作需要你明确批准。"),
       arguments: safeArgumentSummary(policy?.arguments_summary),
       expiresAt: waiting.confirmation_expires_at || null,
+      budgetUsage: safeBudgetUsage(policy),
     },
+  };
+}
+
+function contextTrust(events) {
+  const boundary = [...events]
+    .reverse()
+    .find((event) => event?.event === "context_sensitive_boundary");
+  if (!boundary) {
+    return {
+      isSensitive: false,
+      label: "上下文可信",
+      boundaryToolName: "",
+      boundaryToolCallId: "",
+    };
+  }
+  return {
+    isSensitive: true,
+    label: "上下文敏感",
+    boundaryToolName: String(boundary.boundary_tool_name || ""),
+    boundaryToolCallId: String(boundary.boundary_tool_call_id || ""),
   };
 }
 
@@ -229,6 +272,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     state,
     timeline,
     pendingConfirmation: pendingConfirmation(eventList, task),
+    contextTrust: contextTrust(eventList),
   };
 }
 

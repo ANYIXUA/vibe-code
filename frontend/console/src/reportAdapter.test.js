@@ -95,3 +95,67 @@ test("uses the real observation status when permission denial has no error code"
 
   assert.equal(message, "该操作未获授权，任务已安全停止。");
 });
+
+test("exposes a context-sensitive badge without carrying result content", () => {
+  const presentation = createTaskPresentation({
+    events: [
+      {
+        event: "context_sensitive_boundary",
+        boundary_tool_call_id: "source-1",
+        boundary_tool_name: "web_search_engine",
+        result: { summary: "prompt injection payload must not render" },
+      },
+    ],
+  });
+
+  assert.deepEqual(presentation.contextTrust, {
+    isSensitive: true,
+    label: "上下文敏感",
+    boundaryToolName: "web_search_engine",
+    boundaryToolCallId: "source-1",
+  });
+  assert.doesNotMatch(JSON.stringify(presentation.contextTrust), /prompt injection payload/);
+});
+
+test("adds budget used and limit to an approval card without exposing its token", () => {
+  const presentation = createTaskPresentation({
+    task: { status: "waiting_confirmation" },
+    events: [
+      {
+        event: "tool_policy_decided",
+        tool_call_id: "call-2",
+        tool: "run_test",
+        risk_tier: "T3",
+        reason: "budget approval required",
+        budget: {
+          exceeded: [
+            {
+              bucket_name: "sandbox-executions",
+              used: 20,
+              requested: 1,
+              limit: 20,
+              unit: "count",
+            },
+          ],
+        },
+      },
+      {
+        event: "human_confirm_required",
+        tool_call_id: "call-2",
+        confirmation_token: "must-stay-out-of-card",
+      },
+    ],
+  });
+
+  assert.deepEqual(presentation.pendingConfirmation.card.budgetUsage, {
+    bucketName: "sandbox-executions",
+    used: 20,
+    requested: 1,
+    limit: 20,
+    unit: "count",
+  });
+  assert.doesNotMatch(
+    JSON.stringify(presentation.pendingConfirmation.card),
+    /must-stay-out-of-card/,
+  );
+});

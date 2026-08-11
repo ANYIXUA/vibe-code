@@ -160,6 +160,7 @@ class AgentRuntime:
         decisions: list[dict[str, object]] = []
         seen_call_ids: set[str] = set()
         seen_fingerprints: set[str] = set()
+        emitted_context_boundaries: set[str] = set()
         yield self._event(
             "workflow_started",
             "workflow",
@@ -189,6 +190,11 @@ class AgentRuntime:
                 for item in list(checkpoint_state.get("dynamic_observations") or [])
                 if isinstance(item, dict)
             ]
+            emitted_context_boundaries.update(
+                str(item.get("tool_call_id") or "")
+                for item in observations
+                if item.get("trust") in {"untrusted", "blocked"}
+            )
             pending_observation = observations[-1] if observations else {}
             if pending_observation.get("tool_call_id") == ledger.tool_call_id:
                 observations.pop()
@@ -244,7 +250,17 @@ class AgentRuntime:
                 risk_tier=get_tool_risk_tier(ledger.tool_name),
                 reason=observation.reason,
                 arguments_summary=safe_arguments,
+                trust=observation.trust,
+                context_is_trusted=observation.context_is_trusted,
+                context_sensitive_origin=observation.context_sensitive_origin,
+                decision_escalated=observation.decision_escalated,
+                budget=observation.budget,
+                budget_approved=observation.budget_approved,
                 resumed_from_checkpoint=True,
+            )
+            yield from self._governance_events(
+                observation,
+                emitted_context_boundaries,
             )
             yield self._event(
                 "tool_call_completed",
@@ -527,6 +543,16 @@ class AgentRuntime:
                 risk_tier=get_tool_risk_tier(tool_call.name),
                 reason=observation.reason,
                 arguments_summary=safe_arguments,
+                trust=observation.trust,
+                context_is_trusted=observation.context_is_trusted,
+                context_sensitive_origin=observation.context_sensitive_origin,
+                decision_escalated=observation.decision_escalated,
+                budget=observation.budget,
+                budget_approved=observation.budget_approved,
+            )
+            yield from self._governance_events(
+                observation,
+                emitted_context_boundaries,
             )
             yield self._event(
                 "tool_call_completed",
@@ -798,7 +824,77 @@ class AgentRuntime:
             "result": dict(observation.result),
             "error_code": observation.error_code,
             "reason": observation.reason,
+            "trust": observation.trust,
+            "context_is_trusted": observation.context_is_trusted,
+            "context_sensitive_origin": observation.context_sensitive_origin,
+            "decision_escalated": observation.decision_escalated,
+            "budget": observation.budget,
+            "budget_approved": observation.budget_approved,
         }
+
+    def _governance_events(
+        self,
+        observation: ToolObservation,
+        emitted_context_boundaries: set[str],
+    ) -> Iterator[AgentEvent]:
+        origin = observation.context_sensitive_origin
+        if origin is None and observation.trust in {"untrusted", "blocked"}:
+            origin = {
+                "tool_call_id": observation.tool_call_id,
+                "tool_name": observation.tool_name,
+            }
+        if origin is not None:
+            boundary_call_id = str(origin.get("tool_call_id") or "")
+            boundary_tool_name = str(origin.get("tool_name") or "")
+            if boundary_call_id and boundary_call_id not in emitted_context_boundaries:
+                emitted_context_boundaries.add(boundary_call_id)
+                yield self._event(
+                    "context_sensitive_boundary",
+                    "tool_policy",
+                    "The task context crossed an untrusted-result boundary.",
+                    boundary_tool_call_id=boundary_call_id,
+                    boundary_tool_name=boundary_tool_name,
+                )
+        if observation.decision_escalated:
+            yield self._event(
+                "tool_decision_escalated",
+                "tool_policy",
+                "A static tool decision was made more restrictive.",
+                tool_call_id=observation.tool_call_id,
+                tool=observation.tool_name,
+                permission_action=observation.permission_action,
+                context_sensitive_origin=observation.context_sensitive_origin,
+            )
+        budget = observation.budget or {}
+        exceeded = budget.get("exceeded")
+        if (
+            isinstance(exceeded, list)
+            and exceeded
+            and observation.error_code
+            in {"BUDGET_EXCEEDED", "BUDGET_APPROVAL_REQUIRED"}
+        ):
+            usage = exceeded[0] if isinstance(exceeded[0], dict) else {}
+            yield self._event(
+                "budget_exceeded",
+                "tool_policy",
+                "A task tool budget was exhausted before execution.",
+                tool_call_id=observation.tool_call_id,
+                tool=observation.tool_name,
+                bucket_name=str(usage.get("bucket_name") or ""),
+                used=int(usage.get("used") or 0),
+                requested=int(usage.get("requested") or 0),
+                limit=int(usage.get("limit") or 0),
+                unit=str(usage.get("unit") or "count"),
+                requires_approval=observation.requires_human_confirm,
+            )
+        if observation.budget_approved:
+            yield self._event(
+                "budget_approved",
+                "tool_policy",
+                "The approved budget overage was reserved for this tool call.",
+                tool_call_id=observation.tool_call_id,
+                tool=observation.tool_name,
+            )
 
     @classmethod
     def _safe_observation_projection(

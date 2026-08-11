@@ -92,6 +92,56 @@ class RecordingGateway:
         )
 
 
+class EscalatedGovernanceGateway(RecordingGateway):
+    def execute(self, request):
+        self.calls.append(request)
+        return ToolObservation(
+            tool_call_id=request.tool_call_id,
+            tool_name=request.tool_name,
+            status="permission_denied",
+            permission_action="deny",
+            requires_human_confirm=False,
+            result={"summary": "governed denial"},
+            error_code="BUDGET_EXCEEDED",
+            reason="untrusted context and exhausted budget",
+            context_is_trusted=False,
+            context_sensitive_origin={
+                "tool_call_id": "source-1",
+                "tool_name": "web_search_engine",
+            },
+            decision_escalated=True,
+            budget={
+                "exceeded": [
+                    {
+                        "bucket_name": "patch-writes",
+                        "used": 1,
+                        "requested": 1,
+                        "limit": 1,
+                        "unit": "count",
+                    }
+                ]
+            },
+        )
+
+
+class ClassifiedGovernanceGateway(RecordingGateway):
+    def execute(self, request):
+        self.calls.append(request)
+        return ToolObservation(
+            tool_call_id=request.tool_call_id,
+            tool_name=request.tool_name,
+            status="succeeded",
+            permission_action="allow",
+            requires_human_confirm=False,
+            result={"summary": "external result"},
+            error_code=None,
+            reason="classified",
+            trust="untrusted",
+            budget={"usages": []},
+            budget_approved=True,
+        )
+
+
 class RagUnavailableGateway(RecordingGateway):
     def execute(self, request):
         self.calls.append(request)
@@ -206,6 +256,61 @@ def test_dynamic_loop_emits_public_policy_verification_and_answer_events() -> No
     assert policy_event.payload["risk_tier"] == "T1"
     assert policy_event.payload["arguments_summary"] == {"pattern": "Index"}
     assert "confirmation_token" not in policy_event.payload
+
+
+def test_runtime_emits_safe_context_escalation_and_budget_exceeded_events() -> None:
+    runtime = AgentRuntime(
+        gateway=EscalatedGovernanceGateway(),
+        model=FakeModel(
+            [
+                tool_call(
+                    "call-1",
+                    "apply_patch",
+                    {
+                        "file_path": "/mnt/user-data/a",
+                        "old_text": "a",
+                        "new_text": "b",
+                    },
+                )
+            ]
+        ),
+    )
+
+    events = list(runtime.run(REQUEST))
+    names = [event.event for event in events]
+
+    assert "context_sensitive_boundary" in names
+    assert "tool_decision_escalated" in names
+    assert "budget_exceeded" in names
+    boundary = next(event for event in events if event.event == "context_sensitive_boundary")
+    budget = next(event for event in events if event.event == "budget_exceeded")
+    assert boundary.payload == {
+        "boundary_tool_call_id": "source-1",
+        "boundary_tool_name": "web_search_engine",
+    }
+    assert budget.payload["bucket_name"] == "patch-writes"
+    assert budget.payload["used"] == 1
+    assert budget.payload["limit"] == 1
+    assert "external result" not in str(boundary.payload)
+
+
+def test_runtime_emits_boundary_at_classification_and_budget_approved() -> None:
+    runtime = AgentRuntime(
+        gateway=ClassifiedGovernanceGateway(),
+        model=FakeModel(
+            [
+                tool_call("call-1", "web_search_engine", {"query": "security"}),
+                finish(evidence_refs=("tool:call-1",)),
+            ]
+        ),
+    )
+
+    events = list(runtime.run(REQUEST))
+    boundary = next(event for event in events if event.event == "context_sensitive_boundary")
+
+    assert boundary.payload["boundary_tool_name"] == "web_search_engine"
+    assert [event.event for event in events].count("context_sensitive_boundary") == 1
+    assert "budget_approved" in [event.event for event in events]
 
 
 def test_dynamic_loop_discloses_rag_outage_in_events_and_final_report() -> None:

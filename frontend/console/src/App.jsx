@@ -812,6 +812,12 @@ export default function App() {
                     </span>
                   ))}
                 </div>
+                {taskPresentation.contextTrust?.isSensitive ? (
+                  <div className="context-trust-badge" role="status">
+                    <strong>{taskPresentation.contextTrust.label}</strong>
+                    <span>{taskPresentation.contextTrust.boundaryToolName || "受控工具结果"}</span>
+                  </div>
+                ) : null}
                 <ExecutionStateRail activeState={taskPresentation.state} />
                 {pendingConfirmation && !confirmationOutcome ? (
                   <ConfirmationCard
@@ -938,6 +944,14 @@ function ConfirmationCard({ pending, confirmationSubmitting, onApprove, onReject
           <dt>有效期</dt>
           <dd>{pending.expiresAt ? new Date(pending.expiresAt).toLocaleString("zh-CN") : "短时有效"}</dd>
         </div>
+        {pending.budgetUsage ? (
+          <div>
+            <dt>预算</dt>
+            <dd>
+              {pending.budgetUsage.bucketName}: {pending.budgetUsage.used} + {pending.budgetUsage.requested} / {pending.budgetUsage.limit} {pending.budgetUsage.unit}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="confirmation-actions">
         <button type="button" className="reject-action" onClick={onReject} disabled={confirmationSubmitting}>
