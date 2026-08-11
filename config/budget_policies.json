@@ -1,0 +1,65 @@
+{
+  "version": "20260811-01",
+  "buckets": [
+    {
+      "name": "sandbox-executions",
+      "window": "task",
+      "limit": 20,
+      "unit": "count",
+      "on_exceed": "require_approval",
+      "contributors": [
+        {
+          "tools": ["run_test", "run_build", "apply_patch"]
+        }
+      ]
+    },
+    {
+      "name": "sandbox-seconds",
+      "window": "task",
+      "limit": 900,
+      "unit": "seconds",
+      "on_exceed": "require_approval",
+      "contributors": [
+        {
+          "tools": ["apply_patch"],
+          "amount": 5
+        },
+        {
+          "tools": ["run_test"],
+          "amount": 90
+        },
+        {
+          "tools": ["run_build"],
+          "amount": 180
+        }
+      ]
+    },
+    {
+      "name": "patch-writes",
+      "window": "task",
+      "limit": 10,
+      "unit": "count",
+      "on_exceed": "deny",
+      "contributors": [
+        {
+          "tools": ["apply_patch"]
+        }
+      ]
+    },
+    {
+      "name": "t3-calls-hourly",
+      "window": {
+        "type": "rolling",
+        "hours": 1
+      },
+      "limit": 30,
+      "unit": "count",
+      "on_exceed": "require_approval",
+      "contributors": [
+        {
+          "tools": ["readonly_sql_query", "apply_patch", "run_test", "run_build"]
+        }
+      ]
+    }
+  ]
+}
