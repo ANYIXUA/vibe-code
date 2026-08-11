@@ -377,6 +377,7 @@ def _hardened_production_settings(**overrides) -> Settings:
 
 def test_production_rejects_missing_runtime_secrets() -> None:
     settings = Settings(
+        _env_file=None,
         app_env="production",
         qwen_api_key="",
         qwen_enable_intent_router=False,
