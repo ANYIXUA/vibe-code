@@ -177,7 +177,31 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
         "create_async_engine",
         "Redis.from_url",
         "ModelGateway",
+        "sessionmaker",
     }
+    symbol_aliases = {
+        "Settings": "Settings",
+        "app.core.config.Settings": "Settings",
+        "create_engine": "create_engine",
+        "sqlalchemy.create_engine": "create_engine",
+        "sqlalchemy.engine.create_engine": "create_engine",
+        "create_async_engine": "create_async_engine",
+        "sqlalchemy.ext.asyncio.create_async_engine": "create_async_engine",
+        "sessionmaker": "sessionmaker",
+        "sqlalchemy.orm.sessionmaker": "sessionmaker",
+        "ModelGateway": "ModelGateway",
+        "app.services.model_gateway.ModelGateway": "ModelGateway",
+        "Redis.from_url": "Redis.from_url",
+        "redis.from_url": "Redis.from_url",
+        "redis.asyncio.from_url": "Redis.from_url",
+        "redis.Redis.from_url": "Redis.from_url",
+    }
+    tracked_module_prefixes = (
+        "app.core.config",
+        "app.services.model_gateway",
+        "redis",
+        "sqlalchemy",
+    )
 
     def __init__(self) -> None:
         self._aliases: dict[str, str] = {}
@@ -188,14 +212,22 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
         for imported in node.names:
             local_name = imported.asname or imported.name
             resolved_name = f"{module}.{imported.name}".strip(".")
-            if imported.name in self.forbidden_calls:
-                self._aliases[local_name] = imported.name
-            elif resolved_name.endswith(".Redis"):
-                self._aliases[local_name] = "Redis"
+            self._aliases[local_name] = self._normalize_reference(resolved_name)
 
     def visit_Import(self, node: ast.Import) -> None:
         for imported in node.names:
-            self._aliases[imported.asname or imported.name] = imported.name
+            local_name = imported.asname or imported.name.split(".")[0]
+            self._aliases[local_name] = imported.name if imported.asname else local_name
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        self.visit(node.value)
+        for target in node.targets:
+            self._bind_assignment_alias(target, node.value)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if node.value is not None:
+            self.visit(node.value)
+            self._bind_assignment_alias(node.target, node.value)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self._visit_function_signature(node)
@@ -203,6 +235,7 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
     visit_AsyncFunctionDef = visit_FunctionDef
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        inherited_aliases = self._aliases.copy()
         for decorator in node.decorator_list:
             self.visit(decorator)
         for base in node.bases:
@@ -211,6 +244,7 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
             self.visit(keyword.value)
         for statement in node.body:
             self.visit(statement)
+        self._aliases = inherited_aliases
 
     def visit_Call(self, node: ast.Call) -> None:
         called_name = self._called_name(node)
@@ -238,19 +272,38 @@ class _ImportTimeConstructionVisitor(ast.NodeVisitor):
 
     def _reference_name(self, expression: ast.expr) -> str | None:
         if isinstance(expression, ast.Name):
-            return self._aliases.get(expression.id, expression.id)
+            return self._normalize_reference(self._aliases.get(expression.id, expression.id))
         if isinstance(expression, ast.Attribute):
             parent = self._reference_name(expression.value)
             if parent is None:
                 return None
-            name = f"{parent}.{expression.attr}"
-            if name.endswith(".Redis.from_url"):
-                return "Redis.from_url"
-            for forbidden_call in self.forbidden_calls:
-                if name.endswith(f".{forbidden_call}"):
-                    return forbidden_call
-            return name
+            return self._normalize_reference(f"{parent}.{expression.attr}")
         return None
+
+    def _normalize_reference(self, reference: str) -> str:
+        if reference.endswith(".Redis.from_url"):
+            return "Redis.from_url"
+        return self.symbol_aliases.get(reference, reference)
+
+    def _bind_assignment_alias(self, target: ast.expr, value: ast.expr) -> None:
+        if isinstance(target, ast.Name):
+            reference = self._reference_name(value)
+            if reference is not None and (
+                reference in self.forbidden_calls
+                or reference.startswith(self.tracked_module_prefixes)
+            ):
+                self._aliases[target.id] = reference
+            else:
+                self._aliases.pop(target.id, None)
+            return
+        self._clear_assignment_alias(target)
+
+    def _clear_assignment_alias(self, target: ast.expr) -> None:
+        if isinstance(target, ast.Name):
+            self._aliases.pop(target.id, None)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for nested_target in target.elts:
+                self._clear_assignment_alias(nested_target)
 
 
 def _import_time_violations(source: str) -> list[tuple[int, str]]:
@@ -292,6 +345,44 @@ def safe_nested_body():
     assert "ModelGateway" in names
     assert "Redis.from_url" in names
     assert len(violations) == 12
+
+
+def test_import_time_construction_guard_resolves_redis_factories_and_assignment_aliases() -> None:
+    """Redis factory aliases and local function bodies must not share an import-time outcome."""
+    source = """
+import redis
+import redis.asyncio as cache
+from redis.asyncio import from_url as open_cache
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker as make_session
+
+factory = redis.asyncio.from_url
+chained_factory = factory
+engine_factory = create_engine
+session_factory = make_session
+
+cache.from_url("redis://module-alias")
+open_cache("redis://direct-import")
+factory("redis://assignment-alias")
+chained_factory("redis://chained-alias")
+engine_factory("sqlite://")
+session_factory()
+
+def safe_local_body():
+    local_factory = cache.from_url
+    return local_factory("redis://not-at-import")
+"""
+
+    names = [name for _, name in _import_time_violations(source)]
+
+    assert names == [
+        "Redis.from_url",
+        "Redis.from_url",
+        "Redis.from_url",
+        "Redis.from_url",
+        "create_engine",
+        "sessionmaker",
+    ]
 
 
 def test_runtime_modules_do_not_construct_global_settings_or_resources() -> None:
