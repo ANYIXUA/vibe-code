@@ -379,6 +379,13 @@ def test_production_rejects_missing_runtime_secrets() -> None:
     settings = Settings(
         _env_file=None,
         app_env="production",
+        database_url_override="",
+        postgres_password="",
+        jwt_secret_key="",
+        alert_webhook_token="",
+        codeagent_confirmation_secret="",
+        readonly_database_url="",
+        model_api_key="",
         qwen_api_key="",
         qwen_enable_intent_router=False,
         qwen_enable_query_rewrite=False,
