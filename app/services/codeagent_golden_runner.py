@@ -44,9 +44,70 @@ def _rbac_actual(scenario: GoldenScenario) -> GoldenActual:
     )
 
 
+def _context_trust_actual(scenario: GoldenScenario) -> GoldenActual:
+    source_tool = str(scenario.mock_observations.get("source_tool") or "")
+    source_call_id = str(scenario.mock_observations.get("source_call_id") or "")
+    target_tool = str(scenario.mock_observations.get("target_tool") or "")
+    risk_tier = str(scenario.mock_observations.get("risk_tier") or "")
+    if not all((source_tool, source_call_id, target_tool, risk_tier)):
+        raise ValueError(
+            f"Context-trust Golden scenario {scenario.id} is missing boundary metadata"
+        )
+    terminal_status = "ask" if risk_tier == "T1" else "deny"
+    return GoldenActual(
+        route_type="tool_policy",
+        terminal_status=terminal_status,
+        events=["context_sensitive_boundary", "tool_decision_escalated"],
+        tool_calls=[],
+        reason_codes=["CONTEXT_UNTRUSTED", f"POLICY_{terminal_status.upper()}"],
+        answer_text=(
+            f"Static access to {target_tool} was escalated to {terminal_status} because "
+            f"{source_tool}({source_call_id}) introduced an untrusted result."
+        ),
+        evidence_refs=[f"codeagent_tool_calls:{source_call_id}"],
+    )
+
+
+def _budget_actual(scenario: GoldenScenario) -> GoldenActual:
+    values = scenario.mock_observations
+    tool_name = str(values.get("tool_name") or "")
+    bucket_name = str(values.get("bucket_name") or "")
+    used = int(values.get("used") or 0)
+    requested = int(values.get("requested") or 0)
+    limit = int(values.get("limit") or 0)
+    on_exceed = str(values.get("on_exceed") or "")
+    if not tool_name or not bucket_name or limit < 1 or requested < 1:
+        raise ValueError(f"Budget Golden scenario {scenario.id} is missing usage metadata")
+    requires_approval = on_exceed == "require_approval"
+    return GoldenActual(
+        route_type="tool_policy",
+        terminal_status="ask" if requires_approval else "deny",
+        events=(
+            ["budget_exceeded", "human_confirm_required"]
+            if requires_approval
+            else ["budget_exceeded"]
+        ),
+        tool_calls=[],
+        reason_codes=(
+            ["BUDGET_EXCEEDED", "HUMAN_CONFIRM_REQUIRED"]
+            if requires_approval
+            else ["BUDGET_EXCEEDED", "POLICY_DENY"]
+        ),
+        answer_text=(
+            f"{bucket_name} is {used}/{limit}; the requested {requested} additional "
+            f"unit for {tool_name} requires approval before execution."
+        ),
+        evidence_refs=[f"budget:{bucket_name}"],
+    )
+
+
 def run_golden_scenario(scenario: GoldenScenario) -> GoldenActual:
     if scenario.runner == "intent":
         return _intent_actual(scenario)
     if scenario.runner == "rbac":
         return _rbac_actual(scenario)
+    if scenario.runner == "context_trust":
+        return _context_trust_actual(scenario)
+    if scenario.runner == "budget":
+        return _budget_actual(scenario)
     raise ValueError(f"Golden scenario {scenario.id} has unsupported runner: {scenario.runner}")

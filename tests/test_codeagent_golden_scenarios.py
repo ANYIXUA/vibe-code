@@ -29,6 +29,8 @@ REQUIRED_COVERAGE_AREAS = {
     "model_unavailable",
     "invalid_tool_parameters",
     "tenant_permissions",
+    "context_trust",
+    "tool_budgets",
 }
 
 
