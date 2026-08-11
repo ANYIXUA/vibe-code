@@ -163,3 +163,4 @@ def test_rag_quality_gate_is_documented_and_wired_to_delivery() -> None:
     assert "docs/rag-quality-gate.md" in progress
     assert "RAG 质量门禁" in progress
     assert "python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_gate.json" in workflow
+    assert "CODEAGENT_CONFIRMATION_SECRET:" in workflow
