@@ -64,7 +64,7 @@ docker compose up --build
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-运行时由入口显式创建并关闭数据库池、Redis 和模型网关；不允许模块导入时建立全局连接。数据库池容量可通过 `DB_POOL_SIZE`、`DB_MAX_OVERFLOW`、`DB_POOL_TIMEOUT_SECONDS`、`DB_POOL_RECYCLE_SECONDS` 和 `DB_POOL_PRE_PING` 调整。Worker 的任务与循环退避、SSE 的短轮询退避、状态冲突重试分别使用 `CODEAGENT_*`、`WORKER_ERROR_BACKOFF_*`、`SSE_POLL_*` 和 `STATE_TRANSITION_*` 环境变量；完整含义见 [API 参考](docs/api-reference.md)。
+运行时由入口显式创建并关闭数据库池、Redis 和模型网关；不允许模块导入时建立全局连接。`ContextVar` 通过 `bind_runtime` 为每个请求、Worker 消费循环和 MCP 入口绑定当前 RuntimeResources，并在退出时 `reset` 到先前上下文：请求只借用已启动的应用资源，入口只关闭自己创建的资源，不能把连接或设置泄漏给下一请求。数据库池容量可通过 `DB_POOL_SIZE`、`DB_MAX_OVERFLOW`、`DB_POOL_TIMEOUT_SECONDS`、`DB_POOL_RECYCLE_SECONDS` 和 `DB_POOL_PRE_PING` 调整。Worker 的任务与循环退避、SSE 的短轮询退避、状态冲突重试分别使用 `CODEAGENT_*`、`WORKER_ERROR_BACKOFF_*`、`SSE_POLL_*` 和 `STATE_TRANSITION_*` 环境变量；完整含义见 [API 参考](docs/api-reference.md)。Alembic 迁移从经验证设置注入 DSN，`alembic.ini` 不含可执行数据库默认值或凭证。
 
 发布编排应先等待 `GET /api/v1/ready` 成功：它会验证策略文件仍可稳定读取。策略丢失、无效或读取不稳定时，工具授权与 readiness 都 fail closed，API 返回 `POLICY_UNAVAILABLE`；仅 `GET /api/v1/health` 可用于查看进程与策略快照，不能替代接流量门禁。
 

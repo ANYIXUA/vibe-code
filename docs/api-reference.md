@@ -24,7 +24,9 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 `AUTH_BOOTSTRAP_ENABLED=false` 是默认值。只有需要首次创建本地账号时才显式设置为 `true`，同时提供 `AUTH_BOOTSTRAP_USERNAME` 与至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`；登录接口不会因缺少账号而创建用户。后续账号应通过 `python -m app.cli.create_user` 管理。
 
-数据库连接池由 Runtime 在启动时显式创建，而不是由模块导入时创建。可按并发容量调整 `DB_POOL_SIZE`（默认 `5`）、`DB_MAX_OVERFLOW`（`10`）、`DB_POOL_TIMEOUT_SECONDS`（`30`）、`DB_POOL_RECYCLE_SECONDS`（`1800`）和 `DB_POOL_PRE_PING`（`true`）；API、Worker、迁移和 MCP 入口各自绑定并在退出时关闭自己的 Runtime 资源。
+数据库连接池由 Runtime 在启动时显式创建，而不是由模块导入时创建。可按并发容量调整 `DB_POOL_SIZE`（默认 `5`）、`DB_MAX_OVERFLOW`（`10`）、`DB_POOL_TIMEOUT_SECONDS`（`30`）、`DB_POOL_RECYCLE_SECONDS`（`1800`）和 `DB_POOL_PRE_PING`（`true`）；API、Worker、迁移和 MCP 入口各自绑定并在退出时关闭自己的 Runtime 资源。`alembic.ini` 不保存数据库凭证，迁移入口只从经安全校验的运行时设置注入 DSN。
+
+每个请求、Worker 消费循环和 MCP 入口都通过 `ContextVar` 调用 `bind_runtime` 绑定自己拥有的 RuntimeResources；退出作用域时必须 `reset` 到先前上下文。该绑定提供当前请求/消费的 settings、Session factory、Redis、模型网关和可选只读引擎，不跨请求共享，也不会在模块导入时创建。入口负责在自身生命周期结束时关闭它创建的资源；请求中间件只借用已启动的应用 Runtime 并在请求结束时 reset 绑定。
 
 Worker 从 Redis Streams 恢复 pending/逾期任务并写入 DLQ。任务重试与状态冲突重试分别受 `CODEAGENT_MAX_RETRIES`、`CODEAGENT_RETRY_BACKOFF_SECONDS`、`STATE_TRANSITION_MAX_ATTEMPTS`、`STATE_TRANSITION_BACKOFF_INITIAL_SECONDS`、`STATE_TRANSITION_BACKOFF_MAX_SECONDS`、`STATE_TRANSITION_BACKOFF_MULTIPLIER`、`STATE_TRANSITION_BACKOFF_JITTER_RATIO` 约束；Worker 循环异常使用 `WORKER_ERROR_BACKOFF_INITIAL_SECONDS`、`WORKER_ERROR_BACKOFF_MAX_SECONDS`、`WORKER_ERROR_BACKOFF_MULTIPLIER`、`WORKER_ERROR_BACKOFF_JITTER_RATIO` 指数退避并在成功后复位。
 
