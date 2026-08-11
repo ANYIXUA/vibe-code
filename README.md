@@ -56,7 +56,17 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up --build
 ```
 
-仓库和示例文件不会提供可运行的密钥、数据库密码或登录账号。首次启动前必须填写上述必填值；如需创建初始登录用户，显式设置 `AUTH_BOOTSTRAP_ENABLED=true`、`AUTH_BOOTSTRAP_USERNAME` 和至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`。默认关闭 bootstrap，登录接口永远不会隐式创建账户；也可以使用 `python -m app.cli.create_user` 创建用户。
+仓库和示例文件不会提供可运行的密钥、数据库密码或登录账号。首次启动前必须填写上述必填值；生产 Compose 还要求 `GRAFANA_ADMIN_USER`、`GRAFANA_ADMIN_PASSWORD`，以及 `MODEL_API_KEY` 或 `QWEN_API_KEY`。如需创建初始登录用户，显式设置 `AUTH_BOOTSTRAP_ENABLED=true`、`AUTH_BOOTSTRAP_USERNAME` 和至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`。默认关闭 bootstrap，登录接口永远不会隐式创建账户；也可以使用 `python -m app.cli.create_user` 创建用户。
+
+部署前把密钥写入本机 `.env` 或密钥管理系统，绝不提交到仓库。分别运行三次下列命令，为 JWT、告警 webhook 与确认 token 生成互不复用的值：
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+运行时由入口显式创建并关闭数据库池、Redis 和模型网关；不允许模块导入时建立全局连接。数据库池容量可通过 `DB_POOL_SIZE`、`DB_MAX_OVERFLOW`、`DB_POOL_TIMEOUT_SECONDS`、`DB_POOL_RECYCLE_SECONDS` 和 `DB_POOL_PRE_PING` 调整。Worker 的任务与循环退避、SSE 的短轮询退避、状态冲突重试分别使用 `CODEAGENT_*`、`WORKER_ERROR_BACKOFF_*`、`SSE_POLL_*` 和 `STATE_TRANSITION_*` 环境变量；完整含义见 [API 参考](docs/api-reference.md)。
+
+发布编排应先等待 `GET /api/v1/ready` 成功：它会验证策略文件仍可稳定读取。策略丢失、无效或读取不稳定时，工具授权与 readiness 都 fail closed，API 返回 `POLICY_UNAVAILABLE`；仅 `GET /api/v1/health` 可用于查看进程与策略快照，不能替代接流量门禁。
 
 常用入口：
 

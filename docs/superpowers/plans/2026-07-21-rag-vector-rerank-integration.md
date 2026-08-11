@@ -1361,7 +1361,9 @@ docker inspect codeagent-api codeagent-worker `
 Authenticate and call the real `/retrieval/context` endpoint:
 
 ```powershell
-$loginBody = @{ username = "admin"; password = "admin123456" } | ConvertTo-Json
+# 使用通过 AUTH_BOOTSTRAP 显式创建、并由密钥管理系统提供的测试账号；
+# 本计划不提供可运行的管理员凭证或默认密码。
+$loginBody = @{ username = "<bootstrap username>"; password = "<bootstrap password>" } | ConvertTo-Json
 $login = Invoke-RestMethod `
     -Uri http://127.0.0.1:18001/api/v1/auth/login `
     -Method Post `

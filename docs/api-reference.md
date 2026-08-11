@@ -5,11 +5,32 @@
 ## 健康、认证与运行状态
 
 - `GET /health`：进程健康检查。
+- `GET /ready`：就绪检查；会重新读取 RBAC、SQL Tool 和 OpenCode policy。任一已加载策略文件丢失、无效或内容不稳定时返回 `503` 和 `POLICY_UNAVAILABLE`，不会沿用旧策略或作出放行决定。
 - `POST /auth/login`：用户名/密码换取 JWT。
 - `GET /auth/me`：返回当前账号、角色、tenant 和 permission tags。
 - `GET /code-agent/runtime/status`：队列、恢复、DLQ 等运行状态。
 - `GET /code-agent/llm/status`：模型网关状态；不会返回 API key。
 - `GET /metrics`：Prometheus 指标（不使用 `/api/v1` 前缀）。
+
+## 部署与安全运行时配置
+
+生产 Compose 启动必须显式提供 `POSTGRES_PASSWORD`、`JWT_SECRET_KEY`、`ALERT_WEBHOOK_TOKEN`、`CODEAGENT_CONFIRMATION_SECRET`、`GRAFANA_ADMIN_USER` 和 `GRAFANA_ADMIN_PASSWORD`。模型执行还必须配置 `MODEL_API_KEY` 或 `QWEN_API_KEY`；启用只读 SQL 时，`READONLY_DATABASE_URL` 必须是独立 PostgreSQL 只读角色。示例文件中的空值不是可运行默认值。
+
+为三个应用密钥分别生成独立随机值，写入未提交的 `.env` 或密钥管理系统：
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+`AUTH_BOOTSTRAP_ENABLED=false` 是默认值。只有需要首次创建本地账号时才显式设置为 `true`，同时提供 `AUTH_BOOTSTRAP_USERNAME` 与至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`；登录接口不会因缺少账号而创建用户。后续账号应通过 `python -m app.cli.create_user` 管理。
+
+数据库连接池由 Runtime 在启动时显式创建，而不是由模块导入时创建。可按并发容量调整 `DB_POOL_SIZE`（默认 `5`）、`DB_MAX_OVERFLOW`（`10`）、`DB_POOL_TIMEOUT_SECONDS`（`30`）、`DB_POOL_RECYCLE_SECONDS`（`1800`）和 `DB_POOL_PRE_PING`（`true`）；API、Worker、迁移和 MCP 入口各自绑定并在退出时关闭自己的 Runtime 资源。
+
+Worker 从 Redis Streams 恢复 pending/逾期任务并写入 DLQ。任务重试与状态冲突重试分别受 `CODEAGENT_MAX_RETRIES`、`CODEAGENT_RETRY_BACKOFF_SECONDS`、`STATE_TRANSITION_MAX_ATTEMPTS`、`STATE_TRANSITION_BACKOFF_INITIAL_SECONDS`、`STATE_TRANSITION_BACKOFF_MAX_SECONDS`、`STATE_TRANSITION_BACKOFF_MULTIPLIER`、`STATE_TRANSITION_BACKOFF_JITTER_RATIO` 约束；Worker 循环异常使用 `WORKER_ERROR_BACKOFF_INITIAL_SECONDS`、`WORKER_ERROR_BACKOFF_MAX_SECONDS`、`WORKER_ERROR_BACKOFF_MULTIPLIER`、`WORKER_ERROR_BACKOFF_JITTER_RATIO` 指数退避并在成功后复位。
+
+SSE 每次轮询使用短生命周期数据库 Session，不持有请求 Session。空轮询使用 `SSE_POLL_INITIAL_SECONDS`、`SSE_POLL_MAX_SECONDS`、`SSE_POLL_MULTIPLIER`、`SSE_POLL_JITTER_RATIO` 指数退避；有事件后复位，以免空闲流长期占用连接池。
+
+策略配置是授权边界：策略不可用时工具执行 fail closed，HTTP 边界返回 `POLICY_UNAVAILABLE`，`/ready` 不会报告 ready；恢复后必须由一次成功、稳定的策略读取重新建立可用状态。`/health` 仍报告进程与策略快照，部署自动化应以 `/ready` 的成功作为接流量条件。
 
 ## 创建动态 Agent 任务
 
@@ -129,7 +150,7 @@
 
 ## 典型错误
 
-所有非 2xx JSON 响应只使用统一的 `error` 信封，不再返回顶层 `detail`。`trace_id` 同时出现在响应头 `X-Trace-ID` 中，两个值完全一致；排障时应记录该值，不要提交密码、JWT、Cookie 或确认 token。
+所有非 2xx JSON 响应只使用统一的 `error` 信封；此前顶层错误字段已废弃，不会重新出现。`trace_id` 同时出现在响应头 `X-Trace-ID` 中，两个值完全一致；排障时应记录该值，不要提交密码、JWT、Cookie 或确认 token。
 
 ```json
 {
@@ -154,5 +175,5 @@ SSE 建连前的认证、校验和任务不可见错误同样使用上述 JSON �
 - `POLICY_UNAVAILABLE`：安全策略不可用并 fail closed。
 - `DEPENDENCY_UNAVAILABLE`：数据库、Redis 等依赖暂不可用（`503`）。
 - `RATE_LIMITED`：请求超过限额（`429`）。
-- `HTTP_ERROR`：尚未分类的遗留 HTTP 错误；其原始 `detail` 不会公开。
+- `HTTP_ERROR`：尚未分类的遗留 HTTP 错误；原始框架错误内容不会公开。
 - `INTERNAL_ERROR`：未分类内部错误（`500`），应结合 `trace_id` 查询结构化日志。
