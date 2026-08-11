@@ -310,6 +310,9 @@ _RAW_MCP_TOOL_DEFINITIONS = [
 
 T2_TOOLS = {"web_search_engine", "fetch_latest_logs", "log_query", "ticket_query"}
 T3_TOOLS = {"readonly_sql_query", "apply_patch", "run_test", "run_build"}
+SENSITIVE_TOOLS = frozenset(
+    {"apply_patch", "run_test", "run_build", "readonly_sql_query"}
+)
 _STRING_MAX_LENGTHS = {
     "sql": 5000,
     "query": 4000,

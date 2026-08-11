@@ -5,13 +5,13 @@ import json
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from jsonschema import Draft202012Validator
 from sqlalchemy.orm import Session
 
-from app.core.runtime import get_runtime
+from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
@@ -20,9 +20,20 @@ from app.services.codeagent_mcp_tools import (
     MCPToolDefinition,
     MCPToolResult,
     SANDBOX_TOOL_NAMES,
+    SENSITIVE_TOOLS,
     bound_mcp_result_payload,
     get_mcp_tool_definition,
     redact_sensitive_data,
+)
+from app.services.codeagent_budget_ledger import (
+    BudgetCheck,
+    BudgetConcurrencyError,
+    evaluate_and_consume_budget,
+    load_budget_policy,
+)
+from app.services.codeagent_context_trust import (
+    ContextTrustState,
+    evaluate_context_trust,
 )
 from app.services.codeagent_rbac import (
     RbacPolicy,
@@ -41,6 +52,11 @@ from app.services.codeagent_tool_call_store import (
 )
 from app.services.opencode_agent_config import get_agent_profile
 from app.services.policy_availability import PolicyUnavailableError
+from app.services.codeagent_trusted_data import (
+    TrustedDataDecision,
+    classify_tool_result,
+    load_trusted_data_policy,
+)
 
 
 MCPCall = Callable[[str, dict[str, object]], MCPToolResult]
@@ -79,6 +95,10 @@ class ToolPolicyDecision:
     policy_version: str
     reason: str
     error_code: str | None = None
+    context_is_trusted: bool = True
+    context_boundary_tool_call_id: str | None = None
+    context_boundary_tool_name: str | None = None
+    decision_escalated: bool = False
 
 
 @dataclass(frozen=True)
@@ -91,6 +111,12 @@ class ToolObservation:
     result: dict[str, object]
     error_code: str | None
     reason: str = ""
+    trust: str | None = None
+    context_is_trusted: bool = True
+    context_sensitive_origin: dict[str, str] | None = None
+    decision_escalated: bool = False
+    budget: dict[str, object] | None = None
+    budget_approved: bool = False
 
 
 def get_tool_risk_tier(tool_name: str) -> str:
@@ -211,11 +237,6 @@ class ToolPolicyGateway:
         if previous_agent_version is not None and previous_agent_version != agent_policy_version:
             self._decision_cache.clear()
         self._agent_policy_versions[agent.name] = agent_policy_version
-
-        decision_key = self._decision_cache_key(request)
-        cached = self._decision_cache.get(decision_key)
-        if cached is not None:
-            return cached
         access = resolve_role_tool_access(
             self.policy,
             request.context.user_role,
@@ -227,10 +248,73 @@ class ToolPolicyGateway:
             access.domain,
             request.context.permission_tags,
         )
-        action = access.action if tag_decision.allowed else "deny"
+        static_action = access.action if tag_decision.allowed else "deny"
+
+        try:
+            settings = get_runtime().settings
+            trust_enabled = settings.codeagent_context_trust_enabled
+            budgets_enabled = settings.codeagent_budgets_enabled
+        except RuntimeContextNotBound:
+            trust_enabled = False
+            budgets_enabled = False
+        context_trust = ContextTrustState(
+            context_is_trusted=True,
+            boundary_tool_call_id=None,
+            boundary_tool_name=None,
+            ledger_updated_at=None,
+        )
+        trust_policy_version = "off"
+        budget_policy_version = "off"
+        try:
+            if trust_enabled:
+                trust_policy = load_trusted_data_policy()
+                trust_policy_version = trust_policy.version
+                context_trust = evaluate_context_trust(self.db, request.context.task_id)
+            if budgets_enabled:
+                budget_policy = load_budget_policy()
+                budget_policy_version = budget_policy.version
+        except PolicyUnavailableError:
+            return self._invalid_decision(
+                request,
+                "POLICY_UNAVAILABLE",
+                "Required context trust or budget policy is unavailable.",
+            )
+
+        effective_policy_version = self._effective_policy_version(
+            trust_policy_version,
+            budget_policy_version,
+        )
+        decision_key = self._decision_cache_key(
+            request,
+            effective_policy_version=effective_policy_version,
+            context_trust=context_trust,
+        )
+        cached = self._decision_cache.get(decision_key)
+        if cached is not None:
+            return cached
+
+        action = static_action
+        decision_escalated = False
+        reason_parts = [
+            access.reason,
+            tag_decision.reason,
+            f"Risk tier is {definition.risk_tier}.",
+        ]
+        if (
+            static_action == "allow"
+            and request.tool_name in SENSITIVE_TOOLS
+            and not context_trust.context_is_trusted
+        ):
+            action = "ask" if definition.risk_tier == "T1" else "deny"
+            decision_escalated = True
+            reason_parts.append(
+                "Context contains an untrusted result from "
+                f"{context_trust.boundary_tool_name}"
+                f"({context_trust.boundary_tool_call_id}); static allow escalated to {action}."
+            )
         if definition.risk_tier == "T3" and action == "allow":
             action = "ask"
-        reason = f"{access.reason} {tag_decision.reason} Risk tier is {definition.risk_tier}."
+        reason = " ".join(reason_parts)
         decision = ToolPolicyDecision(
             tool_call_id=request.tool_call_id,
             tool_name=request.tool_name,
@@ -239,8 +323,12 @@ class ToolPolicyGateway:
             requires_human_confirm=action == "ask",
             domain=access.domain,
             risk_tier=definition.risk_tier,
-            policy_version=self.policy_version,
+            policy_version=effective_policy_version,
             reason=reason,
+            context_is_trusted=context_trust.context_is_trusted,
+            context_boundary_tool_call_id=context_trust.boundary_tool_call_id,
+            context_boundary_tool_name=context_trust.boundary_tool_name,
+            decision_escalated=decision_escalated,
         )
         self._decision_cache[decision_key] = decision
         return decision
@@ -338,8 +426,22 @@ class ToolPolicyGateway:
                     commit=False,
                 )
             self.db.add(self._decision_outbox(request, decision, ledger))
-            self.db.commit()
-            self.db.refresh(ledger)
+            if decision.permission_action in {"deny", "ask"}:
+                self.db.commit()
+                self.db.refresh(ledger)
+
+        stored_summary = dict(ledger.result_summary or {})
+        stored_budget_gate = stored_summary.get("budget_gate")
+        if isinstance(stored_budget_gate, dict):
+            stored_action = str(stored_budget_gate.get("action") or "")
+            if stored_action in {"require_approval", "deny"}:
+                decision = replace(
+                    decision,
+                    permission_action=("ask" if stored_action == "require_approval" else "deny"),
+                    requires_human_confirm=stored_action == "require_approval",
+                    reason=str(stored_summary.get("summary") or decision.reason),
+                    decision_escalated=True,
+                )
 
         terminal_observation = self._terminal_observation(request, decision, ledger)
         if terminal_observation is not None:
@@ -370,8 +472,130 @@ class ToolPolicyGateway:
             except ToolCallStateConflict:
                 return self._state_conflict_observation(request, decision)
 
-        was_human_approved = ledger.status == "approved" and decision.permission_action == "ask"
         expected_status = "approved" if ledger.status == "approved" else "received"
+        try:
+            settings = get_runtime().settings
+            trust_enabled = settings.codeagent_context_trust_enabled
+            budgets_enabled = settings.codeagent_budgets_enabled
+        except RuntimeContextNotBound:
+            trust_enabled = False
+            budgets_enabled = False
+
+        trust_decision: TrustedDataDecision | None = None
+        if trust_enabled:
+            try:
+                trust_decision = classify_tool_result(
+                    request.tool_name,
+                    normalized_arguments,
+                    {},
+                )
+            except PolicyUnavailableError:
+                return self._deny_before_execution(
+                    request,
+                    decision,
+                    ledger,
+                    expected_status=expected_status,
+                    error_code="POLICY_UNAVAILABLE",
+                    reason="Required trusted-data policy became unavailable before execution.",
+                )
+
+        budget_check: BudgetCheck | None = None
+        budget_approved = False
+        if budgets_enabled:
+            approved_overage = (
+                ledger.status == "approved"
+                and isinstance(stored_budget_gate, dict)
+                and stored_budget_gate.get("action") == "require_approval"
+            )
+            try:
+                budget_check = evaluate_and_consume_budget(
+                    self.db,
+                    tenant_id=request.context.tenant_id,
+                    task_id=request.context.task_id,
+                    tool_call=ledger,
+                    tool_name=request.tool_name,
+                    approved_overage=approved_overage,
+                )
+            except PolicyUnavailableError:
+                return self._deny_before_execution(
+                    request,
+                    decision,
+                    ledger,
+                    expected_status=expected_status,
+                    error_code="POLICY_UNAVAILABLE",
+                    reason="Required budget policy became unavailable before execution.",
+                )
+            except BudgetConcurrencyError:
+                return self._deny_before_execution(
+                    request,
+                    decision,
+                    ledger,
+                    expected_status=expected_status,
+                    error_code="BUDGET_CONCURRENCY_DENIED",
+                    reason="Task budget could not be reserved safely before execution.",
+                )
+            if not budget_check.allowed:
+                public_budget = self._budget_payload(budget_check)
+                budget_action = (
+                    "require_approval" if budget_check.requires_approval else "deny"
+                )
+                reason = self._budget_reason(budget_check)
+                decision = replace(
+                    decision,
+                    permission_action=("ask" if budget_check.requires_approval else "deny"),
+                    requires_human_confirm=budget_check.requires_approval,
+                    reason=reason,
+                    decision_escalated=True,
+                )
+                next_status = (
+                    "waiting_confirmation" if budget_check.requires_approval else "denied"
+                )
+                result_summary = {
+                    "status": (
+                        "budget_approval_required"
+                        if budget_check.requires_approval
+                        else "budget_denied"
+                    ),
+                    "summary": reason,
+                    "budget_gate": {
+                        "action": budget_action,
+                        **public_budget,
+                    },
+                }
+                try:
+                    ledger = transition_tool_call(
+                        self.db,
+                        tenant_id=request.context.tenant_id,
+                        task_id=request.context.task_id,
+                        tool_call_id=request.tool_call_id,
+                        expected_status=expected_status,
+                        next_status=next_status,
+                        result_summary=result_summary,
+                        commit=False,
+                    )
+                    self.db.commit()
+                    self.db.refresh(ledger)
+                except ToolCallStateConflict:
+                    return self._state_conflict_observation(request, decision)
+                return self._observation(
+                    request,
+                    decision,
+                    status=(
+                        "waiting_confirmation"
+                        if budget_check.requires_approval
+                        else "permission_denied"
+                    ),
+                    result=dict(ledger.result_summary or {}),
+                    error_code=(
+                        "BUDGET_APPROVAL_REQUIRED"
+                        if budget_check.requires_approval
+                        else "BUDGET_EXCEEDED"
+                    ),
+                    budget=public_budget,
+                )
+            budget_approved = approved_overage and bool(budget_check.exceeded)
+
+        was_human_approved = ledger.status == "approved" and decision.permission_action == "ask"
         execution_claim_id = str(uuid.uuid4())
         try:
             ledger = transition_tool_call(
@@ -420,6 +644,18 @@ class ToolPolicyGateway:
         result = bound_mcp_result_payload(raw_result, max_bytes=max_result_bytes)
         if result.get("result_truncated") is True and raw_result.get("result_truncated") is not True:
             record_mcp_result_truncation(request.tool_name)
+        persisted_result_trust = (
+            trust_decision.result_trust
+            if final_status == "succeeded" and trust_decision is not None
+            else None
+        )
+        if persisted_result_trust == "blocked":
+            result = {
+                "status": "blocked",
+                "summary": "Tool result was blocked by the trusted-data policy.",
+            }
+            observation_status = "blocked"
+            error_code = "TOOL_RESULT_BLOCKED"
         ledger = transition_tool_call(
             self.db,
             tenant_id=request.context.tenant_id,
@@ -429,6 +665,7 @@ class ToolPolicyGateway:
             expected_claim_id=execution_claim_id,
             next_status=final_status,
             result_summary=result,
+            result_trust=persisted_result_trust,
             error_message=None if final_status == "succeeded" else str(result.get("summary") or "failed"),
             execution_claim_id=execution_claim_id,
             commit=False,
@@ -447,12 +684,82 @@ class ToolPolicyGateway:
                 error_code=error_code,
             )
         )
+        if persisted_result_trust is not None and trust_decision is not None:
+            self.db.add(
+                self._classification_outbox(
+                    request,
+                    ledger,
+                    trust_decision=trust_decision,
+                )
+            )
         self.db.commit()
         self.db.refresh(ledger)
         return self._observation(
             request,
             decision,
             status=observation_status,
+            result=dict(ledger.result_summary or {}),
+            error_code=error_code,
+            trust=ledger.result_trust,
+            budget=(self._budget_payload(budget_check) if budget_check is not None else None),
+            budget_approved=budget_approved,
+        )
+
+    @staticmethod
+    def _budget_payload(check: BudgetCheck) -> dict[str, object]:
+        return {
+            "policy_version": check.policy_version,
+            "usages": [usage.as_dict() for usage in check.usages],
+            "exceeded": [usage.as_dict() for usage in check.exceeded],
+        }
+
+    @staticmethod
+    def _budget_reason(check: BudgetCheck) -> str:
+        usage = check.exceeded[0]
+        action = "requires explicit approval" if check.requires_approval else "is denied"
+        return (
+            f"Budget {usage.bucket_name} {action}: "
+            f"used {usage.used}, requested {usage.requested}, "
+            f"limit {usage.limit} {usage.unit}."
+        )
+
+    def _deny_before_execution(
+        self,
+        request: ToolCallRequest,
+        decision: ToolPolicyDecision,
+        ledger: CodeAgentToolCall,
+        *,
+        expected_status: str,
+        error_code: str,
+        reason: str,
+    ) -> ToolObservation:
+        denied_decision = replace(
+            decision,
+            permission_action="deny",
+            requires_human_confirm=False,
+            reason=reason,
+            error_code=error_code,
+            decision_escalated=True,
+        )
+        try:
+            ledger = transition_tool_call(
+                self.db,
+                tenant_id=request.context.tenant_id,
+                task_id=request.context.task_id,
+                tool_call_id=request.tool_call_id,
+                expected_status=expected_status,
+                next_status="denied",
+                result_summary={"status": "denied", "summary": reason},
+                commit=False,
+            )
+            self.db.commit()
+            self.db.refresh(ledger)
+        except ToolCallStateConflict:
+            return self._state_conflict_observation(request, denied_decision)
+        return self._observation(
+            request,
+            denied_decision,
+            status="permission_denied",
             result=dict(ledger.result_summary or {}),
             error_code=error_code,
         )
@@ -531,8 +838,31 @@ class ToolPolicyGateway:
             "tenant_id": persisted[0],
         }
 
+    def _effective_policy_version(
+        self,
+        trust_policy_version: str,
+        budget_policy_version: str,
+    ) -> str:
+        if trust_policy_version == "off" and budget_policy_version == "off":
+            return self.policy_version
+        encoded = json.dumps(
+            {
+                "rbac": self.policy_version,
+                "trusted_data": trust_policy_version,
+                "budget": budget_policy_version,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
     @staticmethod
-    def _decision_cache_key(request: ToolCallRequest) -> tuple[object, ...]:
+    def _decision_cache_key(
+        request: ToolCallRequest,
+        *,
+        effective_policy_version: str,
+        context_trust: ContextTrustState,
+    ) -> tuple[object, ...]:
         encoded_arguments = json.dumps(
             request.arguments,
             ensure_ascii=False,
@@ -550,6 +880,11 @@ class ToolPolicyGateway:
             frozenset(request.context.permission_tags),
             request.tool_name,
             encoded_arguments,
+            effective_policy_version,
+            context_trust.context_is_trusted,
+            context_trust.boundary_tool_call_id,
+            context_trust.boundary_tool_name,
+            context_trust.ledger_updated_at,
         )
 
     def _invalid_decision(
@@ -605,6 +940,12 @@ class ToolPolicyGateway:
                     "permission_action": decision.permission_action,
                     "requires_human_confirm": decision.requires_human_confirm,
                     "reason": decision.reason,
+                    "context_is_trusted": decision.context_is_trusted,
+                    "context_boundary_tool_call_id": (
+                        decision.context_boundary_tool_call_id
+                    ),
+                    "context_boundary_tool_name": decision.context_boundary_tool_name,
+                    "decision_escalated": decision.decision_escalated,
                 },
             },
             status="pending",
@@ -657,6 +998,39 @@ class ToolPolicyGateway:
             available_at=datetime.now(timezone.utc),
         )
 
+    @staticmethod
+    def _classification_outbox(
+        request: ToolCallRequest,
+        ledger: CodeAgentToolCall,
+        *,
+        trust_decision: TrustedDataDecision,
+    ) -> CodeAgentAuditOutbox:
+        return CodeAgentAuditOutbox(
+            tenant_id=request.context.tenant_id,
+            permission_tags=list(request.context.permission_tags),
+            aggregate_type="tool_call",
+            aggregate_id=ledger.id,
+            event_type="tool_result_classified",
+            payload={
+                "tool_name": request.tool_name,
+                "requested_by": request.context.requested_by,
+                "task_id": request.context.task_id,
+                "session_id": request.context.session_id,
+                "action": "classify_result",
+                "risk_level": "trust",
+                "status": trust_decision.result_trust,
+                "input_summary": {"tool_call_id": request.tool_call_id},
+                "output_summary": {
+                    "result_trust": trust_decision.result_trust,
+                    "reason": trust_decision.reason,
+                    "policy_version": trust_decision.policy_version,
+                },
+            },
+            status="pending",
+            attempt_count=0,
+            available_at=datetime.now(timezone.utc),
+        )
+
     def _terminal_observation(
         self,
         request: ToolCallRequest,
@@ -669,6 +1043,7 @@ class ToolPolicyGateway:
                 decision,
                 status="succeeded",
                 result=dict(ledger.result_summary or {}),
+                trust=ledger.result_trust,
             )
         if ledger.status == "failed":
             result = dict(ledger.result_summary or {})
@@ -689,7 +1064,16 @@ class ToolPolicyGateway:
                 ),
             )
         if ledger.status == "denied":
-            return self._observation(request, decision, status="permission_denied")
+            result = dict(ledger.result_summary or {})
+            budget_gate = result.get("budget_gate")
+            return self._observation(
+                request,
+                decision,
+                status="permission_denied",
+                result=result,
+                error_code=("BUDGET_EXCEEDED" if isinstance(budget_gate, dict) else None),
+                budget=(dict(budget_gate) if isinstance(budget_gate, dict) else None),
+            )
         if ledger.status == "canceled":
             return self._observation(
                 request,
@@ -707,7 +1091,20 @@ class ToolPolicyGateway:
                 error_code="TOOL_CALL_IN_PROGRESS",
             )
         if ledger.status == "waiting_confirmation" and not request.confirmation_token:
-            return self._observation(request, decision, status="waiting_confirmation")
+            result = dict(ledger.result_summary or {})
+            budget_gate = result.get("budget_gate")
+            return self._observation(
+                request,
+                decision,
+                status="waiting_confirmation",
+                result=result,
+                error_code=(
+                    "BUDGET_APPROVAL_REQUIRED"
+                    if isinstance(budget_gate, dict)
+                    else None
+                ),
+                budget=(dict(budget_gate) if isinstance(budget_gate, dict) else None),
+            )
         return None
 
     def _state_conflict_observation(
@@ -732,7 +1129,16 @@ class ToolPolicyGateway:
         result: dict[str, object] | None = None,
         error_code: str | None = None,
         requires_human_confirm: bool | None = None,
+        trust: str | None = None,
+        budget: dict[str, object] | None = None,
+        budget_approved: bool = False,
     ) -> ToolObservation:
+        context_sensitive_origin = None
+        if decision.context_boundary_tool_call_id and decision.context_boundary_tool_name:
+            context_sensitive_origin = {
+                "tool_call_id": decision.context_boundary_tool_call_id,
+                "tool_name": decision.context_boundary_tool_name,
+            }
         return ToolObservation(
             tool_call_id=request.tool_call_id,
             tool_name=request.tool_name,
@@ -746,4 +1152,10 @@ class ToolPolicyGateway:
             result=dict(result or {}),
             error_code=error_code,
             reason=decision.reason,
+            trust=trust,
+            context_is_trusted=decision.context_is_trusted,
+            context_sensitive_origin=context_sensitive_origin,
+            decision_escalated=decision.decision_escalated,
+            budget=(dict(budget) if budget is not None else None),
+            budget_approved=budget_approved,
         )
