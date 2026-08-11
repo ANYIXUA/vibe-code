@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from queue import Queue
+from threading import Barrier, BrokenBarrierError, Thread
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
@@ -221,3 +223,69 @@ def test_init_db_backfills_null_state_versions_in_legacy_file_sqlite(tmp_path: P
                 db.close()
     finally:
         runtime.close()
+
+
+def test_init_db_serializes_concurrent_legacy_sqlite_upgrades(tmp_path: Path) -> None:
+    database_path = tmp_path / "concurrent-legacy.sqlite3"
+    runtimes = (_make_file_runtime(database_path), _make_file_runtime(database_path))
+    _create_pre_0008_tables(runtimes[0].engine)
+    start_barrier = Barrier(3)
+    alter_barrier = Barrier(2)
+    errors: Queue[BaseException] = Queue()
+
+    def synchronize_first_legacy_alter(
+        _connection,
+        _cursor,
+        statement: str,
+        _parameters,
+        _context,
+        _executemany: bool,
+    ) -> None:
+        normalized_statement = " ".join(statement.upper().split())
+        if not normalized_statement.startswith(
+            "ALTER TABLE CODEAGENT_TASKS ADD COLUMN AGENT_NAME"
+        ):
+            return
+        try:
+            alter_barrier.wait(timeout=2)
+        except BrokenBarrierError:
+            # With correct serialization, only the lock holder reaches ALTER;
+            # the second initializer re-inspects the upgraded schema afterward.
+            pass
+
+    for runtime in runtimes:
+        event.listen(runtime.engine, "before_cursor_execute", synchronize_first_legacy_alter)
+
+    def initialize(runtime: RuntimeResources) -> None:
+        try:
+            start_barrier.wait(timeout=5)
+            with bind_runtime(runtime):
+                init_db()
+        except BaseException as exc:
+            errors.put(exc)
+
+    threads = tuple(Thread(target=initialize, args=(runtime,)) for runtime in runtimes)
+    try:
+        for thread in threads:
+            thread.start()
+        start_barrier.wait(timeout=5)
+        for thread in threads:
+            thread.join(timeout=10)
+
+        assert all(not thread.is_alive() for thread in threads)
+        assert errors.empty(), tuple(errors.queue)
+        task_columns = {
+            column["name"] for column in inspect(runtimes[0].engine).get_columns("codeagent_tasks")
+        }
+        tool_call_columns = {
+            column["name"]
+            for column in inspect(runtimes[0].engine).get_columns("codeagent_tool_calls")
+        }
+        assert {"agent_name", "state_version", "execution_claim_id"}.issubset(task_columns)
+        assert "execution_claim_id" in tool_call_columns
+    finally:
+        for thread in threads:
+            thread.join(timeout=10)
+        for runtime in runtimes:
+            event.remove(runtime.engine, "before_cursor_execute", synchronize_first_legacy_alter)
+            runtime.close()
