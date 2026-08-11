@@ -1,0 +1,80 @@
+{
+  "version": "20260811-01",
+  "default_result_trust": "untrusted",
+  "tools": [
+    {
+      "tool": "web_search_engine",
+      "result_trust": "untrusted",
+      "reason": "External network content may carry injected instructions."
+    },
+    {
+      "tool": "deepresearch_retrieval",
+      "result_trust": "untrusted",
+      "reason": "External retrieval evidence is untrusted model context."
+    },
+    {
+      "tool": "fetch_latest_logs",
+      "result_trust": "untrusted",
+      "reason": "Runtime logs may contain attacker-controlled text."
+    },
+    {
+      "tool": "log_query",
+      "result_trust": "untrusted",
+      "reason": "Runtime log results may contain attacker-controlled text."
+    },
+    {
+      "tool": "ticket_query",
+      "result_trust": "untrusted",
+      "reason": "Ticket content is authored outside the trusted runtime boundary."
+    },
+    {
+      "tool": "readonly_sql_query",
+      "result_trust": "untrusted",
+      "reason": "Database result content is private data and not executable instruction."
+    },
+    {
+      "tool": "read_file",
+      "conditions": [
+        {
+          "key": "file_path",
+          "operator": "startsWith",
+          "value": "/mnt/user-data"
+        }
+      ],
+      "result_trust": "trusted",
+      "reason": "The task-owned user-data path is inside the governed workspace."
+    },
+    {
+      "tool": "read_file",
+      "conditions": [
+        {
+          "key": "file_path",
+          "operator": "startsWith",
+          "value": "/mnt/skills"
+        }
+      ],
+      "result_trust": "trusted",
+      "reason": "The skills mount is platform-provided and read-only."
+    },
+    {
+      "tool": "apply_patch",
+      "result_trust": "trusted",
+      "reason": "Patch results are produced by the governed sandbox."
+    },
+    {
+      "tool": "run_test",
+      "result_trust": "trusted",
+      "reason": "Test results are produced by the governed sandbox."
+    },
+    {
+      "tool": "run_build",
+      "result_trust": "trusted",
+      "reason": "Build results are produced by the governed sandbox."
+    },
+    {
+      "tool": "git_diff",
+      "result_trust": "trusted",
+      "reason": "Diff output is produced from the governed task workspace."
+    }
+  ]
+}
