@@ -256,6 +256,12 @@ class CodeAgentToolCall(Base):
             name="ck_codeagent_tool_calls_status",
         ),
         Index("ix_codeagent_tool_calls_task_status", "task_id", "status"),
+        Index(
+            "ix_codeagent_tool_calls_task_status_result_trust",
+            "task_id",
+            "status",
+            "result_trust",
+        ),
         Index("ix_codeagent_tool_calls_tenant_status", "tenant_id", "status"),
     )
 
@@ -278,11 +284,47 @@ class CodeAgentToolCall(Base):
     confirmation_token_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     confirmation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     result_summary: Mapped[dict] = mapped_column(json_column_type(), default=dict, nullable=False)
+    result_trust: Mapped[str | None] = mapped_column(String(16), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     execution_claim_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CodeAgentBudgetRecord(Base):
+    __tablename__ = "codeagent_budget_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "task_id",
+            "bucket_name",
+            "window_key",
+            "tool_call_id",
+            name="uq_codeagent_budget_records_task_bucket_window_call",
+        ),
+        Index(
+            "ix_codeagent_budget_records_task_bucket_created",
+            "task_id",
+            "bucket_name",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    bucket_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    tool_call_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("codeagent_tool_calls.id", ondelete="SET NULL"), nullable=True
+    )
+    unit: Mapped[str] = mapped_column(String(16), nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    window_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 

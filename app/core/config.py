@@ -182,6 +182,10 @@ class Settings(BaseSettings):
     codeagent_agent_model_timeout_seconds: int = Field(default=20, ge=1, le=300)
     codeagent_agent_context_budget_tokens: int = Field(default=8000, ge=256, le=200000)
     codeagent_max_observation_bytes: int = Field(default=32768, ge=1024, le=1048576)
+    codeagent_context_trust_enabled: bool = False
+    codeagent_budgets_enabled: bool = False
+    trusted_data_policy_path: str = "config/trusted_data_policies.json"
+    budget_policy_path: str = "config/budget_policies.json"
     codeagent_mcp_max_pending_calls: int = Field(default=32, ge=1, le=1000)
     codeagent_mcp_call_timeout_seconds: int = Field(default=90, ge=1, le=3600)
     codeagent_mcp_startup_timeout_seconds: int = Field(default=30, ge=1, le=300)

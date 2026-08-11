@@ -66,6 +66,24 @@ def _ensure_local_sqlite_schema(connection: Connection) -> None:
                 "ADD COLUMN execution_claim_id VARCHAR(64) NULL"
             )
         )
+    if (
+        "codeagent_tool_calls" in table_names
+        and "result_trust" not in tool_call_columns
+    ):
+        connection.execute(
+            text(
+                "ALTER TABLE codeagent_tool_calls "
+                "ADD COLUMN result_trust VARCHAR(16) NULL"
+            )
+        )
+    if "codeagent_tool_calls" in table_names:
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_codeagent_tool_calls_task_status_result_trust "
+                "ON codeagent_tool_calls (task_id, status, result_trust)"
+            )
+        )
 
 
 def get_db() -> Generator[Session, None, None]:
