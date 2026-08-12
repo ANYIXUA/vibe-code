@@ -46,12 +46,14 @@ def test_main_console_links_to_progress_page() -> None:
 
 def test_main_console_is_real_workbench_not_sandbox() -> None:
     source = (CONSOLE_DIR / "src" / "App.jsx").read_text(encoding="utf-8")
+    stream_source = (CONSOLE_DIR / "src" / "websocketTaskStream.js").read_text(encoding="utf-8")
 
     assert "CodeAgent 研发排障工作台" in source
     assert "SANDBOX_CONTROLS" not in source
     assert "生产补齐模拟" not in source
     assert "模拟 RAG 改进" not in source
     assert "autoStartTaskStream" in source
+    assert "new WebSocket" in stream_source
     assert "roleSummary" in source
 
 
@@ -104,12 +106,13 @@ def test_main_console_matches_agent_rag_step_inspector_layout() -> None:
 
 def test_main_console_exposes_runtime_and_server_task_recovery() -> None:
     source = (CONSOLE_DIR / "src" / "App.jsx").read_text(encoding="utf-8")
+    stream_source = (CONSOLE_DIR / "src" / "websocketTaskStream.js").read_text(encoding="utf-8")
 
     assert "/api/v1/code-agent/runtime/status" in source
     assert "/api/v1/code-agent/tasks?limit=8" in source
     assert "loadServerTasks" in source
     assert "restoreTaskFromServer" in source
-    assert "after_sequence" in source
+    assert "after_sequence" in stream_source
     assert "runtime-panel" in source
 
 

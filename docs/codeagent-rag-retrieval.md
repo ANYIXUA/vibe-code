@@ -42,7 +42,7 @@ RAG_NODE_FAIL_OPEN=true
 
 启用后，只有 `deepresearch_retrieval` MCP 工具内部的知识 scope 会调用 RAG 服务的 `POST /query`，请求中传递 `question`、`top_k`、`session_id`、`user_id`、`tenant_id` 和 `permission_tags`。RAG 返回的 sources 会被映射为 `source_type=external_rag` 的 retrieval hit，并保留稳定 citation，例如 `rag:<collection>:<chunk_id>`。`search_knowledge_base`、`knowledge_search`、`coding_standard_search`、`table_schema_search`、`api_doc_search` 和 `error_code_query` 都是 local-only 工具，不会解析或调用外部 RAG client。
 
-外部 RAG 不拥有 `vibe-code` 的任务、审计、RBAC 或 SSE 边界。`vibe-code` 仍负责：
+外部 RAG 不拥有 `vibe-code` 的任务、审计、RBAC 或 WebSocket 边界。`vibe-code` 仍负责：
 
 - 创建任务和写入事件。
 - 根据当前用户和角色决定允许访问的上下文。
@@ -98,7 +98,7 @@ AgentRuntime -> ToolPolicyGateway -> MCP server -> deepresearch_retrieval -> RAG
 
 ## DeepResearch 检索子图
 
-DeepResearch 是一个 MCP 工具内部的检索子图，不是主运行时的固定阶段。它对外返回一次 Tool Observation，不改变任务 API、任务表、Worker、SSE 或控制台边界。
+DeepResearch 是一个 MCP 工具内部的检索子图，不是主运行时的固定阶段。它对外返回一次 Tool Observation，不改变任务 API、任务表、Worker、WebSocket 或控制台边界。
 
 子图运行顺序为：
 
@@ -115,7 +115,7 @@ initial_search -> reader -> gap_analyzer -> replanner/next_search -> conflict_ve
 
 DeepResearch 自己负责证据去重、缺口分析、冲突复核和有限轮次的补充检索。它不会规定主 Agent 下一步必须调用 Web、源码或日志工具；下一步仍由模型根据 Observation 动态选择，并由 Verifier 在结束前检查证据与声明是否匹配。
 
-SSE 展示动态运行时实际产生的工具调用、策略判定、Observation、验证与终态事件；不存在由检索分数强制触发的一组固定阶段事件。
+WebSocket 展示动态运行时实际产生的工具调用、策略判定、Observation、验证与终态事件；不存在由检索分数强制触发的一组固定阶段事件。
 
 ## 防护规则
 

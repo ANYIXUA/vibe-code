@@ -11,7 +11,7 @@ CodeAgent 是一个本地优先、策略先行的研发智能助手后端。当�
 - 任务树 SandboxProvider：根任务与 fork 后代共享持久化 sandbox binding；工具只访问 `/mnt/user-data`（读写）和 `/mnt/skills`（只读），后端可在工具层零改动地替换。
 - 隔离 Coding Tools：lazy acquire 后提供文件读取、分块原子补丁、diff、测试和构建；Docker provider 禁网、非 root、只读根文件系统、最小权限和资源限额。
 - DeepResearch、本地 RAG 与代码索引：全部作为 MCP 工具暴露，Runtime 不直连本地 helper。
-- 异步控制面：PostgreSQL 保存任务、事件、Ledger、checkpoint 与 outbox，Redis Streams 承载任务、恢复和 DLQ，SSE 支持历史回放与实时 follow。
+- 异步控制面：PostgreSQL 保存任务、事件、Ledger、checkpoint 与 outbox，Redis Streams 承载任务、恢复和 DLQ，WebSocket 支持历史回放与实时 follow。
 - 安全控制台：展示公开决策摘要、风险和确认卡片，不渲染 confirmation token、密钥或隐藏推理。
 
 ## 唯一执行链路
@@ -28,7 +28,7 @@ Console / API
        -> retrieval/index/read-only tools
        -> Sandbox coding tools
   -> Verifier -> answer_generated -> completed
-  -> persisted events -> SSE / Console
+  -> persisted events -> WebSocket / Console
 ```
 
 ## 关键文档
@@ -64,7 +64,7 @@ docker compose up --build
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-运行时由入口显式创建并关闭数据库池、Redis 和模型网关；不允许模块导入时建立全局连接。`ContextVar` 通过 `bind_runtime` 为每个请求、Worker 消费循环和 MCP 入口绑定当前 RuntimeResources，并在退出时 `reset` 到先前上下文：请求只借用已启动的应用资源，入口只关闭自己创建的资源，不能把连接或设置泄漏给下一请求。数据库池容量可通过 `DB_POOL_SIZE`、`DB_MAX_OVERFLOW`、`DB_POOL_TIMEOUT_SECONDS`、`DB_POOL_RECYCLE_SECONDS` 和 `DB_POOL_PRE_PING` 调整。Worker 的任务与循环退避、SSE 的短轮询退避、状态冲突重试分别使用 `CODEAGENT_*`、`WORKER_ERROR_BACKOFF_*`、`SSE_POLL_*` 和 `STATE_TRANSITION_*` 环境变量；完整含义见 [API 参考](docs/api-reference.md)。Alembic 迁移从经验证设置注入 DSN，`alembic.ini` 不含可执行数据库默认值或凭证。
+运行时由入口显式创建并关闭数据库池、Redis 和模型网关；不允许模块导入时建立全局连接。`ContextVar` 通过 `bind_runtime` 为每个请求、Worker 消费循环和 MCP 入口绑定当前 RuntimeResources，并在退出时 `reset` 到先前上下文：请求只借用已启动的应用资源，入口只关闭自己创建的资源，不能把连接或设置泄漏给下一请求。数据库池容量可通过 `DB_POOL_SIZE`、`DB_MAX_OVERFLOW`、`DB_POOL_TIMEOUT_SECONDS`、`DB_POOL_RECYCLE_SECONDS` 和 `DB_POOL_PRE_PING` 调整。Worker 的任务与循环退避、WebSocket 事件查询的短轮询退避、状态冲突重试分别使用 `CODEAGENT_*`、`WORKER_ERROR_BACKOFF_*`、`WEBSOCKET_POLL_*` 和 `STATE_TRANSITION_*` 环境变量；旧的 `SSE_POLL_*` 名称仅作为迁移期兼容别名。完整含义见 [API 参考](docs/api-reference.md)。Alembic 迁移从经验证设置注入 DSN，`alembic.ini` 不含可执行数据库默认值或凭证。
 
 发布编排应先等待 `GET /api/v1/ready` 成功：它会验证策略文件仍可稳定读取。策略丢失、无效或读取不稳定时，工具授权与 readiness 都 fail closed，API 返回 `POLICY_UNAVAILABLE`；仅 `GET /api/v1/health` 可用于查看进程与策略快照，不能替代接流量门禁。
 

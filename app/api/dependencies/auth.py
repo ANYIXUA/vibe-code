@@ -27,6 +27,12 @@ def get_current_user(
 ) -> AuthenticatedUser:
     if not token:
         raise unauthorized_error()
+    return authenticate_access_token(db, token)
+
+
+def authenticate_access_token(db: Session, token: str) -> AuthenticatedUser:
+    """Resolve an access token without coupling authentication to HTTP dependencies."""
+
     settings = get_runtime().settings
     try:
         payload = decode_access_token(token, settings)

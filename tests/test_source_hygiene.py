@@ -129,7 +129,7 @@ def test_api_reference_documents_the_only_error_envelope_and_runtime_controls() 
         "DB_POOL_PRE_PING",
         "POLICY_UNAVAILABLE",
         "WORKER_ERROR_BACKOFF_INITIAL_SECONDS",
-        "SSE_POLL_INITIAL_SECONDS",
+        "WEBSOCKET_POLL_INITIAL_SECONDS",
         "STATE_TRANSITION_MAX_ATTEMPTS",
         "ContextVar",
         "bind_runtime",

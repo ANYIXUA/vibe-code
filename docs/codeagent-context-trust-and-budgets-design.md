@@ -123,7 +123,7 @@ evaluate() 流程（现有顺序不变）:
 
 - 工具集合按 `codeagent_mcp_tools.py` 扩展 `SENSITIVE_TOOLS`：`{apply_patch, run_test, run_build, readonly_sql_query}`（写入/执行），后续可配置。
 - 升级只发生在"静态策略为 allow"时，`ask`/`deny` 不动；拒绝理由可审计、可展示（污染源 tool_call_id 已有 Ledger 行）。
-- `_dynamic_observation`（`codeagent_agent_runtime.py:791`）在 Observation 中附带 `trust` 标记与 `context_sensitive_origin`，供 Verifier 与 SSE 使用。
+- `_dynamic_observation`（`codeagent_agent_runtime.py:791`）在 Observation 中附带 `trust` 标记与 `context_sensitive_origin`，供 Verifier 与 WebSocket 事件展示使用。
 
 ### 4. 跨工具预算桶
 

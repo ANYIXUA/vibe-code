@@ -54,7 +54,7 @@ sequenceDiagram
     R-->>DB: answer_generated
     R-->>DB: completed + result
     W->>DB: task=completed
-    U->>API: SSE replay/follow
+    U->>API: WebSocket authenticate + replay/follow
     API-->>U: sanitized ordered events
   end
 ```
@@ -81,7 +81,7 @@ sequenceDiagram
   R->>DB: checkpoint_saved event
   R->>DB: human_confirm_required event + task waiting
   Note over W,Q: no retry and no DLQ
-  API-->>U: SSE confirmation card + one-time token
+  API-->>U: WebSocket confirmation card + one-time token
   U->>API: POST confirm(approve/reject, token)
   API->>DB: validate owner/tenant/tags/token/state
   API->>DB: CAS approved or canceled; destroy token hash

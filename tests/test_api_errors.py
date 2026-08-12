@@ -171,10 +171,6 @@ def test_task_missing_and_rbac_denial_keep_specific_codes(client: TestClient) ->
     headers = {"Authorization": f"Bearer {token}"}
 
     missing = client.get("/api/v1/code-agent/tasks/missing-task", headers=headers)
-    missing_stream = client.get(
-        "/api/v1/code-agent/tasks/missing-task/events/stream",
-        headers=headers,
-    )
     forbidden = client.post(
         "/api/v1/code-agent/tools/readonly-sql/execute",
         headers=headers,
@@ -182,7 +178,6 @@ def test_task_missing_and_rbac_denial_keep_specific_codes(client: TestClient) ->
     )
 
     _assert_canonical_error(missing, code="TASK_NOT_FOUND", status_code=404)
-    _assert_canonical_error(missing_stream, code="TASK_NOT_FOUND", status_code=404)
     _assert_canonical_error(forbidden, code="AUTH_FORBIDDEN", status_code=403)
 
 
@@ -461,29 +456,24 @@ def test_json_formatter_redacts_escape_aware_named_and_mixed_quote_assignments()
 
 def test_console_fetch_helper_reads_only_canonical_errors_and_has_generic_fallback() -> None:
     source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
+    error_source = Path("frontend/console/src/apiErrors.js").read_text(encoding="utf-8")
 
     request_block = source.split("async function request", 1)[1].split(
         "async function checkHealth",
         1,
     )[0]
     assert "responseError(body, response.status)" in request_block
-    assert "canonicalErrorBody" in source
-    assert "Request failed with status" in source
+    assert "canonicalErrorBody" in error_source
+    assert "Request failed with status" in error_source
     assert "body.detail" not in request_block
     assert "JSON.parse(text)" not in request_block
 
 
-def test_console_sse_handshake_uses_the_strict_canonical_error_validator() -> None:
-    source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
-    response_error_block = source.split("function responseError", 1)[1].split(
-        "export default function App",
-        1,
-    )[0]
-    stream_block = source.split("async function streamSse", 1)[1].split(
-        "function handleSseChunk",
-        1,
-    )[0]
+def test_console_websocket_error_frame_uses_the_strict_canonical_error_validator() -> None:
+    error_source = Path("frontend/console/src/apiErrors.js").read_text(encoding="utf-8")
+    stream_source = Path("frontend/console/src/websocketTaskStream.js").read_text(encoding="utf-8")
 
-    assert "canonicalErrorBody(body)" in response_error_block
-    assert "errorBody?.error?.message" in response_error_block
-    assert "responseError(body, response.status)" in stream_block
+    assert "canonicalErrorBody(body)" in error_source
+    assert "errorBody?.error?.message" in error_source
+    assert "responseError(" in stream_source
+    assert "{ error: message.error }" in stream_source

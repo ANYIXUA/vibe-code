@@ -71,7 +71,7 @@ class AgentRunResult:
 
 
 class AgentRuntime:
-    """The single execution source for sync, SSE, and asynchronous workers."""
+    """The single execution source for sync, WebSocket, and asynchronous workers."""
 
     def __init__(
         self,

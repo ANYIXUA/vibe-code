@@ -1,6 +1,6 @@
 # CodeAgent API 参考
 
-默认前缀为 `/api/v1`。除健康检查、登录和指标外，接口均要求 `Authorization: Bearer <JWT>`；服务端从账号记录恢复 tenant、role 和 permission tags，不接受客户端覆盖权限边界。
+默认前缀为 `/api/v1`。除健康检查、登录和指标外，HTTP 接口均要求 `Authorization: Bearer <JWT>`；WebSocket 在连接建立后的第一条 JSON 消息中认证。服务端从账号记录恢复 tenant、role 和 permission tags，不接受客户端覆盖权限边界。
 
 ## 健康、认证与运行状态
 
@@ -30,7 +30,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Worker 从 Redis Streams 恢复 pending/逾期任务并写入 DLQ。任务重试与状态冲突重试分别受 `CODEAGENT_MAX_RETRIES`、`CODEAGENT_RETRY_BACKOFF_SECONDS`、`STATE_TRANSITION_MAX_ATTEMPTS`、`STATE_TRANSITION_BACKOFF_INITIAL_SECONDS`、`STATE_TRANSITION_BACKOFF_MAX_SECONDS`、`STATE_TRANSITION_BACKOFF_MULTIPLIER`、`STATE_TRANSITION_BACKOFF_JITTER_RATIO` 约束；Worker 循环异常使用 `WORKER_ERROR_BACKOFF_INITIAL_SECONDS`、`WORKER_ERROR_BACKOFF_MAX_SECONDS`、`WORKER_ERROR_BACKOFF_MULTIPLIER`、`WORKER_ERROR_BACKOFF_JITTER_RATIO` 指数退避并在成功后复位。
 
-SSE 每次轮询使用短生命周期数据库 Session，不持有请求 Session。空轮询使用 `SSE_POLL_INITIAL_SECONDS`、`SSE_POLL_MAX_SECONDS`、`SSE_POLL_MULTIPLIER`、`SSE_POLL_JITTER_RATIO` 指数退避；有事件后复位，以免空闲流长期占用连接池。
+WebSocket 事件流每次查询使用短生命周期数据库 Session，不持有连接级 Session。空轮询使用 `WEBSOCKET_POLL_INITIAL_SECONDS`、`WEBSOCKET_POLL_MAX_SECONDS`、`WEBSOCKET_POLL_MULTIPLIER`、`WEBSOCKET_POLL_JITTER_RATIO` 指数退避；有事件后复位，以免空闲连接长期占用连接池。迁移期间仍接受同名 `SSE_POLL_*` 旧环境变量，新的 `WEBSOCKET_POLL_*` 优先。
 
 策略配置是授权边界：策略不可用时工具执行 fail closed，HTTP 边界返回 `POLICY_UNAVAILABLE`，`/ready` 不会报告 ready；恢复后必须由一次成功、稳定的策略读取重新建立可用状态。`/health` 仍报告进程与策略快照，部署自动化应以 `/ready` 的成功作为接流量条件。
 
@@ -75,7 +75,7 @@ SSE 每次轮询使用短生命周期数据库 Session，不持有请求 Session
 - `GET /code-agent/tasks`：列出当前用户和 tenant 的任务。
 - `GET /code-agent/tasks/{task_id}`：任务状态和结果。
 - `GET /code-agent/tasks/{task_id}/events?after_sequence=0&limit=200`：按 sequence 回放事件。
-- `GET /code-agent/tasks/{task_id}/events/stream?after_sequence=0`：先回放再 follow 的 SSE。
+- `WS /code-agent/tasks/{task_id}/events/ws?after_sequence=0`：先回放再 follow 的 WebSocket。连接建立后第一帧必须发送 `{"type":"authenticate","token":"<JWT>"}`，token 不得放入 URL。
 
 常见状态：
 
@@ -89,7 +89,7 @@ SSE 每次轮询使用短生命周期数据库 Session，不持有请求 Session
 
 ## 人工确认
 
-当 SSE 收到 `human_confirm_required` 且任务为 `waiting_confirmation` 时调用：
+当 WebSocket 收到 `human_confirm_required` 且任务为 `waiting_confirmation` 时调用：
 
 `POST /code-agent/tasks/{task_id}/confirm`
 
@@ -166,7 +166,7 @@ SSE 每次轮询使用短生命周期数据库 Session，不持有请求 Session
 
 请求校验失败时可额外返回安全的 `details` 数组，每项仅包含 `field`、`code` 和 `message`，不回显输入值。未处理异常固定返回 `INTERNAL_ERROR`，不会把异常文本、堆栈、SQL 或上游响应暴露给客户端。
 
-SSE 建连前的认证、校验和任务不可见错误同样使用上述 JSON 信封；建连成功后的业务终态仍使用既有 `completed` / `failed` SSE 事件，不把 JSON 错误信封混入事件流。
+WebSocket 接受连接后等待第一帧认证。成功后先发送 `ready`，持久化任务事件使用 `task_event` 信封，终态后发送 `stream_end` 并以 `1000` 关闭。认证失败发送 `error` 后以 `4401` 关闭，任务在当前 owner/tenant 边界不可见时以 `4404` 关闭；握手、查询或发送阶段的未处理异常只返回安全的 `INTERNAL_ERROR`，随后以 `1011` 关闭。业务终态仍使用事件负载内既有的 `completed` / `failed`，断线重连继续携带最后消费的 `after_sequence`。生产环境必须通过 TLS 使用 `wss://`；如在 API 前增加反向代理，需要允许 WebSocket Upgrade 并保持足够的空闲超时。
 
 稳定错误码：
 

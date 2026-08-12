@@ -36,8 +36,8 @@ flowchart TB
   verifier -->|"needs evidence"| runtime
   verifier -->|"accepted"| answer["answer_generated / completed"]
   answer --> pg
-  pg --> sse["Persisted SSE replay / follow"]
-  sse --> user
+  pg --> websocket["Persisted WebSocket replay / follow"]
+  websocket --> user
 
   worker --> metrics["Prometheus / Grafana / Alertmanager"]
   gateway --> metrics

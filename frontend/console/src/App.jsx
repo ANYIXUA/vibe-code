@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { responseError } from "./apiErrors.js";
 import { createCustomerReport, createTaskPresentation } from "./reportAdapter.js";
+import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 
 const DEFAULT_QUERY = "接口 /api/v1/code-agent/tasks 报错 422，帮我排查并说明上线风险。";
 const RECENT_TASKS_KEY = "codeagent.recentTasks";
@@ -195,26 +197,14 @@ async function readJsonResponse(response) {
   }
 }
 
-function canonicalErrorBody(body) {
-  const code = body?.error?.code;
-  const message = body?.error?.message;
-  if (typeof code !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(code)) {
-    return null;
-  }
-  if (typeof message !== "string" || !message.trim()) {
-    return null;
-  }
-  return body;
+function websocketUrl(path) {
+  const url = new URL(path, window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
 }
 
-function responseError(body, status) {
-  const errorBody = canonicalErrorBody(body);
-  const code = errorBody?.error?.code || "HTTP_ERROR";
-  const message = errorBody?.error?.message || `Request failed with status ${status}`;
-  const error = new Error(message);
-  error.code = code;
-  error.traceId = errorBody?.error?.trace_id || "";
-  return error;
+function lastPersistedSequence(items) {
+  return items.reduce((maximum, item) => Math.max(maximum, Number(item.sequence) || 0), 0);
 }
 
 export default function App() {
@@ -458,14 +448,8 @@ export default function App() {
 
   function autoStartTaskStream(taskId, token, afterSequence = 0) {
     cancelActiveStream();
-    setStreamState({ text: "Streaming", state: "running" });
-    activeStream.current = new AbortController();
-    const suffix = afterSequence ? `?after_sequence=${afterSequence}` : "";
-    streamSse(
-      `/api/v1/code-agent/tasks/${taskId}/events/stream${suffix}`,
-      token || auth.token,
-      activeStream.current.signal,
-    ).catch(handleStreamError);
+    setStreamState({ text: "Connecting", state: "running" });
+    streamTaskEvents(taskId, token || auth.token, afterSequence);
   }
 
   async function restoreTaskFromServer(taskId) {
@@ -484,7 +468,7 @@ export default function App() {
       setEvents(restoredEvents);
       setOutput(snapshot);
       setConfirmationOutcome("");
-      const lastSequence = restoredEvents.reduce((max, item) => Math.max(max, Number(item.sequence) || 0), 0);
+      const lastSequence = lastPersistedSequence(restoredEvents);
       if (task.status === "queued" || task.status === "running") {
         autoStartTaskStream(taskId, auth.token, lastSequence);
       } else {
@@ -496,43 +480,31 @@ export default function App() {
     }
   }
 
-  async function streamSse(path, token, signal) {
-    const response = await fetch(path, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
+  function streamTaskEvents(taskId, token, afterSequence = 0) {
+    let stream;
+    stream = createWebSocketTaskStream({
+      taskId,
+      token,
+      afterSequence,
+      buildUrl: websocketUrl,
+      onReady: () => setStreamState({ text: "Streaming", state: "running" }),
+      onTaskEvent: handleWebSocketTaskEvent,
+      onReconnect: ({ attempt, afterSequence: resumeSequence }) => {
+        setStreamState({ text: `Reconnecting (${attempt})`, state: "running" });
+        appendEvent({
+          event: "connection_retry",
+          stage: "websocket",
+          message: `连接中断，正在从事件序号 ${resumeSequence} 继续。`,
+        });
+      },
+      onError: (error) => handleStreamError(error, stream),
+      onEnd: () => finishActiveStream(stream),
     });
-    if (!response.ok || !response.body) {
-      const body = await readJsonResponse(response);
-      throw responseError(body, response.status);
-    }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) {
-        break;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const parts = buffer.split("\n\n");
-      buffer = parts.pop() || "";
-      parts.forEach(handleSseChunk);
-    }
-    if (buffer.trim()) {
-      handleSseChunk(buffer);
-    }
-    if (activeStream.current) {
-      setStreamState({ text: "Completed", state: "ok" });
-      finishActiveStream();
-    }
+    activeStream.current = stream;
+    return stream;
   }
 
-  function handleSseChunk(chunk) {
-    const dataLine = chunk.split("\n").find((line) => line.startsWith("data: "));
-    if (!dataLine) {
-      return;
-    }
-    const payload = JSON.parse(dataLine.slice(6));
+  function handleWebSocketTaskEvent(payload) {
     appendEvent(payload);
     if (payload.event === "answer_generated") {
       setOutput({ final_answer: payload.final_answer });
@@ -540,23 +512,24 @@ export default function App() {
     if (["human_confirm_required", "waiting_confirmation"].includes(payload.event)) {
       setActiveTask((current) => ({ ...(current || {}), status: "waiting_confirmation" }));
       setStreamState({ text: "等待确认", state: "waiting" });
-      finishActiveStream();
       updateRecentTaskStatus("waiting_confirmation");
+      return "pause";
     }
     if (payload.event === "completed") {
       setOutput(payload.result || payload);
       setStreamState({ text: "Completed", state: "ok" });
-      finishActiveStream();
       updateRecentTaskStatus(payload.result?.status || "completed");
       refreshRuntimeStatus(auth.token).catch(() => {});
+      return "terminal";
     }
     if (payload.event === "failed") {
       setOutput(payload);
       setStreamState({ text: "Failed", state: "error" });
-      finishActiveStream();
       updateRecentTaskStatus("failed");
       refreshRuntimeStatus(auth.token).catch(() => {});
+      return "terminal";
     }
+    return "continue";
   }
 
   function updateRecentTaskStatus(status) {
@@ -570,32 +543,41 @@ export default function App() {
     });
   }
 
-  function handleStreamError(error) {
-    if (!activeStream.current) {
+  function handleStreamError(error, stream = activeStream.current) {
+    if (activeStream.current !== stream) {
       return;
     }
     appendEvent({
       event: "connection_error",
-      stage: "sse",
-      message: String(error.message || error || "SSE connection failed."),
+      stage: "websocket",
+      message: String(error.message || error || "WebSocket connection failed."),
     });
     setStreamState({ text: "Interrupted", state: "error" });
-    finishActiveStream();
+    finishActiveStream(stream);
   }
 
   function cancelActiveStream() {
     if (activeStream.current) {
-      activeStream.current.abort();
+      const socket = activeStream.current;
+      activeStream.current = null;
+      socket.cancel("client_cancelled");
+    }
+  }
+
+  function finishActiveStream(stream = activeStream.current) {
+    if (activeStream.current === stream) {
       activeStream.current = null;
     }
   }
 
-  function finishActiveStream() {
-    activeStream.current = null;
-  }
-
   function appendEvent(payload) {
-    setEvents((current) => [...current, payload]);
+    setEvents((current) => {
+      const sequence = Number(payload.sequence) || 0;
+      if (sequence > 0 && current.some((item) => Number(item.sequence) === sequence)) {
+        return current;
+      }
+      return [...current, payload];
+    });
   }
 
   async function handleConfirmation(decision) {
@@ -628,7 +610,7 @@ export default function App() {
         tool_call_id: pendingConfirmation.toolCallId,
       });
       setStreamState({ text: "恢复执行", state: "running" });
-      autoStartTaskStream(activeTask.task_id, auth.token);
+      autoStartTaskStream(activeTask.task_id, auth.token, lastPersistedSequence(events));
     } catch (error) {
       setOutput({ error: "确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。" });
       setStreamState({ text: "确认失败", state: "error" });
@@ -1261,11 +1243,11 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
         <div className="login-copy">
           <p className="eyebrow">CodeAgent Workbench</p>
           <h1>登录研发排障工作台</h1>
-          <p>进入后再提交真实 CodeAgent 任务、追踪 SSE 事件，并按 RBAC 角色加载可用工具。</p>
+          <p>进入后再提交真实 CodeAgent 任务、追踪 WebSocket 事件，并按 RBAC 角色加载可用工具。</p>
         </div>
         <div className="login-proof-strip" aria-label="控制台能力边界">
           <span>RBAC</span>
-          <span>SSE</span>
+          <span>WebSocket</span>
           <span>Task Queue</span>
           <span>DeepResearch 证据</span>
         </div>

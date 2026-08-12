@@ -189,4 +189,4 @@ npm.cmd ci
 npm.cmd run build
 ```
 
-此外必须完成 PostgreSQL + Redis + API + Worker 的真实异步成功、deny、ask/approve、ask/reject、恢复、重复确认和 Sandbox 场景，并核对 DB、Redis、SSE 三方状态一致。
+此外必须完成 PostgreSQL + Redis + API + Worker 的真实异步成功、deny、ask/approve、ask/reject、恢复、重复确认和 Sandbox 场景，并核对 DB、Redis、WebSocket 三方状态一致。

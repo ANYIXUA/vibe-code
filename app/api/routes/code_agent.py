@@ -5,23 +5,26 @@ import json
 import logging
 import random
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
 import anyio
-from fastapi import APIRouter, Depends, Query, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.auth import AuthenticatedUser, get_current_user
+from app.api.dependencies.auth import (
+    AuthenticatedUser,
+    authenticate_access_token,
+    get_current_user,
+)
 from app.core.errors import ApiError, ErrorCode
 from app.core.logging import log_exception
 from app.core.observability import get_trace_id
 from app.core.retry import ExponentialBackoff
-from app.core.runtime import get_runtime
+from app.core.runtime import bind_runtime, get_runtime
 from app.db.session import get_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
 from app.services.codeagent_confirmation import (
@@ -264,12 +267,7 @@ def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, ag
         raise _forbidden(decision.reason)
 
 
-def format_sse_event(payload: dict[str, object]) -> str:
-    event_name = str(payload.get("event") or "message")
-    return f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
-
-def _task_event_sse_payload(event) -> dict[str, object]:
+def _task_event_payload(event) -> dict[str, object]:
     payload = dict(event.payload or {})
     payload.setdefault("sequence", event.sequence)
     payload.setdefault("event", event.event)
@@ -329,65 +327,188 @@ def _read_events_once(
         db.close()
 
 
-async def stream_task_events(
+async def _wait_for_websocket_activity(websocket: WebSocket, delay: float) -> bool:
+    """Wait for disconnect/ping while an idle stream backs off.
+
+    Returns false after a disconnect. A timeout means the next database poll is due.
+    """
+
+    try:
+        message = await asyncio.wait_for(websocket.receive(), timeout=delay)
+    except TimeoutError:
+        return True
+    if message["type"] == "websocket.disconnect":
+        return False
+    text = message.get("text")
+    if text:
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            payload = {}
+        if payload.get("type") == "ping":
+            await websocket.send_json({"type": "pong"})
+    return True
+
+
+async def stream_task_events_over_websocket(
+    websocket: WebSocket,
     task_id: str,
     owner_username: str,
     tenant_id: str,
     after_sequence: int,
-    max_wait_seconds: int,
     session_factory: Callable[[], Session],
-    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-    clock: Callable[[], float] = time.monotonic,
-) -> AsyncIterator[str]:
-    """Stream owned task events with a fresh database session for every poll.
-
-    A non-positive wait is an authorized, empty stream: it performs no polling
-    and does not sleep. Positive waits are capped at five minutes.
-    """
-
-    if max_wait_seconds <= 0:
-        return
+    wait_for_activity: Callable[[WebSocket, float], Awaitable[bool]] = _wait_for_websocket_activity,
+) -> None:
+    """Replay and follow persisted task events over one authenticated WebSocket."""
 
     settings = get_runtime().settings
     backoff = ExponentialBackoff(
-        base_seconds=settings.sse_poll_initial_seconds,
-        max_seconds=settings.sse_poll_max_seconds,
-        multiplier=settings.sse_poll_multiplier,
-        jitter_ratio=settings.sse_poll_jitter_ratio,
+        base_seconds=settings.websocket_poll_initial_seconds,
+        max_seconds=settings.websocket_poll_max_seconds,
+        multiplier=settings.websocket_poll_multiplier,
+        jitter_ratio=settings.websocket_poll_jitter_ratio,
         random_float=random.random,
     )
-    last_sequence = int(after_sequence)
-    deadline = clock() + min(float(max_wait_seconds), 300.0)
+    last_sequence = max(0, int(after_sequence))
     delay_attempt = 1
 
-    while clock() < deadline:
-        events, task_is_terminal = await anyio.to_thread.run_sync(
-            _read_events_once,
-            session_factory,
+    try:
+        while True:
+            events, task_is_terminal = await anyio.to_thread.run_sync(
+                _read_events_once,
+                session_factory,
+                task_id,
+                owner_username,
+                tenant_id,
+                last_sequence,
+            )
+            if events:
+                delay_attempt = 1
+                terminal_event_sent = False
+                for event in events:
+                    last_sequence = max(last_sequence, event.sequence)
+                    await websocket.send_json(
+                        {
+                            "type": "task_event",
+                            "task_id": task_id,
+                            "sequence": event.sequence,
+                            "event": _task_event_payload(event),
+                        }
+                    )
+                    if event.event in {"completed", "failed"}:
+                        terminal_event_sent = True
+                        break
+                if terminal_event_sent:
+                    await websocket.send_json(
+                        {
+                            "type": "stream_end",
+                            "task_id": task_id,
+                            "last_sequence": last_sequence,
+                        }
+                    )
+                    await websocket.close(code=1000)
+                    return
+                # A terminal task may have more than one page of persisted history.
+                # Continue from last_sequence until the terminal event itself is sent.
+                continue
+            if task_is_terminal:
+                await websocket.send_json(
+                    {
+                        "type": "stream_end",
+                        "task_id": task_id,
+                        "last_sequence": last_sequence,
+                    }
+                )
+                await websocket.close(code=1000)
+                return
+
+            delay = backoff.delay_for_attempt(delay_attempt)
+            delay_attempt += 1
+            if not await wait_for_activity(websocket, delay):
+                return
+    except WebSocketDisconnect:
+        return
+    except Exception as exc:
+        await _close_websocket_after_internal_error(
+            websocket,
+            exception=exc,
+            task_id=task_id,
+            operation="stream_task_events",
+        )
+
+
+async def _close_websocket_with_error(
+    websocket: WebSocket,
+    *,
+    code: ErrorCode,
+    message: str,
+    close_code: int,
+) -> None:
+    await websocket.send_json(
+        {
+            "type": "error",
+            "error": {"code": code.value, "message": message},
+        }
+    )
+    await websocket.close(code=close_code)
+
+
+async def _close_websocket_after_internal_error(
+    websocket: WebSocket,
+    *,
+    exception: Exception,
+    task_id: str,
+    operation: str,
+) -> None:
+    log_exception(
+        logger,
+        event="codeagent_websocket_internal_error",
+        component="api",
+        error_code=ErrorCode.INTERNAL_ERROR.value,
+        exception=exception,
+        safe_fields={
+            "trace_id": get_trace_id(),
+            "task_id": task_id,
+            "operation": operation,
+        },
+    )
+    try:
+        await websocket.send_json(
+            {
+                "type": "error",
+                "error": {
+                    "code": ErrorCode.INTERNAL_ERROR.value,
+                    "message": "The task event stream failed.",
+                },
+            }
+        )
+    except Exception:
+        pass
+    try:
+        await websocket.close(code=1011)
+    except Exception:
+        pass
+
+
+def _authorize_websocket_task(
+    session_factory: Callable[[], Session],
+    token: str,
+    task_id: str,
+) -> tuple[str, str, str | None]:
+    db = session_factory()
+    try:
+        current_user = authenticate_access_token(db, token)
+        owner_username = str(current_user["username"])
+        tenant_id = str(current_user["tenant_id"])
+        task = get_owned_task(
+            db,
             task_id,
             owner_username,
-            tenant_id,
-            last_sequence,
+            tenant_id=tenant_id,
         )
-        if events:
-            delay_attempt = 1
-            for event in events:
-                last_sequence = max(last_sequence, event.sequence)
-                yield format_sse_event(_task_event_sse_payload(event))
-                if event.event in {"completed", "failed"}:
-                    return
-            if task_is_terminal:
-                return
-            continue
-        if task_is_terminal:
-            return
-
-        remaining_seconds = max(0.0, deadline - clock())
-        if remaining_seconds <= 0:
-            return
-        delay = min(backoff.delay_for_attempt(delay_attempt), remaining_seconds)
-        delay_attempt += 1
-        await sleep(delay)
+        return owner_username, tenant_id, str(task.id) if task else None
+    finally:
+        db.close()
 
 
 def _audit_runtime_tool(
@@ -1143,48 +1264,95 @@ def list_codeagent_task_events_for_task(
     return {"task_id": task.id, "events": [serialize_codeagent_task_event(event) for event in events]}
 
 
-@router.get("/tasks/{task_id}/events/stream")
-def stream_codeagent_task_events_for_task(
+@router.websocket("/tasks/{task_id}/events/ws")
+async def websocket_codeagent_task_events_for_task(
+    websocket: WebSocket,
     task_id: str,
-    after_sequence: int | None = None,
-    max_wait_seconds: int = 30,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-) -> StreamingResponse:
-    runtime = get_runtime()
-    owner_username = str(current_user["username"])
-    tenant_id = str(current_user["tenant_id"])
-    authorization_db = runtime.session_factory()
-    try:
-        task = get_owned_task(
-            authorization_db,
-            task_id,
-            owner_username,
-            tenant_id=tenant_id,
-        )
-    finally:
-        authorization_db.close()
-    if not task:
-        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
+    after_sequence: int = Query(default=0, ge=0),
+) -> None:
+    runtime = websocket.app.state.runtime
+    await websocket.accept()
+    with bind_runtime(runtime):
+        try:
+            try:
+                message = await asyncio.wait_for(
+                    websocket.receive_json(),
+                    timeout=runtime.settings.websocket_auth_timeout_seconds,
+                )
+            except (TimeoutError, ValueError, json.JSONDecodeError):
+                await _close_websocket_with_error(
+                    websocket,
+                    code=ErrorCode.AUTH_UNAUTHORIZED,
+                    message="WebSocket authentication is required.",
+                    close_code=4401,
+                )
+                return
+            if not isinstance(message, dict) or message.get("type") != "authenticate":
+                await _close_websocket_with_error(
+                    websocket,
+                    code=ErrorCode.AUTH_UNAUTHORIZED,
+                    message="WebSocket authentication is required.",
+                    close_code=4401,
+                )
+                return
+            token = message.get("token")
+            if not isinstance(token, str) or not token:
+                await _close_websocket_with_error(
+                    websocket,
+                    code=ErrorCode.AUTH_UNAUTHORIZED,
+                    message="WebSocket authentication is required.",
+                    close_code=4401,
+                )
+                return
 
-    authorized_task_id = str(task.id)
-    copied_after_sequence = int(after_sequence or 0)
+            try:
+                owner_username, tenant_id, authorized_task_id = await anyio.to_thread.run_sync(
+                    _authorize_websocket_task,
+                    runtime.session_factory,
+                    token,
+                    task_id,
+                )
+            except ApiError:
+                await _close_websocket_with_error(
+                    websocket,
+                    code=ErrorCode.AUTH_UNAUTHORIZED,
+                    message="Could not validate credentials.",
+                    close_code=4401,
+                )
+                return
+            if not authorized_task_id:
+                await _close_websocket_with_error(
+                    websocket,
+                    code=ErrorCode.TASK_NOT_FOUND,
+                    message="Task not found.",
+                    close_code=4404,
+                )
+                return
 
-    return StreamingResponse(
-        stream_task_events(
-            task_id=authorized_task_id,
-            owner_username=owner_username,
-            tenant_id=tenant_id,
-            after_sequence=copied_after_sequence,
-            max_wait_seconds=max_wait_seconds,
-            session_factory=runtime.session_factory,
-        ),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+            await websocket.send_json(
+                {
+                    "type": "ready",
+                    "task_id": authorized_task_id,
+                    "after_sequence": after_sequence,
+                }
+            )
+            await stream_task_events_over_websocket(
+                websocket=websocket,
+                task_id=authorized_task_id,
+                owner_username=owner_username,
+                tenant_id=tenant_id,
+                after_sequence=after_sequence,
+                session_factory=runtime.session_factory,
+            )
+        except WebSocketDisconnect:
+            return
+        except Exception as exc:
+            await _close_websocket_after_internal_error(
+                websocket,
+                exception=exc,
+                task_id=task_id,
+                operation="websocket_handshake",
+            )
 
 
 @router.post("/tools/readonly-sql/validate")

@@ -433,7 +433,7 @@ def list_codeagent_task_events(
     after_sequence: int | None = None,
     limit: int = 200,
 ) -> list[CodeAgentTaskEvent]:
-    # after_sequence 用于 SSE 回放时增量读取，避免前端反复收到旧事件。
+    # after_sequence 用于 WebSocket 回放时增量读取，避免前端反复收到旧事件。
     query = db.query(CodeAgentTaskEvent).filter(
         CodeAgentTaskEvent.task_id == task_id,
         CodeAgentTaskEvent.requested_by == owner_username,

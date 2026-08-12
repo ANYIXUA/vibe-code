@@ -25,7 +25,7 @@ REQUIRED_COVERAGE_AREAS = {
     "web_fallback",
     "evidence_refusal",
     "worker_recovery",
-    "sse",
+    "websocket",
     "model_unavailable",
     "invalid_tool_parameters",
     "tenant_permissions",

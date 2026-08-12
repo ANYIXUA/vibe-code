@@ -1,61 +1,46 @@
-import json
 from pathlib import Path
 
-from app.api.routes.code_agent import format_sse_event, router
+from app.api.routes.code_agent import router
 
 
-def test_format_sse_event_serializes_named_event() -> None:
-    payload = {"event": "intent_recognized", "message": "Intent recognized."}
+def test_task_events_use_websocket_and_remove_sse_endpoint() -> None:
+    routes = {(type(route).__name__, route.path) for route in router.routes}
 
-    text = format_sse_event(payload)
-
-    assert text.startswith("event: intent_recognized\n")
-    assert "\ndata: " in text
-    assert text.endswith("\n\n")
-    assert json.loads(text.split("data: ", 1)[1]) == payload
+    assert ("APIWebSocketRoute", "/tasks/{task_id}/events/ws") in routes
+    assert all(path != "/tasks/{task_id}/events/stream" for _, path in routes)
+    assert all(path != "/tasks/stream" for _, path in routes)
 
 
-def test_legacy_direct_stream_endpoint_is_not_registered() -> None:
-    paths = {route.path for route in router.routes}
-
-    assert "/tasks/stream" not in paths
-
-
-def test_console_stream_client_uses_authorization_header_not_query_token() -> None:
+def test_console_websocket_authenticates_in_first_frame_not_url() -> None:
     source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
+    stream_source = Path("frontend/console/src/websocketTaskStream.js").read_text(encoding="utf-8")
 
     assert "EventSource" not in source
-    assert "Authorization" in source
-    assert "response.body.getReader" in source
+    assert "createWebSocketTaskStream" in source
+    assert "new WebSocket" in stream_source
+    assert 'JSON.stringify({ type: "authenticate", token })' in stream_source
+    assert "/events/ws" in stream_source
+    assert "response.body.getReader" not in source
     assert "URLSearchParams({ token" not in source
-    assert "tasks/stream?token" not in source
-    assert "tasks/stream" not in source
+    assert "?token=" not in source
+    assert "/events/stream" not in source
 
 
-def test_console_does_not_abort_normally_finished_sse_streams() -> None:
+def test_console_closes_websocket_without_reusing_a_superseded_connection() -> None:
     source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
-
-    completed_block = source.split('if (payload.event === "completed")', 1)[1].split(
-        'if (payload.event === "failed")',
-        1,
-    )[0]
-    failed_block = source.split('if (payload.event === "failed")', 1)[1].split(
-        "function handleStreamError",
-        1,
-    )[0]
+    stream_source = Path("frontend/console/src/websocketTaskStream.js").read_text(encoding="utf-8")
 
     assert "function cancelActiveStream" in source
     assert "function finishActiveStream" in source
-    assert "activeStream.current.abort()" in source
-    assert "finishActiveStream()" in completed_block
-    assert "finishActiveStream()" in failed_block
-    assert "cancelActiveStream()" not in completed_block
-    assert "cancelActiveStream()" not in failed_block
+    assert 'socket.cancel("client_cancelled")' in source
+    assert "socket !== nextSocket" in stream_source
+    assert "AbortController" not in source
 
 
 def test_console_exposes_real_troubleshooting_workbench() -> None:
     html = Path("app/static/console/index.html").read_text(encoding="utf-8")
     app_source = Path("frontend/console/src/App.jsx").read_text(encoding="utf-8")
+    stream_source = Path("frontend/console/src/websocketTaskStream.js").read_text(encoding="utf-8")
 
     assert "CodeAgent 研发排障工作台" in html
     assert '<div id="root">' in html
@@ -67,7 +52,7 @@ def test_console_exposes_real_troubleshooting_workbench() -> None:
     assert "Agent Profile" in app_source
     assert "/api/v1/code-agent/agents" in app_source
     assert "selectedAgentName" in app_source
-    assert "events/stream" in app_source
+    assert "events/ws" in stream_source
 
 
 def test_console_frontend_is_react_vite_app() -> None:

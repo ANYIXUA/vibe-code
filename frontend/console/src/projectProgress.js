@@ -47,7 +47,7 @@ export const PROJECT_PROGRESS = {
     {
       title: "后端任务骨架",
       status: "completed",
-      summary: "认证、任务状态、异步 worker、Redis Streams、DLQ、SSE、Prometheus 和审计日志仍保持原有架构。",
+      summary: "认证、任务状态、异步 worker、Redis Streams、DLQ、WebSocket、Prometheus 和审计日志保持完整链路。",
       evidence: ["FastAPI 网关", "PostgreSQL 任务与事件表", "Redis Streams worker", "Prometheus metrics"],
       updatedAt: "2026-06-04",
     },
@@ -115,7 +115,7 @@ export const PROJECT_PROGRESS = {
     {
       title: "控制台与进展页",
       status: "completed",
-      summary: "React 控制台和 /console/progress.html 保留，用于提交任务、查看 SSE 和展示当前工程进展。",
+      summary: "React 控制台和 /console/progress.html 保留，用于提交任务、查看 WebSocket 实时事件和展示当前工程进展。",
       evidence: ["frontend/console", "/console/", "/console/progress.html", "tests/test_console_progress_page.py"],
       updatedAt: "2026-06-17",
     },
@@ -135,7 +135,7 @@ export const PROJECT_PROGRESS = {
         "20260716_0005 / 20260716_0006 upgrade-downgrade-upgrade",
         "full pytest",
         "Golden 27/27",
-        "34 ordered DB/API/SSE events",
+        "ordered DB/API/WebSocket events",
         "apply_patch → git_diff → run_test in isolated Docker Sandbox",
       ],
       updatedAt: "2026-07-16",

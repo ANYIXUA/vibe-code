@@ -6,7 +6,7 @@
 
 ### 1. API 与控制面
 
-- `app/api/routes/code_agent.py`：创建/查询任务、事件回放/SSE、确认接口和只读 SQL 辅助接口。
+- `app/api/routes/code_agent.py`：创建/查询任务、事件回放/WebSocket、确认接口和只读 SQL 辅助接口。
 - `app/db/models.py`：任务、事件、`CodeAgentToolCall`、checkpoint、审计 outbox 等持久化模型；`CURRENT_RUNTIME_VERSION` 是唯一新任务版本。
 - `app/services/codeagent_queue.py`：Redis Streams 入队、消费、重试、恢复与 DLQ。
 - `app/workers/codeagent_worker.py`：按任务持久化事件，区分等待确认、可重试失败和终态。
@@ -83,7 +83,7 @@ Gateway 参数扫描不能替代这层物理隔离。生产打开写入/执行�
 
 ### 8. 事件与控制台
 
-事件按任务 sequence 持久化并经 SSE 回放。主顺序包括：
+事件按任务 sequence 持久化并经 WebSocket 回放。主顺序包括：
 
 ```text
 workflow_started -> dynamic_loop_started -> model_decision

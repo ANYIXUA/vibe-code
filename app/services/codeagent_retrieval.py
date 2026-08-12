@@ -24,7 +24,7 @@ TOKEN_FREQUENCY_CAP = 2
 DOMAIN_PATH_BOOSTS = (
     (("sql", "select", "limit", "脱敏"), ("codeagent_tools.py", "codeagent_tool_runtime.py")),
     (("ast", "fastapi", "路由", "符号", "调用图", "代码索引"), ("codeagent_code_index.py", "codeagent-code-index.md")),
-    (("sse", "进度流"), ("codeagent-architecture.md", "code_agent.py")),
+    (("websocket", "sse", "进度流"), ("codeagent-architecture.md", "code_agent.py")),
     (("worker", "dlq", "重试", "任务队列"), ("codeagent_worker.py", "task_queue.py", "codeagent-architecture.md")),
     (("prometheus", "grafana", "alertmanager", "pending", "指标"), ("runbook.md", "observability.py", "alerts")),
 )
@@ -35,6 +35,7 @@ CODE_HINT_TOKENS = {
     "ast",
     "fastapi",
     "sse",
+    "websocket",
     "prometheus",
     "grafana",
     "alertmanager",

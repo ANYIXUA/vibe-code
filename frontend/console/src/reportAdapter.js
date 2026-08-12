@@ -27,6 +27,7 @@ const INTERNAL_REPLACEMENTS = [
   [/\bplan_json\b/gi, "计划结构"],
   [/\bcodeagent_tasks_stream\b/gi, "任务事件流"],
   [/\bRedis\b/g, "运行缓存"],
+  [/\bWebSocket\b/gi, "实时事件"],
   [/\bSSE\b/g, "实时事件"],
   [/\bR[eE]Act\b/g, "内部分析流程"],
   [/\bPlan-to-[A-Za-z]+\b/g, "任务执行流程"],
