@@ -1,0 +1,50 @@
+# Agent Loop 自适应预算
+
+本次调整保留现有 Run API、Worker、ToolPolicyGateway、验证器和 checkpoint 链路。目标是让复杂任务在取得新证据时继续，同时限制重复探索及模型消耗。
+
+| 配置 | 默认值 | 行为 |
+| --- | ---: | --- |
+| `CODEAGENT_AGENT_SOFT_TURNS` | 8 | 首次检查是否值得继续的轮次，包含答复 |
+| `CODEAGENT_AGENT_TURN_EXTENSION` | 4 | 最近四轮内取得新证据时延长四轮 |
+| `CODEAGENT_MAX_AGENT_TURNS` | 24 | 模型决策硬上限，最后一轮只生成答复 |
+| `CODEAGENT_AGENT_NO_PROGRESS_TURNS` | 3 | 连续三个工具结果没有新增证据时进入收尾 |
+| `MODEL_TASK_TOKEN_BUDGET` | 250000 | 单任务模型 Token 发送前预占上限 |
+| `MODEL_TASK_COST_BUDGET` | 0 | 金额上限；默认关闭，正数需要真实价格配置 |
+
+这些初始值可调整，不代表所有任务的最优参数。已有环境变量会覆盖默认值；把硬上限设为 0 或无限值会被配置校验拒绝。
+
+工具返回的源码行、命中项等结构化内容用于去重。不同查询词、摘要、评分、时间或截断引用不会单独成为新证据；重叠源码只计算新增行。验证器反复拒绝同一答案时，旧证据不会持续延长预算。证据新颖度是启发式，不证明相关性或任务完成；权限拒绝、完全重复调用、副作用与人工审批继续遵守既有规则。
+
+收尾时不再向模型提供新工具，要求说明已观察到的事实、未确认项和后续动作，再经过原有验证器。无进展收尾会附加证据不足说明；验证失败仍为失败，不会为了返回 completed 放宽证据要求。最终事件 `result.loop_budget` 含 `turn_limit`、`hard_turns`、`no_progress_count`、`evidence_count`、`last_progress_turn`、`finalization_reason`，可区分硬上限、软阈值和无进展收尾。
+
+预算策略在首次模型调用前保存。模型决策中的收尾限制和原因随 checkpoint 持久化；恢复时预算只能收紧，已保存的收尾决定不能转为新的工具执行。旧 checkpoint 的待执行工具决策仍保留原有契约。已完成或失败的旧任务不会自动续跑；重新执行使用已有 fork/新建任务入口。
+
+模型额度使用已有 `codeagent_model_calls` 和 `codeagent_model_quota_buckets`，无需新增数据库迁移。每次 HTTP 请求（包括重试）先保守预占，返回可靠 usage 后结算，未知用量保留预占。账本涵盖升级前已有调用，重新创建 Gateway 或 Worker 不会清空消耗。任务桶加锁后再准入，并与部署级日/月配额同时生效。MCP 内部模型调用通过私有 stdio 元数据关联到同一任务；元数据不进入模型工具 schema、业务参数或公开结果，也不授予工具权限。
+
+金额上限使用 `MODEL_BUDGET_CURRENCY` 和 `MODEL_PRICE_CATALOG` 的已核实价格快照。没有价格、历史费用未知或币种不一致时会拒绝请求，不猜测费用。网关自身、任务 checkpoint 和继承上下文的限额取更严格值。若剩余额度不足以再生成答复，任务保留证据并明确失败；不能承诺永远还有生成最终答复的额度。
+
+现有总时限和单次模型时限仍保留，默认分别为 60 秒和 20 秒。urllib socket 超时仍不能强制中断整个持续缓慢的响应，因此这次不能声称已经实现严格墙钟中断。提供方如果不遵守输出上限，系统记录实际用量并拒绝后续请求，无法撤销已发生的消耗。详见 [模型治理策略](model-governance.md)。
+
+## 验证
+
+在仓库目录执行针对性测试：
+
+```powershell
+& 'D:\anaconda3\envs\dev\python.exe' -B -m pytest -o addopts= -q -p no:cacheprovider tests/test_codeagent_adaptive_budget.py tests/test_codeagent_durable_execution.py tests/test_model_boundary_accounting.py tests/test_codeagent_mcp_cancellation.py
+```
+
+用例覆盖：有新证据延长至硬上限、空查询/重复命中提前收尾、旧证据不能支持验证器反馈循环、收尾轮拒绝工具、首次请求前保存策略、恢复不重置预算、并发准入、usage 结算、未知费用拒绝及 MCP 上下文传递。模型/工具提供方采用可控替身，不产生真实模型费用。
+
+真实 PostgreSQL/Redis 验收使用临时、独立容器和随机 schema：
+
+```powershell
+& 'D:\anaconda3\envs\dev\python.exe' -B tests/run_durable_services.py
+```
+
+更新本地服务：
+
+```powershell
+docker compose up -d --build api worker
+```
+
+刷新控制台并创建新任务。在事件中核对轮次和 `loop_budget`，同时检查最终答复披露的证据缺口；不能仅凭 completed 判断具体问题已经解决。

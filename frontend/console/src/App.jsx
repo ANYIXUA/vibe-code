@@ -469,11 +469,8 @@ export default function App() {
       setOutput(snapshot);
       setConfirmationOutcome("");
       const lastSequence = lastPersistedSequence(restoredEvents);
-      if (task.status === "queued" || task.status === "running") {
-        autoStartTaskStream(taskId, auth.token, lastSequence);
-      } else {
-        setStreamState({ text: "Restored", state: task.status === "failed" ? "error" : "ok" });
-      }
+      // The REST response is one page; replay the rest even for paused or finished tasks.
+      autoStartTaskStream(taskId, auth.token, lastSequence);
     } catch (error) {
       setStreamState({ text: "Restore failed", state: "error" });
       setOutput({ error: String(error.message || error) });
@@ -489,6 +486,11 @@ export default function App() {
       buildUrl: websocketUrl,
       onReady: () => setStreamState({ text: "Streaming", state: "running" }),
       onTaskEvent: handleWebSocketTaskEvent,
+      onTaskState: ({ status, streamState: nextState }) => {
+        setActiveTask((current) => ({ ...(current || {}), status }));
+        setStreamState(nextState);
+        updateRecentTaskStatus(status);
+      },
       onReconnect: ({ attempt, afterSequence: resumeSequence }) => {
         setStreamState({ text: `Reconnecting (${attempt})`, state: "running" });
         appendEvent({
@@ -498,7 +500,10 @@ export default function App() {
         });
       },
       onError: (error) => handleStreamError(error, stream),
-      onEnd: () => finishActiveStream(stream),
+      onEnd: (message) => {
+        if (message.type === "stream_paused") setConfirmationOutcome("");
+        finishActiveStream(stream);
+      },
     });
     activeStream.current = stream;
     return stream;
@@ -509,7 +514,7 @@ export default function App() {
     if (payload.event === "answer_generated") {
       setOutput({ final_answer: payload.final_answer });
     }
-    if (["human_confirm_required", "waiting_confirmation"].includes(payload.event)) {
+    if (["human_confirm_required", "waiting_confirmation"].includes(payload.event) && !payload.task_status) {
       setActiveTask((current) => ({ ...(current || {}), status: "waiting_confirmation" }));
       setStreamState({ text: "等待确认", state: "waiting" });
       updateRecentTaskStatus("waiting_confirmation");
@@ -522,7 +527,7 @@ export default function App() {
       refreshRuntimeStatus(auth.token).catch(() => {});
       return "terminal";
     }
-    if (payload.event === "failed") {
+    if (payload.event === "failed" && (!payload.task_status || payload.task_status === "failed")) {
       setOutput(payload);
       setStreamState({ text: "Failed", state: "error" });
       updateRecentTaskStatus("failed");
@@ -584,6 +589,7 @@ export default function App() {
     if (
       !pendingConfirmation ||
       !activeTask?.task_id ||
+      streamState.state !== "waiting" ||
       confirmationSubmitting ||
       confirmationInFlight.current ||
       confirmationOutcome
@@ -801,7 +807,7 @@ export default function App() {
                   </div>
                 ) : null}
                 <ExecutionStateRail activeState={taskPresentation.state} />
-                {pendingConfirmation && !confirmationOutcome ? (
+                {pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome ? (
                   <ConfirmationCard
                     pending={pendingConfirmation.card}
                     confirmationSubmitting={confirmationSubmitting}

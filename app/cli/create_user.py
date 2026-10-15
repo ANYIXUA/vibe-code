@@ -28,7 +28,8 @@ def main() -> None:
     runtime = create_runtime_resources(settings)
     try:
         with bind_runtime(runtime):
-            init_db()
+            if runtime.settings.should_auto_init_db:
+                init_db()
             db = runtime.session_factory()
             try:
                 user = upsert_user_account(

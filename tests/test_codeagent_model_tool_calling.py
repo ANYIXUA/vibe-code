@@ -11,6 +11,12 @@ from app.services.model_gateway import (
 )
 
 
+@pytest.fixture(autouse=True)
+def accounting_database(bound_test_runtime):
+    from app.db.base import Base
+    Base.metadata.create_all(bound_test_runtime.engine)
+
+
 class _FakeHttpResponse:
     def __init__(self, payload):
         self.payload = payload
@@ -84,7 +90,7 @@ def test_chat_with_tools_parses_native_openai_tool_call(monkeypatch) -> None:
     sent = json.loads(request.data.decode("utf-8"))
     assert sent["tool_choice"] == "auto"
     assert sent["tools"][0]["function"]["parameters"]["type"] == "object"
-    assert timeout == 20
+    assert 0 < timeout <= 20
 
 
 def test_chat_with_tools_parses_structured_finish_decision(monkeypatch) -> None:
@@ -110,6 +116,28 @@ def test_chat_with_tools_parses_structured_finish_decision(monkeypatch) -> None:
     assert response.decision.action == "finish"
     assert response.decision.reason_codes == ("SOURCE_VERIFIED",)
     assert response.decision.final_answer == "Verified answer."
+
+
+def test_chat_without_available_tools_omits_tool_fields_for_final_answer(monkeypatch):
+    sent = []
+
+    def respond(request, timeout):
+        sent.append(json.loads(request.data))
+        return _FakeHttpResponse({'choices': [{'message': {'content': 'Observed findings and remaining questions.'}}]})
+
+    monkeypatch.setattr('urllib.request.urlopen', respond)
+    response = _gateway().chat_with_tools(messages=[{'role': 'user', 'content': 'Summarize evidence'}], tools=[])
+    assert response.decision.action == 'finish'
+    assert 'tools' not in sent[0] and 'tool_choice' not in sent[0]
+
+
+@pytest.mark.parametrize('content', [
+    '<tool_call>{"name":"search_code","arguments":{"query":"tasks"}}</tool_call>',
+    '{"name":"search_code","arguments":{"query":"tasks"}}\n</tool_call>',
+])
+def test_text_tool_call_markup_is_not_accepted_as_final_answer(content):
+    with pytest.raises(ModelGatewayError):
+        ModelGateway._parse_agent_decision({'content': content})
 
 
 def test_chat_with_tools_accepts_valid_turn_metadata_without_weakening_unknown_field_guard(

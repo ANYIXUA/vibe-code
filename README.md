@@ -4,7 +4,7 @@ CodeAgent 是一个本地优先、策略先行的研发智能助手后端。当�
 
 ## 核心能力
 
-- 动态 Agent Loop：模型只输出结构化 `call_tool` 或 `finish` 决策，并受轮次、总时限、单次模型时限、上下文和 Observation 大小限制。
+- 动态 Agent Loop：原生工具调用或文本答复被规范为 `call_tool` / `finish` 决策。默认软阈值 8 轮，有新增工具证据时每次延长 4 轮，最多 24 轮（含答复）；连续 3 次没有新增证据则提前收尾。收尾轮不再提供新工具，仍须通过证据验证器。单任务默认 250000 Token 配额在发送前预占并持久化，重启、模型重试及 MCP 内部模型调用共用配额；费用限额须另配置真实价格后启用。
 - 硬策略网关：Schema、租户/用户/角色/Agent Profile、permission tags、risk `allow/ask/deny`、参数边界和幂等状态统一在 MCP 前检查。
 - 可恢复人工确认：`ask` 工具先写 Ledger、审计决策和 checkpoint，再进入 `waiting_confirmation`；批准/拒绝只消费一次 token，并从同一 canonical `tool_call_id` 恢复。
 - 证据门禁：Verifier 在回答前检查工具事实、代码引用以及修改任务的 `patch -> diff -> test/build` 证据，不允许“未执行却声称成功”。
@@ -48,13 +48,43 @@ Console / API
 PowerShell：
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 # 分别运行三次，为 JWT_SECRET_KEY、ALERT_WEBHOOK_TOKEN 和
 # CODEAGENT_CONFIRMATION_SECRET 生成独立随机值，并手动写入 .env。
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 # 同时为 POSTGRES_PASSWORD 与 Grafana 管理账号设置独立强凭证。
 docker compose up --build
 ```
+
+已有 `.env` 不要用示例覆盖。`docker compose --env-file .env.production up --build` 可显式选择生产配置文件；先从 `.env.production.example` 复制并填写真实凭证及服务地址。
+
+API 和 Worker 共用 Compose 环境映射，MCP 子进程继承其环境。配置示例中的应用参数均会传入容器；旧 `SSE_POLL_*` 仅在对应 `WEBSOCKET_POLL_*` 未设置时使用。`DATABASE_URL`、`READONLY_DATABASE_URL` 同样优先于各自的 `*_OVERRIDE` 别名。显式数据库 DSN 必须使用容器可达的地址，不能直接照搬宿主机的 `127.0.0.1`。
+
+API 启动时先执行 Alembic 迁移，Worker 等待 API 健康后才启动。PostgreSQL 结构由迁移管理，Worker 和创建用户 CLI 仅在开发 SQLite 环境自动初始化表。模型调用账本使用 `codeagent_model_calls`、`codeagent_model_quota_buckets`，可以与其他模块的通用模型表共存。
+
+`API_PORT` 是宿主机访问端口，默认 `8000`。`POSTGRES_PORT`、`REDIS_PORT` 在 Compose 中只决定宿主机端口映射，API/Worker 始终连接 `postgres:5432`、`redis:6379`。标准 Compose 以 `local` provider 读取镜像内 `/app`，默认关闭写入和命令执行。生产示例使用相同的只读模式；自定义工作区必须另行挂载到容器内同一位置。
+
+需要容器热更新时运行：
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+开发覆盖仅固定 `/app` 工作区、local provider 和关闭修改/执行工具；资源限额、空闲回收及传输大小继续读取 `.env`。
+
+使用本机 Conda dev 环境运行后端：
+
+```powershell
+conda activate dev
+python -c "import sys; print(sys.executable)"
+python -m pip install -r requirements-dev.txt
+# 先确保 PostgreSQL / Redis 已运行；本机连接使用 127.0.0.1 和实际映射端口。
+python -m alembic upgrade head
+$apiPort = python -c "import os; from dotenv import dotenv_values; print(os.environ.get('API_PORT') or dotenv_values('.env').get('API_PORT') or '8000')"
+python -m uvicorn app.main:app --host 127.0.0.1 --port $apiPort --reload
+```
+
+另开一个终端，激活 `dev` 并在项目根目录运行 `python -m app.workers.codeagent_worker`。本机已确认的解释器是 `D:\anaconda3\envs\dev\python.exe`；也可直接使用它执行以上命令，不需要激活或重建项目旧 `.venv`。
 
 仓库和示例文件不会提供可运行的密钥、数据库密码或登录账号。首次启动前必须填写上述必填值；生产 Compose 还要求 `GRAFANA_ADMIN_USER`、`GRAFANA_ADMIN_PASSWORD`，以及 `MODEL_API_KEY` 或 `QWEN_API_KEY`。如需创建初始登录用户，显式设置 `AUTH_BOOTSTRAP_ENABLED=true`、`AUTH_BOOTSTRAP_USERNAME` 和至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`。默认关闭 bootstrap，登录接口永远不会隐式创建账户；也可以使用 `python -m app.cli.create_user` 创建用户。
 
@@ -69,6 +99,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 发布编排应先等待 `GET /api/v1/ready` 成功：它会验证策略文件仍可稳定读取。策略丢失、无效或读取不稳定时，工具授权与 readiness 都 fail closed，API 返回 `POLICY_UNAVAILABLE`；仅 `GET /api/v1/health` 可用于查看进程与策略快照，不能替代接流量门禁。
 
 常用入口：
+
+以下使用默认端口；配置了 `API_PORT=18001` 时，将 URL 中的 `8000` 替换为 `18001`。
 
 - API 健康检查：`GET http://localhost:8000/api/v1/health`
 - Prometheus：`GET http://localhost:8000/metrics`
@@ -102,6 +134,8 @@ npm.cmd run build
 
 构建产物由 FastAPI 从 `app/static/console` 托管。
 
+前端开发可在 `frontend/console` 运行 `npm.cmd run dev`。Vite 从仓库根目录的 `.env` 读取 `API_PORT`，进程环境中的同名变量优先，未设置时使用 `8000`；HTTP、WebSocket 和 `/metrics` 均代理到该端口。后端密钥不会注入前端环境或打包产物。
+
 ## 测试与准入
 
 完整后端测试：
@@ -110,6 +144,8 @@ npm.cmd run build
 python -m compileall app tests alembic
 python -m pytest -q
 ```
+
+配置回归可单独运行 `python -m pytest tests/test_compose_config.py -q`，需要 Docker Compose CLI，无需启动 Docker 引擎。测试使用独立测试凭证，不读取本机 `.env`；CI 强制执行标准、开发和生产示例的配置检查。
 
 Golden Gate 必须离线运行，场景自动化覆盖率不得低于 80%，P0 必须 100% 通过：
 

@@ -4,15 +4,14 @@ import json
 import time
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from app.core.config import Settings
 from app.core.network_policy import assert_network_allowed
-
-
-class ModelGatewayError(RuntimeError):
-    pass
+from app.services.model_errors import ModelGatewayError
+from app.services.model_governance import ModelAccounting, current_model_context, model_call_context, redact_payload, price_for
 
 
 @dataclass(frozen=True)
@@ -64,8 +63,9 @@ class ModelRerankResult:
 
 
 class ModelGateway:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, *, session_factory=None) -> None:
         self.settings = settings
+        self.accounting = ModelAccounting(settings, session_factory)
 
     @property
     def enabled(self) -> bool:
@@ -108,9 +108,10 @@ class ModelGateway:
             "model": selected_model,
             "messages": messages,
             "temperature": 0.0,
-            "tools": [self._openai_tool(tool) for tool in tools],
-            "tool_choice": "auto",
         }
+        if tools:
+            payload['tools'] = [self._openai_tool(tool) for tool in tools]
+            payload['tool_choice'] = 'auto'
         raw = self._post_json(
             self.settings.model_chat_path,
             payload,
@@ -186,6 +187,10 @@ class ModelGateway:
         content = message.get("content")
         if not isinstance(content, str) or not content.strip():
             raise ModelGatewayError("Model response has neither a tool call nor a decision.")
+        stripped = content.strip()
+        if (stripped.startswith(('<tool_call>', '<function_call>')) or
+                stripped.endswith(('</tool_call>', '</function_call>'))):
+            raise ModelGatewayError('Model returned text tool-call markup instead of a final answer.')
         try:
             raw_decision = json.loads(content)
         except json.JSONDecodeError:
@@ -325,7 +330,11 @@ class ModelGateway:
         timeout_seconds: int | None = None,
     ) -> dict[str, Any]:
         if not self.enabled:
-            raise ModelGatewayError("MODEL_API_KEY or QWEN_API_KEY is not configured.")
+            raise ModelGatewayError("Model credentials are not configured.", code="model_not_configured")
+        interface = "embeddings" if path == self.settings.model_embeddings_path else "rerank" if path == self.settings.model_rerank_path else "chat"
+        payload = redact_payload(dict(payload), self.settings.model_prompt_redaction.strip().lower())
+        if interface == "chat":
+            payload["max_tokens"] = self.settings.model_max_output_tokens
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {
             "Authorization": f"Bearer {self.settings.active_model_api_key}",
@@ -333,21 +342,59 @@ class ModelGateway:
         }
         endpoint = self._endpoint(path)
         assert_network_allowed(endpoint)
-        last_error: Exception | None = None
+        timeout = timeout_seconds or self.settings.active_model_timeout_seconds
+        deadline = time.monotonic() + timeout
+        context = current_model_context()
+        if context.deadline is not None:
+            deadline = min(deadline, context.deadline)
+        invocation_id = str(uuid.uuid4())
         for attempt in range(max(1, self.settings.active_model_max_retries + 1)):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
+            call_id = self.accounting.reserve(payload=payload, body=body, interface=interface,
+                invocation_id=invocation_id, provider_attempt=attempt + 1)
+            started = time.monotonic()
+            # Admission may wait on a quota row or commit. Recheck before I/O:
+            # an expired reservation is a definite no-send, not unknown usage.
+            remaining = deadline - started
+            if remaining <= 0:
+                error = ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
+                self.accounting.settle(call_id, error=error, request_sent=False)
+                raise error
+            raw, error = None, None
             try:
                 request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
                 with urllib.request.urlopen(
                     request,
-                    timeout=timeout_seconds or self.settings.active_model_timeout_seconds,
+                    timeout=remaining,
                 ) as response:
-                    return json.loads(response.read().decode("utf-8"))
-            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ModelGatewayError) as exc:
-                last_error = exc
-                if attempt >= self.settings.active_model_max_retries:
-                    break
-                time.sleep(min(2.0, 0.3 * (attempt + 1)))
-        raise ModelGatewayError(f"Model request failed: {last_error}")
+                    raw = json.loads(response.read().decode("utf-8"))
+                    if not isinstance(raw, dict):
+                        raise ValueError("Model response must be an object")
+            except urllib.error.HTTPError as exc:
+                status = exc.code
+                code = ({400: "model_bad_request", 401: "model_authentication", 403: "model_permission_denied",
+                         422: "model_bad_request", 429: "model_rate_limited"}.get(status)
+                        or ("model_unavailable" if status >= 500 else "model_http_error"))
+                error = ModelGatewayError(f"Model provider returned HTTP {status}.", code=code,
+                    retryable=status in {408, 429, 500, 502, 503, 504}, status=status, attempts=attempt + 1)
+            except (urllib.error.URLError, TimeoutError, OSError):
+                error = ModelGatewayError("Model provider transport failed.", code="model_transport_error",
+                    retryable=True, attempts=attempt + 1)
+            except (ValueError, TypeError, UnicodeError):
+                raw = None
+                error = ModelGatewayError("Model provider returned an invalid response.", code="invalid_model_output", attempts=attempt + 1)
+            self.accounting.settle(call_id, raw=raw, error=error, latency_ms=int((time.monotonic() - started) * 1000))
+            if error is None:
+                return raw
+            if not error.retryable or attempt >= self.settings.active_model_max_retries:
+                raise error
+            delay = min(2.0, 0.3 * (attempt + 1))
+            if deadline - time.monotonic() <= delay:
+                raise error
+            time.sleep(delay)
+        raise ModelGatewayError("Model retry budget exhausted.", code="model_unavailable")
 
     def _endpoint(self, path: str) -> str:
         if path.startswith(("http://", "https://")):
@@ -379,25 +426,35 @@ def evaluate_model_governance(settings: Settings | None = None) -> dict[str, obj
         missing_controls.append("daily_token_budget")
     if active_settings.model_monthly_cost_budget <= 0:
         missing_controls.append("monthly_cost_budget")
-    if not active_settings.model_circuit_breaker_enabled:
-        missing_controls.append("circuit_breaker")
-    if not active_settings.model_fallback_enabled:
-        missing_controls.append("fallback")
-    if not active_settings.model_audit_enabled:
-        missing_controls.append("audit")
+    # Boolean configuration is not proof of an implemented control.
+    missing_controls.extend(["circuit_breaker_unimplemented", "fallback_unimplemented"])
+    if price_for(active_settings, active_settings.active_model_chat_model) is None:
+        missing_controls.append("pricing")
 
     return {
         "status": "passed" if not missing_controls else "warning",
         "ready_for_pilot": not missing_controls,
         "missing_controls": missing_controls,
+        "assessment": "implementation_and_configuration; deployment database availability is checked at call time",
+        "capabilities": {
+            "prompt_redaction": {"implemented": True, "enabled": active_settings.model_prompt_redaction in {"basic", "strict"}},
+            "quota_reservation": {"implemented": True, "enabled": active_settings.model_daily_token_budget > 0 or active_settings.model_monthly_cost_budget > 0},
+            "call_accounting": {"implemented": True, "enabled": True},
+            "task_quota": {"implemented": True, "token_limit": active_settings.model_task_token_budget,
+                           "cost_limit_enabled": active_settings.model_task_cost_budget > 0},
+            "fallback": {"implemented": False, "enabled": False, "configured": active_settings.model_fallback_enabled},
+            "circuit_breaker": {"implemented": False, "enabled": False, "configured": active_settings.model_circuit_breaker_enabled},
+        },
         "controls": {
             "prompt_redaction": active_settings.model_prompt_redaction.strip().lower(),
             "max_prompt_tokens": active_settings.model_max_prompt_tokens,
             "daily_token_budget": active_settings.model_daily_token_budget,
             "monthly_cost_budget": active_settings.model_monthly_cost_budget,
-            "circuit_breaker_enabled": active_settings.model_circuit_breaker_enabled,
-            "fallback_enabled": active_settings.model_fallback_enabled,
-            "audit_enabled": active_settings.model_audit_enabled,
+            "task_token_budget": active_settings.model_task_token_budget,
+            "task_cost_budget": active_settings.model_task_cost_budget,
+            "circuit_breaker_enabled": False,
+            "fallback_enabled": False,
+            "audit_enabled": True,
         },
     }
 

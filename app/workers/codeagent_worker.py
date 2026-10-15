@@ -7,8 +7,10 @@ import random
 import socket
 import time
 import uuid
+import threading
+from dataclasses import replace
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from sqlalchemy import func
 
@@ -17,9 +19,11 @@ from app.core.logging import log_exception, setup_logging
 from app.core.retry import ExponentialBackoff
 from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources, get_runtime
 from app.db.session import init_db
-from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTaskEvent
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
+from app.services.codeagent_side_effects import reconcile_side_effects
+from app.services.codeagent_dispatch_outbox import flush_task_dispatch_outbox
 from app.services.codeagent_event_sink import DatabaseEventSink
 from app.services.codeagent_context_trust import clear_context_trust_cache
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
@@ -36,6 +40,7 @@ from app.services.persistence import (
     update_codeagent_task_running,
     update_codeagent_task_success,
     update_codeagent_task_waiting_confirmation,
+    renew_codeagent_task_lease, cancel_codeagent_task, TASK_TERMINAL_STATUSES,
 )
 from app.services.task_queue import (
     CodeAgentQueueMessage,
@@ -58,6 +63,9 @@ NON_RETRYABLE_STOP_REASONS = frozenset(
         "conflict",
         "duplicate_tool_call",
         "invalid_arguments",
+        "invalid_checkpoint",
+        "invalid_model_output",
+        "execution_claim_lost",
         "invalid_request",
         "max_turns",
         "model_failed",
@@ -87,7 +95,7 @@ def _handle_task_state_conflict(exc: TaskStateConflict) -> bool:
         },
         level=logging.WARNING,
     )
-    return exc.current_status in {"completed", "failed", "waiting_confirmation"}
+    return exc.current_status in {*TASK_TERMINAL_STATUSES, "waiting_confirmation"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -116,9 +124,56 @@ def _worker_force_fail() -> bool:
 def _task_is_running_stale(task_updated_at) -> bool:
     if not task_updated_at:
         return True
+    task_updated_at = task_updated_at.replace(tzinfo=task_updated_at.tzinfo or timezone.utc)
     return task_updated_at <= utc_now() - timedelta(
         seconds=_settings().codeagent_running_timeout_seconds
     )
+
+
+def _lease_expired(task) -> bool:
+    if task.lease_expires_at is None:
+        return _task_is_running_stale(task.updated_at)
+    from datetime import timezone
+    expiry = task.lease_expires_at.replace(tzinfo=task.lease_expires_at.tzinfo or timezone.utc)
+    return expiry <= utc_now()
+
+
+class _TaskHeartbeat:
+    """Renew only our live claim, with a separate session and bounded shutdown."""
+    def __init__(self, task_id, claim_id):
+        self.factory = get_runtime().session_factory
+        self.task_id, self.claim_id = task_id, claim_id
+        self.seconds = _settings().codeagent_running_timeout_seconds
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._run, name="codeagent-lease", daemon=True)
+
+    def _run(self):
+        while not self.stop.wait(max(0.1, min(30, self.seconds / 3))):
+            try:
+                with self.factory() as db:
+                    if not renew_codeagent_task_lease(db, self.task_id, self.claim_id, self.seconds):
+                        return
+            except Exception:
+                logger.warning("Task lease renewal failed", extra={"task_id": self.task_id})
+
+    def close(self):
+        self.stop.set()
+        self.thread.join(timeout=1)
+
+
+def _recover_stale_task(db, task, queue_message):
+    from app.services.codeagent_execution_store import begin_write
+    begin_write(db)
+    task = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one()
+    if task.status != "running" or not _lease_expired(task):
+        db.rollback()
+        return False
+    if task.cancel_requested_at is not None:
+        cancel_codeagent_task(db, task, required_claim_id=task.execution_claim_id)
+    else:
+        _schedule_retry_or_dead_letter(db, task, queue_message,
+            "Running task lease expired and was recovered.", required_claim_id=task.execution_claim_id)
+    return True
 
 
 def _recover_scheduled_retries() -> None:
@@ -144,15 +199,7 @@ def _recover_stale_tasks() -> None:
             settings.codeagent_recovery_batch_size,
         )
         for task in stale_running:
-            stale_claim_id = task.execution_claim_id
-            update_codeagent_task_retry_scheduled(
-                db,
-                task,
-                "Running task timed out and was recovered.",
-                0,
-                required_claim_id=stale_claim_id,
-            )
-            enqueue_codeagent_task(task.id, settings=settings, reason="stale_running_recovery")
+            _recover_stale_task(db, task, CodeAgentQueueMessage(message_id="recovery", task_id=task.id, source="recovery"))
 
         overdue = list_overdue_retry_tasks(
             db,
@@ -188,21 +235,23 @@ def _schedule_retry_or_dead_letter(
             backoff_seconds,
             required_claim_id=required_claim_id,
         )
-        schedule_codeagent_task_retry(task.id, settings=settings, delay_seconds=backoff_seconds)
+        try:
+            schedule_codeagent_task_retry(task.id, settings=settings, delay_seconds=backoff_seconds)
+        except Exception:
+            logger.warning("Retry remains in durable dispatch outbox", extra={"task_id": task.id})
         return
     update_codeagent_task_failed(
         db,
         task,
         error_message,
         required_claim_id=required_claim_id,
+        commit=False,
     )
-    push_codeagent_task_to_dlq(
-        task.id,
-        error_message,
-        int(task.retry_count or 0),
-        queue_message.message_id,
-        settings=settings,
-    )
+    from app.services.codeagent_dispatch_outbox import stage_task_dispatch
+    stage_task_dispatch(db, task, "dead_letter")
+    db.commit()
+    flush_task_dispatch_outbox(db, task_id=task.id,
+        dead_letter_publisher=push_codeagent_task_to_dlq)
 
 
 def _resolve_task_user_role(db, task) -> str:
@@ -220,6 +269,25 @@ def _event_sink_start_sequence(db, task) -> int:
         .scalar()
     )
     return int(latest_sequence or 0) + 1
+
+
+def _require_live_execution_claim(db, task, required_claim_id):
+    """Fence Worker writes while holding the task lock through their commit.
+
+    Recovery deliberately does not use this guard: it owns the transition away
+    from an expired claim after checking expiry under the same task lock.
+    """
+    if required_claim_id is None:
+        return task  # Synchronous callers have no Worker lease to renew or fence.
+    from app.services.codeagent_execution_store import begin_write, task_lease_expired
+    begin_write(db)
+    current = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one_or_none()
+    if (current is None or current.is_deleted or current.status != "running"
+            or current.execution_claim_id != required_claim_id or task_lease_expired(current)):
+        status = current.status if current is not None else None
+        db.rollback()
+        raise TaskStateConflict(task.id, attempts=1, current_status=status)
+    return current
 
 
 def _run_workflow_with_event_persistence(
@@ -246,16 +314,31 @@ def _run_workflow_with_event_persistence(
     )
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):
-        sink.persist(task, event)
+        if event.event == "cancelled":
+            # The cancellation transition already committed its durable event.
+            return dict(event.payload.get("result") or {}, stop_reason="cancelled")
+        if event.persisted_id is None:
+            _require_live_execution_claim(db, task, required_claim_id)
         if event.event == "failed":
             error_message = str(
                 event.payload.get("error") or event.message or "CodeAgent workflow failed."
             )
             stop_reason = str(event.payload.get("stop_reason") or "failed")
-            if stop_reason in NON_RETRYABLE_STOP_REASONS:
+            if stop_reason == "execution_claim_lost":
+                db.rollback()
+                db.refresh(task)
+                raise TaskStateConflict(task.id, attempts=1, current_status=task.status)
+            model_error = event.payload.get("model_error") or {}
+            retryable = (stop_reason not in NON_RETRYABLE_STOP_REASONS
+                and event.payload.get("retryable") is not False
+                and not model_error.get("retry_budget_consumed", False))
+            sink.persist(task, replace(event, event="attempt_failed", persisted_id=None,
+                payload=dict(event.payload, retryable=retryable, attempt=int(task.retry_count or 0) + 1)), commit=False)
+            if not retryable:
                 raise TerminalWorkflowError(error_message)
             raise RuntimeError(error_message)
-        if event.event in {"completed", "human_confirm_required"}:
+        sink.persist(task, event)
+        if event.event in {"completed", "human_confirm_required", "manual_review", "cancelled"}:
             terminal_result = dict(event.payload.get("result") or {})
             terminal_result["stop_reason"] = str(
                 event.payload.get("stop_reason") or event.event
@@ -278,21 +361,31 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
     db = get_runtime().session_factory()
     execution_claim_id: str | None = None
     task = None
+    heartbeat = None
     try:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
-        if not task or task.is_deleted or task.status in {"completed", "failed"}:
+        if not task or task.is_deleted or task.status in TASK_TERMINAL_STATUSES:
+            return True
+        if task.cancel_requested_at is not None and task.status != "running":
+            cancel_codeagent_task(db, task, required_claim_id=task.execution_claim_id)
+            return True
+        if task.status == "waiting_confirmation":
             return True
 
-        if task.status == "queued" and task.next_retry_at and task.next_retry_at > utc_now():
-            schedule_codeagent_task_retry(task.id, settings=settings, run_at_timestamp=task.next_retry_at.timestamp())
+        if (task.status == "queued" and task.next_retry_at
+                and task.next_retry_at.replace(tzinfo=task.next_retry_at.tzinfo or timezone.utc) > utc_now()):
+            schedule_codeagent_task_retry(task.id, settings=settings,
+                run_at_timestamp=task.next_retry_at.replace(tzinfo=task.next_retry_at.tzinfo or timezone.utc).timestamp())
             return True
 
-        if task.status == "running" and not _task_is_running_stale(task.updated_at):
-            return False
+        if task.status == "running":
+            return _recover_stale_task(db, task, queue_message)
 
         candidate_claim_id = str(uuid.uuid4())
         update_codeagent_task_running(db, task, claim_id=candidate_claim_id)
         execution_claim_id = candidate_claim_id
+        heartbeat = _TaskHeartbeat(task.id, candidate_claim_id)
+        heartbeat.thread.start()
         if _worker_force_fail():
             raise RuntimeError("Forced worker failure.")
 
@@ -301,8 +394,12 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             task,
             required_claim_id=execution_claim_id,
         )
-        if result.get("stop_reason") == "waiting_confirmation":
+        if result.get("stop_reason") in {"waiting_confirmation", "manual_review", "cancelled"}:
             return True
+        db.refresh(task)
+        if task.status == "completed":
+            return True
+        _require_live_execution_claim(db, task, execution_claim_id)
         update_codeagent_task_success(
             db,
             task,
@@ -315,8 +412,12 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         return True
     except TerminalWorkflowError as exc:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
-        if task and not task.is_deleted and task.status != "completed":
+        if task and not task.is_deleted and task.status not in TASK_TERMINAL_STATUSES:
             try:
+                if task.cancel_requested_at is not None:
+                    cancel_codeagent_task(db, task, required_claim_id=execution_claim_id)
+                    return True
+                _require_live_execution_claim(db, task, execution_claim_id)
                 update_codeagent_task_failed(
                     db,
                     task,
@@ -331,11 +432,21 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         )
         return True
     except TaskStateConflict as exc:
+        db.rollback()
+        current = get_task_by_id(db, queue_message.task_id, include_deleted=True)
+        if (current is not None and current.status == "running" and current.cancel_requested_at is not None
+                and current.execution_claim_id == execution_claim_id):
+            cancel_codeagent_task(db, current, required_claim_id=execution_claim_id)
+            return True
         return _handle_task_state_conflict(exc)
     except Exception as exc:
         task = get_task_by_id(db, queue_message.task_id, include_deleted=True)
-        if task and not task.is_deleted and task.status != "completed":
+        if task and not task.is_deleted and task.status not in TASK_TERMINAL_STATUSES:
             try:
+                if task.cancel_requested_at is not None:
+                    cancel_codeagent_task(db, task, required_claim_id=execution_claim_id)
+                    return True
+                _require_live_execution_claim(db, task, execution_claim_id)
                 _schedule_retry_or_dead_letter(
                     db,
                     task,
@@ -348,8 +459,10 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         logger.exception("Worker failed to process task", extra={"task_id": queue_message.task_id})
         return True
     finally:
+        if heartbeat is not None:
+            heartbeat.close()
         try:
-            if task is not None and task.status in {"completed", "failed"}:
+            if task is not None and task.status in TASK_TERMINAL_STATUSES:
                 clear_context_trust_cache(task.id)
         except Exception:
             logger.warning(
@@ -370,6 +483,8 @@ def _run_recovery_cycle() -> None:
     _recover_stale_tasks()
     db = get_runtime().session_factory()
     try:
+        reconcile_side_effects(db, limit=settings.codeagent_recovery_batch_size)
+        flush_task_dispatch_outbox(db, limit=settings.codeagent_recovery_batch_size)
         published = flush_audit_outbox(db, batch_size=settings.codeagent_recovery_batch_size)
         if published:
             logger.info("Published tool audit outbox", extra={"count": published})
@@ -455,7 +570,8 @@ def worker_main(
     runtime = resources or create_runtime_resources(active_settings)
     try:
         with bind_runtime(runtime):
-            init_db()
+            if runtime.settings.should_auto_init_db:
+                init_db()
             ensure_codeagent_consumer_group(settings=runtime.settings)
             consumer_name = _build_consumer_name()
             if args.once:

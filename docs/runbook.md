@@ -1,5 +1,7 @@
 # CodeAgent 运维手册
 
+AgentLoop checkpoint、幂等凭证、任务投递 Outbox 的迁移与恢复步骤见 [持久化执行与恢复](durable-agent-execution.md)。
+
 ## 启动前检查
 
 1. 复制 `.env.example`，设置 PostgreSQL、JWT、confirmation、alert 和模型凭据。
@@ -126,7 +128,26 @@ python -m app.cli.replay_dlq --limit 20
 python -m app.cli.replay_dlq --entry-id <redis-entry-id>
 ```
 
-只在根因修复并确认工具 Ledger 状态后重放。`waiting_confirmation` 不应出现在 DLQ；若出现，优先排查 Worker 终态分类。
+此命令仅重投同一个 task_id 的传输消息。failed/completed/cancelled 任务保持终态，Worker 会跳过并 ACK；它不是业务重跑。需要新的执行时，在核对原任务副作用后调用 `POST /api/v1/code-agent/tasks/{task_id}/fork`，请求体 `{"query":"新的执行要求"}`，得到关联 parent_task_id 的新 Task。不要原地重开终态，也不要将 unknown 副作用当成可重发。
+
+重试耗尽与 dead_letter 投递意图同事务提交，Redis 恢复后由 dispatch outbox 补投。传输可能重复，消费者以 Task 事实为准。`--delete-after-replay` 只删除该条 DLQ 消息，不代表任务重新执行成功。`waiting_confirmation` 不应出现在 DLQ；若出现，优先排查 Worker 终态分类。
+
+## 取消、租约与安全清理
+
+`POST /api/v1/code-agent/tasks/{task_id}/cancel` 受 owner/tenant 鉴权约束。queued、waiting_confirmation 立即进入 cancelled；running 先记录 cancel_requested_at，模型返回、工具前后等安全点停止。已经发送的操作无法通过取消撤回，provider fact 和 unknown receipt 会保留。
+
+Worker 以 execution_claim_id 续约，heartbeat_at/lease_expires_at 独立于普通更新时间。续约周期为运行超时的三分之一，最多 30 秒；过期 claim 不能续约或提交执行进度。旧数据无租约时暂以 updated_at 恢复；普通失败和超时接管共同遵守 CODEAGENT_MAX_RETRIES。
+
+安全清理默认只预览，必须提供组织认可的、带时区的历史截止时间：
+
+```powershell
+python -m app.cli.prune_codeagent_transport --before 2026-09-01T00:00:00+00:00
+# 检查预览后，以同样参数加 --apply；每次最多 1000 条。
+```
+
+它只清理终态 Task 的旧 published/canceled dispatch 记录，以及主 Redis Stream 中早于所有消费者组安全水位的已确认消息。Lua 原子检查所有组的 pending 和 last-delivered-id，无组则不删除。DLQ、未投递/未确认消息、审计、事件、checkpoint、codeagent_model_calls、side-effect receipt 均保留；后几项需要独立的归档与保留策略，本命令不代替归档系统。
+
+可信 side-effect adapter 的 lookup 可返回 `MCPToolResult(status="failed", result={"error_code":"definite_failure", ...})` 表示确定失败；普通 failed/timeout 仍视为未知。即使携带 retry_safe，也只记录失败事实，不自动重新发送。没有可靠查询的未知结果仍需人工核查，不能通过普通审批按钮绕过。
 
 ## Sandbox 部署与故障
 

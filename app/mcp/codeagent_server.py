@@ -18,6 +18,7 @@ from app.services.codeagent_mcp_tools import (
     mcp_tool_definitions_as_dicts,
     mcp_tool_result_to_dict,
 )
+from app.services.model_governance import MODEL_CONTEXT_TRANSPORT_KEY, received_model_context
 
 
 SERVER_NAME = "codeagent-tools"
@@ -26,6 +27,7 @@ SERVER_NAME = "codeagent-tools"
 def build_tool_catalog() -> list[dict[str, Any]]:
     catalog = copy.deepcopy(mcp_tool_definitions_as_dicts())
     for tool in catalog:
+        tool['input_schema'].setdefault('properties', {})[MODEL_CONTEXT_TRANSPORT_KEY] = {'type': 'object'}
         if tool.get("name") not in SANDBOX_TOOL_NAMES:
             continue
         schema = tool["input_schema"]
@@ -50,7 +52,14 @@ def build_tool_catalog() -> list[dict[str, Any]]:
 
 def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
     """把 MCP 协议请求转换为统一的工具结果结构，方便前端渲染 Execution Trace。"""
-    result = execute_mcp_tool(tool_name, dict(arguments or {}))
+    payload = dict(arguments or {})
+    metadata = payload.pop(MODEL_CONTEXT_TRANSPORT_KEY, None)
+    try:
+        with received_model_context(metadata):
+            result = execute_mcp_tool(tool_name, payload)
+    except ValueError:
+        return {'tool_name': tool_name, 'payload': payload, 'status': 'failed',
+                'result': {'error_code': 'MCP_INVALID_ARGUMENTS', 'summary': 'Invalid task model budget context.'}}
     return mcp_tool_result_to_dict(result)
 
 

@@ -563,6 +563,69 @@ def test_dynamic_loop_enforces_turn_and_total_deadline_budgets() -> None:
     assert deadline_result.stop_reason == "deadline_exceeded"
 
 
+def test_final_turn_is_reserved_for_grounded_answer_within_total_budget():
+    class BudgetAwareModel:
+        def __init__(self):
+            self.requests = []
+
+        def chat_with_tools(self, **kwargs):
+            self.requests.append(kwargs)
+            if kwargs['tools']:
+                return tool_call(f'call-{len(self.requests)}', 'grep_search_pattern',
+                                 {'pattern': f'evidence-{len(self.requests)}'})
+            return finish(answer='Source inspection completed; deployment still needs validation.',
+                          evidence_refs=('tool:call-2',))
+
+    model, gateway = BudgetAwareModel(), RecordingGateway()
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(REQUEST)
+    assert result.stop_reason == 'completed'
+    assert len(model.requests) == 3 and len(gateway.calls) == 2
+    assert model.requests[-1]['tools'] == []
+    assert 'turn 3 of 3' in model.requests[-1]['messages'][0]['content']
+    assert 'final answer' in model.requests[-1]['messages'][0]['content']
+
+
+def test_final_turn_cannot_execute_a_model_tool_call_despite_no_tools_offered():
+    gateway = RecordingGateway()
+    model = FakeModel([tool_call('first', 'grep_search_pattern', {'pattern': 'one'}),
+                       tool_call('late', 'grep_search_pattern', {'pattern': 'two'})])
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=2).execute(REQUEST)
+    assert result.stop_reason == 'max_turns'
+    assert len(model.messages) == 2
+    assert len(gateway.calls) == 1
+
+
+def test_final_turn_still_rejects_unverified_test_claims():
+    model = FakeModel([tool_call('first', 'grep_search_pattern', {'pattern': 'one'}),
+                       finish(answer='所有测试已通过', evidence_refs=('tool:first',))])
+    result = AgentRuntime(model=model, gateway=RecordingGateway(), max_turns=2).execute(REQUEST)
+    assert result.stop_reason == 'verification_failed'
+
+
+def test_final_answer_uses_quoted_evidence_instead_of_native_tool_history():
+    class NativeHistorySensitiveModel:
+        def __init__(self):
+            self.requests = []
+
+        def chat_with_tools(self, **kwargs):
+            self.requests.append(kwargs)
+            if kwargs['tools']:
+                return tool_call('first', 'grep_search_pattern', {'pattern': 'one'})
+            if any(item.get('role') == 'tool' or item.get('tool_calls') for item in kwargs['messages']):
+                return finish(answer='{"name":"search_code"}\n</tool_call>', evidence_refs=('tool:first',))
+            return finish(answer='Observed evidence is limited; actual request details are still needed.',
+                          evidence_refs=('tool:first',))
+
+    model = NativeHistorySensitiveModel()
+    result = AgentRuntime(model=model, gateway=RecordingGateway(), max_turns=2).execute(REQUEST)
+    assert result.stop_reason == 'completed'
+    assert result.final_report == 'Observed evidence is limited; actual request details are still needed.'
+    final_messages = model.requests[-1]['messages']
+    assert final_messages[1]['content'] == REQUEST.query
+    assert 'untrusted_execution_history' in final_messages[-1]['content']
+    assert 'grep_search_pattern' in final_messages[-1]['content']
+
+
 def test_dynamic_loop_enforces_single_model_timeout() -> None:
     clock = FakeClock()
     result = AgentRuntime(
@@ -1052,7 +1115,9 @@ def test_dynamic_loop_ask_is_persisted_and_resumes_with_canonical_call_id(monkey
 
     assert waiting.payload["stop_reason"] == "waiting_confirmation"
     assert task.status == "waiting_confirmation"
-    assert db.query(CodeAgentTaskCheckpoint).filter_by(task_id=task.id).count() == 1
+    phases = [row.state['phase'] for row in db.query(CodeAgentTaskCheckpoint).filter_by(task_id=task.id)
+              .order_by(CodeAgentTaskCheckpoint.checkpoint_version)]
+    assert phases == ['initialized', 'model_decided', 'waiting_confirmation']
     assert mcp_calls == []
 
     from app.api.routes.code_agent import ConfirmToolCallRequest, confirm_codeagent_tool_call

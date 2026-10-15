@@ -194,7 +194,10 @@ class Settings(BaseSettings):
     websocket_auth_timeout_seconds: int = Field(default=5, ge=1, le=30)
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
-    codeagent_max_agent_turns: int = Field(default=8, ge=1, le=50)
+    codeagent_max_agent_turns: int = Field(default=24, ge=1, le=50)
+    codeagent_agent_soft_turns: int = Field(default=8, ge=1, le=50)
+    codeagent_agent_turn_extension: int = Field(default=4, ge=1, le=50)
+    codeagent_agent_no_progress_turns: int = Field(default=3, ge=1, le=50)
     codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=3600)
     codeagent_agent_model_timeout_seconds: int = Field(default=20, ge=1, le=300)
     codeagent_agent_context_budget_tokens: int = Field(default=8000, ge=256, le=200000)
@@ -281,9 +284,14 @@ class Settings(BaseSettings):
     model_max_prompt_tokens: int = 0
     model_daily_token_budget: int = 0
     model_monthly_cost_budget: float = 0.0
+    model_task_token_budget: int = Field(default=250000, ge=1, le=10000000)
+    model_task_cost_budget: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     model_circuit_breaker_enabled: bool = False
     model_fallback_enabled: bool = True
     model_audit_enabled: bool = False
+    model_max_output_tokens: int = Field(default=1024, ge=1, le=131072)
+    model_budget_currency: str = "USD"
+    model_price_catalog: dict[str, dict[str, object]] = Field(default_factory=dict)
 
     qwen_api_key: str = ""
     qwen_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"

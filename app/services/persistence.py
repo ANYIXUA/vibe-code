@@ -7,7 +7,7 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, or_, and_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,13 @@ from app.db.models import (
 
 
 logger = logging.getLogger(__name__)
-TASK_TERMINAL_STATUSES = frozenset({"completed", "failed"})
+TASK_TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
+ALLOWED_TASK_TRANSITIONS = {
+    "queued": frozenset({"queued", "running", "waiting_confirmation", "failed", "cancelled"}),
+    "running": frozenset({"running", "queued", "waiting_confirmation", "completed", "failed", "cancelled"}),
+    "waiting_confirmation": frozenset({"queued", "failed", "cancelled"}),
+    "completed": frozenset(), "failed": frozenset(), "cancelled": frozenset(),
+}
 _TASK_TRANSITION_FIELDS = frozenset(
     {
         "retry_count",
@@ -36,6 +42,7 @@ _TASK_TRANSITION_FIELDS = frozenset(
         "findings",
         "final_report",
         "execution_claim_id",
+        "cancel_requested_at", "heartbeat_at", "lease_expires_at",
     }
 )
 _TASK_EXCLUSIVE_CLAIM_TARGETS = {"running": "execution_claim_id"}
@@ -151,6 +158,8 @@ def _conditional_task_update(
     )
     if expected_claim_id is not _EXPECTED_CLAIM_UNSET:
         query = query.filter(CodeAgentTask.execution_claim_id == expected_claim_id)
+    if next_status != "cancelled":
+        query = query.filter(CodeAgentTask.cancel_requested_at.is_(None))
     return int(query.update(values, synchronize_session=False))
 
 
@@ -173,6 +182,8 @@ def transition_codeagent_task(
         _validate_exclusive_task_claim(next_status, updates)
     if not allowed_statuses:
         raise ValueError("allowed_statuses must not be empty")
+    if any(next_status not in ALLOWED_TASK_TRANSITIONS.get(source, ()) for source in allowed_statuses):
+        raise ValueError(f"Illegal task transition to {next_status}")
     default_policy, default_attempts = _default_transition_retry()
     active_policy = retry_policy or default_policy
     attempt_limit = default_attempts if max_attempts is None else max_attempts
@@ -183,6 +194,8 @@ def transition_codeagent_task(
     for attempt in range(1, attempt_limit + 1):
         source_task = _load_task_fresh(db, task_id) if callable(updates) else None
         resolved_updates = _resolve_task_transition_updates(updates, source_task)
+        if next_status != "running":
+            resolved_updates.update(heartbeat_at=None, lease_expires_at=None)
         _validate_exclusive_task_claim(next_status, resolved_updates)
         updated = _conditional_task_update(
             db,
@@ -194,6 +207,20 @@ def transition_codeagent_task(
             updates=resolved_updates,
         )
         if updated == 1:
+            db.flush()
+            task = _load_task_fresh(db, task_id)
+            if task is None:
+                db.rollback()
+                raise TaskStateConflict(task_id, attempts=attempt)
+            from app.services.codeagent_execution_store import append_execution_event
+            from app.services.codeagent_dispatch_outbox import stage_task_dispatch
+            append_execution_event(db, task, f"task_{next_status}", "task_state",
+                f"Task state changed to {next_status}.", {"status": next_status, "state_version": task.state_version})
+            if next_status == "failed":
+                append_execution_event(db, task, "failed", "task_state", "Task failed.",
+                    {"status": "failed", "retryable": False, "error": task.last_error})
+            if next_status == "queued":
+                stage_task_dispatch(db, task)
             if commit:
                 db.commit()
             task = _load_task_fresh(db, task_id)
@@ -242,6 +269,7 @@ def transition_codeagent_task(
             or current_status in TASK_TERMINAL_STATUSES
             or current_status not in allowed_statuses
             or not ownership_matches
+            or (current.cancel_requested_at is not None and next_status != "cancelled")
             or (exclusive_claim_field is not None and current_status == next_status)
         )
         if incompatible or attempt >= attempt_limit:
@@ -320,12 +348,13 @@ def create_message(
     role: str,
     content: str,
     created_by: str,
+    *, commit: bool = True,
 ) -> ChatMessage:
     message = ChatMessage(
         session_id=session_id, role=role, content=content, created_by=created_by
     )
     db.add(message)
-    db.commit()
+    db.commit() if commit else db.flush()
     db.refresh(message)
     return message
 
@@ -359,6 +388,7 @@ def create_codeagent_task(
     runtime_version: str = CURRENT_RUNTIME_VERSION,
     parent_task_id: str | None = None,
     sandbox_binding_id: str | None = None,
+    *, commit: bool = True,
 ) -> CodeAgentTask:
     # 保存用户选择的 agent_name，确保异步 Worker 后续仍按同一权限边界执行。
     task = CodeAgentTask(
@@ -373,7 +403,12 @@ def create_codeagent_task(
         sandbox_binding_id=sandbox_binding_id,
     )
     db.add(task)
-    db.commit()
+    from app.services.codeagent_execution_store import append_execution_event
+    from app.services.codeagent_dispatch_outbox import stage_task_dispatch
+    db.flush()
+    append_execution_event(db, task, "task_created", "task_state", "Task was durably queued.")
+    stage_task_dispatch(db, task, "codeagent_fork" if parent_task_id else "codeagent_request")
+    db.commit() if commit else db.flush()
     db.refresh(task)
     return task
 
@@ -382,6 +417,7 @@ def create_codeagent_task_event(
     db: Session,
     task: CodeAgentTask,
     event_payload: dict[str, object],
+    *, commit: bool = True,
 ) -> CodeAgentTaskEvent:
     # sequence 在同一 task 内唯一；重复写入时直接返回已有事件，保证事件持久化幂等。
     sequence = int(event_payload.get("sequence") or 0)
@@ -409,8 +445,10 @@ def create_codeagent_task_event(
     )
     db.add(event)
     try:
-        db.commit()
+        db.commit() if commit else db.flush()
     except IntegrityError:
+        if not commit:
+            raise
         db.rollback()
         return (
             db.query(CodeAgentTaskEvent)
@@ -585,13 +623,19 @@ def update_codeagent_task_running(
     *,
     claim_id: str,
 ) -> CodeAgentTask:
+    now = utc_now()
+    try:
+        lease_seconds = get_runtime().settings.codeagent_running_timeout_seconds
+    except RuntimeContextNotBound:
+        lease_seconds = 300
     return transition_codeagent_task(
         db,
         task.id,
         expected_version=int(task.state_version or 0),
-        allowed_statuses={"queued", "running"},
+        allowed_statuses={"queued"},
         next_status="running",
-        updates={"next_retry_at": None, "execution_claim_id": claim_id},
+        updates={"next_retry_at": None, "execution_claim_id": claim_id,
+                 "heartbeat_at": now, "lease_expires_at": now + timedelta(seconds=lease_seconds)},
     )
 
 
@@ -678,6 +722,7 @@ def update_codeagent_task_failed(
     error_message: str,
     *,
     required_claim_id: str | None,
+    commit: bool = True,
 ) -> CodeAgentTask:
     return transition_codeagent_task(
         db,
@@ -690,7 +735,9 @@ def update_codeagent_task_failed(
             "last_error": error_message,
             "final_report": "",
             "execution_claim_id": required_claim_id,
+            "next_retry_at": None,
         },
+        commit=commit,
     )
 
 
@@ -713,7 +760,8 @@ def list_stale_running_tasks(db: Session, stale_seconds: int, limit: int) -> lis
         .filter(
             CodeAgentTask.status == "running",
             CodeAgentTask.is_deleted.is_(False),
-            CodeAgentTask.updated_at <= stale_before,
+            or_(CodeAgentTask.lease_expires_at <= utc_now(),
+                and_(CodeAgentTask.lease_expires_at.is_(None), CodeAgentTask.updated_at <= stale_before)),
         )
         .limit(limit)
         .all()
@@ -736,14 +784,45 @@ def list_overdue_retry_tasks(db: Session, overdue_seconds: int, limit: int) -> l
 
 
 def reset_codeagent_task_for_manual_replay(db: Session, task: CodeAgentTask) -> CodeAgentTask:
-    return transition_codeagent_task(
-        db,
-        task.id,
-        expected_version=int(task.state_version or 0),
-        allowed_statuses={"failed"},
-        next_status="queued",
-        updates={"next_retry_at": None, "execution_claim_id": None},
-    )
+    raise ValueError("Terminal tasks cannot be reopened; fork a new task for a rerun.")
+
+
+def renew_codeagent_task_lease(db: Session, task_id: str, claim_id: str, lease_seconds: float) -> bool:
+    now = utc_now()
+    changed = db.query(CodeAgentTask).filter(
+        CodeAgentTask.id == task_id, CodeAgentTask.status == "running",
+        CodeAgentTask.execution_claim_id == claim_id, CodeAgentTask.is_deleted.is_(False),
+        or_(CodeAgentTask.lease_expires_at.is_(None), CodeAgentTask.lease_expires_at > now),
+    ).update({CodeAgentTask.heartbeat_at: now,
+              CodeAgentTask.lease_expires_at: now + timedelta(seconds=lease_seconds)}, synchronize_session=False)
+    db.commit()
+    return changed == 1
+
+
+def request_codeagent_task_cancel(db: Session, task: CodeAgentTask) -> CodeAgentTask:
+    from app.services.codeagent_execution_store import begin_write, append_execution_event
+    begin_write(db)
+    task = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one()
+    if task.status in TASK_TERMINAL_STATUSES or task.cancel_requested_at is not None:
+        db.rollback()
+        return task
+    task.cancel_requested_at = utc_now()
+    task.state_version += 1
+    db.flush()
+    append_execution_event(db, task, "cancel_requested", "task_state", "Task cancellation requested.",
+        {"status": task.status})
+    if task.status in {"queued", "waiting_confirmation"}:
+        task = cancel_codeagent_task(db, task, required_claim_id=task.execution_claim_id, commit=False)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def cancel_codeagent_task(db: Session, task: CodeAgentTask, *, required_claim_id: str | None,
+                          commit: bool = True) -> CodeAgentTask:
+    return transition_codeagent_task(db, task.id, expected_version=task.state_version,
+        expected_claim_id=required_claim_id, allowed_statuses={"queued", "running", "waiting_confirmation"},
+        next_status="cancelled", updates={"next_retry_at": None, "execution_claim_id": None}, commit=commit)
 
 
 def get_owned_task(

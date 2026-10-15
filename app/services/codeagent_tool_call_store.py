@@ -72,6 +72,8 @@ _TRANSITION_FIELDS = {
     "result_trust",
     "error_message",
     "execution_claim_id",
+    "side_effect_key",
+    "task_execution_claim_id",
 }
 _TOOL_EXCLUSIVE_CLAIM_TARGETS = {"executing": "execution_claim_id"}
 _EXPECTED_TOOL_CLAIM_UNSET = object()

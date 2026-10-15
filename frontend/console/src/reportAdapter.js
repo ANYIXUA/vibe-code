@@ -9,6 +9,7 @@ const TASK_STATES = {
   verifying: { key: "verifying", label: "正在验证", tone: "running" },
   completed: { key: "completed", label: "已完成", tone: "success" },
   failed: { key: "failed", label: "失败", tone: "danger" },
+  cancelled: { key: "cancelled", label: "已取消", tone: "waiting" },
 };
 
 const SENSITIVE_ARGUMENT = /(api[_-]?key|authorization|credential|password|private[_-]?key|secret|token)/i;
@@ -130,6 +131,9 @@ function safeArgumentSummary(value) {
 
 function publicEventMessage(event) {
   const name = String(event?.event || "");
+  if (name === "attempt_failed") return "本次尝试未完成，任务状态以最新执行结果为准。";
+  if (name === "cancel_requested") return "已收到取消请求，正在等待当前操作结束。";
+  if (name === "cancelled" || name === "task_cancelled") return "任务已取消，已经发生的操作结果已保留。";
   if (name === "failed" || name === "connection_error") {
     return friendlyFailure(event);
   }
@@ -173,7 +177,9 @@ function stateFromEvent(event) {
   const name = String(event?.event || "");
   const toolName = firstText(event?.tool, event?.observation?.tool_name);
   if (name === "failed" || name === "connection_error") return TASK_STATES.failed;
-  if (name === "completed") return TASK_STATES.completed;
+  if (name === "completed" || name === "task_completed") return TASK_STATES.completed;
+  if (name === "cancelled" || name === "task_cancelled") return TASK_STATES.cancelled;
+  if (name === "task_failed") return TASK_STATES.failed;
   if (name === "human_confirm_required" || name === "waiting_confirmation") return TASK_STATES.waiting_confirmation;
   if (name.startsWith("verification_") || ["run_test", "run_build", "git_diff"].includes(toolName)) {
     return TASK_STATES.verifying;
@@ -260,7 +266,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     message: publicEventMessage(event),
     toolName: firstText(event?.tool, event?.observation?.tool_name),
   }));
-  const state = eventList.length
+  let state = eventList.length
     ? stateFromEvent(eventList[eventList.length - 1])
     : task?.status === "completed"
       ? TASK_STATES.completed
@@ -269,6 +275,11 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
         : task?.status === "waiting_confirmation"
           ? TASK_STATES.waiting_confirmation
           : TASK_STATES.analyzing;
+  if (TASK_STATES[task?.status]) state = TASK_STATES[task.status];
+  else if (["queued", "running"].includes(task?.status) &&
+           ["failed", "completed", "cancelled", "waiting_confirmation"].includes(state.key)) {
+    state = TASK_STATES.analyzing;
+  }
   return {
     state,
     timeline,

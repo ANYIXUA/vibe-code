@@ -228,7 +228,7 @@ def test_generated_trace_id_is_shared_by_request_log_exception_log_body_and_head
     assert trace_id == request_record.trace_id
 
 
-def test_redis_enqueue_failure_returns_dependency_unavailable(
+def test_redis_enqueue_failure_preserves_queued_task_and_durable_intent(
     monkeypatch: pytest.MonkeyPatch,
     client: TestClient,
 ) -> None:
@@ -248,18 +248,20 @@ def test_redis_enqueue_failure_returns_dependency_unavailable(
         json={"query": "exercise redis dependency classification", "agent": "general"},
     )
 
-    _assert_canonical_error(
-        response,
-        code="DEPENDENCY_UNAVAILABLE",
-        status_code=503,
-    )
+    assert response.status_code == 200
+    assert response.json()["task"]["status"] == "queued"
+    assert "redis-password" not in response.text
     db = client.app.state.runtime.session_factory()
     try:
         task = db.query(CodeAgentTask).filter_by(
             topic="exercise redis dependency classification"
         ).one()
-        assert task.status == "failed"
-        assert task.last_error == "CodeAgent task queueing failed."
+        assert task.status == "queued"
+        assert task.last_error is None
+        from app.db.models import CodeAgentTaskDispatchOutbox
+        intent = db.query(CodeAgentTaskDispatchOutbox).filter_by(task_id=task.id).one()
+        assert intent.status == "pending"
+        assert intent.last_error == "redis_delivery_failed"
     finally:
         db.close()
 

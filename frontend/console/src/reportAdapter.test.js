@@ -3,6 +3,27 @@ import test from "node:test";
 
 import { createTaskPresentation } from "./reportAdapter.js";
 
+test("persisted task status wins over historical failures and nonterminal final history rows", () => {
+  for (const [status, lastEvent, expected] of [
+    ["completed", "task_completed", "completed"],
+    ["completed", "failed", "completed"],
+    ["failed", "attempt_failed", "failed"],
+    ["cancelled", "cancelled", "cancelled"],
+    ["queued", "failed", "analyzing"],
+    ["running", "failed", "analyzing"],
+  ]) {
+    const presentation = createTaskPresentation({ task: { status }, events: [{ event: lastEvent }] });
+    assert.equal(presentation.state.key, expected);
+  }
+});
+
+test("attempt failure remains a visible attempt without declaring the task failed", () => {
+  const presentation = createTaskPresentation({ task: { status: "queued" }, events: [{ event: "attempt_failed", retryable: true }] });
+  assert.equal(presentation.state.key, "analyzing");
+  assert.match(presentation.timeline[0].message, /本次尝试/);
+  assert.doesNotMatch(presentation.timeline[0].message, /任务已停止/);
+});
+
 function toolFailure(summary) {
   return createTaskPresentation({
     events: [

@@ -1,8 +1,11 @@
 from pathlib import Path
 import runpy
+import re
+from hashlib import sha256
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from sqlalchemy.engine import make_url
 
 from app.core import config as config_module
@@ -198,7 +201,7 @@ def test_runtime_validation_requires_strong_credentials_when_bootstrap_is_enable
     settings = _hardened_runtime_settings(
         auth_bootstrap_enabled=True,
         auth_bootstrap_username="",
-        auth_bootstrap_password="admin123456",
+        auth_bootstrap_password="replace-with-bootstrap-password",
     )
 
     with pytest.raises(RuntimeError) as exc_info:
@@ -207,7 +210,7 @@ def test_runtime_validation_requires_strong_credentials_when_bootstrap_is_enable
     error = str(exc_info.value)
     assert "AUTH_BOOTSTRAP_USERNAME" in error
     assert "AUTH_BOOTSTRAP_PASSWORD" in error
-    assert "admin123456" not in error
+    assert settings.auth_bootstrap_password not in error
 
 
 def test_load_settings_returns_fresh_environment_state(monkeypatch) -> None:
@@ -236,7 +239,6 @@ def test_examples_compose_readme_and_console_source_have_no_default_credentials(
     )
     for forbidden in (
         "change-me-in-production",
-        "admin123456",
         "local-alertmanager-token",
         "local-codeagent-confirmation-secret",
         "POSTGRES_PASSWORD:-codeagent",
@@ -244,6 +246,11 @@ def test_examples_compose_readme_and_console_source_have_no_default_credentials(
         "GRAFANA_ADMIN_PASSWORD:-admin",
     ):
         assert forbidden not in text
+
+    # Check known weak literals by digest without publishing their plaintext.
+    candidates = re.split(r"[\s\"'`=,:{}\[\]()<>]+", text)
+    assert all(sha256(value.lstrip("-").encode()).hexdigest()
+               != "ac0e7d037817094e9e0b4441f9bae3209d67b02fa484917065f71b16109a1a78" for value in candidates)
 
     compose = (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
     for required_name in (
@@ -269,8 +276,11 @@ def test_compose_passes_rag_node_settings_to_api_and_worker() -> None:
         "RAG_NODE_PERMISSION_TAGS: ${RAG_NODE_PERMISSION_TAGS:-public}",
         "RAG_NODE_FAIL_OPEN: ${RAG_NODE_FAIL_OPEN:-true}",
     )
-    for setting in required:
-        assert compose.count(setting) == 2
+    services = yaml.safe_load(compose)["services"]
+    for name in ("api", "worker"):
+        for setting in required:
+            key, value = setting.split(": ", 1)
+            assert services[name]["environment"][key] == value
 
 
 def test_compose_passes_database_pool_settings_to_api_and_worker() -> None:
@@ -284,8 +294,11 @@ def test_compose_passes_database_pool_settings_to_api_and_worker() -> None:
         "DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}",
         "DB_POOL_PRE_PING: ${DB_POOL_PRE_PING:-true}",
     )
-    for setting in required:
-        assert compose.count(setting) == 2
+    services = yaml.safe_load(compose)["services"]
+    for name in ("api", "worker"):
+        for setting in required:
+            key, value = setting.split(": ", 1)
+            assert services[name]["environment"][key] == value
 
 
 def test_rag_node_timeout_default_covers_the_live_rerank_path(monkeypatch) -> None:
@@ -347,8 +360,11 @@ def test_compose_passes_sandbox_provider_settings_to_api_and_worker() -> None:
         "CODEAGENT_SANDBOX_SKILLS_ROOT: ${CODEAGENT_SANDBOX_SKILLS_ROOT:-}",
         "CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT: ${CODEAGENT_SANDBOX_WORKSPACE_POOL_ROOT:-.codeagent-sandboxes}",
     )
-    for setting in required:
-        assert compose.count(setting) == 2
+    services = yaml.safe_load(compose)["services"]
+    for name in ("api", "worker"):
+        for setting in required:
+            key, value = setting.split(": ", 1)
+            assert services[name]["environment"][key] == value
 
 
 def _hardened_production_settings(**overrides) -> Settings:

@@ -123,6 +123,7 @@ class MCPToolDefinition:
     input_schema: dict[str, object]
     risk_tier: str = "T1"
     max_result_bytes: int = 65536
+    side_effect: bool = False
 
 
 @dataclass(frozen=True)
@@ -395,6 +396,7 @@ MCP_TOOL_DEFINITIONS = [
         description=tool.description,
         input_schema=_strict_object_schema(tool.input_schema),
         risk_tier=_risk_tier(tool.name),
+        side_effect=tool.name in {"apply_patch", "run_test", "run_build"},
         max_result_bytes={"T1": 65536, "T2": 32768, "T3": 16384}[_risk_tier(tool.name)],
     )
     for tool in _RAW_MCP_TOOL_DEFINITIONS

@@ -20,6 +20,7 @@ export function createWebSocketTaskStream({
   cancelSchedule = (timer) => clearTimeout(timer),
   onReady = () => {},
   onTaskEvent = () => "continue",
+  onTaskState = () => {},
   onReconnect = () => {},
   onError = () => {},
   onEnd = () => {},
@@ -32,6 +33,22 @@ export function createWebSocketTaskStream({
   let streamEnded = false;
   let terminalError = null;
   const deliveredSequences = new Set();
+
+  function projectTaskState(status, eventName) {
+    const states = {
+      queued: { text: "Queued", state: "running" },
+      running: { text: "Running", state: "running" },
+      waiting_confirmation: eventName === "stream_paused"
+        ? { text: "等待确认", state: "waiting" }
+        : { text: "Syncing history", state: "running" },
+      completed: { text: "Completed", state: "ok" },
+      failed: { text: "Failed", state: "error" },
+      cancelled: { text: "Cancelled", state: "ok" },
+    };
+    if (!states[status]) return;
+    onTaskState({ status, streamState: eventName === "cancel_requested" && status === "running"
+      ? { text: "Cancelling", state: "running" } : states[status] });
+  }
 
   function closeSocket(code, reason) {
     if (socket) {
@@ -121,6 +138,7 @@ export function createWebSocketTaskStream({
       }
       if (message.type === "task_event") {
         const payload = message.event || {};
+        if (message.task_status) payload.task_status = message.task_status;
         const sequence = Number(message.sequence ?? payload.sequence) || 0;
         if (sequence > 0) {
           lastSequence = Math.max(lastSequence, sequence);
@@ -132,13 +150,15 @@ export function createWebSocketTaskStream({
           reconnectAttempt = 0;
           terminalError = null;
         }
-        if (onTaskEvent(payload) === "pause") {
+        projectTaskState(message.task_status, payload.event);
+        if (onTaskEvent(payload) === "pause" && !message.task_status) {
           stopped = true;
           nextSocket.close(1000, "waiting_confirmation");
         }
         return;
       }
-      if (message.type === "stream_end") {
+      if (message.type === "stream_end" || message.type === "stream_paused") {
+        projectTaskState(message.task_status, message.type);
         streamEnded = true;
         stopped = true;
         if (reconnectTimer) {

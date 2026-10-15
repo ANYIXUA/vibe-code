@@ -48,13 +48,15 @@ class _FakeSessionFactory:
         self._statuses = iter(statuses or ["running"] * len(batches))
         self.created_count = 0
         self.closed_count = 0
+        self.last_status = "running"
 
     def __call__(self) -> _FakeSession:
         self.created_count += 1
+        self.last_status = next(self._statuses, self.last_status)
         return _FakeSession(
             self,
-            events=next(self._batches),
-            task_status=next(self._statuses),
+            events=next(self._batches, []),
+            task_status=self.last_status,
         )
 
 
@@ -123,7 +125,7 @@ def websocket_api_app():
             db,
             task,
             {
-                "sequence": 1,
+                "sequence": 2,
                 "event": "completed",
                 "stage": "finalizer",
                 "message": "done",
@@ -220,7 +222,7 @@ def test_websocket_replays_after_sequence_and_closes_after_terminal(
             )
         )
 
-    assert observed_after_sequences == [5]
+    assert observed_after_sequences == [5, 7]
     assert [message["type"] for message in websocket.messages] == [
         "task_event",
         "task_event",
@@ -229,7 +231,7 @@ def test_websocket_replays_after_sequence_and_closes_after_terminal(
     assert [message.get("sequence") for message in websocket.messages[:2]] == [6, 7]
     assert websocket.messages[-1]["last_sequence"] == 7
     assert websocket.close_codes == [1000]
-    assert factory.closed_count == factory.created_count == 1
+    assert factory.closed_count == factory.created_count == 2
 
 
 def test_websocket_empty_polls_back_off_and_reset_after_events(
@@ -266,7 +268,7 @@ def test_websocket_empty_polls_back_off_and_reset_after_events(
         "progress",
         "completed",
     ]
-    assert factory.closed_count == factory.created_count == 5
+    assert factory.closed_count == factory.created_count == 6
 
 
 def test_websocket_terminal_task_replays_every_page_before_stream_end(
@@ -294,7 +296,7 @@ def test_websocket_terminal_task_replays_every_page_before_stream_end(
 
     assert [message.get("sequence") for message in websocket.messages[:-1]] == [1, 2]
     assert websocket.messages[-1]["type"] == "stream_end"
-    assert factory.closed_count == factory.created_count == 2
+    assert factory.closed_count == factory.created_count == 3
 
 
 def test_websocket_disconnect_stops_without_extra_poll(
@@ -402,11 +404,16 @@ def test_websocket_authenticates_replays_and_ends(websocket_api_app) -> None:
             event = websocket.receive_json()
             assert event["type"] == "task_event"
             assert event["sequence"] == 1
+            assert event["event"]["event"] == "task_created"
+            event = websocket.receive_json()
+            assert event["type"] == "task_event"
+            assert event["sequence"] == 2
             assert event["event"]["event"] == "completed"
             assert websocket.receive_json() == {
                 "type": "stream_end",
                 "task_id": task_id,
-                "last_sequence": 1,
+                "last_sequence": 2,
+                "task_status": "completed",
             }
             with pytest.raises(WebSocketDisconnect) as closed:
                 websocket.receive_json()

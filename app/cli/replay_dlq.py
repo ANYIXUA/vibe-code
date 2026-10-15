@@ -9,7 +9,7 @@ from app.services.task_queue import list_codeagent_dlq_entries, replay_codeagent
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Inspect or replay CodeAgent dead-letter queue entries.")
+    parser = argparse.ArgumentParser(description="Inspect or redeliver DLQ transport messages. Terminal tasks stay terminal; use the task fork API for a new execution.")
     parser.add_argument("--entry-id", help="Redis Stream entry id to replay.")
     parser.add_argument("--delete-after-replay", action="store_true", help="Delete the DLQ entry after replay.")
     parser.add_argument("--limit", type=int, default=20, help="Number of latest DLQ entries to list.")
@@ -30,7 +30,7 @@ def main() -> None:
                     settings=settings,
                     delete_after_replay=args.delete_after_replay,
                 )
-                print(f"Replayed DLQ entry {args.entry_id} for task {task_id}")
+                print(f"Redelivered DLQ entry {args.entry_id} for task {task_id}; terminal tasks are skipped. Use POST /api/v1/code-agent/tasks/<task_id>/fork for a new execution.")
                 return
             for entry in list_codeagent_dlq_entries(limit=args.limit, settings=settings):
                 print(

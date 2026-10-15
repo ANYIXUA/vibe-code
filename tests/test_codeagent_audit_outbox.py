@@ -147,6 +147,8 @@ def test_flush_audit_outbox_respects_batch_size() -> None:
 
 def test_worker_recovery_cycle_flushes_outbox(monkeypatch, bound_test_runtime) -> None:
     from app.workers import codeagent_worker
+    monkeypatch.setattr(codeagent_worker, "reconcile_side_effects", lambda db, **kwargs: {})
+    monkeypatch.setattr(codeagent_worker, "flush_task_dispatch_outbox", lambda db, **kwargs: 0)
 
     class FakeDb:
         closed = False

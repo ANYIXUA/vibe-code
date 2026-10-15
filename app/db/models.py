@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.db.model_call import ModelCall, ModelQuotaBucket  # register durable model accounting
+
 import uuid
 from datetime import datetime
 
@@ -37,6 +39,7 @@ TOOL_CALL_STATUSES = (
     "waiting_confirmation",
     "approved",
     "executing",
+    "outcome_unknown",
     "succeeded",
     "failed",
     "canceled",
@@ -153,6 +156,9 @@ class CodeAgentTask(Base):
         nullable=False,
     )
     execution_claim_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -252,7 +258,7 @@ class CodeAgentToolCall(Base):
             name="uq_codeagent_tool_calls_tenant_task_call",
         ),
         CheckConstraint(
-            "status IN ('received','denied','waiting_confirmation','approved','executing','succeeded','failed','canceled')",
+            "status IN ('received','denied','waiting_confirmation','approved','executing','outcome_unknown','succeeded','failed','canceled')",
             name="ck_codeagent_tool_calls_status",
         ),
         Index("ix_codeagent_tool_calls_task_status", "task_id", "status"),
@@ -291,6 +297,55 @@ class CodeAgentToolCall(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+    side_effect_key: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    task_execution_claim_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class CodeAgentTaskDispatchOutbox(Base):
+    __tablename__ = "codeagent_task_dispatch_outbox"
+    __table_args__ = (
+        UniqueConstraint("task_id", "task_state_version", name="uq_codeagent_dispatch_task_version"),
+        CheckConstraint("status IN ('pending','publishing','published','canceled')", name="ck_codeagent_dispatch_status"),
+        Index("ix_codeagent_dispatch_status_available", "status", "available_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), nullable=False)
+    task_state_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    delivery_claim_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    last_error: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class CodeAgentSideEffectReceipt(Base):
+    __tablename__ = "codeagent_side_effect_receipts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "tool_name", "operation_key", name="uq_codeagent_effect_business_key"),
+        CheckConstraint("status IN ('executing','succeeded','failed','outcome_unknown')", name="ck_codeagent_effect_status"),
+        Index("ix_codeagent_effect_status_updated", "status", "updated_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    tool_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    operation_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    arguments_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_tool_call_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("codeagent_tool_calls.id", ondelete="SET NULL"), nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="executing")
+    result: Mapped[dict] = mapped_column(json_column_type(), nullable=False, default=dict)
+    result_trust: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class CodeAgentBudgetRecord(Base):

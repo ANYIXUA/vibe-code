@@ -367,7 +367,9 @@ def test_runtime_persists_checkpoint_and_resumes_confirmed_call_once(
     assert pending_event["tool_call_id"] == pending_call.tool_call_id
     assert pending_call.confirmation_token_hash
     assert task.status == "waiting_confirmation"
-    assert db.query(CodeAgentTaskCheckpoint).filter_by(task_id=task.id).count() == 1
+    phases = [row.state['phase'] for row in db.query(CodeAgentTaskCheckpoint).filter_by(task_id=task.id)
+              .order_by(CodeAgentTaskCheckpoint.checkpoint_version)]
+    assert phases == ['initialized', 'model_decided', 'waiting_confirmation']
     assert sql_calls == []
 
     monkeypatch.setattr(

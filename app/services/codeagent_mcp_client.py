@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +33,7 @@ from app.services.codeagent_mcp_tools import (
     bound_mcp_result_payload,
     get_mcp_tool_definition,
 )
+from app.services.model_governance import MODEL_CONTEXT_TRANSPORT_KEY, current_model_context
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -143,6 +144,14 @@ class _CodeAgentMCPClient:
         self._result_truncation_count = 0
 
     def call_tool(self, tool_name: str, payload: dict[str, object]) -> MCPToolResult:
+        context = current_model_context()
+        wire_payload = {key: value for key, value in payload.items() if key != MODEL_CONTEXT_TRANSPORT_KEY}
+        if context.task_id:
+            settings = get_runtime().settings
+            context = replace(context,
+                task_token_budget=context.task_token_budget if context.task_token_budget is not None else settings.model_task_token_budget,
+                task_cost_budget=context.task_cost_budget if context.task_cost_budget is not None else settings.model_task_cost_budget)
+            wire_payload[MODEL_CONTEXT_TRANSPORT_KEY] = asdict(context)
         try:
             self._ensure_started()
         except Exception as exc:
@@ -158,9 +167,11 @@ class _CodeAgentMCPClient:
         with self._lock:
             generation = self._generation
         deadline = time.monotonic() + self._call_timeout_seconds
+        if context.deadline is not None:
+            deadline = min(deadline, context.deadline)
         request = MCPRequest(
             tool_name=tool_name,
-            payload=dict(payload),
+            payload=wire_payload,
             future=future,
             deadline=deadline,
             generation=generation,
@@ -182,7 +193,7 @@ class _CodeAgentMCPClient:
         record_mcp_queue_depth(self._requests.qsize())
 
         # The worker owns the real deadline and cancellation. This margin only detects a dead worker.
-        wait_timeout = self._call_timeout_seconds + min(self._startup_timeout_seconds, 1.0)
+        wait_timeout = max(0, deadline - time.monotonic()) + min(self._startup_timeout_seconds, 1.0)
         try:
             response = future.result(timeout=wait_timeout)
         except MCPCallTimeoutError as exc:
@@ -248,9 +259,11 @@ class _CodeAgentMCPClient:
                 self._result_truncation_count += 1
             record_mcp_result_truncation(tool_name)
 
+        public_payload = dict(parsed.get('payload') or payload)
+        public_payload.pop(MODEL_CONTEXT_TRANSPORT_KEY, None)
         return MCPToolResult(
             tool_name=str(parsed.get("tool_name") or tool_name),
-            payload=dict(parsed.get("payload") or payload),
+            payload=public_payload,
             status=str(parsed.get("status") or "failed"),
             result=bounded,
         )

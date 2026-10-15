@@ -107,6 +107,41 @@ def test_client_injects_absolute_deadline_only_for_sandbox_tools() -> None:
     assert CODEAGENT_MCP_DEADLINE_KEY not in observed[1][1]
 
 
+def test_task_budget_context_crosses_mcp_thread_and_server_without_public_echo(monkeypatch):
+    from app.mcp import codeagent_server
+    from app.services.model_governance import model_call_context, current_model_context
+    from app.services.codeagent_mcp_tools import MCPToolResult
+    observed = []
+    def execute(tool_name, payload):
+        observed.append(current_model_context())
+        return MCPToolResult(tool_name, payload, 'success', {'summary': 'observed'})
+    monkeypatch.setattr(codeagent_server, 'execute_mcp_tool', execute)
+    class ServerSession:
+        async def call_tool(self, name, payload):
+            # Explicitly clear caller context to model the stdio process boundary.
+            from app.services import model_governance
+            token = model_governance._context.set(model_governance.ModelCallContext())
+            try:
+                result = codeagent_server.call_tool_for_mcp(name, payload)
+                return SimpleNamespace(isError=False, content=[SimpleNamespace(text=json.dumps(result))])
+            finally:
+                model_governance._context.reset(token)
+    @asynccontextmanager
+    async def factory():
+        yield ServerSession()
+    client = _CodeAgentMCPClient(call_timeout_seconds=1, session_context_factory=factory)
+    try:
+        with model_call_context(task_id='task-boundary', turn=2, task_token_budget=12345,
+                                task_cost_budget=2.5, deadline_seconds=0.8):
+            result = client.call_tool('search_code', {'query': 'Index'})
+    finally:
+        client.close()
+    assert observed[0].task_id == 'task-boundary' and observed[0].turn == 2
+    assert observed[0].task_token_budget == 12345 and observed[0].task_cost_budget == 2.5
+    assert observed[0].deadline is not None
+    assert result.payload == {'query': 'Index'}
+
+
 def test_late_result_from_old_generation_cannot_complete_new_future() -> None:
     sessions = []
 

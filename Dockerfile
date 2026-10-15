@@ -19,6 +19,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Even read-only tools create a Git-backed task snapshot before reading files.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY . .
 COPY --from=console-builder /app/app/static/console ./app/static/console
 

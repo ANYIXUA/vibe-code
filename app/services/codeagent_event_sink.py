@@ -81,13 +81,27 @@ class DatabaseEventSink:
         self.db = db
         self.start_sequence = start_sequence
         self._next_by_task: dict[str, int] = {}
+        self._managed = False
 
-    def persist(self, task: CodeAgentTask | None, event: "AgentEvent") -> CodeAgentTaskEvent:
+    def persist(self, task: CodeAgentTask | None, event: "AgentEvent", *, commit: bool = True) -> CodeAgentTaskEvent:
         if task is None:
             raise ValueError("DatabaseEventSink requires a persisted task.")
+        if event.persisted_id is not None:
+            persisted = self.db.query(CodeAgentTaskEvent).filter_by(
+                id=event.persisted_id, task_id=task.id, tenant_id=task.tenant_id,
+            ).one()
+            if stable_event_payload(persisted.payload) != stable_event_payload(event):
+                raise EventSequenceConflict("Persisted execution event does not match its Runtime event")
+            self._managed = True
+            self._next_by_task[task.id] = max(self._next_by_task.get(task.id, self.start_sequence), persisted.sequence + 1)
+            return persisted
         sequence = self._next_by_task.get(task.id, self.start_sequence)
+        if self._managed:
+            from sqlalchemy import func
+            latest = self.db.query(func.max(CodeAgentTaskEvent.sequence)).filter_by(task_id=task.id).scalar()
+            sequence = max(sequence, int(latest or 0) + 1)
         payload = event_payload(event, sequence=sequence)
-        persisted = create_codeagent_task_event(self.db, task, payload)
+        persisted = create_codeagent_task_event(self.db, task, payload, commit=commit)
         if stable_event_payload(persisted.payload) != stable_event_payload(payload):
             raise EventSequenceConflict(
                 f"Task {task.id} sequence {sequence} was replayed with different event content."

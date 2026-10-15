@@ -630,26 +630,10 @@ def test_two_gateways_competing_for_execution_call_mcp_once(
         arguments_hash,
     )
 
-    real_update = tool_call_store_module._conditional_tool_call_update
     claim_barrier = threading.Barrier(2)
     mcp_started = threading.Event()
     release_mcp = threading.Event()
-    counter_lock = threading.Lock()
-    executing_attempts = 0
     mcp_calls: list[str] = []
-
-    def coordinate_claim(*args, **kwargs):
-        nonlocal executing_attempts
-        if kwargs.get("next_status") != "executing":
-            return real_update(*args, **kwargs)
-        with counter_lock:
-            executing_attempts += 1
-            attempt_number = executing_attempts
-        claim_barrier.wait(timeout=5)
-        if attempt_number == 1:
-            return real_update(*args, **kwargs)
-        assert mcp_started.wait(timeout=5)
-        return 0
 
     def blocking_mcp(tool_name: str, arguments: dict[str, object]) -> MCPToolResult:
         mcp_calls.append(tool_name)
@@ -662,16 +646,11 @@ def test_two_gateways_competing_for_execution_call_mcp_once(
             result={"status": "success", "summary": "claimed once"},
         )
 
-    monkeypatch.setattr(
-        tool_call_store_module,
-        "_conditional_tool_call_update",
-        coordinate_claim,
-    )
-
     def execute() -> object:
         db = factory()
         try:
             with bind_runtime(bound_test_runtime):
+                claim_barrier.wait(timeout=5)
                 return ToolPolicyGateway(db=db, mcp_call=blocking_mcp).execute(request)
         finally:
             db.close()
@@ -684,7 +663,7 @@ def test_two_gateways_competing_for_execution_call_mcp_once(
         release_mcp.set()
         observations = [future.result(timeout=5) for future in completed | pending]
 
-    assert sorted(observation.status for observation in observations) == ["conflict", "succeeded"]
+    assert sorted(observation.status for observation in observations) == ["in_progress", "succeeded"]
     assert mcp_calls == [request.tool_name]
 
 

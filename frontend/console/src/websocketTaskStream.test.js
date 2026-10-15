@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
+import { createTaskPresentation } from "./reportAdapter.js";
 
 class FakeWebSocket {
   constructor(url) {
@@ -69,6 +70,96 @@ function makeHarness(overrides = {}) {
 function message(socket, payload) {
   socket.emit("message", { data: JSON.stringify(payload) });
 }
+
+test("retry history and reconnect project the current task outcome instead of an old failure", () => {
+  let task = { status: "queued" };
+  let streamState;
+  const events = [];
+  const harness = makeHarness({
+    afterSequence: 0,
+    onTaskEvent: (event) => events.push(event),
+    onTaskState: (update) => {
+      task = { ...task, status: update.status };
+      streamState = update.streamState;
+    },
+  });
+  const first = harness.sockets[0];
+  message(first, { type: "task_event", sequence: 3, task_status: "queued", event: { event: "failed" } });
+  assert.notEqual(createTaskPresentation({ task, events }).state.key, "failed");
+  first.emit("close", { code: 1006 });
+  harness.scheduled[0].callback();
+  const second = harness.sockets[1];
+  assert.match(second.url, /after_sequence=3$/);
+  message(second, { type: "task_event", sequence: 4, task_status: "completed", event: { event: "task_queued" } });
+  message(second, { type: "task_event", sequence: 5, task_status: "completed", event: { event: "completed", result: { final_report: "recovered" } } });
+  message(second, { type: "task_event", sequence: 6, task_status: "completed", event: { event: "task_completed" } });
+  message(second, { type: "stream_end", last_sequence: 6, task_status: "completed" });
+  assert.equal(task.status, "completed");
+  assert.deepEqual(streamState, { text: "Completed", state: "ok" });
+  assert.equal(createTaskPresentation({ task, events }).state.key, "completed");
+  assert.equal(events.length, 4);
+});
+
+test("historical confirmation does not pause a task that has already continued", () => {
+  const harness = makeHarness({ onTaskEvent: () => "pause" });
+  const socket = harness.sockets[0];
+  message(socket, { type: "task_event", sequence: 4, task_status: "completed", event: { event: "human_confirm_required" } });
+  message(socket, { type: "stream_end", last_sequence: 5, task_status: "completed" });
+  assert.equal(socket.closed.length, 0);
+  assert.equal(harness.ends.length, 1);
+});
+
+test("second approval drains the first approval history before pausing", () => {
+  const received = [];
+  const states = [];
+  const harness = makeHarness({
+    afterSequence: 0,
+    onTaskEvent: (event) => {
+      received.push(event);
+      return event.event === "human_confirm_required" ? "pause" : "continue";
+    },
+    onTaskState: (update) => states.push(update),
+  });
+  const socket = harness.sockets[0];
+  for (const [sequence, event, token] of [
+    [1, "human_confirm_required", "old-token"],
+    [2, "confirmation_approved", "old-token"],
+    [3, "human_confirm_required", "current-token"],
+  ]) {
+    message(socket, { type: "task_event", sequence, task_status: "waiting_confirmation",
+      event: { event, confirmation_token: token } });
+  }
+  assert.equal(received.length, 3);
+  assert.equal(received.at(-1).confirmation_token, "current-token");
+  assert.equal(socket.closed.length, 0);
+  assert.notEqual(states.at(-1).streamState.state, "waiting");
+  message(socket, { type: "stream_paused", task_status: "waiting_confirmation", last_sequence: 3 });
+  assert.equal(states.at(-1).streamState.state, "waiting");
+  socket.emit("close", { code: 1000 });
+  assert.equal(harness.ends.length, 1);
+  assert.equal(harness.scheduled.length, 0);
+});
+
+test("stream end sets the terminal UI status when all events were consumed before reconnect", () => {
+  for (const [status, state] of [["completed", "ok"], ["failed", "error"], ["cancelled", "ok"]]) {
+    const updates = [];
+    const harness = makeHarness({ onTaskState: (update) => updates.push(update) });
+    message(harness.sockets[0], { type: "stream_end", last_sequence: 3, task_status: status });
+    assert.equal(updates.at(-1)?.status, status);
+    assert.equal(updates.at(-1)?.streamState.state, state);
+  }
+});
+
+test("cancellation intent stays running until cancelled is committed", () => {
+  const updates = [];
+  const harness = makeHarness({ onTaskState: (update) => updates.push(update) });
+  message(harness.sockets[0], { type: "task_event", sequence: 4, task_status: "running", event: { event: "cancel_requested" } });
+  assert.equal(updates.at(-1)?.status, "running");
+  assert.deepEqual(updates.at(-1)?.streamState, { text: "Cancelling", state: "running" });
+  assert.equal(harness.ends.length, 0);
+  message(harness.sockets[0], { type: "stream_end", last_sequence: 5, task_status: "cancelled" });
+  assert.equal(updates.at(-1)?.status, "cancelled");
+});
 
 test("reconnects an incomplete normal close from the highest received sequence and suppresses duplicates", () => {
   const harness = makeHarness();

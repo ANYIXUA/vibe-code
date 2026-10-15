@@ -5,7 +5,7 @@ import json
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, replace, field
 from datetime import datetime, timezone
 
 from jsonschema import Draft202012Validator
@@ -13,8 +13,13 @@ from sqlalchemy.orm import Session
 
 from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.core.observability import record_mcp_result_truncation
-from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall
+from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
+from app.services.codeagent_execution_store import begin_write, task_lease_expired
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
+from app.services.codeagent_side_effects import (
+    SideEffectKeyConflict, claim_side_effect, default_side_effect_adapters,
+    finish_side_effect, pause_for_manual_review, invoke_side_effect,
+)
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
     MCPToolDefinition,
@@ -72,6 +77,7 @@ class ToolCallContext:
     requested_by: str
     user_role: str
     agent_name: str
+    execution_claim_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,8 @@ class ToolCallRequest:
     tool_name: str
     arguments: dict[str, object]
     confirmation_token: str | None = None
+    on_intent: Callable | None = field(default=None, compare=False, repr=False)
+    on_observation: Callable | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -142,9 +150,13 @@ class ToolPolicyGateway:
         db: Session,
         mcp_call: MCPCall = call_codeagent_mcp_tool,
         policy: RbacPolicy | None = None,
+        side_effect_adapters: dict | None = None,
         confirmation_validator: ConfirmationValidator | None = None,
     ) -> None:
         self.db = db
+        self.side_effect_adapters = default_side_effect_adapters(db)
+        if side_effect_adapters:
+            self.side_effect_adapters.update(side_effect_adapters)
         self.mcp_call = mcp_call
         self._dynamic_policy = policy is None
         self.policy_unavailable: PolicyUnavailableError | None = None
@@ -353,6 +365,29 @@ class ToolPolicyGateway:
         self.policy_version = policy_version
 
     def execute(self, request: ToolCallRequest) -> ToolObservation:
+        callback = request.on_observation
+        notified = False
+        def notify(observation):
+            nonlocal notified
+            callback(observation)
+            notified = True
+        staged = replace(request, on_observation=notify) if callback else request
+        try:
+            observation = self._execute(staged)
+            if callback and not notified and observation.error_code != "EXECUTION_CLAIM_LOST":
+                callback(observation)
+                self.db.commit()
+            return observation
+        except Exception:
+            self.db.rollback()
+            raise
+
+    @staticmethod
+    def _notify_observation(request, observation):
+        if request.on_observation is not None:
+            request.on_observation(observation)
+
+    def _execute(self, request: ToolCallRequest) -> ToolObservation:
         started_at = time.perf_counter()
         decision = self.decide(request)
         if not decision.valid:
@@ -388,6 +423,9 @@ class ToolPolicyGateway:
             permission_action=decision.permission_action,
         )
         try:
+            begin_write(self.db)
+            self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
+                tenant_id=request.context.tenant_id).with_for_update().one()
             ledger, created = create_or_get_tool_call(
                 self.db,
                 create_request,
@@ -427,8 +465,11 @@ class ToolPolicyGateway:
                 )
             self.db.add(self._decision_outbox(request, decision, ledger))
             if decision.permission_action in {"deny", "ask"}:
+                observation = self._terminal_observation(request, decision, ledger)
+                self._notify_observation(request, observation)
                 self.db.commit()
                 self.db.refresh(ledger)
+                return observation
 
         stored_summary = dict(ledger.result_summary or {})
         stored_budget_gate = stored_summary.get("budget_gate")
@@ -443,7 +484,34 @@ class ToolPolicyGateway:
                     decision_escalated=True,
                 )
 
-        terminal_observation = self._terminal_observation(request, decision, ledger)
+        adapter = self.side_effect_adapters.get(request.tool_name)
+        previous_tool_claim = ledger.execution_claim_id
+        replacing_worker = (request.context.execution_claim_id is not None
+                            and request.context.execution_claim_id != ledger.task_execution_claim_id)
+        recovering_read = ledger.status == "executing" and adapter is None and replacing_worker
+        if ledger.status in {"executing", "outcome_unknown"} and adapter is not None and (
+                replacing_worker or ledger.status == "outcome_unknown"):
+            active_task = self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
+                tenant_id=request.context.tenant_id).populate_existing().with_for_update().one()
+            if active_task.execution_claim_id != request.context.execution_claim_id:
+                self.db.rollback()
+                return self._observation(request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
+            receipt = self.db.query(CodeAgentSideEffectReceipt).filter_by(tenant_id=ledger.tenant_id,
+                tool_name=ledger.tool_name, operation_key=ledger.side_effect_key).with_for_update().one_or_none()
+            if ledger.status == "executing":
+                ledger = transition_tool_call(self.db, tenant_id=ledger.tenant_id, task_id=ledger.task_id,
+                    tool_call_id=ledger.tool_call_id, expected_status="executing", expected_claim_id=previous_tool_claim,
+                    next_status="outcome_unknown", result_summary={"summary": "Interrupted provider outcome requires lookup"},
+                    commit=False, max_attempts=1)
+                if receipt is not None and receipt.source_tool_call_id == ledger.id:
+                    finish_side_effect(self.db, receipt, ledger, status="outcome_unknown", result=dict(ledger.result_summary))
+            observation = self._terminal_observation(request, decision, ledger)
+            self._notify_observation(request, observation)
+            pause_for_manual_review(self.db, ledger, emit_event=request.on_observation is None,
+                                    expected_task_claim_id=request.context.execution_claim_id)
+            self.db.commit()
+            return observation
+        terminal_observation = None if recovering_read else self._terminal_observation(request, decision, ledger)
         if terminal_observation is not None:
             return terminal_observation
 
@@ -468,11 +536,12 @@ class ToolPolicyGateway:
                     tool_call_id=request.tool_call_id,
                     expected_status="waiting_confirmation",
                     next_status="approved",
+                    commit=False,
                 )
             except ToolCallStateConflict:
                 return self._state_conflict_observation(request, decision)
 
-        expected_status = "approved" if ledger.status == "approved" else "received"
+        expected_status = "executing" if recovering_read else "approved" if ledger.status == "approved" else "received"
         try:
             settings = get_runtime().settings
             trust_enabled = settings.codeagent_context_trust_enabled
@@ -588,15 +657,14 @@ class ToolPolicyGateway:
                         task_id=request.context.task_id,
                         tool_call_id=request.tool_call_id,
                         expected_status=expected_status,
+                        **({"expected_claim_id": previous_tool_claim} if recovering_read else {}),
                         next_status=next_status,
                         result_summary=result_summary,
                         commit=False,
                     )
-                    self.db.commit()
-                    self.db.refresh(ledger)
                 except ToolCallStateConflict:
                     return self._state_conflict_observation(request, decision)
-                return self._observation(
+                observation = self._observation(
                     request,
                     decision,
                     status=(
@@ -612,9 +680,55 @@ class ToolPolicyGateway:
                     ),
                     budget=public_budget,
                 )
+                self._notify_observation(request, observation)
+                self.db.commit()
+                return observation
             budget_approved = approved_overage and bool(budget_check.exceeded)
 
-        was_human_approved = ledger.status == "approved" and decision.permission_action == "ask"
+        was_human_approved = (ledger.status == "approved" or recovering_read) and decision.permission_action == "ask"
+        active_task = self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
+            tenant_id=request.context.tenant_id).populate_existing().with_for_update().one_or_none()
+        if (active_task is None or active_task.is_deleted
+                or active_task.cancel_requested_at is not None
+                or task_lease_expired(active_task)
+                or active_task.execution_claim_id != request.context.execution_claim_id
+                or active_task.status not in {"queued", "running"}):
+            self.db.rollback()
+            return self._observation(request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
+        effect_receipt, effect_owned = None, False
+        if adapter is not None:
+            try:
+                effect_receipt, effect_owned = claim_side_effect(self.db, request, ledger, adapter)
+            except SideEffectKeyConflict:
+                ledger = transition_tool_call(self.db, tenant_id=ledger.tenant_id, task_id=ledger.task_id,
+                    tool_call_id=ledger.tool_call_id, expected_status=expected_status, next_status="failed",
+                    result_summary={"error_code": "SIDE_EFFECT_KEY_CONFLICT"}, commit=False, max_attempts=1)
+                self.db.add(self._execution_outbox(request, decision, ledger,
+                    normalized_arguments=normalized_arguments, result=dict(ledger.result_summary),
+                    duration_ms=0, error_code="SIDE_EFFECT_KEY_CONFLICT"))
+                observation = self._observation(request, decision, status="conflict", error_code="SIDE_EFFECT_KEY_CONFLICT")
+                self._notify_observation(request, observation)
+                self.db.commit()
+                return observation
+            if not effect_owned and effect_receipt.status in {"executing", "outcome_unknown"}:
+                ledger = transition_tool_call(self.db, tenant_id=ledger.tenant_id, task_id=ledger.task_id,
+                    tool_call_id=ledger.tool_call_id, expected_status=expected_status, next_status="outcome_unknown",
+                    result_summary={"summary": "Provider outcome requires lookup"},
+                    error_message="Provider outcome requires lookup", commit=False, max_attempts=1)
+                observation = self._observation(request, decision, status="manual_review", error_code="SIDE_EFFECT_OUTCOME_UNKNOWN")
+                self._notify_observation(request, observation)
+                pause_for_manual_review(self.db, ledger, emit_event=request.on_observation is None,
+                                        expected_task_claim_id=request.context.execution_claim_id)
+                self.db.add(self._execution_outbox(request, decision, ledger,
+                    normalized_arguments=normalized_arguments, result=dict(ledger.result_summary),
+                    duration_ms=0, error_code="SIDE_EFFECT_OUTCOME_UNKNOWN"))
+                self.db.commit()
+                return observation
+        effect_operation_key = effect_receipt.operation_key if effect_receipt is not None else None
+        effect_receipt_id = effect_receipt.id if effect_receipt is not None else None
+        replay_result = (MCPToolResult(request.tool_name, {},
+            "success" if effect_receipt.status == "succeeded" else "failed", dict(effect_receipt.result or {}))
+            if effect_receipt is not None and not effect_owned else None)
         execution_claim_id = str(uuid.uuid4())
         try:
             ledger = transition_tool_call(
@@ -623,11 +737,17 @@ class ToolPolicyGateway:
                 task_id=request.context.task_id,
                 tool_call_id=request.tool_call_id,
                 expected_status=expected_status,
+                **({"expected_claim_id": previous_tool_claim} if recovering_read else {}),
                 next_status="executing",
                 execution_claim_id=execution_claim_id,
+                task_execution_claim_id=request.context.execution_claim_id,
+                commit=False,
             )
         except ToolCallStateConflict:
             return self._state_conflict_observation(request, decision)
+        if request.on_intent is not None:
+            request.on_intent(ledger)
+        self.db.commit()
 
         execution_arguments = dict(normalized_arguments)
         if request.tool_name == "readonly_sql_query" and was_human_approved:
@@ -636,9 +756,21 @@ class ToolPolicyGateway:
             execution_arguments[CODEAGENT_EXECUTION_CONTEXT_KEY] = (
                 self._sandbox_execution_context(request.context)
             )
+        transport_failure = False
         try:
-            mcp_result = self.mcp_call(request.tool_name, execution_arguments)
+            if replay_result is not None:
+                mcp_result = replay_result
+            elif adapter is not None and adapter.send is not None:
+                mcp_result = invoke_side_effect(adapter, request.tool_name, execution_arguments,
+                                                request.context, effect_operation_key)
+            else:
+                mcp_result = self.mcp_call(request.tool_name, execution_arguments)
+            if (not isinstance(mcp_result, MCPToolResult) or mcp_result.tool_name != request.tool_name
+                    or not isinstance(mcp_result.result, dict) or mcp_result.status not in {"success", "failed", "blocked"}):
+                raise ValueError("Provider returned an invalid tool result")
+            json.dumps(mcp_result.result, allow_nan=False)
         except Exception as exc:
+            transport_failure = True
             raw_result = {"status": "failed", "summary": str(exc)}
             final_status = "failed"
             observation_status = "failed"
@@ -656,6 +788,18 @@ class ToolPolicyGateway:
             else:
                 observation_status = "failed"
                 error_code = "MCP_EXECUTION_FAILED"
+        safe_rejections = {"sandbox_unknown_tool", "sandbox_patch_conflict", "sandbox_sensitive_path",
+            "sandbox_path_blocked", "sandbox_path_readonly", "sandbox_invalid_arguments",
+            "sandbox_context_missing", "sandbox_context_invalid", "sandbox_write_disabled", "sandbox_execution_disabled"}
+        remote_error = str(raw_result.get("error_code") or "").casefold()
+        remote_uncertainty = (remote_error.startswith("mcp_") and remote_error != "mcp_invalid_arguments") or remote_error in {
+            "tool_timeout", "tool_response_lost", "provider_timeout", "unknown_outcome",
+            "sandbox_transport_failed", "sandbox_timeout", "sandbox_execution_failed", "sandbox_output_limit"}
+        unknown_effect = (effect_receipt is not None and effect_owned and final_status != "succeeded"
+                          and (transport_failure or remote_uncertainty) and remote_error not in safe_rejections)
+        if unknown_effect:
+            final_status, observation_status, error_code = "outcome_unknown", "manual_review", "SIDE_EFFECT_OUTCOME_UNKNOWN"
+            raw_result = {"summary": "Provider outcome is unknown; lookup or manual review is required."}
         definition = get_mcp_tool_definition(request.tool_name)
         configured_limit = get_runtime().settings.codeagent_mcp_max_result_bytes
         tool_limit = definition.max_result_bytes if definition is not None else configured_limit
@@ -675,12 +819,37 @@ class ToolPolicyGateway:
             }
             observation_status = "blocked"
             error_code = "TOOL_RESULT_BLOCKED"
+        # Match intent/reconciliation lock order, including late provider responses.
+        begin_write(self.db)
+        active_task = self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
+            tenant_id=request.context.tenant_id).populate_existing().with_for_update().one()
+        owns_task = (not active_task.is_deleted and active_task.status in {"queued", "running"}
+                     and active_task.cancel_requested_at is None
+                     and not task_lease_expired(active_task)
+                     and active_task.execution_claim_id == request.context.execution_claim_id)
+        if effect_receipt_id is not None:
+            effect_receipt = self.db.query(CodeAgentSideEffectReceipt).filter_by(id=effect_receipt_id,
+                tenant_id=request.context.tenant_id).populate_existing().with_for_update().one()
+        current_call = self.db.query(CodeAgentToolCall).filter_by(tenant_id=request.context.tenant_id,
+            task_id=request.context.task_id, tool_call_id=request.tool_call_id).populate_existing().with_for_update().one()
+        if current_call.execution_claim_id != execution_claim_id:
+            self.db.rollback()
+            return self._observation(request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
+        if current_call.status in {"succeeded", "failed"}:
+            # A lookup may have committed the authoritative outcome while the sender was returning.
+            observation = self._terminal_observation(request, decision, current_call)
+            if owns_task:
+                self._notify_observation(request, observation)
+            self.db.commit()
+            return observation if owns_task else self._observation(
+                request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
+        result_expected_status = current_call.status if current_call.status in {"executing", "outcome_unknown"} else "executing"
         ledger = transition_tool_call(
             self.db,
             tenant_id=request.context.tenant_id,
             task_id=request.context.task_id,
             tool_call_id=request.tool_call_id,
-            expected_status="executing",
+            expected_status=result_expected_status,
             expected_claim_id=execution_claim_id,
             next_status=final_status,
             result_summary=result,
@@ -711,18 +880,25 @@ class ToolPolicyGateway:
                     trust_decision=trust_decision,
                 )
             )
+        if effect_receipt is not None and effect_owned:
+            finish_side_effect(self.db, effect_receipt, ledger, status=final_status,
+                               result=result, trust=persisted_result_trust,
+                               error=None if final_status == "succeeded" else str(result.get("summary") or "failed"))
+        observation = self._observation(request, decision, status=observation_status,
+            result=dict(ledger.result_summary or {}), error_code=error_code, trust=ledger.result_trust,
+            budget=(self._budget_payload(budget_check) if budget_check is not None else None),
+            budget_approved=budget_approved)
+        if not owns_task:
+            # Preserve the provider fact; only the current worker may checkpoint or park the task.
+            self.db.commit()
+            return self._observation(request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
+        self._notify_observation(request, observation)
+        if unknown_effect:
+            pause_for_manual_review(self.db, ledger, emit_event=request.on_observation is None,
+                                    expected_task_claim_id=request.context.execution_claim_id)
         self.db.commit()
         self.db.refresh(ledger)
-        return self._observation(
-            request,
-            decision,
-            status=observation_status,
-            result=dict(ledger.result_summary or {}),
-            error_code=error_code,
-            trust=ledger.result_trust,
-            budget=(self._budget_payload(budget_check) if budget_check is not None else None),
-            budget_approved=budget_approved,
-        )
+        return observation
 
     @staticmethod
     def _budget_payload(check: BudgetCheck) -> dict[str, object]:
@@ -767,21 +943,23 @@ class ToolPolicyGateway:
                 task_id=request.context.task_id,
                 tool_call_id=request.tool_call_id,
                 expected_status=expected_status,
+                **({"expected_claim_id": ledger.execution_claim_id} if expected_status == "executing" else {}),
                 next_status="denied",
                 result_summary={"status": "denied", "summary": reason},
                 commit=False,
             )
-            self.db.commit()
-            self.db.refresh(ledger)
         except ToolCallStateConflict:
             return self._state_conflict_observation(request, denied_decision)
-        return self._observation(
+        observation = self._observation(
             request,
             denied_decision,
             status="permission_denied",
             result=dict(ledger.result_summary or {}),
             error_code=error_code,
         )
+        self._notify_observation(request, observation)
+        self.db.commit()
+        return observation
 
     def _validate_envelope(self, request: ToolCallRequest) -> tuple[str, str] | None:
         required_values = {
@@ -1056,6 +1234,9 @@ class ToolPolicyGateway:
         decision: ToolPolicyDecision,
         ledger: CodeAgentToolCall,
     ) -> ToolObservation | None:
+        if ledger.status == "outcome_unknown":
+            return self._observation(request, decision, status="manual_review",
+                result=dict(ledger.result_summary or {}), error_code="SIDE_EFFECT_OUTCOME_UNKNOWN")
         if ledger.status == "succeeded":
             return self._observation(
                 request,

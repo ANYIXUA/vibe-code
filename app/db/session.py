@@ -56,6 +56,9 @@ def _ensure_local_sqlite_schema(connection: Connection) -> None:
         connection.execute(
             text("ALTER TABLE codeagent_tasks ADD COLUMN execution_claim_id VARCHAR(64) NULL")
         )
+    for column in ("cancel_requested_at", "heartbeat_at", "lease_expires_at"):
+        if column not in column_names:
+            connection.execute(text(f"ALTER TABLE codeagent_tasks ADD COLUMN {column} DATETIME NULL"))
     if (
         "codeagent_tool_calls" in table_names
         and "execution_claim_id" not in tool_call_columns
@@ -77,6 +80,11 @@ def _ensure_local_sqlite_schema(connection: Connection) -> None:
             )
         )
     if "codeagent_tool_calls" in table_names:
+        if "side_effect_key" not in tool_call_columns:
+            connection.execute(text("ALTER TABLE codeagent_tool_calls ADD COLUMN side_effect_key VARCHAR(255) NULL"))
+        if "task_execution_claim_id" not in tool_call_columns:
+            connection.execute(text("ALTER TABLE codeagent_tool_calls ADD COLUMN task_execution_claim_id VARCHAR(64) NULL"))
+        connection.execute(text("CREATE INDEX IF NOT EXISTS ix_codeagent_tool_calls_side_effect_key ON codeagent_tool_calls (side_effect_key)"))
         connection.execute(
             text(
                 "CREATE INDEX IF NOT EXISTS "

@@ -39,22 +39,22 @@ def test_model_governance_defaults_warn_without_policy() -> None:
     assert "model_not_configured" in report["missing_controls"]
 
 
-def test_model_governance_passes_with_required_controls() -> None:
+def test_model_governance_does_not_pass_from_switches_alone() -> None:
     report = evaluate_model_governance(governed_model_settings())
 
-    assert report["status"] == "passed"
-    assert report["ready_for_pilot"] is True
-    assert report["missing_controls"] == []
+    assert report["status"] == "warning"
+    assert report["ready_for_pilot"] is False
+    assert "fallback_unimplemented" in report["missing_controls"]
     assert report["controls"]["prompt_redaction"] == "strict"
     assert report["controls"]["max_prompt_tokens"] == 6000
-    assert report["controls"]["fallback_enabled"] is True
+    assert report["controls"]["fallback_enabled"] is False
 
 
 def test_model_status_exposes_governance_summary() -> None:
     status = model_status(governed_model_settings())
 
-    assert status["governance"]["status"] == "passed"
-    assert status["governance"]["ready_for_pilot"] is True
+    assert status["governance"]["status"] == "warning"
+    assert status["governance"]["ready_for_pilot"] is False
 
 
 def test_readiness_model_governance_requires_policy_controls() -> None:
@@ -78,7 +78,7 @@ def test_readiness_model_governance_requires_policy_controls() -> None:
     strong_checks = {check["id"]: check for check in strong_report["checks"]}
 
     assert weak_checks["model_governance"]["status"] == "warning"
-    assert strong_checks["model_governance"]["status"] == "passed"
+    assert strong_checks["model_governance"]["status"] == "warning"
 
 
 def test_model_governance_is_documented_and_configured() -> None:

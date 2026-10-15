@@ -4,6 +4,7 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine
@@ -566,6 +567,9 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
                 self.db = db
 
             def persist(self, claimed_task, event):
+                # The real DatabaseEventSink commits each unstaged event. Release
+                # its task lock before this test simulates a later takeover.
+                self.db.commit()
                 if event.event != "human_confirm_required":
                     return
                 workflow_started.set()
@@ -589,7 +593,7 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
         "push_codeagent_task_to_dlq",
         lambda task_id, *args, **kwargs: dlq_calls.append(task_id),
     )
-    monkeypatch.setattr(codeagent_worker.uuid, "uuid4", lambda: "claim-a")
+    monkeypatch.setattr(codeagent_worker, "uuid", SimpleNamespace(uuid4=lambda: "claim-a"))
     runtime = replace(bound_test_runtime, session_factory=factory)
     message = CodeAgentQueueMessage(
         message_id=f"takeover-{outcome}",
@@ -625,7 +629,7 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
     conflicts = [
         record
         for record in caplog.records
-        if getattr(record, "event", "") == "task_state_transition_exhausted"
+        if getattr(record, "event", "") == "worker_task_state_conflict"
         and getattr(record, "task_id", "") == task.id
     ]
     assert len(conflicts) == 1

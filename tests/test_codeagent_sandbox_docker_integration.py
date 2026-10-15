@@ -202,7 +202,9 @@ def test_real_docker_provider_reuses_task_tree_and_preserves_workspace(
     assert _docker("inspect", session_id).returncode != 0
 
 
-def test_real_mcp_deadline_owns_docker_timeout_and_cleanup(tmp_path: Path) -> None:
+def test_real_mcp_deadline_owns_docker_timeout_and_cleanup(
+    tmp_path: Path, bound_test_runtime,
+) -> None:
     _require_docker_image()
     binding = f"mcp-deadline-{uuid.uuid4().hex}"
     user_data = tmp_path / "user-data"

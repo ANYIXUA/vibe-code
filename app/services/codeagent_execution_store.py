@@ -1,0 +1,181 @@
+"""Short transactions for durable AgentRuntime snapshots and execution facts."""
+from __future__ import annotations
+
+from copy import deepcopy
+import math
+import json
+from datetime import datetime, timezone
+from sqlalchemy import func
+
+from sqlalchemy.orm import Session
+
+from app.db.models import CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentTaskEvent, CodeAgentAuditOutbox, CodeAgentToolCall
+from app.services.codeagent_tool_call_store import save_task_checkpoint
+
+
+SNAPSHOT_VERSION = 1
+
+
+class ExecutionCheckpointError(RuntimeError):
+    def __init__(self, stop_reason: str):
+        super().__init__(stop_reason)
+        self.stop_reason = stop_reason
+
+
+def begin_write(db: Session) -> None:
+    """Give SQLite a physical outer transaction before any nested savepoint."""
+    if db.get_bind().dialect.name == "sqlite":
+        connection = db.connection()
+        if not connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+def request_identity(request) -> dict[str, object]:
+    return {name: deepcopy(getattr(request, name)) for name in (
+        "task_id", "session_id", "tenant_id", "query", "requested_by",
+        "agent_name", "runtime_version",
+    )} | {"permission_tags": sorted(request.permission_tags)}
+
+
+def task_lease_expired(task) -> bool:
+    expiry = task.lease_expires_at
+    return expiry is not None and expiry.replace(tzinfo=expiry.tzinfo or timezone.utc) <= datetime.now(timezone.utc)
+
+
+def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask:
+    if lock:
+        begin_write(db)
+    query = db.query(CodeAgentTask).filter(
+        CodeAgentTask.id == request.task_id, CodeAgentTask.tenant_id == request.tenant_id,
+    ).populate_existing()
+    if lock:
+        query = query.with_for_update()
+    task = query.one_or_none()
+    if task is None or task.is_deleted:
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    if (task.session_id != request.session_id or task.requested_by != request.requested_by
+            or task.agent_name != request.agent_name
+            or sorted(task.permission_tags or []) != sorted(request.permission_tags)):
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    if request.execution_claim_id is not None:
+        if (task.execution_claim_id != request.execution_claim_id
+                or task.status not in {"running", "completed"}
+                or (task.status == "running" and task_lease_expired(task))):
+            raise ExecutionCheckpointError("execution_claim_lost")
+    elif task.execution_claim_id is not None:
+        raise ExecutionCheckpointError("execution_claim_lost")
+    return task
+
+
+def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
+    execution_task(db, request)
+    checkpoint = db.query(CodeAgentTaskCheckpoint).filter(
+        CodeAgentTaskCheckpoint.task_id == request.task_id,
+        CodeAgentTaskCheckpoint.tenant_id == request.tenant_id,
+    ).order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc()).first()
+    state = deepcopy(checkpoint.state) if checkpoint else None
+    if not state or "snapshot_version" not in state:
+        return None  # Legacy confirmation checkpoints are handled by the Runtime.
+    if state.get("snapshot_version") != SNAPSHOT_VERSION or state.get("identity") != request_identity(request):
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    turn = state.get("next_turn")
+    elapsed = state.get("elapsed_seconds")
+    if (type(turn) is not int or not 1 <= turn <= 51 or isinstance(elapsed, bool)
+            or not isinstance(elapsed, (int, float)) or not math.isfinite(elapsed) or elapsed < 0
+            or any(not isinstance(state.get(key), list) for key in
+                   ("messages", "dynamic_observations", "dynamic_decisions"))
+            or not isinstance(state.get("pending_decision"), (dict, type(None)))):
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    policy = state.get('loop_policy')
+    if policy is not None:
+        from app.services.codeagent_loop_budget import LoopPolicy
+        try:
+            LoopPolicy(**policy['turns'])
+            if (set(policy) != {'turns', 'deadline_seconds', 'task_token_budget', 'task_cost_budget'}
+                    or type(policy['task_token_budget']) is not int or not 1 <= policy['task_token_budget'] <= 10000000
+                    or any(type(policy[key]) not in (int, float) or not math.isfinite(policy[key])
+                           for key in ('deadline_seconds', 'task_cost_budget'))
+                    or not 0 < policy['deadline_seconds'] <= 3600 or policy['task_cost_budget'] < 0):
+                raise ValueError('Invalid budget')
+        except (ValueError, TypeError, KeyError):
+            raise ExecutionCheckpointError('invalid_checkpoint') from None
+    from app.services.model_gateway import ModelGateway, ModelGatewayError
+    pending = state.get("pending_decision")
+    if pending is not None:
+        try:
+            ModelGateway._parse_agent_decision({"content": json.dumps(pending, allow_nan=False)})
+        except (ValueError, TypeError, ModelGatewayError):
+            raise ExecutionCheckpointError("invalid_checkpoint") from None
+    pending_call_id = state.get("pending_ledger_call_id")
+    if pending_call_id is not None:
+        call = db.query(CodeAgentToolCall).filter_by(task_id=request.task_id, tenant_id=request.tenant_id,
+            tool_call_id=pending_call_id).one_or_none()
+        tool = (pending or {}).get("tool_call") or {}
+        if (call is None or call.tool_name != tool.get("name")
+                or call.normalized_arguments != tool.get("arguments")):
+            raise ExecutionCheckpointError("invalid_checkpoint")
+    if (len(state["messages"]) > 202 or any(not isinstance(message, dict)
+            or message.get("role") not in {"system", "user", "assistant", "tool"}
+            for message in state["messages"])):
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    for index, observation in enumerate(state["dynamic_observations"]):
+        if not isinstance(observation, dict):
+            raise ExecutionCheckpointError("invalid_checkpoint")
+        ledger = db.query(CodeAgentToolCall).filter_by(task_id=request.task_id, tenant_id=request.tenant_id,
+            tool_call_id=observation.get("tool_call_id")).one_or_none()
+        if ledger is None or ledger.tool_name != observation.get("tool_name"):
+            raise ExecutionCheckpointError("invalid_checkpoint")
+        parked = (pending is not None and index == len(state["dynamic_observations"]) - 1
+                  and observation.get("status") in {"waiting_confirmation", "manual_review"})
+        if not parked and (observation.get("result") != (ledger.result_summary or {})
+                           or observation.get("trust") != ledger.result_trust):
+            raise ExecutionCheckpointError("invalid_checkpoint")
+    return state
+
+
+def save_runtime_checkpoint(db: Session, request, state: dict[str, object], *,
+                            pending_tool_call_id: str | None = None,
+                            commit: bool = True) -> CodeAgentTaskCheckpoint:
+    try:
+        task = execution_task(db, request, lock=True)
+        latest = db.query(CodeAgentTaskCheckpoint).filter(
+            CodeAgentTaskCheckpoint.task_id == task.id,
+        ).order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc()).first()
+        snapshot = deepcopy(state)
+        snapshot.update(snapshot_version=SNAPSHOT_VERSION, identity=request_identity(request))
+        checkpoint = save_task_checkpoint(
+            db, task.id, 1 if latest is None else latest.checkpoint_version + 1,
+            snapshot, pending_tool_call_id, commit=False,
+        )
+        if commit:
+            db.commit()
+        return checkpoint
+    except Exception:
+        if commit:
+            db.rollback()
+        raise
+
+
+def append_execution_event(db: Session, task: CodeAgentTask, event: str, stage: str,
+                           message: str, payload: dict[str, object] | None = None) -> CodeAgentTaskEvent:
+    """Stage a public event and its audit intent in the caller's transaction."""
+    begin_write(db)
+    db.query(CodeAgentTask).filter_by(id=task.id, tenant_id=task.tenant_id).with_for_update().one()
+    db.flush()
+    sequence = int(db.query(func.max(CodeAgentTaskEvent.sequence)).filter_by(task_id=task.id).scalar() or 0) + 1
+    now = datetime.now(timezone.utc)
+    content = {"event": event, "stage": stage, "message": message, "sequence": sequence,
+               "timestamp": now.isoformat(), **deepcopy(payload or {})}
+    record = CodeAgentTaskEvent(task_id=task.id, session_id=task.session_id,
+        requested_by=task.requested_by, tenant_id=task.tenant_id,
+        permission_tags=list(task.permission_tags or []), sequence=sequence,
+        event=event, stage=stage, message=message, payload=content)
+    db.add(record)
+    db.add(CodeAgentAuditOutbox(tenant_id=task.tenant_id,
+        permission_tags=list(task.permission_tags or []), aggregate_type="task", aggregate_id=task.id,
+        event_type=event, payload={"requested_by": task.requested_by, "tool_name": "agent_runtime",
+            "action": event, "risk_level": "low", "status": task.status,
+            "task_id": task.id, "session_id": task.session_id,
+            "input_summary": {}, "output_summary": {"event": event}}))
+    db.flush()
+    return record

@@ -85,6 +85,7 @@ from app.services.persistence import (
     serialize_codeagent_task_event,
     update_codeagent_task_failed,
     update_codeagent_task_queued_after_confirmation,
+    request_codeagent_task_cancel,
 )
 from app.services.qwen_client import qwen_status
 from app.services.rag_knowledge_client import (
@@ -93,6 +94,7 @@ from app.services.rag_knowledge_client import (
     project_public_rag_trace,
 )
 from app.services.task_queue import enqueue_codeagent_task
+from app.services.codeagent_dispatch_outbox import flush_task_dispatch_outbox, stage_task_dispatch
 
 
 router = APIRouter()
@@ -199,6 +201,9 @@ def _serialize_task(task) -> dict[str, object]:
         "query": task.topic,
         "agent": task.agent_name,
         "status": task.status,
+        "cancel_requested_at": task.cancel_requested_at.isoformat() if task.cancel_requested_at else None,
+        "heartbeat_at": task.heartbeat_at.isoformat() if task.heartbeat_at else None,
+        "lease_expires_at": task.lease_expires_at.isoformat() if task.lease_expires_at else None,
         "retry_count": task.retry_count,
         "last_error": task.last_error,
         "next_retry_at": task.next_retry_at.isoformat() if task.next_retry_at else None,
@@ -293,9 +298,11 @@ def _read_events_once(
     owner_username: str,
     tenant_id: str,
     after_sequence: int,
-) -> tuple[tuple[_TaskEventSnapshot, ...], bool]:
+) -> tuple[tuple[_TaskEventSnapshot, ...], str | None]:
     db = session_factory()
     try:
+        task = get_owned_task(db, task_id, owner_username, tenant_id=tenant_id)
+        task_status = None if task is None else str(task.status)
         events = list_codeagent_task_events(
             db,
             task_id,
@@ -303,12 +310,6 @@ def _read_events_once(
             tenant_id=tenant_id,
             after_sequence=after_sequence,
             limit=100,
-        )
-        task = get_owned_task(
-            db,
-            task_id,
-            owner_username,
-            tenant_id=tenant_id,
         )
         snapshots = tuple(
             _TaskEventSnapshot(
@@ -321,8 +322,7 @@ def _read_events_once(
             )
             for event in events
         )
-        task_is_terminal = task is None or task.status in {"completed", "failed"}
-        return snapshots, task_is_terminal
+        return snapshots, task_status
     finally:
         db.close()
 
@@ -374,7 +374,7 @@ async def stream_task_events_over_websocket(
 
     try:
         while True:
-            events, task_is_terminal = await anyio.to_thread.run_sync(
+            events, task_status = await anyio.to_thread.run_sync(
                 _read_events_once,
                 session_factory,
                 task_id,
@@ -384,7 +384,6 @@ async def stream_task_events_over_websocket(
             )
             if events:
                 delay_attempt = 1
-                terminal_event_sent = False
                 for event in events:
                     last_sequence = max(last_sequence, event.sequence)
                     await websocket.send_json(
@@ -392,31 +391,19 @@ async def stream_task_events_over_websocket(
                             "type": "task_event",
                             "task_id": task_id,
                             "sequence": event.sequence,
+                            "task_status": task_status,
                             "event": _task_event_payload(event),
                         }
                     )
-                    if event.event in {"completed", "failed"}:
-                        terminal_event_sent = True
-                        break
-                if terminal_event_sent:
-                    await websocket.send_json(
-                        {
-                            "type": "stream_end",
-                            "task_id": task_id,
-                            "last_sequence": last_sequence,
-                        }
-                    )
-                    await websocket.close(code=1000)
-                    return
-                # A terminal task may have more than one page of persisted history.
-                # Continue from last_sequence until the terminal event itself is sent.
+                # Drain every page, including facts after an earlier pause or terminal event.
                 continue
-            if task_is_terminal:
+            if task_status is None or task_status in {"completed", "failed", "cancelled", "waiting_confirmation"}:
                 await websocket.send_json(
                     {
-                        "type": "stream_end",
+                        "type": "stream_paused" if task_status == "waiting_confirmation" else "stream_end",
                         "task_id": task_id,
                         "last_sequence": last_sequence,
+                        "task_status": task_status,
                     }
                 )
                 await websocket.close(code=1000)
@@ -936,37 +923,12 @@ def queue_codeagent_task(
         tenant_id=current_user["tenant_id"],
         permission_tags=current_user["permission_tags"],
         runtime_version=CURRENT_RUNTIME_VERSION,
+        commit=False,
     )
     #写入会话消息
-    create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"])
-    try:
-        #任务队列
-        enqueue_codeagent_task(task.id, reason="codeagent_request")
-    except RedisError:
-        update_codeagent_task_failed(
-            db,
-            task,
-            "CodeAgent task queueing failed.",
-            required_claim_id=None,
-        )
-        raise
-    except Exception as exc:
-        #入队失败，task更新为失败
-        update_codeagent_task_failed(
-            db,
-            task,
-            "CodeAgent task queueing failed.",
-            required_claim_id=None,
-        )
-        log_exception(
-            logger,
-            event="codeagent_task_queue_failed",
-            component="api",
-            error_code=ErrorCode.INTERNAL_ERROR.value,
-            exception=exc,
-            safe_fields={"trace_id": get_trace_id(), "task_id": task.id, "operation": "enqueue"},
-        )
-        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "CodeAgent task queueing failed.") from exc
+    create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"], commit=False)
+    db.commit()
+    flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=task.id, limit=1)
 
     return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
         "message": "CodeAgent task queued.",
@@ -1014,6 +976,7 @@ def fork_codeagent_task(
         runtime_version=parent.runtime_version,
         parent_task_id=parent.id,
         sandbox_binding_id=parent.sandbox_binding_id,
+        commit=False,
     )
     create_message(
         db,
@@ -1021,37 +984,10 @@ def fork_codeagent_task(
         "user",
         f"CodeAgent fork request: {payload.query}",
         parent.requested_by,
+        commit=False,
     )
-    try:
-        enqueue_codeagent_task(child.id, reason="codeagent_fork")
-    except RedisError:
-        update_codeagent_task_failed(
-            db,
-            child,
-            "CodeAgent fork queueing failed.",
-            required_claim_id=None,
-        )
-        raise
-    except Exception as exc:
-        update_codeagent_task_failed(
-            db,
-            child,
-            "CodeAgent fork queueing failed.",
-            required_claim_id=None,
-        )
-        log_exception(
-            logger,
-            event="codeagent_fork_queue_failed",
-            component="api",
-            error_code=ErrorCode.INTERNAL_ERROR.value,
-            exception=exc,
-            safe_fields={
-                "trace_id": get_trace_id(),
-                "task_id": child.id,
-                "operation": "enqueue_fork",
-            },
-        )
-        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "CodeAgent fork queueing failed.") from exc
+    db.commit()
+    flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=child.id, limit=1)
 
     return {
         "message": "CodeAgent child task queued.",
@@ -1182,42 +1118,31 @@ def confirm_codeagent_tool_call(
             ErrorCode.TASK_STATE_CONFLICT,
             "Tool call confirmation was already consumed.",
         ) from exc
+    reason = f"human_confirmation_{'approved' if payload.decision == 'approve' else 'rejected'}"
+    stage_task_dispatch(db, task, reason)
     db.commit()
     db.refresh(task)
     db.refresh(tool_call)
-    reason = f"human_confirmation_{'approved' if payload.decision == 'approve' else 'rejected'}"
-    try:
-        enqueue_codeagent_task(task.id, reason=reason)
-    except RedisError:
-        update_codeagent_task_failed(
-            db,
-            task,
-            "Confirmed task could not be requeued.",
-            required_claim_id=None,
-        )
-        raise
-    except Exception as exc:
-        update_codeagent_task_failed(
-            db,
-            task,
-            "Confirmed task could not be requeued.",
-            required_claim_id=None,
-        )
-        log_exception(
-            logger,
-            event="codeagent_confirmation_requeue_failed",
-            component="api",
-            error_code=ErrorCode.INTERNAL_ERROR.value,
-            exception=exc,
-            safe_fields={"trace_id": get_trace_id(), "task_id": task.id, "operation": "requeue"},
-        )
-        raise ApiError(500, ErrorCode.INTERNAL_ERROR, "Confirmed task could not be requeued.") from exc
+    flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=task.id, limit=1)
     return {
         "task_id": task.id,
         "tool_call_id": tool_call.tool_call_id,
         "status": tool_call.status,
         "task_status": task.status,
     }
+
+
+@router.post("/tasks/{task_id}/cancel")
+def cancel_codeagent_task_request(
+    task_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    task = get_owned_task(db, task_id, current_user["username"], tenant_id=current_user["tenant_id"])
+    if task is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
+    task = request_codeagent_task_cancel(db, task)
+    return {"task": _serialize_task(task)}
 
 
 @router.get("/tasks/{task_id}")

@@ -6,6 +6,12 @@ from app.core.config import Settings
 from app.services.model_gateway import ModelGateway, ModelGatewayError, model_status
 
 
+@pytest.fixture(autouse=True)
+def accounting_database(bound_test_runtime):
+    from app.db.base import Base
+    Base.metadata.create_all(bound_test_runtime.engine)
+
+
 class _FakeHttpResponse:
     def __init__(self, payload: dict[str, object]) -> None:
         self._payload = payload
@@ -78,12 +84,13 @@ def test_model_gateway_chat_uses_openai_compatible_endpoint(monkeypatch: pytest.
     assert result.model == "Qwen/Qwen3-8B-Instruct"
     request, timeout = requests[0]
     assert request.full_url == "http://model-host:8000/v1/chat/completions"
-    assert timeout == 11
+    assert 0 < timeout <= 11
     assert request.headers["Authorization"] == "Bearer local-vllm-token"
     assert json.loads(request.data.decode("utf-8")) == {
         "model": "Qwen/Qwen3-8B-Instruct",
         "messages": [{"role": "user", "content": "hi"}],
         "temperature": 0.2,
+        "max_tokens": gateway.settings.model_max_output_tokens,
     }
 
 
