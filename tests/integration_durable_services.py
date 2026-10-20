@@ -1,9 +1,9 @@
-"""Opt-in PostgreSQL/Redis acceptance; deliberately excluded from default collection.
+"""按需运行 PostgreSQL/Redis 验收，特意排除在默认测试收集范围之外。
 
-Set VIBE_TEST_POSTGRES_URL and VIBE_TEST_REDIS_URL to disposable loopback services,
-then explicitly run: python -m pytest tests/integration_durable_services.py -q
-The PostgreSQL database name must start with durable_test_. Each test owns a random
-schema and Redis stream; existing application configuration is never used.
+将 VIBE_TEST_POSTGRES_URL 和 VIBE_TEST_REDIS_URL 指向本机回环地址上的临时服务，
+然后显式执行：python -m pytest tests/integration_durable_services.py -q
+PostgreSQL 数据库名必须以 durable_test_ 开头。每项测试独享随机命名的
+schema 和 Redis 流，不使用现有应用配置。
 """
 from __future__ import annotations
 
@@ -84,8 +84,8 @@ def test_stream_retention_without_consumer_group_preserves_everything(bound_test
     assert client.xlen(stream) == 1
 
 
-# Reuse assertions against a real database rather than duplicating the SQLite suite.
-# This one test creates its own SQLite engine and must not count as PG coverage.
+# 在真实数据库上复用现有断言，避免复制整套 SQLite 测试。
+# 此测试自行创建 SQLite 引擎，必须排除，不能算作 PostgreSQL 覆盖。
 _EXCLUDED = {"test_confirmation_dispatch_failure_preserves_approval_token_and_waiting_state"}
 for _module in (checkpoint_tests, effect_tests, reconciliation_tests, atomicity_tests, dispatch_tests):
     for _name, _value in vars(_module).items():
@@ -178,7 +178,7 @@ def test_postgres_full_history_and_durable_migration_preserve_old_records(bound_
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "alembic"))
     command.upgrade(config, "20260811_0009")
-    # Seed using the historical schema: current ORM includes future columns.
+    # 按历史表结构写入初始数据：当前 ORM 包含后续迁移才添加的字段。
     task_id, session_id = str(uuid4()), str(uuid4())
     with runtime.engine.begin() as connection:
         sessions = sa.Table('chat_sessions', sa.MetaData(), autoload_with=connection)
@@ -197,8 +197,8 @@ def test_postgres_full_history_and_durable_migration_preserve_old_records(bound_
             tool_name="search_code", permission_tags=["public"], status="succeeded",
             arguments_hash="a" * 64, normalized_arguments={"query": "Index"}, policy_version="old-policy",
             permission_action="allow", result_summary={"summary": "Existing result"}))
-    # Another module can share this database and own generic ledger names.
-    # Preserve its rows and incoming foreign keys throughout our migrations.
+    # 其他模块可能共用此数据库，并拥有采用通用名称的账本表。
+    # 本项目迁移期间必须保留这些表的数据和指向它们的外键。
     with runtime.engine.begin() as connection:
         connection.execute(sa.text('CREATE TABLE model_calls (id UUID PRIMARY KEY, legacy_payload TEXT)'))
         connection.execute(sa.text("INSERT INTO model_calls VALUES (:id, 'preserved')"), {'id': str(uuid4())})

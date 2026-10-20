@@ -17,6 +17,7 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+# 使用已校验的数据库地址生成迁移 SQL，无需建立数据库连接。
 def run_migrations_offline() -> None:
     settings = load_database_settings()
     context.configure(
@@ -29,6 +30,7 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+# 使用已校验的数据库配置建立连接，并在事务内运行迁移。
 def run_migrations_online() -> None:
     settings = load_database_settings()
     configuration = dict(config.get_section(config.config_ini_section, {}))

@@ -1,3 +1,4 @@
+// 校验服务端错误对象是否符合统一的错误码和消息约定。
 export function canonicalErrorBody(body) {
   const code = body?.error?.code;
   const message = body?.error?.message;
@@ -10,6 +11,7 @@ export function canonicalErrorBody(body) {
   return body;
 }
 
+// 将 HTTP 或 WebSocket 错误转换为携带错误码和追踪编号的异常。
 export function responseError(body, status, fallbackMessage = "") {
   const errorBody = canonicalErrorBody(body);
   const code = errorBody?.error?.code || (status ? "HTTP_ERROR" : "WEBSOCKET_ERROR");

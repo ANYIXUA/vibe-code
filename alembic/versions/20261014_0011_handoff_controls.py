@@ -1,4 +1,4 @@
-"""Task cancellation/leases and durable model accounting."""
+"""任务取消、执行租约与持久化模型计费。"""
 from alembic import op
 import sqlalchemy as sa
 
@@ -8,6 +8,7 @@ branch_labels = None
 depends_on = None
 
 
+# 添加任务取消与租约字段，并创建持久化模型调用及配额账本。
 def upgrade():
     for name in ('cancel_requested_at', 'heartbeat_at', 'lease_expires_at'):
         op.add_column('codeagent_tasks', sa.Column(name, sa.DateTime(timezone=True), nullable=True))
@@ -51,6 +52,7 @@ def upgrade():
     op.create_index('ix_codeagent_model_calls_task_id', 'codeagent_model_calls', ['task_id'])
 
 
+# 确认取消、租约和模型计费事实已妥善保存后，撤销相关结构。
 def downgrade():
     connection = op.get_bind()
     if connection.scalar(sa.text("SELECT COUNT(*) FROM codeagent_tasks WHERE cancel_requested_at IS NOT NULL OR status='cancelled' OR lease_expires_at IS NOT NULL")):

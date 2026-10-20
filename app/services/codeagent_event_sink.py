@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 
 class EventSink(Protocol):
+    # 定义运行时事件写入接口，由具体接收器分配序号并保存事件。
     def persist(self, task: CodeAgentTask | None, event: "AgentEvent"): ...
 
 
@@ -20,6 +21,7 @@ class EventSequenceConflict(RuntimeError):
     pass
 
 
+# 将运行时事件组装为带序号及当前时间的公开载荷。
 def event_payload(event: "AgentEvent", *, sequence: int) -> dict[str, object]:
     return {
         "event": event.event,
@@ -31,6 +33,7 @@ def event_payload(event: "AgentEvent", *, sequence: int) -> dict[str, object]:
     }
 
 
+# 提取可比较的事件内容，兼容运行时事件对象与已持久化字典。
 def stable_event_payload(event: object) -> dict[str, object]:
     if hasattr(event, "event") and hasattr(event, "payload"):
         raw = {
@@ -44,6 +47,7 @@ def stable_event_payload(event: object) -> dict[str, object]:
     return _without_volatile_fields(raw)
 
 
+# 递归移除序号、时间及耗时，使事件重放只比较稳定业务内容。
 def _without_volatile_fields(value):
     if isinstance(value, dict):
         return {
@@ -57,10 +61,12 @@ def _without_volatile_fields(value):
 
 
 class InMemoryEventSink:
+    # 初始化内存事件列表和从一开始递增的序号。
     def __init__(self) -> None:
         self._next_sequence = 1
         self.events: list[dict[str, object]] = []
 
+    # 顺序分配事件序号并追加到内存，便于本地运行和测试观察。
     def persist(self, task: CodeAgentTask | None, event: "AgentEvent") -> dict[str, object]:
         payload = event_payload(event, sequence=self._next_sequence)
         self._next_sequence += 1
@@ -69,12 +75,13 @@ class InMemoryEventSink:
 
 
 class DatabaseEventSink:
-    """Assign stable per-run sequences and persist them idempotently.
+    """为每次运行分配稳定的事件序号，并幂等持久化。
 
-    A fresh sink starts at sequence one so replaying the same Runtime after a
-    worker crash resolves to the existing ``(task_id, sequence)`` rows.
+    新接收器从序号一开始，使 Worker 崩溃后重放同一 Runtime 时
+    能够复用已有的 ``(task_id, sequence)`` 记录。
     """
 
+    # 配置起始序号，并初始化各任务的事件游标及受管事件标记。
     def __init__(self, db: Session, *, start_sequence: int = 1) -> None:
         if start_sequence < 1:
             raise ValueError("start_sequence must be at least 1")
@@ -83,6 +90,7 @@ class DatabaseEventSink:
         self._next_by_task: dict[str, int] = {}
         self._managed = False
 
+    # 幂等保存任务事件并核对稳定内容，拒绝相同序号对应不同事件的重放。
     def persist(self, task: CodeAgentTask | None, event: "AgentEvent", *, commit: bool = True) -> CodeAgentTaskEvent:
         if task is None:
             raise ValueError("DatabaseEventSink requires a persisted task.")

@@ -12,6 +12,7 @@ from app.services.pilot_acceptance_package import (
 )
 
 
+# 解析命令行参数，用于根据现有准入报告生成验收包。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate CodeAgent pilot acceptance package.")
     parser.add_argument(
@@ -25,6 +26,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# 根据当前配置和准入报告生成验收包，按参数选择输出文件或终端结果。
 def main() -> None:
     args = parse_args()
     package = build_pilot_acceptance_package(Settings(), gate_path=args.config)

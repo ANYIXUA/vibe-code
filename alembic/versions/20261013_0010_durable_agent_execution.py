@@ -1,4 +1,4 @@
-"""Durable effect receipts and unknown provider outcomes."""
+"""持久化副作用回执与服务商执行结果未知状态。"""
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -9,6 +9,7 @@ branch_labels = None
 depends_on = None
 
 
+# 增加副作用回执、未知执行结果状态和持久化任务派发发件箱。
 def upgrade():
     with op.batch_alter_table("codeagent_tool_calls") as batch:
         batch.add_column(sa.Column("side_effect_key", sa.String(255), nullable=True))
@@ -47,8 +48,9 @@ def upgrade():
     op.create_index("ix_codeagent_dispatch_status_available", "codeagent_task_dispatch_outbox", ["status", "available_at"])
 
 
+# 确认未知结果及待派发记录已处理后，撤销持久化执行结构。
 def downgrade():
-    # Unknown outcomes cannot be downgraded into a misleading known failure.
+    # 不得将未知执行结果降级成容易误导判断的已知失败。
     connection = op.get_bind()
     if connection.scalar(sa.text("SELECT COUNT(*) FROM codeagent_tool_calls WHERE status='outcome_unknown'")):
         raise RuntimeError("Reconcile unknown tool outcomes before downgrade")

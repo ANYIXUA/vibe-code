@@ -112,6 +112,7 @@ class PermissionTagDecision:
     reason: str
 
 
+# 校验角色、权限域和动作结构，并拒绝缺失角色或未知工具等无效引用。
 def _parse_rbac_policy(text: str) -> RbacPolicy:
     raw = json.loads(text)
     if not isinstance(raw, dict):
@@ -169,9 +170,10 @@ def _parse_rbac_policy(text: str) -> RbacPolicy:
     return policy
 
 
+# 对 Agent 配置取内容指纹，使其变化触发依赖该配置的 RBAC 重载。
 def _opencode_policy_version() -> str:
-    # Policy lock order is intentionally one-way: RBAC may load OpenCode, while
-    # OpenCode never loads RBAC. The shared registry lock is not held during I/O.
+    # 策略依赖保持单向：RBAC 可以加载 OpenCode，OpenCode 不反向加载 RBAC。
+    # 执行 I/O 时不持有共享注册表锁，以避免锁顺序形成环。
     config = load_opencode_project_config()
     canonical = json.dumps(
         config,
@@ -183,6 +185,7 @@ def _opencode_policy_version() -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+# 解析配置路径并通过统一加载器读取 RBAC，同时验证 OpenCode 依赖版本。
 def load_rbac_policy(path: str | Path | None = None) -> RbacPolicy:
     active_path = Path(path) if path else Path(get_runtime().settings.rbac_policy_path)
     if not active_path.is_absolute():
@@ -195,10 +198,12 @@ def load_rbac_policy(path: str | Path | None = None) -> RbacPolicy:
     )
 
 
+# 清除 RBAC 缓存和可用性记录，强制下一次重新检查策略。
 def clear_rbac_policy_cache() -> None:
     clear_policy_availability_state("rbac")
 
 
+# 按角色的 Agent 列表及通配符判断是否允许选择该身份。
 def evaluate_role_agent_access(policy: RbacPolicy, role: str, agent_name: str) -> AgentAccessDecision:
     role_policy = _resolve_role(policy, role)
     normalized_agent = agent_name.strip()
@@ -211,6 +216,7 @@ def evaluate_role_agent_access(policy: RbacPolicy, role: str, agent_name: str) -
     return AgentAccessDecision(role=role_policy.name, agent_name=normalized_agent, allowed=allowed, reason=reason)
 
 
+# 解析角色对工具的具体或通配动作，缺失及无效动作统一拒绝。
 def evaluate_role_tool_access(policy: RbacPolicy, role: str, tool_name: str) -> ToolAccessDecision:
     role_policy = _resolve_role(policy, role)
     normalized_tool = tool_name.strip()
@@ -227,10 +233,12 @@ def evaluate_role_tool_access(policy: RbacPolicy, role: str, tool_name: str) -> 
     )
 
 
+# 查询工具所属权限域，未知工具归入限制更严格的管理域。
 def get_tool_domain(tool_name: str) -> str:
     return TOOL_DOMAINS.get(tool_name, "admin")
 
 
+# 要求请求标签至少命中权限域的一项配置标签，未配置时拒绝。
 def evaluate_permission_tags(
     policy: RbacPolicy,
     domain: str,
@@ -254,6 +262,7 @@ def evaluate_permission_tags(
     )
 
 
+# 对影响授权的角色与权限域配置生成稳定版本指纹。
 def rbac_policy_version(policy: RbacPolicy) -> str:
     payload = {
         "schema": policy.schema,
@@ -275,6 +284,7 @@ def rbac_policy_version(policy: RbacPolicy) -> str:
     return f"{policy.schema}:{digest[:16]}"
 
 
+# 汇总角色说明及其非拒绝工具涉及的权限域。
 def get_role_summary(policy: RbacPolicy, role: str) -> dict[str, object]:
     role_policy = _resolve_role(policy, role)
     domains = sorted(
@@ -287,6 +297,7 @@ def get_role_summary(policy: RbacPolicy, role: str) -> dict[str, object]:
     return {"name": role_policy.name, "description": role_policy.description, "domains": domains}
 
 
+# 从当前 Agent 配置中筛出该角色允许使用的身份。
 def resolve_role_agent_profiles(policy: RbacPolicy, role: str) -> list[dict[str, object]]:
     role_policy = _resolve_role(policy, role)
     allowed_agents = set(role_policy.agents)
@@ -298,6 +309,7 @@ def resolve_role_agent_profiles(policy: RbacPolicy, role: str) -> list[dict[str,
     return profiles
 
 
+# 合并角色与 Agent 的工具动作，始终选择更严格的授权结果。
 def resolve_role_tool_access(
     policy: RbacPolicy,
     role: str,
@@ -326,6 +338,7 @@ def resolve_role_tool_access(
     )
 
 
+# 将合并后的授权动作、确认要求和原因转为接口载荷。
 def serialize_tool_access(decision: MergedToolAccessDecision) -> dict[str, object]:
     return {
         "action": decision.action,
@@ -337,6 +350,7 @@ def serialize_tool_access(decision: MergedToolAccessDecision) -> dict[str, objec
     }
 
 
+# 检查 RBAC 是否启用且策略可用，返回试点缺失控制项与校验错误。
 def evaluate_rbac_readiness(
     settings: Settings | None = None,
     *,
@@ -377,6 +391,7 @@ def evaluate_rbac_readiness(
     }
 
 
+# 校验必需角色、权限域及 Agent 和工具引用的完整性。
 def validate_rbac_policy(policy: RbacPolicy) -> list[str]:
     errors: list[str] = []
     if policy.schema != "codeagent.rbac.v1":
@@ -405,6 +420,7 @@ def validate_rbac_policy(policy: RbacPolicy) -> list[str]:
     return errors
 
 
+# 解析请求角色并回退到默认角色，均不存在时返回全部拒绝策略。
 def _resolve_role(policy: RbacPolicy, role: str) -> RolePolicy:
     normalized = role.strip() or policy.default_role
     return policy.roles.get(normalized) or policy.roles.get(policy.default_role) or RolePolicy(
@@ -415,10 +431,12 @@ def _resolve_role(policy: RbacPolicy, role: str) -> RolePolicy:
     )
 
 
+# 按 deny、ask、allow 的严格程度合并两层动作。
 def _merge_actions(role_action: PermissionAction, agent_action: PermissionAction) -> PermissionAction:
     return max((role_action, agent_action), key=lambda action: ACTION_RANK[action])  # type: ignore[return-value]
 
 
+# 规范角色配置，丢弃无效列表值并将无效工具动作收紧为拒绝。
 def _role_from_mapping(name: str, value: dict[str, object]) -> RolePolicy:
     agents = [str(item).strip() for item in _as_list(value.get("agents", [])) if str(item).strip()]
     tools: dict[str, PermissionAction] = {}
@@ -435,6 +453,7 @@ def _role_from_mapping(name: str, value: dict[str, object]) -> RolePolicy:
     )
 
 
+# 将支持的列表、元组或单个字符串统一成列表。
 def _as_list(value: object) -> list[object]:
     if isinstance(value, list):
         return value
@@ -445,12 +464,14 @@ def _as_list(value: object) -> list[object]:
     return []
 
 
+# 从已校验的 OpenCode 配置中读取可引用的 Agent 名称。
 def _configured_agent_names() -> set[str]:
     config = load_opencode_project_config()
     agents = config.get("agents", {})
     return set(agents) if isinstance(agents, dict) else set()
 
 
+# 合并旧工具注册表与 MCP 目录，为策略引用校验提供完整工具集合。
 def _configured_tool_names() -> set[str]:
     from app.services.codeagent_mcp_tools import list_mcp_tools
 

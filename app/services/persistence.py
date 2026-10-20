@@ -50,6 +50,7 @@ _EXPECTED_CLAIM_UNSET = object()
 
 
 class TaskStateConflict(RuntimeError):
+    # 保存任务状态竞争的尝试次数和当前状态，供调用方明确处理冲突。
     def __init__(
         self,
         task_id: str,
@@ -63,6 +64,7 @@ class TaskStateConflict(RuntimeError):
         self.current_status = current_status
 
 
+# 读取状态迁移的退避与重试上限，未绑定运行时时只进行一次尝试。
 def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
     try:
         settings = get_runtime().settings
@@ -80,6 +82,7 @@ def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
     )
 
 
+# 限制状态迁移可写字段，避免绕过统一状态机修改其他任务属性。
 def _validate_task_transition_updates(updates: Mapping[str, object]) -> None:
     unsupported_fields = sorted(set(updates) - _TASK_TRANSITION_FIELDS)
     if unsupported_fields:
@@ -88,6 +91,7 @@ def _validate_task_transition_updates(updates: Mapping[str, object]) -> None:
         )
 
 
+# 进入 running 状态必须携带有效执行认领，确保单个执行者持有任务。
 def _validate_exclusive_task_claim(
     next_status: str,
     updates: Mapping[str, object],
@@ -106,6 +110,7 @@ def _validate_exclusive_task_claim(
         )
 
 
+# 支持根据最新任务动态计算更新值，并统一校验可写字段。
 def _resolve_task_transition_updates(
     updates: Mapping[str, object] | Callable[[CodeAgentTask], Mapping[str, object]],
     task: CodeAgentTask | None,
@@ -120,6 +125,7 @@ def _resolve_task_transition_updates(
     return resolved
 
 
+# 规范时间后比较目标字段，识别已由同一请求完成的幂等迁移。
 def _transition_values_match(task: CodeAgentTask, updates: Mapping[str, object]) -> bool:
     for name, expected in updates.items():
         actual = getattr(task, name)
@@ -131,11 +137,13 @@ def _transition_values_match(task: CodeAgentTask, updates: Mapping[str, object])
     return True
 
 
+# 失效 ORM 身份映射缓存，读取最新任务状态用于竞争判断。
 def _load_task_fresh(db: Session, task_id: str) -> CodeAgentTask | None:
     db.expire_all()
     return db.query(CodeAgentTask).filter(CodeAgentTask.id == task_id).one_or_none()
 
 
+# 将版本、来源状态、执行认领和取消标记纳入条件，原子推进任务版本。
 def _conditional_task_update(
     db: Session,
     *,
@@ -163,6 +171,7 @@ def _conditional_task_update(
     return int(query.update(values, synchronize_session=False))
 
 
+# 统一推进合法状态迁移，并将公开事件、审计意图及重新派发意图一起持久化。
 def transition_codeagent_task(
     db: Session,
     task_id: str,
@@ -214,6 +223,7 @@ def transition_codeagent_task(
                 raise TaskStateConflict(task_id, attempts=attempt)
             from app.services.codeagent_execution_store import append_execution_event
             from app.services.codeagent_dispatch_outbox import stage_task_dispatch
+            # 状态、公开事件及审计意图共用当前事务，queued 还需暂存 Redis 派发意图。
             append_execution_event(db, task, f"task_{next_status}", "task_state",
                 f"Task state changed to {next_status}.", {"status": next_status, "state_version": task.state_version})
             if next_status == "failed":
@@ -308,10 +318,12 @@ def transition_codeagent_task(
     raise AssertionError("unreachable")
 
 
+# 获取带时区的 UTC 当前时间，统一任务时间字段的基准。
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# 创建并提交绑定用户与租户的会话，刷新数据库生成的字段。
 def create_session(
     db: Session,
     owner_username: str,
@@ -326,6 +338,7 @@ def create_session(
     return session
 
 
+# 按会话标识、用户及租户读取未删除会话，作为访问归属边界。
 def get_owned_session(
     db: Session,
     session_id: str,
@@ -342,6 +355,7 @@ def get_owned_session(
     return query.filter(ChatSession.tenant_id == tenant_id).one_or_none()
 
 
+# 保存会话消息，并按调用方要求提交或仅刷新到当前事务。
 def create_message(
     db: Session,
     session_id: str,
@@ -354,11 +368,17 @@ def create_message(
         session_id=session_id, role=role, content=content, created_by=created_by
     )
     db.add(message)
-    db.commit() if commit else db.flush()
-    db.refresh(message)
-    return message
+    try:
+        db.commit() if commit else db.flush()
+        db.refresh(message)
+        return message
+    except:
+        if commit:
+            db.rollback()   # 只有自己负责提交时才回滚
+        raise
 
 
+# 获取最近的未删除消息，并恢复为时间正序供上下文组装。
 def list_session_messages(db: Session, session_id: str, limit: int = 50) -> list[ChatMessage]:
     return (
         db.query(ChatMessage)
@@ -369,6 +389,7 @@ def list_session_messages(db: Session, session_id: str, limit: int = 50) -> list
     )[::-1]
 
 
+# 统计会话内未删除消息数量。
 def count_session_messages(db: Session, session_id: str) -> int:
     return (
         db.query(ChatMessage)
@@ -377,6 +398,7 @@ def count_session_messages(db: Session, session_id: str) -> int:
     )
 
 
+# 创建绑定身份与沙箱的任务，并在同一事务暂存创建事件及派发意图。
 def create_codeagent_task(
     db: Session,
     session_id: str,
@@ -407,12 +429,14 @@ def create_codeagent_task(
     from app.services.codeagent_dispatch_outbox import stage_task_dispatch
     db.flush()
     append_execution_event(db, task, "task_created", "task_state", "Task was durably queued.")
+    # Redis 投递交给 outbox 后续执行，任务创建事务只保存不可丢失的派发意图。
     stage_task_dispatch(db, task, "codeagent_fork" if parent_task_id else "codeagent_request")
     db.commit() if commit else db.flush()
     db.refresh(task)
     return task
 
 
+# 按任务与序号幂等保存事件，提交时发生唯一约束竞争则读取已有记录。
 def create_codeagent_task_event(
     db: Session,
     task: CodeAgentTask,
@@ -462,6 +486,7 @@ def create_codeagent_task_event(
     return event
 
 
+# 按用户与租户增量读取有界事件序列，支持 WebSocket 断线回放。
 def list_codeagent_task_events(
     db: Session,
     task_id: str,
@@ -486,6 +511,7 @@ def list_codeagent_task_events(
     )
 
 
+# 按用户、租户及可选状态查询最近未删除任务，并限制列表大小。
 def list_owned_codeagent_tasks(
     db: Session,
     owner_username: str,
@@ -508,6 +534,7 @@ def list_owned_codeagent_tasks(
     )
 
 
+# 按用户和租户统计各任务状态数量，过滤已删除任务。
 def count_owned_codeagent_tasks_by_status(
     db: Session,
     owner_username: str,
@@ -530,6 +557,7 @@ def count_owned_codeagent_tasks_by_status(
     return counts
 
 
+# 将持久化事件及归属字段转换为接口载荷，时间统一为 ISO 格式。
 def serialize_codeagent_task_event(event: CodeAgentTaskEvent) -> dict[str, object]:
     return {
         "id": event.id,
@@ -547,6 +575,7 @@ def serialize_codeagent_task_event(event: CodeAgentTaskEvent) -> dict[str, objec
     }
 
 
+# 保存统一工具审计记录，可与调用方业务事务共同提交。
 def create_agent_tool_audit_log(
     db: Session,
     requested_by: str,
@@ -589,6 +618,7 @@ def create_agent_tool_audit_log(
     return audit
 
 
+# 仅允许当前执行者将运行中任务置为完成，并保存最终结果及清理重试标记。
 def update_codeagent_task_success(
     db: Session,
     task: CodeAgentTask,
@@ -617,6 +647,7 @@ def update_codeagent_task_success(
     )
 
 
+# 为排队任务取得执行认领并建立心跳及租约截止时间。
 def update_codeagent_task_running(
     db: Session,
     task: CodeAgentTask,
@@ -639,6 +670,7 @@ def update_codeagent_task_running(
     )
 
 
+# 在执行认领匹配时暂停活动任务，并释放执行权和重试时间。
 def update_codeagent_task_waiting_confirmation(
     db: Session,
     task: CodeAgentTask,
@@ -662,6 +694,7 @@ def update_codeagent_task_waiting_confirmation(
     )
 
 
+# 确认后重新排队并保留恢复时间标记，使投递失败可由后台恢复。
 def update_codeagent_task_queued_after_confirmation(
     db: Session,
     task: CodeAgentTask,
@@ -669,9 +702,8 @@ def update_codeagent_task_queued_after_confirmation(
     required_claim_id: None,
     commit: bool = True,
 ) -> CodeAgentTask:
-    # Keep a durable recovery marker until a worker actually starts the task.
-    # If Redis enqueue fails after confirmation, the normal overdue-retry
-    # recovery cycle will redispatch this queued task.
+    # 在 Worker 真正开始任务前保留持久化恢复标记。
+    # 若确认后 Redis 投递失败，常规逾期重试恢复周期可再次派发该排队任务。
     return transition_codeagent_task(
         db,
         task.id,
@@ -688,6 +720,7 @@ def update_codeagent_task_queued_after_confirmation(
     )
 
 
+# 将可重试任务重新排队，依据最新记录增加次数并设置退避时间。
 def update_codeagent_task_retry_scheduled(
     db: Session,
     task: CodeAgentTask,
@@ -697,6 +730,7 @@ def update_codeagent_task_retry_scheduled(
     required_claim_id: str | None,
 ) -> CodeAgentTask:
     # 失败但还没超过重试上限时，任务仍保持 queued，并记录下一次重试时间。
+    # 从重新读取的任务计算重试次数，避免状态竞争时覆盖其他已记录的重试。
     def retry_updates(current: CodeAgentTask) -> Mapping[str, object]:
         return {
             "retry_count": int(current.retry_count or 0) + 1,
@@ -716,6 +750,7 @@ def update_codeagent_task_retry_scheduled(
     )
 
 
+# 在执行认领匹配时将活动任务置为失败终态，并清理报告和重试时间。
 def update_codeagent_task_failed(
     db: Session,
     task: CodeAgentTask,
@@ -741,6 +776,7 @@ def update_codeagent_task_failed(
     )
 
 
+# 批量清除指定任务的重试时间，并提交清理结果。
 def clear_codeagent_task_next_retry_at_by_task_ids(db: Session, task_ids: list[str]) -> int:
     if not task_ids:
         return 0
@@ -753,6 +789,7 @@ def clear_codeagent_task_next_retry_at_by_task_ids(db: Session, task_ids: list[s
     return int(updated)
 
 
+# 查询租约过期或旧数据中长期未更新的运行任务，供恢复周期处理。
 def list_stale_running_tasks(db: Session, stale_seconds: int, limit: int) -> list[CodeAgentTask]:
     stale_before = utc_now() - timedelta(seconds=stale_seconds)
     return (
@@ -768,6 +805,7 @@ def list_stale_running_tasks(db: Session, stale_seconds: int, limit: int) -> lis
     )
 
 
+# 查询重试时间已超出容忍窗口的排队任务，供持久化恢复流程重新派发。
 def list_overdue_retry_tasks(db: Session, overdue_seconds: int, limit: int) -> list[CodeAgentTask]:
     overdue_before = utc_now() - timedelta(seconds=overdue_seconds)
     return (
@@ -783,10 +821,12 @@ def list_overdue_retry_tasks(db: Session, overdue_seconds: int, limit: int) -> l
     )
 
 
+# 拒绝重新打开终态任务，要求以派生新任务的方式重新运行。
 def reset_codeagent_task_for_manual_replay(db: Session, task: CodeAgentTask) -> CodeAgentTask:
     raise ValueError("Terminal tasks cannot be reopened; fork a new task for a rerun.")
 
 
+# 仅由持有有效认领且租约未过期的执行者原子续租并更新心跳。
 def renew_codeagent_task_lease(db: Session, task_id: str, claim_id: str, lease_seconds: float) -> bool:
     now = utc_now()
     changed = db.query(CodeAgentTask).filter(
@@ -799,6 +839,7 @@ def renew_codeagent_task_lease(db: Session, task_id: str, claim_id: str, lease_s
     return changed == 1
 
 
+# 在任务行锁内记录取消意图，排队或待确认任务立即进入取消终态。
 def request_codeagent_task_cancel(db: Session, task: CodeAgentTask) -> CodeAgentTask:
     from app.services.codeagent_execution_store import begin_write, append_execution_event
     begin_write(db)
@@ -809,6 +850,7 @@ def request_codeagent_task_cancel(db: Session, task: CodeAgentTask) -> CodeAgent
     task.cancel_requested_at = utc_now()
     task.state_version += 1
     db.flush()
+    # 取消请求与公开事件共同提交，运行中的 Worker 通过认领和取消条件停止后续迁移。
     append_execution_event(db, task, "cancel_requested", "task_state", "Task cancellation requested.",
         {"status": task.status})
     if task.status in {"queued", "waiting_confirmation"}:
@@ -818,6 +860,7 @@ def request_codeagent_task_cancel(db: Session, task: CodeAgentTask) -> CodeAgent
     return task
 
 
+# 通过统一状态机取消活动任务，并清除重试时间及执行认领。
 def cancel_codeagent_task(db: Session, task: CodeAgentTask, *, required_claim_id: str | None,
                           commit: bool = True) -> CodeAgentTask:
     return transition_codeagent_task(db, task.id, expected_version=task.state_version,
@@ -825,6 +868,7 @@ def cancel_codeagent_task(db: Session, task: CodeAgentTask, *, required_claim_id
         next_status="cancelled", updates={"next_retry_at": None, "execution_claim_id": None}, commit=commit)
 
 
+# 按任务、用户和租户读取未删除任务，供详情及事件接口校验归属。
 def get_owned_task(
     db: Session,
     task_id: str,
@@ -841,6 +885,7 @@ def get_owned_task(
     return query.filter(CodeAgentTask.tenant_id == tenant_id).one_or_none()
 
 
+# 按标识读取内部任务，默认过滤已删除记录。
 def get_task_by_id(db: Session, task_id: str, include_deleted: bool = False) -> CodeAgentTask | None:
     query = db.query(CodeAgentTask).filter(CodeAgentTask.id == task_id)
     if not include_deleted:
@@ -848,6 +893,7 @@ def get_task_by_id(db: Session, task_id: str, include_deleted: bool = False) -> 
     return query.one_or_none()
 
 
+# 标记会话为已删除并记录时间，使后续归属查询不再返回该会话。
 def soft_delete_session(db: Session, session: ChatSession) -> ChatSession:
     session.is_deleted = True
     session.deleted_at = utc_now()

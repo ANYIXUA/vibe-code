@@ -1,4 +1,4 @@
-"""Exercise Docker Compose interpolation and the actual Settings consumer, offline."""
+"""离线验证 Docker Compose 变量插值，以及实际读取配置的 Settings。"""
 
 import json
 import os
@@ -34,7 +34,7 @@ def render_compose(tmp_path):
     empty_env.write_text("", encoding="utf-8")
 
     def render(overrides=None, *, dev=False, example=None):
-        # Never read the developer's dotenv, model credentials or CI database DSN.
+        # 禁止读取开发者的 dotenv、模型凭据或 CI 数据库连接地址。
         environment = {
             key: value for key, value in os.environ.items()
             if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME",

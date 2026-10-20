@@ -15,8 +15,8 @@ def test_sync_and_worker_use_identical_runtime_events() -> None:
     db, task, request, runtime = _runtime_context("SSE progress events executor evidence")
     sync_events = [stable_event_payload(event) for event in runtime.run(request)]
 
-    # Parity compares fresh executions; repeating this task now replays its
-    # terminal checkpoint rather than rerunning the model.
+    # 一致性检查需要比较全新执行；重复执行同一任务时会回放
+    # 其终态检查点，不会再次调用模型。
     db, task, request, runtime = _runtime_context("SSE progress events executor evidence")
 
     worker_result = _run_workflow_with_event_persistence(

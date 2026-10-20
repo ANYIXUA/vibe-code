@@ -17,13 +17,15 @@ from app.services.model_gateway import ModelGateway
 
 
 class RuntimeManagedResources:
-    """Thread-safe, per-runtime ownership for lazily created process resources."""
+    """以线程安全的方式，由每个运行实例持有其惰性创建的进程资源。"""
 
+    # 初始化受锁保护的惰性资源登记表与关闭状态。
     def __init__(self) -> None:
         self._lock = RLock()
         self._resources: dict[str, Any] = {}
         self._closed = False
 
+    # 在资源锁内复用或首次创建指定资源，关闭后拒绝继续创建。
     def get_or_create(self, name: str, factory: Callable[[], Any]) -> Any:
         with self._lock:
             if self._closed:
@@ -32,11 +34,13 @@ class RuntimeManagedResources:
                 self._resources[name] = factory()
             return self._resources[name]
 
+    # 先从登记表移除单个资源，再调用其关闭方法并收集异常。
     def close_resource(self, name: str) -> list[Exception]:
         with self._lock:
             resource = self._resources.pop(name, None)
         return _close_managed_resources((resource,))
 
+    # 将登记表标记为关闭，并按创建顺序的逆序释放资源。
     def close_all(self) -> list[Exception]:
         with self._lock:
             if self._closed:
@@ -48,10 +52,12 @@ class RuntimeManagedResources:
 
 
 class _RuntimeCloseState:
+    # 初始化用于防止重复关闭的状态锁和标记。
     def __init__(self) -> None:
         self._lock = RLock()
         self._closed = False
 
+    # 原子声明首次关闭权，使后续重复关闭操作直接跳过。
     def begin_close(self) -> bool:
         with self._lock:
             if self._closed:
@@ -80,14 +86,17 @@ class RuntimeResources:
         compare=False,
     )
 
+    # 通过当前运行实例的资源登记表复用 MCP 等惰性资源。
     def get_or_create_managed_resource(self, name: str, factory: Callable[[], Any]) -> Any:
         return self.managed_resources.get_or_create(name, factory)
 
+    # 关闭一个受管资源，并向调用方报告其释放异常。
     def close_managed_resource(self, name: str) -> None:
         errors = self.managed_resources.close_resource(name)
         if errors:
             raise errors[0]
 
+    # 幂等释放受管资源、Redis 客户端与数据库连接池。
     def close(self) -> None:
         if not self._close_state.begin_close():
             return
@@ -107,6 +116,7 @@ class RuntimeContextNotBound(RuntimeError):
     pass
 
 
+# 逐项关闭 Redis 与数据库资源，即使某项失败也继续释放其他资源。
 def _cleanup_runtime_resources(
     *,
     redis_client: Redis | None,
@@ -129,6 +139,7 @@ def _cleanup_runtime_resources(
     return errors
 
 
+# 调用资源对象的关闭接口，并收集各项释放异常。
 def _close_managed_resources(resources: tuple[Any | None, ...]) -> list[Exception]:
     errors: list[Exception] = []
     for resource in resources:
@@ -144,6 +155,7 @@ def _close_managed_resources(resources: tuple[Any | None, ...]) -> list[Exceptio
     return errors
 
 
+# 根据 SQLite 或服务端数据库的差异配置连接池。
 def create_database_engine(settings: Settings, *, readonly: bool = False) -> Engine:
     url = settings.readonly_database_url if readonly else settings.database_url
     if make_url(url).get_backend_name() == "sqlite":
@@ -158,6 +170,7 @@ def create_database_engine(settings: Settings, *, readonly: bool = False) -> Eng
     )
 
 
+# 组装数据库、Redis 与模型网关；初始化中途失败时释放已创建资源。
 def create_runtime_resources(settings: Settings) -> RuntimeResources:
     engine: Engine | None = None
     readonly_engine: Engine | None = None
@@ -190,6 +203,7 @@ def create_runtime_resources(settings: Settings) -> RuntimeResources:
 _runtime_var: ContextVar[RuntimeResources | None] = ContextVar("runtime_resources", default=None)
 
 
+# 临时绑定当前运行资源，并在退出上下文时恢复此前的绑定。
 @contextmanager
 def bind_runtime(resources: RuntimeResources) -> Iterator[RuntimeResources]:
     token = _runtime_var.set(resources)
@@ -199,6 +213,7 @@ def bind_runtime(resources: RuntimeResources) -> Iterator[RuntimeResources]:
         _runtime_var.reset(token)
 
 
+# 读取入口显式绑定的运行资源，缺少绑定时立即报错。
 def get_runtime() -> RuntimeResources:
     resources = _runtime_var.get()
     if resources is None:

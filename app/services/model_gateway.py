@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from app.core.config import Settings
+from app.core.codeagent_limits import MAX_AGENT_TURNS
 from app.core.network_policy import assert_network_allowed
 from app.services.model_errors import ModelGatewayError
 from app.services.model_governance import ModelAccounting, current_model_context, model_call_context, redact_payload, price_for
@@ -63,17 +64,21 @@ class ModelRerankResult:
 
 
 class ModelGateway:
+    # 绑定模型配置与持久化计费器，使所有接口共享预算治理边界。
     def __init__(self, settings: Settings, *, session_factory=None) -> None:
         self.settings = settings
         self.accounting = ModelAccounting(settings, session_factory)
 
+    # 根据当前配置是否具有模型凭据判断网关可用性。
     @property
     def enabled(self) -> bool:
         return self.settings.model_has_api_key
 
+    # 要求功能开关和模型凭据同时满足，才开放对应模型能力。
     def feature_enabled(self, feature_flag: str) -> bool:
         return bool(getattr(self.settings, feature_flag)) and self.enabled
 
+    # 构造普通对话请求并提取非空文本，返回模型标识及原始响应。
     def chat(
         self,
         *,
@@ -92,10 +97,12 @@ class ModelGateway:
             raise ModelGatewayError("Model response content is empty.")
         return ModelChatResult(content=content, model=str(raw.get("model") or payload["model"]), raw=raw)
 
+    # 以零温度调用对话接口，并将模型文本解析为 JSON。
     def chat_json(self, *, messages: list[dict[str, str]], model: str | None = None) -> dict[str, Any]:
         result = self.chat(messages=messages, model=model, temperature=0.0)
         return json.loads(result.content)
 
+    # 发送原生工具定义，并将响应规范为单轮 Agent 决策。
     def chat_with_tools(
         self,
         *,
@@ -130,6 +137,7 @@ class ModelGateway:
             raw=raw,
         )
 
+    # 将内部 MCP 定义转换为 OpenAI 兼容函数工具格式，已规范的定义直接复制。
     @staticmethod
     def _openai_tool(tool: dict[str, object]) -> dict[str, object]:
         if tool.get("type") == "function" and isinstance(tool.get("function"), dict):
@@ -143,6 +151,7 @@ class ModelGateway:
             },
         }
 
+    # 严格解析单个原生工具调用或结构化决策，将普通文本答案转换为 finish。
     @classmethod
     def _parse_agent_decision(cls, message: dict[str, object]) -> ModelAgentDecision:
         raw_tool_calls = message.get("tool_calls") or []
@@ -194,11 +203,9 @@ class ModelGateway:
         try:
             raw_decision = json.loads(content)
         except json.JSONDecodeError:
-            # Native OpenAI-compatible tool calling uses ``tool_calls`` for an
-            # action and ordinary assistant content for a direct answer.  A
-            # plain answer is safe to interpret as ``finish`` because it can
-            # never trigger a side effect and still passes through the Runtime
-            # verifier before becoming a terminal result.
+            # OpenAI 兼容的原生工具调用通过 ``tool_calls`` 表示动作，普通助手正文表示直接回答。
+            # 纯文本答案可解释为 ``finish``，因为它不会触发副作用，
+            # 且必须经过 Runtime 验证器才能成为最终结果。
             return ModelAgentDecision(
                 action="finish",
                 reason_codes=("MODEL_DIRECT_ANSWER",),
@@ -223,9 +230,9 @@ class ModelGateway:
             raise ModelGatewayError(f"Model decision contains unknown fields: {sorted(unknown)}")
         turn = raw_decision.get("turn")
         if turn is not None and (
-            isinstance(turn, bool) or not isinstance(turn, int) or not 1 <= turn <= 50
+            isinstance(turn, bool) or not isinstance(turn, int) or not 1 <= turn <= MAX_AGENT_TURNS
         ):
-            raise ModelGatewayError("Model decision turn must be an integer from 1 to 50.")
+            raise ModelGatewayError(f"Model decision turn must be an integer from 1 to {MAX_AGENT_TURNS}.")
         action = str(raw_decision.get("action") or "")
         if action not in {"call_tool", "finish", "request_confirmation", "fail"}:
             raise ModelGatewayError("Model decision action is invalid.")
@@ -262,6 +269,7 @@ class ModelGateway:
             final_answer=final_answer,
         )
 
+    # 兼容 JSON 文本与字典参数，拒绝其他类型以保持工具参数对象边界。
     @staticmethod
     def _parse_tool_arguments(value: object) -> dict[str, object]:
         if isinstance(value, str):
@@ -273,6 +281,7 @@ class ModelGateway:
             raise ModelGatewayError("Model tool arguments must be a JSON object.")
         return dict(value)
 
+    # 校验有界的非空字符串列表，规范决策原因与证据引用。
     @staticmethod
     def _string_tuple(value: object, field: str) -> tuple[str, ...]:
         if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
@@ -281,6 +290,7 @@ class ModelGateway:
             raise ModelGatewayError(f"{field} contains too many entries.")
         return tuple(value)
 
+    # 在嵌入功能启用时请求向量，并按响应索引恢复输入顺序。
     def embed(self, texts: list[str], model: str | None = None) -> ModelEmbeddingResult:
         if not self.settings.model_enable_embeddings:
             raise ModelGatewayError("Embedding interface is disabled.")
@@ -293,6 +303,7 @@ class ModelGateway:
         embeddings = [self._coerce_embedding(item.get("embedding")) for item in data]
         return ModelEmbeddingResult(embeddings=embeddings, model=str(raw.get("model") or payload["model"]), raw=raw)
 
+    # 在重排功能启用时请求相关度评分，并将合法索引映射回原文档。
     def rerank(
         self,
         query: str,
@@ -322,6 +333,7 @@ class ModelGateway:
         ]
         return ModelRerankResult(results=results, model=str(raw.get("model") or payload["model"]), raw=raw)
 
+    # 统一脱敏、网络校验、预算预留与结算，在总截止时间内执行有限提供方重试。
     def _post_json(
         self,
         path: str,
@@ -352,11 +364,12 @@ class ModelGateway:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
+            # 每次提供方尝试独立预留并记账，重试同样受任务和全局配额约束。
             call_id = self.accounting.reserve(payload=payload, body=body, interface=interface,
                 invocation_id=invocation_id, provider_attempt=attempt + 1)
             started = time.monotonic()
-            # Admission may wait on a quota row or commit. Recheck before I/O:
-            # an expired reservation is a definite no-send, not unknown usage.
+            # 准入可能等待配额行锁或事务提交，因此须在 I/O 前重新检查截止时间。
+            # 此时已过期的预留可确定尚未发送，不属于用量未知。
             remaining = deadline - started
             if remaining <= 0:
                 error = ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
@@ -396,11 +409,13 @@ class ModelGateway:
             time.sleep(delay)
         raise ModelGatewayError("Model retry budget exhausted.", code="model_unavailable")
 
+    # 兼容完整接口 URL 与相对路径，构造当前提供方的请求地址。
     def _endpoint(self, path: str) -> str:
         if path.startswith(("http://", "https://")):
             return path
         return f"{self.settings.active_model_base_url.rstrip('/')}/{path.lstrip('/')}"
 
+    # 要求向量为列表并逐项转为浮点数，拒绝缺失向量的响应。
     @staticmethod
     def _coerce_embedding(value: object) -> list[float]:
         if not isinstance(value, list):
@@ -408,6 +423,7 @@ class ModelGateway:
         return [float(item) for item in value]
 
 
+# 区分已实现的控制与配置开关，列出试点仍缺失的模型治理项。
 def evaluate_model_governance(settings: Settings | None = None) -> dict[str, object]:
     active_settings = settings or _runtime_settings()
     missing_controls: list[str] = []
@@ -426,7 +442,7 @@ def evaluate_model_governance(settings: Settings | None = None) -> dict[str, obj
         missing_controls.append("daily_token_budget")
     if active_settings.model_monthly_cost_budget <= 0:
         missing_controls.append("monthly_cost_budget")
-    # Boolean configuration is not proof of an implemented control.
+    # 配置开关不能证明对应治理控制已经实现。
     missing_controls.extend(["circuit_breaker_unimplemented", "fallback_unimplemented"])
     if price_for(active_settings, active_settings.active_model_chat_model) is None:
         missing_controls.append("pricing")
@@ -459,6 +475,7 @@ def evaluate_model_governance(settings: Settings | None = None) -> dict[str, obj
     }
 
 
+# 汇总模型接口、功能开关与治理状态，供状态查询使用。
 def model_status(settings: Settings | None = None) -> dict[str, object]:
     active_settings = settings or _runtime_settings()
     chat_model = active_settings.active_model_chat_model
@@ -491,12 +508,14 @@ def model_status(settings: Settings | None = None) -> dict[str, object]:
     }
 
 
+# 从已绑定运行时获取共享模型网关，保持入口资源一致。
 def get_model_gateway() -> ModelGateway:
     from app.core.runtime import get_runtime
 
     return get_runtime().model_gateway
 
 
+# 从运行时取得当前生效的模型配置。
 def _runtime_settings() -> Settings:
     from app.core.runtime import get_runtime
 

@@ -15,7 +15,7 @@ from app.services.codeagent_mcp_tools import bound_mcp_result_payload, list_mcp_
 
 def test_mcp_queue_full_returns_backpressure_without_blocking(monkeypatch) -> None:
     client = _CodeAgentMCPClient(max_pending_calls=1, call_timeout_seconds=1)
-    monkeypatch.setattr(client, "_ensure_started", lambda: None)
+    monkeypatch.setattr(client, "_ensure_started", lambda **kwargs: None)
     client._generation = 1
     client._requests.put_nowait(
         MCPRequest(

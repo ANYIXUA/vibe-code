@@ -72,11 +72,13 @@ _COMPACT_JWT = re.compile(
 )
 
 
+# 识别密钥、令牌、密码等需要脱敏的字段名称。
 def _is_sensitive_key(key: object) -> bool:
     normalized = str(key).strip().casefold().replace("-", "_")
     return any(part in normalized for part in SENSITIVE_KEY_PARTS)
 
 
+# 对文本中的连接凭证、访问令牌等敏感片段进行替换。
 def _redact_text(value: str) -> str:
     redacted = _DOUBLE_QUOTED_SECRET.sub(
         lambda match: f'{match.group("prefix")}"{REDACTED}"',
@@ -102,6 +104,7 @@ def _redact_text(value: str) -> str:
     return _COMPACT_JWT.sub(REDACTED, redacted)
 
 
+# 递归脱敏字典、序列和文本，供日志及公开摘要复用。
 def redact_sensitive_data(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {
@@ -118,6 +121,7 @@ def redact_sensitive_data(value: Any) -> Any:
 
 
 class JsonFormatter(logging.Formatter):
+    # 将日志记录编码为 JSON，并在输出前清理敏感内容。
     def format(self, record: logging.LogRecord) -> str:
         payload = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -133,6 +137,7 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False)
 
 
+# 记录分类异常及允许公开的关联字段，避免直接输出敏感异常内容。
 def log_exception(
     target_logger: logging.Logger,
     *,
@@ -160,6 +165,7 @@ def log_exception(
     target_logger.log(level, f"{event}{trace_suffix}", extra=fields)
 
 
+# 配置根日志等级及结构化输出处理器。
 def setup_logging(level: str) -> None:
     root = logging.getLogger()
     root.handlers.clear()

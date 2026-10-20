@@ -24,6 +24,7 @@ test("attempt failure remains a visible attempt without declaring the task faile
   assert.doesNotMatch(presentation.timeline[0].message, /任务已停止/);
 });
 
+// 构造工具失败事件，提取面向用户的失败说明。
 function toolFailure(summary) {
   return createTaskPresentation({
     events: [
@@ -42,6 +43,7 @@ function toolFailure(summary) {
   }).timeline[0].message;
 }
 
+// 按运行时工具结果结构构造失败事件并提取展示消息。
 function productionToolFailure({ status = "failed", result }) {
   return createTaskPresentation({
     events: [

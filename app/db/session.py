@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.runtime import get_runtime
 
 
+# 初始化表结构，并在本地 SQLite 上补齐兼容字段；生产入口通过 Alembic 管理结构。
 def init_db() -> None:
     from app.db import models  # noqa: F401
     from app.db.base import Base
@@ -27,6 +28,7 @@ def init_db() -> None:
             raise
 
 
+# 在初始化写事务内检查历史 SQLite 表，补齐缺失字段和索引。
 def _ensure_local_sqlite_schema(connection: Connection) -> None:
     inspector = inspect(connection)
     table_names = set(inspector.get_table_names())
@@ -94,6 +96,7 @@ def _ensure_local_sqlite_schema(connection: Connection) -> None:
         )
 
 
+# 为一次请求提供独立数据库会话，并在依赖退出时关闭。
 def get_db() -> Generator[Session, None, None]:
     db = get_runtime().session_factory()
     try:

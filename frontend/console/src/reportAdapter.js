@@ -38,10 +38,12 @@ const INTERNAL_REPLACEMENTS = [
   [/[{}[\]`]/g, ""],
 ];
 
+// 按优先级返回第一个非空文本。
 function firstText(...values) {
   return values.find((value) => typeof value === "string" && value.trim()) || "";
 }
 
+// 替换内部术语并清理标记，将文本整理成可展示的句子。
 function toSentence(value) {
   let text = String(value || "").trim();
   for (const [pattern, replacement] of INTERNAL_REPLACEMENTS) {
@@ -60,10 +62,12 @@ function toSentence(value) {
   return /[。！？]$/.test(text) ? text : `${text}。`;
 }
 
+// 按公开消息优先级提取事件摘要。
 function eventMessage(event) {
   return firstText(event?.customer_message, event?.public_message, event?.message, event?.summary);
 }
 
+// 兼容不同事件结构，提取最具体的错误码或停止原因。
 function eventErrorCode(event) {
   return firstText(
     event?.result?.error_code,
@@ -79,6 +83,7 @@ function eventErrorCode(event) {
   );
 }
 
+// 从工具返回值中提取失败摘要。
 function eventFailureSummary(event) {
   return firstText(
     event?.result?.summary,
@@ -86,6 +91,7 @@ function eventFailureSummary(event) {
   );
 }
 
+// 根据错误码和公开摘要生成用户可理解的失败说明。
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
   if (code.includes("timeout") || code.includes("deadline")) {
@@ -110,6 +116,7 @@ function friendlyFailure(event) {
   return "任务未能完成，请查看安全提示后重试。";
 }
 
+// 限制参数展示数量与长度，并隐藏敏感字段值。
 function safeArgumentSummary(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return {};
@@ -129,6 +136,7 @@ function safeArgumentSummary(value) {
   );
 }
 
+// 将内部事件转换为面向用户的安全状态说明。
 function publicEventMessage(event) {
   const name = String(event?.event || "");
   if (name === "attempt_failed") return "本次尝试未完成，任务状态以最新执行结果为准。";
@@ -173,6 +181,7 @@ function publicEventMessage(event) {
   return toSentence(firstText(event?.customer_message, event?.public_message)) || "任务状态已更新。";
 }
 
+// 根据事件类型和工具名称推导当前展示阶段。
 function stateFromEvent(event) {
   const name = String(event?.event || "");
   const toolName = firstText(event?.tool, event?.observation?.tool_name);
@@ -192,6 +201,7 @@ function stateFromEvent(event) {
   return TASK_STATES.analyzing;
 }
 
+// 从预算超限记录中提取确认卡片需要的用量信息。
 function safeBudgetUsage(policy) {
   const exceeded = policy?.budget?.exceeded;
   const usage = Array.isArray(exceeded) && exceeded.length ? exceeded[0] : null;
@@ -207,6 +217,7 @@ function safeBudgetUsage(policy) {
   };
 }
 
+// 结合任务当前状态与调用标识，组装最新待确认操作。
 function pendingConfirmation(events, task) {
   const eventList = Array.isArray(events) ? events : [];
   const waiting = [...eventList]
@@ -236,6 +247,7 @@ function pendingConfirmation(events, task) {
   };
 }
 
+// 读取最近的敏感上下文边界，生成可信度展示信息。
 function contextTrust(events) {
   const boundary = [...events]
     .reverse()
@@ -256,6 +268,7 @@ function contextTrust(events) {
   };
 }
 
+// 将事件历史和任务快照转换为时间线、状态与确认卡片。
 export function createTaskPresentation({ events = [], task = null } = {}) {
   const eventList = Array.isArray(events) ? events : [];
   const timeline = eventList.map((event, index) => ({
@@ -288,6 +301,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
   };
 }
 
+// 从最近事件中提取最多四条有效说明句。
 function collectEventSentences(events) {
   return (Array.isArray(events) ? events : [])
     .map(eventMessage)
@@ -296,6 +310,7 @@ function collectEventSentences(events) {
     .slice(-4);
 }
 
+// 优先使用事件摘要，缺失时根据证据质量生成处理过程文本。
 function buildProcessText({ events, contextEvent, finalResult }) {
   const sentences = collectEventSentences(events);
   if (sentences.length) {
@@ -313,6 +328,7 @@ function buildProcessText({ events, contextEvent, finalResult }) {
   return FALLBACK_PROCESS_TEXT;
 }
 
+// 按优先级提取最终回答，存在错误时生成失败说明。
 function buildResultText({ finalAnswer, finalResult, output }) {
   const result = firstText(
     finalAnswer,
@@ -329,6 +345,7 @@ function buildResultText({ finalAnswer, finalResult, output }) {
   return toSentence(result) || FALLBACK_RESULT_TEXT;
 }
 
+// 将处理过程与最终结果组装为客户报告章节。
 export function createCustomerReport({
   events = [],
   output = {},

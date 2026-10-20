@@ -239,7 +239,7 @@ def test_late_effect_result_does_not_change_replacement_task_owner(effect_db, lo
     request = replace(request, context=replace(request.context, execution_claim_id="old-owner"))
     provider = EffectProvider(lose_response=lose_response)
     def late(name, arguments):
-        # Simulate takeover after the durable tool claim, before the response arrives.
+        # 模拟工具执行权持久化后、响应返回前发生任务接管。
         current = db.query(CodeAgentTask).filter_by(id=request.context.task_id).one()
         current.execution_claim_id = "replacement-owner"
         db.commit()

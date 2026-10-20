@@ -1,4 +1,4 @@
-"""Provider accounting facts intentionally survive task deletion (no task FK)."""
+"""模型提供方的用量事实独立保留，不建立任务外键，避免随任务删除而丢失。"""
 from __future__ import annotations
 
 from datetime import datetime

@@ -13,13 +13,15 @@ _ORIGINAL_SOCKET_CONNECT_EX = socket.socket.connect_ex
 
 
 class OfflineNetworkViolation(RuntimeError):
-    """Raised when a Golden Test attempts a real network connection."""
+    """Golden 测试尝试建立真实网络连接时抛出的异常。"""
 
 
+# 读取 Golden 测试的离线开关。
 def golden_offline_enabled() -> bool:
     return os.getenv(GOLDEN_OFFLINE_ENV, "").strip().casefold() in _TRUTHY_VALUES
 
 
+# 在离线 Golden 环境中拒绝真实网络访问。
 def assert_network_allowed(target: object) -> None:
     if golden_offline_enabled():
         raise OfflineNetworkViolation(
@@ -28,15 +30,17 @@ def assert_network_allowed(target: object) -> None:
 
 
 def install_offline_socket_guard() -> None:
-    """Install a process-wide fail-closed socket guard for CLI and MCP child processes."""
+    """为命令行及 MCP 子进程安装进程级 socket 防护，在离线模式下拒绝网络连接。"""
     global _SOCKET_GUARD_INSTALLED
     if _SOCKET_GUARD_INSTALLED:
         return
 
+    # 在建立 socket 连接前执行离线网络门禁。
     def guarded_connect(sock: socket.socket, address: Any) -> None:
         assert_network_allowed(address)
         return _ORIGINAL_SOCKET_CONNECT(sock, address)
 
+    # 为返回错误码的 socket 连接入口应用相同的离线门禁。
     def guarded_connect_ex(sock: socket.socket, address: Any) -> int:
         assert_network_allowed(address)
         return _ORIGINAL_SOCKET_CONNECT_EX(sock, address)

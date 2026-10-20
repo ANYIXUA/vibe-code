@@ -15,13 +15,14 @@ from app.services.commercial_readiness import (
 REPORT_SCHEMA = "codeagent.deepresearch_delivery_report.v1"
 
 
+# 基于当前门禁结果汇总 DeepResearch 交付状态、证据矩阵和后续行动。
 def build_pilot_delivery_report(
     settings: Settings | None = None,
     *,
     root: str | Path = ".",
     gate_path: str | Path = DEFAULT_PILOT_READINESS_GATE_PATH,
 ) -> dict[str, Any]:
-    """Build the current DeepResearch readiness report from the active gate."""
+    """基于当前生效门禁生成 DeepResearch 就绪报告。"""
 
     active_settings = settings or get_runtime().settings
     readiness = evaluate_pilot_readiness(active_settings, root=root, gate_path=gate_path)
@@ -48,6 +49,7 @@ def build_pilot_delivery_report(
     }
 
 
+# 将交付报告渲染为状态、阻断、警告、证据及后续行动的 Markdown。
 def render_delivery_report_markdown(report: dict[str, Any]) -> str:
     lines = [
         "# CodeAgent DeepResearch Readiness Report",
@@ -79,6 +81,7 @@ def render_delivery_report_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+# 提取交付汇报所需的检查项标识、状态与行动摘要。
 def _summarize_check(check: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": check["id"],
@@ -90,6 +93,7 @@ def _summarize_check(check: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# 将检查项转换为证据矩阵行，保留存在与缺失的证据路径。
 def _evidence_row(check: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": check["id"],
@@ -100,6 +104,7 @@ def _evidence_row(check: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# 提取尚未通过检查项的处理动作，供交付清单展示。
 def _next_action(check: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": check["id"],
@@ -109,6 +114,7 @@ def _next_action(check: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# 根据总体就绪状态生成交付结论说明。
 def _executive_summary(readiness: dict[str, Any]) -> str:
     status = readiness["status"]
     if status == "pilot_ready":
@@ -118,6 +124,7 @@ def _executive_summary(readiness: dict[str, Any]) -> str:
     return "Core workflow evidence exists, but optional controls or evidence still need hardening."
 
 
+# 结合当前得分、阻断和警告生成交付汇报要点。
 def _talking_points(
     readiness: dict[str, Any],
     blockers: list[dict[str, Any]],
@@ -134,6 +141,7 @@ def _talking_points(
     return points
 
 
+# 将检查项列表转换为 Markdown 条目，并在空列表时给出默认说明。
 def _markdown_items(items: list[dict[str, Any]], *, title_key: str = "title", empty: str) -> list[str]:
     if not items:
         return [f"- {empty}"]

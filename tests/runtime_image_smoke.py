@@ -1,4 +1,4 @@
-"""Run inside the built runtime image, without network or external services."""
+"""在构建后的运行镜像内执行，不依赖网络或外部服务。"""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory

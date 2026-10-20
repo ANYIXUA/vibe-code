@@ -30,10 +30,12 @@ _cache: dict[
 ] = {}
 
 
+# 用数据库绑定对象和任务标识隔离可信度缓存。
 def _cache_key(db: Session, task_id: str) -> tuple[int, str]:
     return id(db.get_bind()), task_id
 
 
+# 在进程锁内清除指定任务或全部任务的可信度缓存。
 def clear_context_trust_cache(task_id: str | None = None) -> None:
     with _lock:
         if task_id is None:
@@ -43,6 +45,7 @@ def clear_context_trust_cache(task_id: str | None = None) -> None:
             _cache.pop(key, None)
 
 
+# 依据成功调用账本定位最早的不可信边界，并用行签名复用计算结果。
 def evaluate_context_trust(
     db: Session,
     task_id: str,

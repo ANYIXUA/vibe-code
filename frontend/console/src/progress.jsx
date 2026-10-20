@@ -9,6 +9,7 @@ const STATUS_META = {
   todo: { label: "待补强", tone: "todo" },
 };
 
+// 按完成、进行中和待补强状态划分进展步骤。
 function groupSteps(steps) {
   return {
     completed: steps.filter((item) => item.status === "completed"),
@@ -17,6 +18,7 @@ function groupSteps(steps) {
   };
 }
 
+// 计算已完成步骤占总步骤数的整数百分比。
 function completionRate(steps) {
   if (!steps.length) {
     return 0;
@@ -24,10 +26,12 @@ function completionRate(steps) {
   return Math.round((steps.filter((item) => item.status === "completed").length / steps.length) * 100);
 }
 
+// 优先选择进行中的步骤，其次选择待办或首个步骤。
 function currentStep(steps) {
   return steps.find((item) => item.status === "in_progress") || steps.find((item) => item.status === "todo") || steps[0];
 }
 
+// 根据项目进展数据展示完成率、验证证据和阶段分组。
 function ProgressPage() {
   const progress = PROJECT_PROGRESS;
   const groups = groupSteps(progress.steps);
@@ -148,6 +152,7 @@ function ProgressPage() {
   );
 }
 
+// 展示单个步骤的状态、更新时间与完成证据。
 function ProgressCard({ item }) {
   const meta = STATUS_META[item.status] || STATUS_META.todo;
   return (
@@ -167,6 +172,7 @@ function ProgressCard({ item }) {
   );
 }
 
+// 将项目进展页挂载到独立入口节点。
 createRoot(document.getElementById("progress-root")).render(
   <React.StrictMode>
     <ProgressPage />

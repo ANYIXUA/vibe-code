@@ -1,4 +1,4 @@
-"""Explicit, dry-run-by-default transport maintenance. Does not prune Agent facts."""
+"""显式执行传输记录维护，默认只预览，不清理 Agent 执行事实。"""
 import argparse
 from datetime import datetime
 
@@ -7,6 +7,7 @@ from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_retention import prune_acknowledged_stream, prune_dispatch_history
 
 
+# 命令行入口：按保留期清理已投递的传输记录，默认只预览，并管理所需运行资源。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--before', required=True, type=datetime.fromisoformat,

@@ -1,4 +1,4 @@
-"""Short transactions for durable AgentRuntime snapshots and execution facts."""
+"""使用短事务持久化 AgentRuntime 快照和执行事实。"""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -11,25 +11,31 @@ from sqlalchemy.orm import Session
 
 from app.db.models import CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentTaskEvent, CodeAgentAuditOutbox, CodeAgentToolCall
 from app.services.codeagent_tool_call_store import save_task_checkpoint
+from app.core.codeagent_limits import (
+    MAX_CHECKPOINT_NEXT_TURN, MAX_CHECKPOINT_MESSAGES, MAX_TASK_TOKENS, MAX_AGENT_DEADLINE_SECONDS,
+)
 
 
 SNAPSHOT_VERSION = 1
 
 
 class ExecutionCheckpointError(RuntimeError):
+    # 保存可供运行时停止流程识别的检查点错误原因。
     def __init__(self, stop_reason: str):
         super().__init__(stop_reason)
         self.stop_reason = stop_reason
 
 
+# 在 SQLite 中先建立真实外层写事务，避免嵌套保存点独立提交。
 def begin_write(db: Session) -> None:
-    """Give SQLite a physical outer transaction before any nested savepoint."""
+    """在任何嵌套保存点之前，为 SQLite 建立真实外层事务。"""
     if db.get_bind().dialect.name == "sqlite":
         connection = db.connection()
         if not connection.connection.driver_connection.in_transaction:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
+# 深拷贝请求身份字段并规范权限标签，作为检查点恢复的绑定依据。
 def request_identity(request) -> dict[str, object]:
     return {name: deepcopy(getattr(request, name)) for name in (
         "task_id", "session_id", "tenant_id", "query", "requested_by",
@@ -37,11 +43,13 @@ def request_identity(request) -> dict[str, object]:
     )} | {"permission_tags": sorted(request.permission_tags)}
 
 
+# 判断任务租约是否已经到期，兼容数据库返回的无时区时间。
 def task_lease_expired(task) -> bool:
     expiry = task.lease_expires_at
     return expiry is not None and expiry.replace(tzinfo=expiry.tzinfo or timezone.utc) <= datetime.now(timezone.utc)
 
 
+# 校验请求与持久化任务的归属及执行认领，写入前可加任务行锁。
 def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask:
     if lock:
         begin_write(db)
@@ -67,20 +75,23 @@ def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask
     return task
 
 
+# 恢复最新快照前核验版本、身份、预算、决策及工具账本的一致性。
 def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
     execution_task(db, request)
     checkpoint = db.query(CodeAgentTaskCheckpoint).filter(
         CodeAgentTaskCheckpoint.task_id == request.task_id,
         CodeAgentTaskCheckpoint.tenant_id == request.tenant_id,
     ).order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc()).first()
-    state = deepcopy(checkpoint.state) if checkpoint else None
-    if not state or "snapshot_version" not in state:
-        return None  # Legacy confirmation checkpoints are handled by the Runtime.
-    if state.get("snapshot_version") != SNAPSHOT_VERSION or state.get("identity") != request_identity(request):
+    if checkpoint is None:
+        return None
+    state = deepcopy(checkpoint.state)
+    # 只有没有存档才可新建执行；已有的旧格式或损坏存档必须停止恢复。
+    if (not isinstance(state, dict) or state.get("snapshot_version") != SNAPSHOT_VERSION
+            or state.get("identity") != request_identity(request)):
         raise ExecutionCheckpointError("invalid_checkpoint")
     turn = state.get("next_turn")
     elapsed = state.get("elapsed_seconds")
-    if (type(turn) is not int or not 1 <= turn <= 51 or isinstance(elapsed, bool)
+    if (type(turn) is not int or not 1 <= turn <= MAX_CHECKPOINT_NEXT_TURN or isinstance(elapsed, bool)
             or not isinstance(elapsed, (int, float)) or not math.isfinite(elapsed) or elapsed < 0
             or any(not isinstance(state.get(key), list) for key in
                    ("messages", "dynamic_observations", "dynamic_decisions"))
@@ -92,10 +103,10 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
         try:
             LoopPolicy(**policy['turns'])
             if (set(policy) != {'turns', 'deadline_seconds', 'task_token_budget', 'task_cost_budget'}
-                    or type(policy['task_token_budget']) is not int or not 1 <= policy['task_token_budget'] <= 10000000
+                    or type(policy['task_token_budget']) is not int or not 1 <= policy['task_token_budget'] <= MAX_TASK_TOKENS
                     or any(type(policy[key]) not in (int, float) or not math.isfinite(policy[key])
                            for key in ('deadline_seconds', 'task_cost_budget'))
-                    or not 0 < policy['deadline_seconds'] <= 3600 or policy['task_cost_budget'] < 0):
+                    or not 0 < policy['deadline_seconds'] <= MAX_AGENT_DEADLINE_SECONDS or policy['task_cost_budget'] < 0):
                 raise ValueError('Invalid budget')
         except (ValueError, TypeError, KeyError):
             raise ExecutionCheckpointError('invalid_checkpoint') from None
@@ -114,7 +125,7 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
         if (call is None or call.tool_name != tool.get("name")
                 or call.normalized_arguments != tool.get("arguments")):
             raise ExecutionCheckpointError("invalid_checkpoint")
-    if (len(state["messages"]) > 202 or any(not isinstance(message, dict)
+    if (len(state["messages"]) > MAX_CHECKPOINT_MESSAGES or any(not isinstance(message, dict)
             or message.get("role") not in {"system", "user", "assistant", "tool"}
             for message in state["messages"])):
         raise ExecutionCheckpointError("invalid_checkpoint")
@@ -133,6 +144,7 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
     return state
 
 
+# 在任务锁与有效执行认领下追加快照版本，可加入调用方事务。
 def save_runtime_checkpoint(db: Session, request, state: dict[str, object], *,
                             pending_tool_call_id: str | None = None,
                             commit: bool = True) -> CodeAgentTaskCheckpoint:
@@ -143,6 +155,7 @@ def save_runtime_checkpoint(db: Session, request, state: dict[str, object], *,
         ).order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc()).first()
         snapshot = deepcopy(state)
         snapshot.update(snapshot_version=SNAPSHOT_VERSION, identity=request_identity(request))
+        # 快照版本与任务认领在同一锁定事务内验证，防止旧 Worker 覆盖新执行状态。
         checkpoint = save_task_checkpoint(
             db, task.id, 1 if latest is None else latest.checkpoint_version + 1,
             snapshot, pending_tool_call_id, commit=False,
@@ -156,9 +169,10 @@ def save_runtime_checkpoint(db: Session, request, state: dict[str, object], *,
         raise
 
 
+# 在任务锁内分配公开事件序号，并与审计意图一起暂存到外层事务。
 def append_execution_event(db: Session, task: CodeAgentTask, event: str, stage: str,
                            message: str, payload: dict[str, object] | None = None) -> CodeAgentTaskEvent:
-    """Stage a public event and its audit intent in the caller's transaction."""
+    """在调用方事务中暂存公开事件及其审计意图。"""
     begin_write(db)
     db.query(CodeAgentTask).filter_by(id=task.id, tenant_id=task.tenant_id).with_for_update().one()
     db.flush()

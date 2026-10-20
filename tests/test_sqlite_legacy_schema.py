@@ -249,8 +249,8 @@ def test_init_db_serializes_concurrent_legacy_sqlite_upgrades(tmp_path: Path) ->
         try:
             alter_barrier.wait(timeout=2)
         except BrokenBarrierError:
-            # With correct serialization, only the lock holder reaches ALTER;
-            # the second initializer re-inspects the upgraded schema afterward.
+            # 正确串行化后，只有持锁者能够执行 ALTER；
+            # 第二个初始化器随后会重新检查已升级的表结构。
             pass
 
     for runtime in runtimes:

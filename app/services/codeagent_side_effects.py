@@ -1,4 +1,4 @@
-"""Durable effect ownership and lookup-only reconciliation; no sending retries."""
+"""持久化副作用所有权，仅通过查询对账，不重新发送未知操作。"""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -27,13 +27,13 @@ from app.services.policy_availability import PolicyUnavailableError
 
 @dataclass(frozen=True)
 class SideEffectAdapter:
-    """Server-owned provider boundary.
+    """由服务端管理的提供方边界。
 
-    A lookup returns MCPToolResult(success, ...) for a confirmed effect or
-    MCPToolResult(failed, {"error_code": "definite_failure", ...}) only when
-    the provider definitively established failure for this business key.
-    All other failures remain unknown. A retry_safe payload never authorizes
-    another send; known failed receipts are replayed as failed observations.
+    查询确认副作用成功时返回 MCPToolResult(success, ...)；只有提供方
+    明确确认该业务键执行失败，才返回
+    MCPToolResult(failed, {"error_code": "definite_failure", ...})。
+    其他失败均视为结果未知。retry_safe 载荷不能授权再次发送；
+    已确认失败的回执只重放为失败观察。
     """
     key_builder: Callable
     lookup: Callable | None = None
@@ -41,6 +41,7 @@ class SideEffectAdapter:
     send: Callable | None = None
     send_timeout_seconds: float = 20.0
 
+    # 校验业务键生成器、发送及查询回调，并限制各自超时时间。
     def __post_init__(self):
         if not callable(self.key_builder) or not 0 < self.lookup_timeout_seconds <= 60:
             raise ValueError("Invalid side-effect adapter")
@@ -56,12 +57,13 @@ class SideEffectKeyConflict(ValueError):
     pass
 
 
+# 为沙箱修改、测试和构建配置按任务隔离的副作用业务键。
 def default_side_effect_adapters(db: Session) -> dict[str, SideEffectAdapter]:
+    # 以沙箱、任务和参数生成稳定键，测试构建还绑定已成功补丁的代次。
     def sandbox_key(request, task):
-        # Default sandbox operations are task-scoped: a later task sharing the
-        # workspace may intentionally repeat the same patch. Cross-task business
-        # idempotency requires a server-side domain adapter with an operation ID.
-        # Worker claims and tool-call IDs never enter this stable operation key.
+        # 默认沙箱操作按任务隔离，共享工作区的后续任务可以有意再次应用同一补丁。
+        # 跨任务业务幂等需要服务端领域适配器提供操作标识。
+        # Worker 认领标识与工具调用标识都不进入稳定业务键。
         generation = ""
         if request.tool_name in {"run_test", "run_build"}:
             patches = db.query(CodeAgentSideEffectReceipt.operation_key).join(
@@ -81,6 +83,7 @@ def default_side_effect_adapters(db: Session) -> dict[str, SideEffectAdapter]:
     return {name: SideEffectAdapter(sandbox_key) for name in ("apply_patch", "run_test", "run_build")}
 
 
+# 先锁任务再按业务键领取持久化回执，冲突时复用并核对参数哈希。
 def claim_side_effect(db, request, ledger, adapter):
     begin_write(db)
     task = db.query(CodeAgentTask).filter_by(id=ledger.task_id, tenant_id=ledger.tenant_id).with_for_update().one()
@@ -110,6 +113,7 @@ def claim_side_effect(db, request, ledger, adapter):
     return receipt, owned
 
 
+# 锁定回执并验证源调用所有权，只回写事实且保留已确认成功结果。
 def finish_side_effect(db, receipt, ledger, *, status, result, trust=None, error=None):
     locked = db.query(CodeAgentSideEffectReceipt).filter_by(id=receipt.id).with_for_update().one()
     if locked.source_tool_call_id != ledger.id:
@@ -125,6 +129,7 @@ def finish_side_effect(db, receipt, ledger, *, status, result, trust=None, error
 _EXPECTED_TASK_CLAIM_UNSET = object()
 
 
+# 仅由匹配的任务执行者暂停活动任务，等待提供方查询或人工确认结果。
 def pause_for_manual_review(db, ledger, reason="side_effect_outcome_unknown", *, emit_event=True,
                             expected_task_claim_id=_EXPECTED_TASK_CLAIM_UNSET):
     task = db.query(CodeAgentTask).filter_by(id=ledger.task_id, tenant_id=ledger.tenant_id).populate_existing().with_for_update().one()
@@ -150,11 +155,13 @@ _LOOKUP_SLOTS = BoundedSemaphore(8)
 _SEND_SLOTS = BoundedSemaphore(8)
 
 
+# 在有界后台线程中发送已认领操作，等待超时后仍由线程持有并发名额。
 def invoke_side_effect(adapter, name, arguments, context, key):
-    """Send an already claimed operation with its server-derived business key."""
+    """使用服务端生成的业务键发送已经认领的操作。"""
     if not _SEND_SLOTS.acquire(blocking=False):
         raise TimeoutError("Provider executor is busy")
     outcome = Queue(maxsize=1)
+    # 执行提供方发送并将结果或异常放入队列，实际结束后才释放发送名额。
     def invoke():
         try:
             outcome.put((True, adapter.send(name, arguments, context, key)))
@@ -172,10 +179,12 @@ def invoke_side_effect(adapter, name, arguments, context, key):
     return result
 
 
+# 使用独立并发名额限时查询提供方，缺少适配器或无法确认结果时返回未知。
 def _lookup(adapter, key, context):
     if adapter.lookup is None or not _LOOKUP_SLOTS.acquire(blocking=False):
         return None
     outcome = Queue(maxsize=1)
+    # 在后台执行只读结果查询，捕获失败并在查询实际结束后释放名额。
     def invoke():
         try:
             outcome.put(adapter.lookup(key, context))
@@ -190,6 +199,7 @@ def _lookup(adapter, key, context):
         return None
 
 
+# 只接受确认成功或明确失败的查询结果，再执行体积限制及可信度分类。
 def _normalize_lookup_result(answer, tool, arguments):
     if (not isinstance(answer, MCPToolResult) or answer.tool_name != tool
             or not isinstance(answer.result, dict) or not answer.result):
@@ -219,8 +229,9 @@ def _normalize_lookup_result(answer, tool, arguments):
     return status, result, trust, error
 
 
+# 按任务、回执、调用的固定顺序加锁，覆盖共享业务键的跨任务重放。
 def _lock_reconciliation_scope(db, rid, tenant, tool, key, source_task_id, *, include_known=False):
-    """Use the gateway's task -> receipt -> call order, including cross-task replays."""
+    """沿用网关的任务 -> 回执 -> 调用加锁顺序，涵盖跨任务重放。"""
     for _ in range(3):
         begin_write(db)
         statuses = {"executing", "outcome_unknown"} | ({"succeeded", "failed"} if include_known else set())
@@ -231,8 +242,8 @@ def _lock_reconciliation_scope(db, rid, tenant, tool, key, source_task_id, *, in
             CodeAgentTask.tenant_id == tenant, CodeAgentTask.id.in_(task_ids),
         ).order_by(CodeAgentTask.id).populate_existing().with_for_update().all()}
         receipt = db.query(CodeAgentSideEffectReceipt).filter_by(id=rid, tenant_id=tenant).populate_existing().with_for_update().one_or_none()
-        # A replay can join this receipt while the first task set is being locked.
-        # Restart instead of taking another task lock while holding the receipt.
+        # 锁定首批任务期间，新的重放可能加入该回执。
+        # 此时重启加锁流程，避免持有回执锁后再获取新的任务锁。
         current_ids = {row[0] for row in query.with_entities(CodeAgentToolCall.task_id)} | {source_task_id}
         if current_ids != task_ids:
             db.rollback()
@@ -244,8 +255,9 @@ def _lock_reconciliation_scope(db, rid, tenant, tool, key, source_task_id, *, in
     return None, {}, []
 
 
+# 根据已持久化的确定结果恢复暂停任务，由恢复周期统一推进后续执行。
 def _resume_known_effects(db, *, limit):
-    """Late senders record facts only; a recovery cycle owns the continuation."""
+    """迟到的发送结果只记录事实，后续继续执行由恢复周期负责。"""
     rows = db.query(CodeAgentSideEffectReceipt.id, CodeAgentSideEffectReceipt.tenant_id,
         CodeAgentSideEffectReceipt.tool_name, CodeAgentSideEffectReceipt.operation_key,
         CodeAgentSideEffectReceipt.source_tool_call_id).join(CodeAgentToolCall,
@@ -309,6 +321,7 @@ def _resume_known_effects(db, *, limit):
     return repaired
 
 
+# 对超时或结果未知的副作用仅做查询对账，持久化事实后恢复任务或保留人工处理。
 def reconcile_side_effects(db: Session, *, adapters=None, limit=100, stale_seconds=300):
     if limit < 1 or stale_seconds < 0:
         raise ValueError("Invalid reconciliation bounds")
@@ -337,6 +350,7 @@ def reconcile_side_effects(db: Session, *, adapters=None, limit=100, stale_secon
         source_arguments = deepcopy(source.normalized_arguments)
         db.rollback()
         adapter = adapters.get(tool)
+        # 查询提供方时不持有数据库事务锁，返回后再加锁核验回执是否仍需修复。
         answer = _lookup(adapter, key, context) if adapter is not None else None
         normalized = _normalize_lookup_result(answer, tool, source_arguments)
         try:
@@ -368,7 +382,7 @@ def reconcile_side_effects(db: Session, *, adapters=None, limit=100, stale_secon
             receipt.status, receipt.result, receipt.error_message = status, deepcopy(result), error
             receipt.result_trust = trust
             receipt.updated_at = now
-            db.flush()  # CAS helpers refresh the identity map; staged receipt facts must survive.
+            db.flush()  # CAS 辅助函数会刷新身份映射，须先刷新待保存的回执事实。
             for call in calls:
                 call = transition_tool_call(db, tenant_id=tenant, task_id=call.task_id,
                     tool_call_id=call.tool_call_id, expected_status=call.status,
@@ -387,6 +401,7 @@ def reconcile_side_effects(db: Session, *, adapters=None, limit=100, stale_secon
                         updates={"last_error": None, "next_retry_at": now, "execution_claim_id": None},
                         commit=False, max_attempts=1)
             db.commit()
+            # 回执、关联调用、恢复事件及重新排队意图已在同一事务提交。
             counts["repaired"] += 1
         except Exception:
             db.rollback()

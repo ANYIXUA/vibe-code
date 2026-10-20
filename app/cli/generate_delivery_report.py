@@ -12,6 +12,7 @@ from app.services.pilot_delivery_report import (
 )
 
 
+# 解析命令行参数，用于根据现有评估证据生成交付报告。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate CodeAgent pilot delivery report.")
     parser.add_argument(
@@ -25,6 +26,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# 根据当前配置和评估证据生成交付报告，按参数选择输出文件或终端结果。
 def main() -> None:
     args = parse_args()
     report = build_pilot_delivery_report(Settings(), gate_path=args.config)

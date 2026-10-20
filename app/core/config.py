@@ -6,12 +6,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
+from app.core.codeagent_limits import MAX_AGENT_TURNS, MAX_TASK_TOKENS, MAX_AGENT_DEADLINE_SECONDS
+
 
 MIN_RUNTIME_SECRET_LENGTH = 32
 MIN_BOOTSTRAP_PASSWORD_LENGTH = 16
 MIN_DATABASE_PASSWORD_LENGTH = 12
-# Stable identifiers for historical/common placeholder credentials. Keeping only
-# digests prevents an insecure value from remaining copyable in runtime source.
+# 保存历史弱凭证和常见占位值的稳定摘要，
+# 避免在运行源码中留下可以直接复制使用的不安全明文。
 KNOWN_UNSAFE_SECRET_DIGESTS = frozenset(
     {
         "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
@@ -27,6 +29,7 @@ KNOWN_UNSAFE_SECRET_DIGESTS = frozenset(
 )
 
 
+# 用摘要识别历史弱凭证和占位值，避免在源码中保存其明文。
 def _is_placeholder(value: str) -> bool:
     normalized = value.strip().casefold()
     return (
@@ -36,6 +39,7 @@ def _is_placeholder(value: str) -> bool:
     )
 
 
+# 检查必填密钥是否缺失、过短或仍为占位值，并收集错误原因。
 def _required_secret_errors(name: str, value: str) -> list[str]:
     normalized = value.strip()
     if not normalized:
@@ -47,6 +51,7 @@ def _required_secret_errors(name: str, value: str) -> list[str]:
     return []
 
 
+# 解析数据库连接地址，检查其中的密码是否满足安全要求。
 def _database_password_errors(name: str, database_url: str) -> list[str]:
     try:
         url = make_url(database_url)
@@ -77,6 +82,7 @@ class _DatabaseRoleIdentity(NamedTuple):
     username: str
 
 
+# 提取数据库连接中的角色身份，用于比较读写连接的权限边界。
 def _database_role_identity(database_url: str) -> _DatabaseRoleIdentity:
     url = make_url(database_url)
     backend = url.get_backend_name()
@@ -194,11 +200,11 @@ class Settings(BaseSettings):
     websocket_auth_timeout_seconds: int = Field(default=5, ge=1, le=30)
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
-    codeagent_max_agent_turns: int = Field(default=24, ge=1, le=50)
-    codeagent_agent_soft_turns: int = Field(default=8, ge=1, le=50)
-    codeagent_agent_turn_extension: int = Field(default=4, ge=1, le=50)
-    codeagent_agent_no_progress_turns: int = Field(default=3, ge=1, le=50)
-    codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=3600)
+    codeagent_max_agent_turns: int = Field(default=24, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_agent_soft_turns: int = Field(default=8, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_agent_turn_extension: int = Field(default=4, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_agent_no_progress_turns: int = Field(default=3, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=MAX_AGENT_DEADLINE_SECONDS)
     codeagent_agent_model_timeout_seconds: int = Field(default=20, ge=1, le=300)
     codeagent_agent_context_budget_tokens: int = Field(default=8000, ge=256, le=200000)
     codeagent_max_observation_bytes: int = Field(default=32768, ge=1024, le=1048576)
@@ -284,7 +290,7 @@ class Settings(BaseSettings):
     model_max_prompt_tokens: int = 0
     model_daily_token_budget: int = 0
     model_monthly_cost_budget: float = 0.0
-    model_task_token_budget: int = Field(default=250000, ge=1, le=10000000)
+    model_task_token_budget: int = Field(default=250000, ge=1, le=MAX_TASK_TOKENS)
     model_task_cost_budget: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     model_circuit_breaker_enabled: bool = False
     model_fallback_enabled: bool = True
@@ -317,6 +323,7 @@ class Settings(BaseSettings):
         populate_by_name=True,
     )
 
+    # 校验退避上下限、MCP 与沙盒的清理余量，以及 Docker 的非 root 数字身份。
     @model_validator(mode="after")
     def validate_sandbox_timeout_order(self) -> Self:
         if (
@@ -362,6 +369,7 @@ class Settings(BaseSettings):
                 )
         return self
 
+    # 优先使用显式数据库地址，否则根据独立连接参数生成 DSN。
     @property
     def database_url(self) -> str:
         if self.database_url_override.strip():
@@ -375,14 +383,17 @@ class Settings(BaseSettings):
             database=self.postgres_db,
         ).render_as_string(hide_password=False)
 
+    # 判断当前连接是否为允许入口自动建表的本地 SQLite。
     @property
     def should_auto_init_db(self) -> bool:
         return not self.is_production and self.database_url.startswith("sqlite")
 
+    # 根据 Redis 的主机、端口与数据库编号构造连接地址。
     @property
     def redis_url(self) -> str:
         return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
 
+    # 拆分并清理外部 RAG 权限标签，生成用于授权过滤的列表。
     @property
     def rag_node_permission_tag_list(self) -> tuple[str, ...]:
         return tuple(
@@ -391,54 +402,67 @@ class Settings(BaseSettings):
             if item.strip()
         )
 
+    # 根据运行环境名称判断是否启用生产安全约束。
     @property
     def is_production(self) -> bool:
         return self.app_env.strip().lower() in {"prod", "production"}
 
+    # 兼容旧属性名称，返回通用模型或 Qwen 密钥是否已配置。
     @property
     def qwen_has_api_key(self) -> bool:
         return self.model_has_api_key
 
+    # 解析通用模型供应方配置，并兼容旧 Qwen 配置。
     @property
     def model_provider_name(self) -> str:
         return self.model_provider.strip() or "qwen"
 
+    # 优先选择通用模型密钥，未配置时使用兼容的 Qwen 密钥。
     @property
     def active_model_api_key(self) -> str:
         return self.model_api_key.strip() or self.qwen_api_key.strip()
 
+    # 解析实际使用的模型服务地址，兼容旧配置。
     @property
     def active_model_base_url(self) -> str:
         return self.model_base_url.strip() or self.qwen_base_url.strip()
 
+    # 解析实际用于对话生成的模型名称。
     @property
     def active_model_chat_model(self) -> str:
         return self.model_chat_model.strip() or self.qwen_model.strip()
 
+    # 解析向量嵌入模型配置，兼容通用与 Qwen 参数。
     @property
     def active_model_embedding_model(self) -> str:
         return self.model_embedding_model.strip() or self.qwen_embedding_model.strip()
 
+    # 解析重排模型配置，兼容通用与 Qwen 参数。
     @property
     def active_model_rerank_model(self) -> str:
         return self.model_rerank_model.strip() or self.qwen_rerank_model.strip()
 
+    # 选取实际模型请求使用的超时时间。
     @property
     def active_model_timeout_seconds(self) -> int:
         return self.model_timeout_seconds if self.model_timeout_seconds > 0 else self.qwen_timeout_seconds
 
+    # 选取模型网关允许的请求重试次数。
     @property
     def active_model_max_retries(self) -> int:
         return self.model_max_retries if self.model_max_retries >= 0 else self.qwen_max_retries
 
+    # 选取实际模型调用使用的采样温度。
     @property
     def active_model_temperature(self) -> float:
         return self.model_temperature if self.model_temperature >= 0 else self.qwen_temperature
 
+    # 检查最终解析出的模型密钥是否已配置。
     @property
     def model_has_api_key(self) -> bool:
         return bool(self.active_model_api_key)
 
+    # 检查兼容 Qwen 的任一文本生成能力是否启用。
     @property
     def qwen_any_generation_enabled(self) -> bool:
         return any(
@@ -452,6 +476,7 @@ class Settings(BaseSettings):
             )
         )
 
+    # 集中校验运行所需凭证、数据库与生产约束，发现问题时阻止启动。
     def validate_runtime_security(self) -> None:
         errors: list[str] = []
         errors.extend(_required_secret_errors("JWT_SECRET_KEY", self.jwt_secret_key))
@@ -481,6 +506,7 @@ class Settings(BaseSettings):
         if errors:
             raise RuntimeError("Unsafe runtime configuration: " + " ".join(errors))
 
+    # 检查数据库凭证，并要求生产配置提供独立的只读连接地址。
     def _database_security_errors(self) -> list[str]:
         primary_name = "DATABASE_URL" if self.database_url_override.strip() else "POSTGRES_PASSWORD"
         errors = _database_password_errors(primary_name, self.database_url)
@@ -493,11 +519,13 @@ class Settings(BaseSettings):
             errors.append("READONLY_DATABASE_URL must be set for production readonly SQL execution.")
         return errors
 
+    # 单独执行数据库安全校验，供仅依赖数据库的入口使用。
     def validate_database_security(self) -> None:
         errors = self._database_security_errors()
         if errors:
             raise RuntimeError("Unsafe database configuration: " + " ".join(errors))
 
+    # 收集生产部署中的模型、只读模式及沙盒隔离配置错误。
     def _production_safety_errors(self) -> list[str]:
         errors: list[str] = []
         readonly_database_url = self.readonly_database_url.strip()
@@ -533,14 +561,16 @@ class Settings(BaseSettings):
         return errors
 
     def validate_production_safety(self) -> None:
-        """Backward-compatible validation entrypoint for existing operators/tests."""
+        """兼容现有运维命令和测试使用的安全校验入口。"""
         self.validate_runtime_security()
 
 
+# 读取并解析应用配置；运行安全校验由进程入口显式执行。
 def load_settings() -> Settings:
     return Settings()
 
 
+# 读取配置并校验数据库边界，供迁移和数据库维护入口使用。
 def load_database_settings() -> Settings:
     settings = load_settings()
     settings.validate_database_security()

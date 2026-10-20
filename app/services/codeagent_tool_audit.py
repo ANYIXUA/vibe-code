@@ -11,6 +11,7 @@ from app.services.codeagent_tools import get_tool_spec
 from app.services.persistence import create_agent_tool_audit_log
 
 
+# 统一记录工具审计与可选指标，结合旧注册表和 MCP 目录校验工具身份。
 def audit_agent_tool_call(
     *,
     db: Session,
@@ -35,9 +36,8 @@ def audit_agent_tool_call(
     spec = get_tool_spec(tool_name)
     mcp_definition = None
     if spec is None:
-        # MCP owns the complete runtime catalog, including sandbox coding
-        # tools that are intentionally absent from the legacy SQL/tool specs.
-        # Import lazily to avoid a module cycle while that catalog is built.
+        # MCP 维护完整运行时工具目录，其中包括旧 SQL/工具定义未收录的沙箱编码工具。
+        # 延迟导入可避免构建工具目录时出现模块循环依赖。
         from app.services.codeagent_mcp_tools import get_mcp_tool_definition
 
         mcp_definition = get_mcp_tool_definition(tool_name)
@@ -80,6 +80,7 @@ def audit_agent_tool_call(
     return audit
 
 
+# 将工作流决策载荷整理成统一输入输出摘要，再写入工具审计。
 def audit_workflow_tool_decision(
     *,
     db: Session,

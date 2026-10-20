@@ -66,6 +66,7 @@ class TrustedDataDecision:
     policy_version: str
 
 
+# 对工具名称、风险和参数模式取指纹，驱动可信数据策略依赖失效。
 def _tool_registry_version() -> str:
     payload = [
         {
@@ -79,6 +80,7 @@ def _tool_registry_version() -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+# 校验参数路径、匹配算子和正则表达式，拒绝无效可信度条件。
 def _parse_condition(raw: object) -> TrustedDataCondition:
     if not isinstance(raw, dict):
         raise ValueError("Trusted-data conditions must be objects")
@@ -97,6 +99,7 @@ def _parse_condition(raw: object) -> TrustedDataCondition:
     return TrustedDataCondition(key=key, operator=operator, value=raw["value"])
 
 
+# 校验工具引用、分类等级和条件结构，并强制默认结果为不可信。
 def _parse_policy(text: str) -> TrustedDataPolicy:
     raw = json.loads(text)
     if not isinstance(raw, dict):
@@ -149,6 +152,7 @@ def _parse_policy(text: str) -> TrustedDataPolicy:
     )
 
 
+# 根据显式路径或运行时配置定位可信数据策略，未绑定运行时时使用默认路径。
 def _active_policy_path(path: str | Path | None) -> Path:
     if path is not None:
         active = Path(path)
@@ -160,6 +164,7 @@ def _active_policy_path(path: str | Path | None) -> Path:
     return active if active.is_absolute() else PROJECT_ROOT / active
 
 
+# 通过统一策略加载器读取分类规则，并绑定当前 MCP 工具定义版本。
 def load_trusted_data_policy(path: str | Path | None = None) -> TrustedDataPolicy:
     return load_policy_file(
         "trusted_data",
@@ -169,10 +174,12 @@ def load_trusted_data_policy(path: str | Path | None = None) -> TrustedDataPolic
     )
 
 
+# 清除可信数据策略缓存及可用性记录，触发下次重新验证。
 def clear_trusted_data_policy_cache() -> None:
     clear_policy_availability_state("trusted_data")
 
 
+# 沿点分参数路径递归取值，支持列表通配符展开。
 def _extract_values(value: object, key: str) -> list[object]:
     current = [value]
     for segment in key.split("."):
@@ -194,6 +201,7 @@ def _extract_values(value: object, key: str) -> list[object]:
     return current
 
 
+# 对字符串和支持成员判断的容器执行包含比较，其他类型返回不匹配。
 def _contains(actual: object, expected: object) -> bool:
     if isinstance(actual, str) and isinstance(expected, str):
         return expected in actual
@@ -202,6 +210,7 @@ def _contains(actual: object, expected: object) -> bool:
     return False
 
 
+# 执行已校验的比较算子，统一处理相等、包含、前后缀及正则匹配。
 def _matches_value(operator: str, actual: object, expected: object) -> bool:
     if operator == "equal":
         return actual == expected
@@ -220,6 +229,7 @@ def _matches_value(operator: str, actual: object, expected: object) -> bool:
     raise AssertionError(f"Unsupported trusted-data operator: {operator}")
 
 
+# 对路径提取的多值匹配条件，否定算子要求所有值满足。
 def _condition_matches(arguments: dict[str, object], condition: TrustedDataCondition) -> bool:
     values = _extract_values(arguments, condition.key)
     if not values:
@@ -235,6 +245,7 @@ def _condition_matches(arguments: dict[str, object], condition: TrustedDataCondi
     )
 
 
+# 仅按工具与参数来源匹配可信规则，未命中时采用不可信默认分类。
 def classify_tool_result(
     tool_name: str,
     arguments: dict[str, object],
@@ -242,7 +253,7 @@ def classify_tool_result(
     *,
     path: str | Path | None = None,
 ) -> TrustedDataDecision:
-    del result  # Result bodies are classified by deterministic tool/argument provenance only.
+    del result  # 只根据确定的工具和参数来源分类，不信任结果正文对自身可信度的声明。
     policy = load_trusted_data_policy(path)
     for rule in policy.tools:
         if rule.tool != tool_name:

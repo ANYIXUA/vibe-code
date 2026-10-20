@@ -18,6 +18,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+# 创建会话、用户、任务和工具审计的初始表及索引。
 def upgrade() -> None:
     op.create_table(
         "chat_sessions",
@@ -128,6 +129,7 @@ def upgrade() -> None:
     op.create_index(op.f("ix_codeagent_tasks_status"), "codeagent_tasks", ["status"], unique=False)
 
 
+# 按依赖顺序删除初始业务表及其索引。
 def downgrade() -> None:
     op.drop_index(op.f("ix_codeagent_tasks_status"), table_name="codeagent_tasks")
     op.drop_index(op.f("ix_codeagent_tasks_session_id"), table_name="codeagent_tasks")

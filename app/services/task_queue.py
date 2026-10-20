@@ -28,19 +28,23 @@ class CodeAgentDlqEntry:
     failed_at: str | None
 
 
+# 为尚未迁移到运行时入口的调用方提供兼容 Redis 客户端访问。
 def get_redis_client():
-    """Compatibility accessor for callers pending entrypoint migration."""
+    """为尚未迁移到统一入口的调用方提供兼容访问器。"""
     return get_runtime().redis_client
 
 
+# 优先使用显式设置，否则读取当前运行时绑定的队列配置。
 def _active_settings(settings: Settings | None) -> Settings:
     return settings or get_runtime().settings
 
 
+# 生成带 UTC 时区的 ISO 时间戳，供队列载荷记录投递时间。
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# 从流起点创建消费者组，并仅忽略组已存在的 BUSYGROUP 错误。
 def ensure_codeagent_consumer_group(settings: Settings | None = None) -> None:
     # 消费者组不存在时创建；已存在的 BUSYGROUP 异常可以忽略。
     active_settings = _active_settings(settings)
@@ -56,6 +60,7 @@ def ensure_codeagent_consumer_group(settings: Settings | None = None) -> None:
             raise
 
 
+# 将任务标识和来源写入 Redis Stream，完整执行上下文由数据库保存。
 def enqueue_codeagent_task(
     task_id: str,
     settings: Settings | None = None,
@@ -67,6 +72,7 @@ def enqueue_codeagent_task(
     return str(get_runtime().redis_client.xadd(active_settings.redis_codeagent_stream, payload))
 
 
+# 过滤缺少任务标识的流记录，并规范化为队列消息对象。
 def _parse_stream_entries(
     entries: list[tuple[str, dict[str, str]]],
     source: str,
@@ -85,6 +91,7 @@ def _parse_stream_entries(
     return messages
 
 
+# 通过消费者组阻塞读取一条新消息，尚未确认前由 Redis 保留待处理记录。
 def read_codeagent_task_message(
     consumer_name: str,
     settings: Settings | None = None,
@@ -106,6 +113,7 @@ def read_codeagent_task_message(
     return parsed[0] if parsed else None
 
 
+# 认领超过空闲阈值的待确认消息，支持 Worker 崩溃后的消费恢复。
 def claim_stale_codeagent_task_messages(
     consumer_name: str,
     settings: Settings | None = None,
@@ -125,6 +133,7 @@ def claim_stale_codeagent_task_messages(
     return _parse_stream_entries(entries, source="stream_reclaimed")
 
 
+# 在消费者组中确认已处理消息，解除其待确认状态。
 def acknowledge_codeagent_task_message(
     message_id: str,
     settings: Settings | None = None,
@@ -139,6 +148,7 @@ def acknowledge_codeagent_task_message(
     )
 
 
+# 将任务放入按下次执行时间排序的重试集合，支持指定绝对时间。
 def schedule_codeagent_task_retry(
     task_id: str,
     settings: Settings | None = None,
@@ -152,6 +162,7 @@ def schedule_codeagent_task_retry(
     return float(score)
 
 
+# 批量选择到期任务，并用 Redis 事务将重新入流和移除调度记录一起执行。
 def flush_due_codeagent_retries(
     settings: Settings | None = None,
     limit: int = 100,
@@ -168,6 +179,7 @@ def flush_due_codeagent_retries(
     )
     if not task_ids:
         return []
+    # 本批重新入流与移除调度项一并提交；候选选择发生在事务之前。
     pipe = client.pipeline(transaction=True)
     for task_id in task_ids:
         pipe.xadd(
@@ -179,6 +191,7 @@ def flush_due_codeagent_retries(
     return [str(task_id) for task_id in task_ids]
 
 
+# 将失败上下文写入死信流，保留错误、重试次数与源消息用于排障。
 def push_codeagent_task_to_dlq(
     task_id: str,
     error_message: str,
@@ -198,6 +211,7 @@ def push_codeagent_task_to_dlq(
     return str(get_runtime().redis_client.xadd(active_settings.redis_codeagent_dlq_stream, payload))
 
 
+# 从最新到最旧读取死信记录，并恢复重试次数及可选来源字段。
 def list_codeagent_dlq_entries(
     limit: int = 20,
     settings: Settings | None = None,
@@ -217,6 +231,7 @@ def list_codeagent_dlq_entries(
     ]
 
 
+# 读取死信中的任务标识重新投递，可按要求在成功投递后删除原死信。
 def replay_codeagent_dlq_entry(
     entry_id: str,
     settings: Settings | None = None,
@@ -237,6 +252,7 @@ def replay_codeagent_dlq_entry(
     return task_id
 
 
+# 兼容旧列表队列入口，阻塞弹出载荷并提取任务标识。
 def dequeue_codeagent_task(settings: Settings | None = None) -> str | None:
     active_settings = _active_settings(settings)
     item = get_runtime().redis_client.brpop(

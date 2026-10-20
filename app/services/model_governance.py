@@ -1,4 +1,4 @@
-"""Admission and settlement transactions never include provider I/O."""
+"""准入与结算事务均不包含提供方 I/O。"""
 from __future__ import annotations
 
 import hashlib
@@ -18,6 +18,7 @@ from sqlalchemy import select, text, func, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
+from app.core.codeagent_limits import MAX_TASK_TOKENS
 from app.db.model_call import ModelCall, ModelQuotaBucket
 from app.services.model_errors import ModelGatewayError
 
@@ -31,19 +32,26 @@ class ModelCallContext:
     deadline: float | None = None
     task_token_budget: int | None = None
     task_cost_budget: float | None = None
+    # 仅由通过任务边界校验的 Gateway 绑定，经内部 stdio 传递；不属于模型工具入参。
+    tenant_id: str | None = None
+    tool_call_id: str | None = None
+    permission_tags: tuple[str, ...] | None = None
 
 
 _context: ContextVar[ModelCallContext] = ContextVar("model_call_context", default=ModelCallContext())
 
 
+# 继承调用身份并收紧截止时间和同任务预算，退出上下文后恢复原绑定。
 @contextmanager
 def model_call_context(*, task_id=None, turn=None, attempt=None, execution_claim_id=None,
                        deadline_seconds: float | None = None,
-                       task_token_budget=None, task_cost_budget=None):
+                       task_token_budget=None, task_cost_budget=None,
+                       tenant_id=None, tool_call_id=None, permission_tags=None):
     inherited = _context.get()
     deadline = None if deadline_seconds is None else time.monotonic() + max(0, deadline_seconds)
     if inherited.deadline is not None:
         deadline = inherited.deadline if deadline is None else min(deadline, inherited.deadline)
+    # 在新旧正数预算中取更严格者，兼容未设置的限制。
     def tighter(new, old):
         enabled = [value for value in (new, old) if value is not None and value > 0]
         return min(enabled) if enabled else new if new is not None else old
@@ -54,32 +62,55 @@ def model_call_context(*, task_id=None, turn=None, attempt=None, execution_claim
         attempt if attempt is not None else inherited.attempt,
         execution_claim_id if execution_claim_id is not None else inherited.execution_claim_id,
         deadline, tighter(task_token_budget, inherited.task_token_budget if same_task else None),
-        tighter(task_cost_budget, inherited.task_cost_budget if same_task else None)))
+        tighter(task_cost_budget, inherited.task_cost_budget if same_task else None),
+        tenant_id if tenant_id is not None else inherited.tenant_id if same_task else None,
+        tool_call_id if tool_call_id is not None else inherited.tool_call_id if same_task else None,
+        tuple(permission_tags) if permission_tags is not None else inherited.permission_tags if same_task else None))
     try:
         yield
     finally:
         _context.reset(token)
 
 
+# 读取当前上下文绑定的任务、轮次及模型预算限制。
 def current_model_context() -> ModelCallContext:
     return _context.get()
+
+
+def remaining_execution_seconds() -> float | None:
+    """读取共享截止时间；同步 I/O 只能在调用前后协作检查，不能被强行中断。"""
+    deadline = current_model_context().deadline
+    if deadline is None:
+        return None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Execution deadline exceeded.")
+    return remaining
 
 
 MODEL_CONTEXT_TRANSPORT_KEY = '__codeagent_model_budget_context'
 
 
+# 校验内部传输的模型预算元数据，再以只收紧预算的方式绑定当前调用上下文。
 @contextmanager
 def received_model_context(raw):
-    """Internal stdio metadata; never grants tool permissions or enters evidence."""
+    """内部 stdio 元数据：绑定预算与已验证的检索身份，不替代 Gateway 授权。"""
     if raw is None:
         yield
         return
     try:
         context = ModelCallContext(**raw)
+        trace_values = (context.tenant_id, context.tool_call_id, context.permission_tags)
+        if any(value is not None for value in trace_values):
+            if (not isinstance(context.tenant_id, str) or not 1 <= len(context.tenant_id.strip()) <= 100
+                    or not isinstance(context.tool_call_id, str) or not 1 <= len(context.tool_call_id.strip()) <= 120
+                    or not isinstance(context.permission_tags, (list, tuple))
+                    or any(not isinstance(tag, str) or not tag.strip() for tag in context.permission_tags)):
+                raise ValueError('Invalid task execution context')
         if (not isinstance(context.task_id, str) or not 1 <= len(context.task_id) <= 36
                 or any(value is not None and (type(value) is not int or value < 1)
                        for value in (context.turn, context.attempt, context.task_token_budget))
-                or context.task_token_budget is None or context.task_token_budget > 10000000
+                or context.task_token_budget is None or context.task_token_budget > MAX_TASK_TOKENS
                 or context.task_cost_budget is None or type(context.task_cost_budget) not in (int, float)
                 or not math.isfinite(context.task_cost_budget) or context.task_cost_budget < 0
                 or (context.execution_claim_id is not None and
@@ -91,6 +122,7 @@ def received_model_context(raw):
         raise ValueError('Invalid task model budget context') from None
     with model_call_context(task_id=context.task_id, turn=context.turn, attempt=context.attempt,
             execution_claim_id=context.execution_claim_id,
+            tenant_id=context.tenant_id, tool_call_id=context.tool_call_id, permission_tags=context.permission_tags,
             task_token_budget=context.task_token_budget, task_cost_budget=context.task_cost_budget,
             deadline_seconds=None if context.deadline is None else max(0, context.deadline - time.monotonic())):
         yield
@@ -102,6 +134,7 @@ _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _URI_AUTH = re.compile(r"(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+:[^\s/@]+@")
 
 
+# 递归遮罩凭据及可选个人信息，同时保留工具模式的字段结构。
 def redact_payload(value: Any, mode: str, *, schema: bool = False) -> Any:
     if mode not in {"basic", "strict"}:
         return value
@@ -123,6 +156,7 @@ def redact_payload(value: Any, mode: str, *, schema: bool = False) -> Any:
     return value
 
 
+# 校验当前模型单价、币种及版本，返回可持久化的价格快照。
 def price_for(settings: Settings, model: str) -> dict[str, str] | None:
     raw = settings.model_price_catalog.get(f"{settings.model_provider_name}/{model}")
     if not isinstance(raw, dict):
@@ -139,6 +173,7 @@ def price_for(settings: Settings, model: str) -> dict[str, str] | None:
             "currency": str(raw["currency"]), "version": str(raw["version"])}
 
 
+# 按价格快照计算输入输出成本，并向上取整到固定精度。
 def cost_for(price: dict[str, str] | None, prompt: int, completion: int) -> Decimal | None:
     if price is None:
         return None
@@ -146,6 +181,7 @@ def cost_for(price: dict[str, str] | None, prompt: int, completion: int) -> Deci
     return cost.quantize(Decimal("0.000000000001"), rounding=ROUND_CEILING)
 
 
+# 校验提供方 token 用量及合计一致性，无法可靠解释时返回未知。
 def known_usage(raw: dict[str, Any] | None, interface: str) -> tuple[int, int] | None:
     usage = raw.get("usage") if isinstance(raw, dict) else None
     if not isinstance(usage, dict):
@@ -164,10 +200,12 @@ def known_usage(raw: dict[str, Any] | None, interface: str) -> tuple[int, int] |
 
 
 class ModelAccounting:
+    # 绑定计费配置与可选会话工厂，供独立短事务使用。
     def __init__(self, settings: Settings, session_factory=None):
         self.settings = settings
         self.session_factory = session_factory
 
+    # 建立独立计费事务并统一提交回滚，将数据库不可用转换为稳定网关错误。
     @contextmanager
     def _transaction(self):
         try:
@@ -189,6 +227,7 @@ class ModelAccounting:
         except (SQLAlchemyError, RuntimeError) as exc:
             raise ModelGatewayError("Durable model accounting is unavailable.", code="model_accounting_unavailable") from exc
 
+    # 按排序后的键创建并锁定配额桶，统一准入与结算的加锁顺序。
     @staticmethod
     def _lock_buckets(db, keys):
         from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -201,9 +240,9 @@ class ModelAccounting:
             db.execute(insert(ModelQuotaBucket).values(key=key, charged_tokens=0, charged_cost=Decimal(0)).on_conflict_do_nothing(index_elements=["key"]))
         return {bucket.key: bucket for bucket in db.scalars(select(ModelQuotaBucket).where(ModelQuotaBucket.key.in_(keys)).order_by(ModelQuotaBucket.key).with_for_update())}
 
+    # 在提供方请求前锁定配额桶并保守预留用量，超出任务或全局预算即拒绝。
     def reserve(self, *, payload, body, interface, invocation_id, provider_attempt) -> str:
-        # UTF-8 byte count + framing is a deliberately conservative estimate;
-        # it does not claim tokenizer-specific exactness.
+        # 使用 UTF-8 字节数加协议开销保守估算，不视为特定分词器的精确 token 数。
         prompt = len(body) + 32
         output = int(payload.get("max_tokens", 0))
         if self.settings.model_max_prompt_tokens > 0 and prompt > self.settings.model_max_prompt_tokens:
@@ -225,6 +264,7 @@ class ModelAccounting:
         task_keys = self._task_keys(context.task_id, self.settings.model_budget_currency)
         call_id = str(uuid.uuid4())
         with self._transaction() as db:
+            # 先锁所有相关桶再判断与增加用量，保证并发准入不会突破配额。
             buckets = self._lock_buckets(db, [day, month, *task_keys])
             if task_keys:
                 self._sync_task_charges(db, buckets, context.task_id, task_keys)
@@ -252,22 +292,24 @@ class ModelAccounting:
                 charged_cost=cost, price_snapshot=price, usage_known=False))
         return call_id
 
+    # 为任务生成 token 与币种相关成本桶的持久化键。
     @staticmethod
     def _task_keys(task_id, currency):
         return [f'task:{task_id}:tokens', f'task:{task_id}:cost:{currency}'] if task_id else []
 
+    # 在已锁定任务配额桶后从调用账本重算累计用量，兼容历史记录。
     @staticmethod
     def _sync_task_charges(db, buckets, task_id, keys):
-        # Task rows are locked before reading the durable ledger. This also
-        # accounts for calls made before per-task quotas were introduced.
+        # 读取持久化调用账本前已锁定任务配额桶，同时计入任务配额引入前的历史调用。
         buckets[keys[0]].charged_tokens = db.scalar(select(func.coalesce(func.sum(ModelCall.charged_tokens), 0)).where(ModelCall.task_id == task_id))
         currency = keys[1].rsplit(':', 1)[-1]
         buckets[keys[1]].charged_cost = db.scalar(select(func.coalesce(func.sum(ModelCall.charged_cost), 0)).where(
             ModelCall.task_id == task_id, ModelCall.month_bucket.endswith(':' + currency)))
 
+    # 按可靠提供方用量校正预留，仅确认未发送时释放全部额度，未知消耗保留预留。
     def settle(self, call_id, *, raw=None, error=None, latency_ms=0, request_sent=True):
         with self._transaction() as db:
-            # Lock quota rows first in the same order as admission.
+            # 与准入保持一致，先按固定顺序锁定配额桶，再锁调用记录。
             existing = db.get(ModelCall, call_id)
             task_keys = self._task_keys(existing.task_id, existing.month_bucket.rsplit(':', 1)[-1])
             buckets = self._lock_buckets(db, [existing.day_bucket, existing.month_bucket, *task_keys])
@@ -276,9 +318,8 @@ class ModelAccounting:
             call = db.scalar(select(ModelCall).where(ModelCall.id == call_id).with_for_update().execution_options(populate_existing=True))
             if call.status != "reserved":
                 return
-            # Only the local pre-send boundary can prove zero consumption.
-            # Transport failures and provider errors keep their reservation
-            # unless a reliable usage report is available.
+            # 只有本地发送前边界可以证明零消耗。
+            # 传输失败和提供方错误若没有可靠用量报告，仍保留原预留额度。
             usage = known_usage(raw, call.interface) if request_sent else (0, 0)
             if usage is not None:
                 call.prompt_tokens, call.completion_tokens = usage

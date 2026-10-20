@@ -23,6 +23,7 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+# 验证用户名和密码，为启用中的账号签发访问令牌。
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
     settings = get_runtime().settings
@@ -38,6 +39,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     return TokenResponse(access_token=token)
 
 
+# 返回认证依赖已经校验过的当前账号信息。
 @router.get("/me")
 def me(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     return dict(current_user)

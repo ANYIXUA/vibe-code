@@ -1,10 +1,11 @@
-"""Bounded maintenance for delivered transport records; execution facts are retained."""
+"""有界清理已投递的传输记录，保留执行事实。"""
 from datetime import datetime, timezone
 
 from app.db.models import CodeAgentTask, CodeAgentTaskDispatchOutbox
 from app.services.persistence import TASK_TERMINAL_STATUSES
 
 
+# 约束清理截止时间和批次上限，拒绝未来时间、无时区时间及过大批次。
 def _validate(before, limit):
     if before.tzinfo is None or before > datetime.now(timezone.utc):
         raise ValueError('before must be a timezone-aware past cutoff')
@@ -12,6 +13,7 @@ def _validate(before, limit):
         raise ValueError('limit must be between 1 and 1000')
 
 
+# 仅清理终态任务已投递或已取消的派发记录，支持只读预览与跳锁批量删除。
 def prune_dispatch_history(db, *, before, apply=False, limit=1000):
     _validate(before, limit)
     query = db.query(CodeAgentTaskDispatchOutbox).join(CodeAgentTask).filter(
@@ -61,11 +63,12 @@ return #rows
 '''
 
 
+# 原子检查全部消费者组，仅清理安全边界前已投递且无待确认引用的消息。
 def prune_acknowledged_stream(client, stream, *, before, apply=False, limit=1000):
-    """Atomically inspect every group and preserve pending/undelivered messages.
+    """原子检查全部消费者组，保留待确认和未投递消息。
 
-    Never apply to a DLQ: it has no acknowledgement contract. No group means no
-    safe deletion. A boundary entry is retained even if already acknowledged.
+    不得用于 DLQ，因为死信没有确认协议；不存在消费者组时也不能安全删除。
+    即使边界条目已经确认，仍保留该条目。
     """
     _validate(before, limit)
     cutoff = f'{int(before.timestamp() * 1000)}-0'

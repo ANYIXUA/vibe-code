@@ -11,6 +11,7 @@ from app.services.codeagent_golden_eval import evaluate_catalog, write_evaluatio
 from app.services.codeagent_golden_runner import run_golden_scenario
 
 
+# 声明命令行参数及门禁选项，用于离线执行 Golden 场景并检查覆盖率和 P0 门禁。
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Evaluate the offline CodeAgent Golden scenario gate."
@@ -22,6 +23,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+# 提取场景数量、通过数量、覆盖率及差异数量，生成终端摘要。
 def _summary(report) -> dict[str, object]:
     return {
         "total_scenarios": report.total_scenarios,
@@ -33,6 +35,7 @@ def _summary(report) -> dict[str, object]:
     }
 
 
+# 解析评估选项，运行场景并写出差异报告，按门禁结果返回退出码。
 def run(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     install_offline_socket_guard()
@@ -62,6 +65,7 @@ def run(argv: list[str] | None = None) -> int:
     return 0
 
 
+# 调用统一 Golden 评估入口，并将门禁结果转换为进程退出码。
 def main() -> None:
     raise SystemExit(run())
 

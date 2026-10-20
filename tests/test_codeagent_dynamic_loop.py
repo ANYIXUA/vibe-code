@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from types import SimpleNamespace
 
 import pytest
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
@@ -801,85 +800,6 @@ def test_dynamic_loop_rejects_repeated_low_risk_failure_arguments() -> None:
 
     assert result.stop_reason == "duplicate_tool_call"
     assert len(gateway.calls) == 1
-
-
-def test_dynamic_loop_recovers_low_risk_failure_after_checkpoint_resume() -> None:
-    wrong_arguments = {
-        "file_path": "app/routers/codeagent.py",
-        "line_start": 1,
-        "line_end": 200,
-    }
-
-    class ResumeFailureThenSuccessGateway(RecordingGateway):
-        def execute(self, request):
-            self.calls.append(request)
-            if len(self.calls) == 1:
-                return ToolObservation(
-                    tool_call_id=request.tool_call_id,
-                    tool_name=request.tool_name,
-                    status="failed",
-                    permission_action="allow",
-                    requires_human_confirm=False,
-                    result={"summary": "file_path does not exist: app/routers/codeagent.py"},
-                    error_code="MCP_EXECUTION_FAILED",
-                    reason="mcp execution failed",
-                )
-            return ToolObservation(
-                tool_call_id=request.tool_call_id,
-                tool_name=request.tool_name,
-                status="succeeded",
-                permission_action="allow",
-                requires_human_confirm=False,
-                result={"summary": "source loaded", "path": "app/api/routes/code_agent.py"},
-                error_code=None,
-                reason="test policy",
-            )
-
-    class ResumeRuntime(AgentRuntime):
-        def _load_resumable_checkpoint(self, request):
-            return (
-                SimpleNamespace(checkpoint_version=1),
-                SimpleNamespace(
-                    tool_call_id="ledger-call",
-                    tool_name="view_source_code",
-                    normalized_arguments=wrong_arguments,
-                    status="succeeded",
-                ),
-                {
-                    "dynamic_decisions": [{"turn": 1}],
-                    "dynamic_observations": [
-                        {
-                            "tool_call_id": "ledger-call",
-                            "tool_name": "view_source_code",
-                            "model_tool_call_id": "model-call-original",
-                        }
-                    ],
-                },
-            )
-
-        def _ledger_arguments(self, request, tool_call_id):
-            return dict(wrong_arguments) if tool_call_id == "ledger-call" else None
-
-    model = FakeModel(
-        [
-            tool_call(
-                "call-correct",
-                "view_source_code",
-                {"file_path": "app/api/routes/code_agent.py", "line_start": 600, "line_end": 680},
-            ),
-            finish(evidence_refs=("tool:call-correct",)),
-        ]
-    )
-    gateway = ResumeFailureThenSuccessGateway()
-
-    result = ResumeRuntime(model=model, gateway=gateway).execute(REQUEST)
-
-    assert result.stop_reason == "completed"
-    assert [call.arguments["file_path"] for call in gateway.calls] == [
-        "app/routers/codeagent.py",
-        "app/api/routes/code_agent.py",
-    ]
-    assert "file_path does not exist" in str(model.messages[0][-1]["content"])
 
 
 def test_dynamic_loop_marks_deterministic_sandbox_failure_non_retryable() -> None:

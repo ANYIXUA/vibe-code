@@ -5,6 +5,7 @@ import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 import { createTaskPresentation } from "./reportAdapter.js";
 
 class FakeWebSocket {
+  // 保存连接地址，并初始化监听器与收发记录。
   constructor(url) {
     this.url = url;
     this.listeners = new Map();
@@ -12,27 +13,32 @@ class FakeWebSocket {
     this.closed = [];
   }
 
+  // 按事件类型保存监听器，模拟浏览器连接的订阅接口。
   addEventListener(type, listener) {
     const listeners = this.listeners.get(type) || [];
     listeners.push(listener);
     this.listeners.set(type, listeners);
   }
 
+  // 同步触发指定类型的所有模拟监听器。
   emit(type, payload = {}) {
     for (const listener of this.listeners.get(type) || []) {
       listener(payload);
     }
   }
 
+  // 记录客户端发送的数据，供断言认证等协议行为。
   send(payload) {
     this.sent.push(payload);
   }
 
+  // 记录关闭码和原因，避免测试建立真实连接。
   close(code, reason) {
     this.closed.push({ code, reason });
   }
 }
 
+// 注入可控连接、定时器和事件收集器，构造事件流测试环境。
 function makeHarness(overrides = {}) {
   const sockets = [];
   const scheduled = [];
@@ -67,6 +73,7 @@ function makeHarness(overrides = {}) {
   return { stream, sockets, scheduled, events, reconnects, errors, ends };
 }
 
+// 向模拟连接发送按实际协议序列化的消息。
 function message(socket, payload) {
   socket.emit("message", { data: JSON.stringify(payload) });
 }

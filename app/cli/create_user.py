@@ -10,6 +10,7 @@ from app.db.session import init_db
 from app.services.users import upsert_user_account
 
 
+# 解析命令行参数，用于显式创建或更新初始登录账号。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Create or update a CodeAgent user account.")
     parser.add_argument("--username", required=True, help="Login username.")
@@ -19,6 +20,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# 命令行入口：显式创建或更新初始登录账号，并管理所需运行资源。
 def main() -> None:
     args = parse_args()
     settings = load_settings()

@@ -1,9 +1,13 @@
-"""Deterministic loop admission from persisted tool evidence, never model claims."""
+"""根据核验过的工具事实评估进展；恢复时重建，执行时增量更新。"""
 from __future__ import annotations
 
-import hashlib
-import json
-from dataclasses import asdict, dataclass
+from bisect import bisect_right, insort
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, fields
+from typing import TypedDict
+
+from app.core.codeagent_limits import MAX_AGENT_TURNS
+from app.services.codeagent_evidence import extract_fingerprints, record_evidence_outcome
 
 
 @dataclass(frozen=True)
@@ -13,93 +17,106 @@ class LoopPolicy:
     extension: int
     no_progress_turns: int
 
-    def __post_init__(self):
-        if any(type(value) is not int or not 1 <= value <= 50 for value in asdict(self).values()):
+    def __post_init__(self) -> None:
+        if any(type(getattr(self, item.name)) is not int
+               or not 1 <= getattr(self, item.name) <= MAX_AGENT_TURNS for item in fields(self)):
             raise ValueError('Invalid loop policy')
 
-    def tightened_with(self, other: 'LoopPolicy') -> 'LoopPolicy':
-        return LoopPolicy(**{key: min(value, asdict(other)[key]) for key, value in asdict(self).items()})
+    def tightened_with(self, other: LoopPolicy) -> LoopPolicy:
+        """恢复或嵌套策略只能收紧，不得扩大已授予预算。"""
+        return LoopPolicy(**{item.name: min(getattr(self, item.name), getattr(other, item.name))
+                             for item in fields(self)})
 
 
-_COLLECTIONS = {'hits', 'results', 'matches', 'symbols', 'lines', 'research_evidence',
-                'items', 'rows', 'records', 'nodes', 'edges', 'tickets', 'logs', 'entries'}
-_METADATA = {'summary', 'query', 'pattern', 'score', 'relevance_score', 'timestamp',
-             'request_id', 'tool_call_id', 'model_tool_call_id', 'duration_ms', 'latency_ms',
-             'status', 'hit_count', 'match_count', 'line_start', 'line_end',
-             'result_truncated', 'original_bytes', 'pagination_ref', 'item_count', 'returned_count'}
+def evidence_fingerprints(observation: Mapping[str, object]) -> set[str]:
+    """从受信任注册定义读取证据契约，绝不使用观察中自报的契约或指纹。"""
+    from app.services.codeagent_mcp_tools import get_mcp_tool_definition
+
+    definition = get_mcp_tool_definition(str(observation.get('tool_name') or ''))
+    return extract_fingerprints(observation, definition.evidence_contract if definition else None)
 
 
-def _content(value):
-    if isinstance(value, dict):
-        return {key: _content(item) for key, item in value.items() if key not in _METADATA}
-    if isinstance(value, list):
-        return [_content(item) for item in value]
-    return value
+class LoopStatus(TypedDict):
+    turn_limit: int
+    hard_turns: int
+    no_progress_count: int
+    evidence_count: int
+    last_progress_turn: int
+    finalization_reason: str | None
 
 
-def evidence_fingerprints(observation: dict) -> set[str]:
-    if observation.get('status') != 'succeeded':
-        return set()
-    result = observation.get('result') or {}
-    if not isinstance(result, dict):
-        return set()
-    fragments = []
-    collections = _COLLECTIONS.intersection(result)
-    if collections:
-        for key in sorted(collections):
-            values = result[key]
-            if isinstance(values, list):
-                for item in values:
-                    item = _content(item)
-                    if item:
-                        # Line numbers alone are not globally unique evidence.
-                        fragments.append([result.get('file_path') or result.get('path'), item]
-                                         if key == 'lines' else item)
-    elif 'graph' in result and isinstance(result['graph'], dict):
-        return evidence_fingerprints({'status': 'succeeded', 'result': result['graph']})
-    elif 'data' in result and isinstance(result['data'], dict):
-        return evidence_fingerprints({'status': 'succeeded', 'result': result['data']})
-    else:
-        content = _content(result)
-        if any(value not in (None, '', [], {}) for value in content.values()):
-            fragments.append(content)
-    return {hashlib.sha256(json.dumps(item, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-            for item in fragments}
+@dataclass
+class LoopProgress:
+    """单次执行拥有的增量状态，不可从检查点反序列化或跨任务复用。
 
+    输入观察与决策必须只追加且已有元素不可变；运行时已满足此约束。
+    恢复须创建新实例，从账本核验过的事实重新提取，每条观察仅处理一次。
+    停滞数为最近一次新证据之后的已完成工具轮次数，同轮多观察只计一次；
+    验证器反馈轮不计入，但其消耗的轮次仍受 soft/hard 上限控制。
+    """
 
-def assess_turn(policy: LoopPolicy, turn: int, observations: list, decisions: list) -> dict:
-    """Recompute progress on recovery; query/summary changes do not buy turns."""
-    seen, stalled, last_progress_turn = set(), 0, 0
-    legacy_tool_turns = [item.get('turn') for item in decisions if item.get('action') == 'call_tool']
-    for index, observation in enumerate(observations):
-        if observation.get('status') in {'waiting_confirmation', 'manual_review', 'in_progress'}:
-            continue
-        evidence = evidence_fingerprints(observation)
-        latest_progress = bool(evidence - seen)
-        stalled = 0 if latest_progress else stalled + 1
-        if latest_progress:
+    observation_cursor: int = 0
+    decision_cursor: int = 0
+    seen: set[str] = field(default_factory=set)
+    completed_turns: list[int] = field(default_factory=list)
+    completed: set[int] = field(default_factory=set)
+    call_turns: dict[str, int | None] = field(default_factory=dict)
+    last_progress_turn: int = 0
+    saved_limit: int = 0
+
+    def update(self, turn: int, observations: Sequence[Mapping[str, object]],
+               decisions: Sequence[Mapping[str, object]]) -> None:
+        if len(observations) < self.observation_cursor or len(decisions) < self.decision_cursor:
+            raise ValueError('LoopProgress requires append-only facts')
+        for decision in decisions[self.decision_cursor:]:
+            limit = decision.get('turn_limit')
+            if type(limit) is int:
+                self.saved_limit = max(self.saved_limit, limit)
+            observed_turn = decision.get('turn')
+            call_id = decision.get('model_tool_call_id')
+            if decision.get('action') == 'call_tool' and isinstance(call_id, str) and type(observed_turn) is int:
+                if call_id in self.call_turns and self.call_turns[call_id] != observed_turn:
+                    self.call_turns[call_id] = None
+                else:
+                    self.call_turns[call_id] = observed_turn
+        self.decision_cursor = len(decisions)
+        for observation in observations[self.observation_cursor:]:
+            if observation.get('status') in {'waiting_confirmation', 'manual_review', 'in_progress'}:
+                continue
             observed_turn = observation.get('turn')
-            if observed_turn is None and index < len(legacy_tool_turns):
-                observed_turn = legacy_tool_turns[index]
-            if type(observed_turn) is int and 1 <= observed_turn < turn:
-                last_progress_turn = max(last_progress_turn, observed_turn)
-        seen.update(evidence)
-    limit = min(policy.soft_turns, policy.hard_turns)
-    for decision in decisions:
-        saved_limit = decision.get('turn_limit')
-        if type(saved_limit) is int:
-            limit = min(policy.hard_turns, max(limit, saved_limit))
+            if observed_turn is None:
+                call_id = observation.get('model_tool_call_id')
+                observed_turn = self.call_turns.get(call_id) if isinstance(call_id, str) else None
+            if type(observed_turn) is not int or not 1 <= observed_turn < turn:
+                record_evidence_outcome(str(observation.get('tool_name') or ''), 'missing_turn')
+                continue
+            evidence = evidence_fingerprints(observation)
+            if evidence - self.seen:
+                self.last_progress_turn = max(self.last_progress_turn, observed_turn)
+            self.seen.update(evidence)
+            if observed_turn not in self.completed:
+                self.completed.add(observed_turn)
+                insort(self.completed_turns, observed_turn)
+        self.observation_cursor = len(observations)
+
+
+def assess_turn(policy: LoopPolicy, turn: int, observations: Sequence[Mapping[str, object]],
+                decisions: Sequence[Mapping[str, object]], *, progress: LoopProgress | None = None) -> LoopStatus:
+    """不传 progress 时从事实重建；运行时传入本次执行实例以避免历史结果重算。"""
+    state = progress if progress is not None else LoopProgress()
+    state.update(turn, observations, decisions)
+    stalled = len(state.completed_turns) - bisect_right(state.completed_turns, state.last_progress_turn)
+    limit = min(policy.hard_turns, max(min(policy.soft_turns, policy.hard_turns), state.saved_limit))
     reason = None
     if turn >= policy.hard_turns:
         reason = 'max_turns'
     elif stalled >= policy.no_progress_turns:
         reason = 'no_progress'
     elif turn >= limit:
-        if last_progress_turn >= turn - policy.extension and last_progress_turn > 0:
+        if state.last_progress_turn >= turn - policy.extension and state.last_progress_turn > 0:
             limit = min(policy.hard_turns, max(turn + 1, limit + policy.extension))
         else:
             reason = 'soft_turn_limit'
     return {'turn_limit': limit, 'hard_turns': policy.hard_turns,
-            'no_progress_count': stalled, 'evidence_count': len(seen),
-            'last_progress_turn': last_progress_turn,
-            'finalization_reason': reason}
+            'no_progress_count': stalled, 'evidence_count': len(state.seen),
+            'last_progress_turn': state.last_progress_turn, 'finalization_reason': reason}

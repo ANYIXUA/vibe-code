@@ -59,10 +59,12 @@ class SandboxResult:
     original_output_bytes: int = 0
     output_limit_exceeded: bool = False
 
+    # 同时检查退出码、超时和输出溢出状态，判断命令是否成功。
     @property
     def succeeded(self) -> bool:
         return self.returncode == 0 and not self.timed_out and not self.output_limit_exceeded
 
+    # 将沙盒命令结果序列化为字典。
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
 
@@ -124,10 +126,13 @@ class SandboxFileWrite:
 class SandboxProvider(Protocol):
     name: str
 
+    # 约定按任务绑定和截止时间获取沙盒会话的提供方接口。
     def acquire(self, spec: SandboxAcquireSpec) -> SandboxSession: ...
 
+    # 约定在指定沙盒会话内执行受控命令并返回结果。
     def execute(self, session: SandboxSession, command: SandboxCommand) -> SandboxResult: ...
 
+    # 约定在已解析的沙盒路径上读取受字节和行数限制的文件内容。
     def read_file(
         self,
         session: SandboxSession,
@@ -139,6 +144,7 @@ class SandboxProvider(Protocol):
         deadline_monotonic: float | None = None,
     ) -> SandboxFileRead: ...
 
+    # 约定在截止时间内向可写挂载路径写入字节内容。
     def write_file(
         self,
         session: SandboxSession,
@@ -148,19 +154,20 @@ class SandboxProvider(Protocol):
         deadline_monotonic: float | None = None,
     ) -> SandboxFileWrite: ...
 
+    # 约定释放提供方持有的沙盒会话资源。
     def release(self, session: SandboxSession) -> None: ...
 
 
 class SandboxAcquireError(RuntimeError):
-    """A provider could not establish the requested task-tree session."""
+    """提供方无法建立请求的任务树沙盒会话。"""
 
 
 class SandboxDeadlineExhausted(SandboxAcquireError):
-    """The outer MCP call no longer has enough time for safe cleanup."""
+    """外层 MCP 调用已无足够剩余时间完成安全清理。"""
 
 
 class SandboxSessionError(RuntimeError):
-    """A provider failure invalidated the current cached sandbox session."""
+    """提供方故障导致当前缓存的沙盒会话失效。"""
 
 
 @dataclass(frozen=True)
@@ -185,14 +192,17 @@ class SandboxTextWindow:
     content_sha256: str
 
 
+# 按字节预算保留 UTF-8 文本前缀，丢弃边界处不完整的字符。
 def _utf8_prefix(payload: bytes, budget: int) -> str:
     return payload[: max(0, budget)].decode("utf-8", errors="ignore")
 
 
+# 按字节预算保留 UTF-8 文本后缀，丢弃边界处不完整的字符。
 def _utf8_suffix(payload: bytes, budget: int) -> str:
     return payload[-max(0, budget) :].decode("utf-8", errors="ignore") if budget else ""
 
 
+# 保留输出头尾，并在中间插入省略字节数与完整内容哈希。
 def _truncate_text_middle(text: str, budget: int, digest: str) -> str:
     encoded = text.encode("utf-8", errors="replace")
     if len(encoded) <= budget:
@@ -214,6 +224,7 @@ def _truncate_text_middle(text: str, budget: int, digest: str) -> str:
     return _utf8_prefix(encoded, head_budget) + marker + _utf8_suffix(encoded, tail_budget)
 
 
+# 按两路输出占比分配字节预算，截断时保留完整输出的摘要信息。
 def truncate_command_output(stdout: str, stderr: str, *, max_bytes: int) -> SandboxOutput:
     if max_bytes < 1:
         raise ValueError("max_bytes must be positive")
@@ -253,6 +264,7 @@ def truncate_command_output(stdout: str, stderr: str, *, max_bytes: int) -> Sand
     )
 
 
+# 按起始行、行数和字节预算提取文本窗口，并给出继续读取位置。
 def read_text_head(
     content: bytes,
     *,
@@ -309,8 +321,9 @@ class _SandboxLeaseState:
 
 
 class SandboxLease:
-    """A serialized, provider-neutral view of one task-tree sandbox."""
+    """按租约串行访问任务树沙盒，对调用方屏蔽提供方差异。"""
 
+    # 绑定租约管理器、共享会话状态和本次调用的绝对截止时间。
     def __init__(
         self,
         *,
@@ -325,18 +338,21 @@ class SandboxLease:
         self.deadline_monotonic = deadline_monotonic
         self._closed = False
 
+    # 确认租约仍有效后，返回当前提供方会话。
     @property
     def session(self) -> SandboxSession:
         if self._closed or self._state.session is None:
             raise RuntimeError("sandbox lease is not active")
         return self._state.session
 
+    # 确认租约仍有效后，返回会话的虚拟路径挂载表。
     @property
     def mounts(self) -> SandboxMountTable:
         if self._closed or self._state.mounts is None:
             raise RuntimeError("sandbox lease is not active")
         return self._state.mounts
 
+    # 通过提供方执行命令，会话级故障发生时标记该会话失效。
     def execute(self, command: SandboxCommand) -> SandboxResult:
         try:
             return self._manager.provider.execute(self.session, command)
@@ -344,6 +360,7 @@ class SandboxLease:
             self._manager._poison(self._state)
             raise
 
+    # 先经过挂载边界解析，再传递读取窗口及截止时间给提供方。
     def read_file(
         self,
         path: str | Path,
@@ -352,6 +369,7 @@ class SandboxLease:
         line_start: int = 1,
         max_lines: int | None = None,
     ) -> SandboxFileRead:
+        # 提供方只接收挂载表验证后的路径，不能直接使用模型传入的宿主路径。
         resolved = self.mounts.resolve(path, must_exist=True)
         if line_start == 1 and max_lines is None:
             try:
@@ -379,7 +397,9 @@ class SandboxLease:
             self._manager._poison(self._state)
             raise
 
+    # 校验可写挂载边界后传递字节内容，遇到会话故障时使缓存失效。
     def write_file(self, path: str | Path, content: bytes) -> SandboxFileWrite:
+        # 写入检查同时要求路径位于挂载内、非敏感且挂载允许写入。
         resolved = self.mounts.resolve(path, for_write=True, must_exist=False)
         try:
             if self.deadline_monotonic is None:
@@ -394,24 +414,28 @@ class SandboxLease:
             self._manager._poison(self._state)
             raise
 
+    # 幂等归还租约，更新活动计数并释放本次持有的会话锁。
     def close(self) -> None:
         if self._closed:
             return
         self._closed = True
         self._manager._return_lease(self._state)
 
+    # 确认租约未关闭后，进入受会话锁保护的操作范围。
     def __enter__(self) -> "SandboxLease":
         if self._closed:
             raise RuntimeError("sandbox lease is already closed")
         return self
 
+    # 退出操作上下文时归还租约，即使工具执行抛出异常也执行收尾。
     def __exit__(self, _exc_type, _exc, _traceback) -> None:
         self.close()
 
 
 class SandboxLeaseManager:
-    """Lazily acquire and safely reuse one provider session per task tree."""
+    """为每个任务树延迟获取并安全复用一个提供方会话。"""
 
+    # 配置提供方、空闲回收和关闭等待时间，按需启动回收线程。
     def __init__(
         self,
         *,
@@ -454,6 +478,7 @@ class SandboxLeaseManager:
             )
             self._reaper.start()
 
+    # 校验租户与任务绑定，串行复用会话或在预算内创建新会话。
     def acquire(
         self,
         context: SandboxExecutionContext,
@@ -481,6 +506,7 @@ class SandboxLeaseManager:
                     continue
                 state.active_count += 1
                 break
+        # 同一任务树串行持有会话锁；活动计数同时覆盖已经排队等待锁的调用。
         state.lock.acquire()
         try:
             if state.poisoned:
@@ -513,6 +539,7 @@ class SandboxLeaseManager:
                 ):
                     raise WorkspaceViolation("sandbox acquire spec does not match task context")
                 try:
+                    # 提供方准备沿用外层截止时间，不能为创建容器重新启动一份完整预算。
                     session = self.provider.acquire(spec)
                 except SandboxDeadlineExhausted:
                     raise
@@ -550,6 +577,7 @@ class SandboxLeaseManager:
                 self._condition.notify_all()
             raise
 
+    # 标记超过空闲期限的会话并释放其提供方资源。
     def release_idle(self, *, now: float | None = None) -> int:
         cutoff_now = time.monotonic() if now is None else float(now)
         evicted: list[_SandboxLeaseState] = []
@@ -567,6 +595,7 @@ class SandboxLeaseManager:
             self._release_marked_state(state, remove=True)
         return len(evicted)
 
+    # 停止接受新租约并关闭空闲会话，在限定时间内等待活跃租约归还。
     def close(self) -> None:
         with self._condition:
             if self._closed:
@@ -597,6 +626,7 @@ class SandboxLeaseManager:
                     break
                 self._condition.wait(timeout=remaining)
 
+    # 调用提供方释放会话，失败时记录日志并允许其他清理继续。
     def _release_session(self, session: SandboxSession) -> None:
         try:
             self.provider.release(session)
@@ -609,6 +639,7 @@ class SandboxLeaseManager:
                 exc_info=True,
             )
 
+    # 减少活动引用、释放会话锁，并在空闲时清理失效或待关闭会话。
     def _return_lease(self, state: _SandboxLeaseState) -> None:
         state.last_used = time.monotonic()
         release_on_return = False
@@ -624,14 +655,17 @@ class SandboxLeaseManager:
                 state.releasing = True
                 release_on_return = True
             self._condition.notify_all()
+        # 先释放当前租约的互斥锁，再执行可能阻塞的提供方清理。
         state.lock.release()
         if release_on_return:
             self._release_marked_state(state, remove=state.close_when_idle)
 
+    # 将会话标记为不可复用，交由归还或下次获取流程清理。
     def _poison(self, state: _SandboxLeaseState) -> None:
         with self._condition:
             state.poisoned = True
 
+    # 清除缓存会话并释放资源，随后更新注册表并唤醒等待者。
     def _release_marked_state(
         self,
         state: _SandboxLeaseState,
@@ -655,10 +689,12 @@ class SandboxLeaseManager:
                     self._states.pop(state.binding_id, None)
             self._condition.notify_all()
 
+    # 按间隔回收空闲会话，收到停止信号后退出。
     def _reap_loop(self, interval: float) -> None:
         while not self._stop.wait(interval):
             self.release_idle()
 
+    # 要求执行上下文包含任务、沙盒绑定和租户标识。
     @staticmethod
     def _validate_context(context: SandboxExecutionContext) -> None:
         if not context.task_id or not context.sandbox_binding_id or not context.tenant_id:

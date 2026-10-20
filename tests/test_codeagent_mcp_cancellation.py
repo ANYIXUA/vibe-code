@@ -118,7 +118,7 @@ def test_task_budget_context_crosses_mcp_thread_and_server_without_public_echo(m
     monkeypatch.setattr(codeagent_server, 'execute_mcp_tool', execute)
     class ServerSession:
         async def call_tool(self, name, payload):
-            # Explicitly clear caller context to model the stdio process boundary.
+            # 显式清空调用方上下文，模拟 stdio 子进程的上下文边界。
             from app.services import model_governance
             token = model_governance._context.set(model_governance.ModelCallContext())
             try:
@@ -223,7 +223,7 @@ def test_startup_timeout_cancels_worker_without_waiting_for_hung_factory() -> No
             await asyncio.Future()
         finally:
             canceled.set()
-        yield  # pragma: no cover - the startup intentionally never completes
+        yield  # pragma: no cover - 此处故意让启动过程永不完成
 
     client = _CodeAgentMCPClient(
         startup_timeout_seconds=0.03,

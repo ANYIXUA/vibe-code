@@ -1,8 +1,8 @@
-"""Run opt-in durability tests against disposable local PostgreSQL and Redis.
+"""使用本机临时 PostgreSQL 和 Redis 服务运行按需持久性测试。
 
-Usage: python -B tests/run_durable_services.py [additional pytest arguments]
-Requires the local postgres:16-alpine and redis:7-alpine Docker images.
-No existing containers, volumes, project .env, or business databases are used.
+用法：python -B tests/run_durable_services.py [附加的 pytest 参数]
+需要本地已有 postgres:16-alpine 和 redis:7-alpine Docker 镜像。
+不使用现有容器、卷、项目 .env 或业务数据库。
 """
 from __future__ import annotations
 
@@ -51,8 +51,8 @@ def main() -> int:
         docker("info", "--format", "{{.ServerVersion}}")
         for image in ("postgres:16-alpine", "redis:7-alpine"):
             docker("image", "inspect", image)
-        # Register unique names before starting so interrupted CLI calls can still
-        # be cleaned up; label verification below prevents touching other services.
+        # 启动前先记录唯一容器名，确保命令中断后仍能清理。
+        # 下方校验归属标签，避免清理其他服务。
         names.append(pg_name)
         docker(
             "run", "--detach", "--rm", "--pull=never", "--name", pg_name,
@@ -83,7 +83,7 @@ def main() -> int:
             cwd=ROOT, env=environment, check=False,
         ).returncode
     except subprocess.CalledProcessError as error:
-        # Do not echo command arguments: the container launch includes a disposable password.
+        # 不回显命令参数：容器启动参数包含临时密码。
         print(f"Docker verification setup failed (exit {error.returncode}); check Docker and local images.", file=sys.stderr)
         return 1
     except subprocess.TimeoutExpired:

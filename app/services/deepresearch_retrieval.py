@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import logging
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from app.services.codeagent_retrieval import RetrievalBatch, retrieve_context_batch_for_scopes
+from app.services.model_governance import current_model_context, remaining_execution_seconds
+
+
+logger = logging.getLogger(__name__)
 
 
 MIN_EVIDENCE_COUNT = 3
@@ -65,6 +70,7 @@ INTENT_SCOPE_GROUPS = {
 
 
 class DeepResearchState(TypedDict, total=False):
+    """单次检索的业务状态；不持有父任务生命周期，也不保存跨调用研究检查点。"""
     user_query: str
     intent: str
     normalized_query: str
@@ -91,6 +97,15 @@ class DeepResearchState(TypedDict, total=False):
     fallback_strategy: str | None
 
 
+def _retrieve_batch(query: str, scopes: list[str], *, top_k: int, allow_external_rag: bool) -> RetrievalBatch:
+    # 同步检索返回后再次检查，迟到结果不能驱动下一轮或被当作成功研究结果。
+    remaining_execution_seconds()
+    batch = retrieve_context_batch_for_scopes(query, scopes, top_k=top_k, allow_external_rag=allow_external_rag)
+    remaining_execution_seconds()
+    return batch
+
+
+# 在多轮检索中保留最严重的 RAG 状态及其诊断、轨迹和回退信息。
 def _merge_rag_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[str, object]:
     current = str(state.get("rag_status") or "not_applicable")
     current_severity = RAG_STATUS_SEVERITY.get(current, 0)
@@ -124,6 +139,7 @@ def _merge_rag_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[st
     }
 
 
+# 校验显式检索范围；缺省时按意图和问题线索推断稳定有序的范围。
 def resolve_retrieval_scopes(
     user_query: str,
     intent: str | None,
@@ -151,10 +167,12 @@ def resolve_retrieval_scopes(
     return inferred or ["docs"]
 
 
+# 外部 RAG 已报告不可用后，阻止后续轮次重复请求该服务。
 def _allow_external_rag(state: DeepResearchState) -> bool:
     return str(state.get("rag_status") or "") not in RAG_OUTAGE_STATUSES
 
 
+# 按引用或路径行号去重多轮检索上下文，保留首次出现顺序。
 def _dedupe_context(items: list[dict[str, object]]) -> list[dict[str, object]]:
     deduped: list[dict[str, object]] = []
     seen: set[str] = set()
@@ -167,11 +185,13 @@ def _dedupe_context(items: list[dict[str, object]]) -> list[dict[str, object]]:
     return deduped
 
 
+# 规范化下划线、连字符和路径分隔符，提取用于证据匹配的查询词。
 def _query_tokens(text: str) -> set[str]:
     normalized = text.replace("_", " ").replace("-", " ").replace("/", " ")
     return {token.lower() for token in normalized.split() if len(token) > 2}
 
 
+# 结合查询词覆盖和检索分数估算证据置信度，判断是否支持当前问题。
 def _evidence_confidence(query: str, item: dict[str, object]) -> tuple[float, bool]:
     haystack = " ".join(
         str(item.get(key) or "")
@@ -186,12 +206,14 @@ def _evidence_confidence(query: str, item: dict[str, object]) -> tuple[float, bo
     return round(confidence, 4), confidence >= MIN_SUPPORT_CONFIDENCE
 
 
+# 依据来源标题和引用构造资料相关性的证据说明。
 def _extract_claim(item: dict[str, object]) -> str:
     title = str(item.get("title") or item.get("path") or "unknown source")
     citation = str(item.get("citation") or "")
     return f"{title} 提供了与问题相关的资料证据（{citation}）。"
 
 
+# 检查内容中的显式冲突标记，并用路径或引用标识待验证来源。
 def _extract_conflict_key(item: dict[str, object]) -> str | None:
     content = str(item.get("content") or "").lower()
     explicit_markers = (
@@ -209,9 +231,10 @@ def _extract_conflict_key(item: dict[str, object]) -> str | None:
     return None
 
 
+# 执行第一轮范围检索，初始化轮数、查询记录和 RAG 状态。
 def initial_search_node(state: DeepResearchState) -> DeepResearchState:
     query = state.get("normalized_query") or state["user_query"]
-    batch = retrieve_context_batch_for_scopes(
+    batch = _retrieve_batch(
         query,
         state.get("retrieval_scopes", []),
         top_k=8,
@@ -228,10 +251,12 @@ def initial_search_node(state: DeepResearchState) -> DeepResearchState:
     }
 
 
+# 过滤无引用或相关度不足的命中，整理带置信度与冲突标记的证据。
 def reader_node(state: DeepResearchState) -> DeepResearchState:
     query = state["user_query"]
     evidence: list[dict[str, object]] = []
     for item in state.get("retrieved_context", []):
+        # 只有具备引用且与问题达到相关度门槛的命中，才进入后续质量统计。
         confidence, supports_query = _evidence_confidence(query, item)
         if not item.get("citation") or not supports_query:
             continue
@@ -248,6 +273,7 @@ def reader_node(state: DeepResearchState) -> DeepResearchState:
     return {"research_evidence": evidence}
 
 
+# 按证据数量、引用覆盖和平均置信度评估质量，决定补检、核验或结束。
 def gap_analyzer_node(state: DeepResearchState) -> DeepResearchState:
     evidence = [
         item
@@ -305,6 +331,7 @@ def gap_analyzer_node(state: DeepResearchState) -> DeepResearchState:
     }
 
 
+# 将当前证据缺口加入下一轮查询，并累计研究轮数。
 def replanner_node(state: DeepResearchState) -> DeepResearchState:
     gaps = " ".join(state.get("gaps", []))
     next_query = f"{state['user_query']} {gaps} evidence citation architecture workflow"
@@ -318,8 +345,9 @@ def replanner_node(state: DeepResearchState) -> DeepResearchState:
     }
 
 
+# 执行重新规划的检索，将新旧结果去重合并并累计 RAG 状态。
 def next_search_node(state: DeepResearchState) -> DeepResearchState:
-    batch = retrieve_context_batch_for_scopes(
+    batch = _retrieve_batch(
         state["current_query"],
         state.get("retrieval_scopes", []),
         top_k=8,
@@ -329,15 +357,17 @@ def next_search_node(state: DeepResearchState) -> DeepResearchState:
     return {"retrieved_context": merged, **_merge_rag_state(state, batch)}
 
 
+# 围绕显式冲突再次检索，按是否召回结果记录核验状态。
 def conflict_verification_search_node(state: DeepResearchState) -> DeepResearchState:
     conflict_terms = " ".join(str(item.get("conflict_key") or "") for item in state.get("conflicts", []))
     query = f"{state['user_query']} {conflict_terms} conflict verification contradiction"
-    batch = retrieve_context_batch_for_scopes(
+    batch = _retrieve_batch(
         query,
         state.get("retrieval_scopes", []),
         top_k=6,
         allow_external_rag=_allow_external_rag(state),
     )
+    # 此处按是否获得补充命中标记核验状态；并未用语义比较消除原始冲突。
     conflicts = [
         {**item, "status": "verified" if batch.hits else "unverified"}
         for item in state.get("conflicts", [])
@@ -351,7 +381,9 @@ def conflict_verification_search_node(state: DeepResearchState) -> DeepResearchS
     }
 
 
+# 保留未消除的缺口与冲突，将研究结果标记为已取得上下文。
 def complete_node(state: DeepResearchState) -> DeepResearchState:
+    remaining_execution_seconds()
     quality = dict(state.get("retrieval_quality", {}))
     if state.get("gaps") or state.get("conflicts"):
         quality["status"] = "insufficient"
@@ -364,10 +396,12 @@ def complete_node(state: DeepResearchState) -> DeepResearchState:
     }
 
 
+# 读取质量分析阶段的下一步决策，缺省结束研究。
 def _route_after_gap_analysis(state: DeepResearchState) -> str:
     return str(state.get("next_action") or "complete")
 
 
+# 装配并缓存初检、阅读、缺口分析、补检及冲突核验的状态图。
 @lru_cache(maxsize=1)
 def build_deepresearch_retrieval_graph():
     graph = StateGraph(DeepResearchState)
@@ -397,6 +431,7 @@ def build_deepresearch_retrieval_graph():
     return graph.compile()
 
 
+# 推断检索范围并执行有轮数上限的研究图，返回证据质量和降级信息。
 def run_deepresearch_retrieval(
     *,
     user_query: str,
@@ -406,6 +441,14 @@ def run_deepresearch_retrieval(
     task_plan: list[str] | None = None,
 ) -> dict[str, object]:
     resolved_scopes = resolve_retrieval_scopes(user_query, intent, retrieval_scopes)
+    remaining_execution_seconds()
+    context = current_model_context()
+    # 复用父调用标识，不另建研究执行记录，也不把完整证据写入日志。
+    logger.info("DeepResearch invocation", extra={
+        "event": "deepresearch_started", "task_id": context.task_id,
+        "metadata": {"tenant_id": context.tenant_id, "tool_call_id": context.tool_call_id,
+                     "execution_claim_id": context.execution_claim_id},
+    })
     initial_state: DeepResearchState = {
         "user_query": user_query,
         "intent": intent or "unknown",
@@ -414,7 +457,9 @@ def run_deepresearch_retrieval(
         "task_plan": task_plan or [],
         "max_rounds": MAX_RESEARCH_ROUNDS,
     }
+    # 常规补检受配置轮数限制，冲突核验可额外执行一次；终态保留证据不足和冲突信息。
     final_state = build_deepresearch_retrieval_graph().invoke(initial_state)
+    remaining_execution_seconds()
     return {
         "retrieved_context": final_state.get("retrieved_context", []),
         "research_evidence": final_state.get("research_evidence", []),

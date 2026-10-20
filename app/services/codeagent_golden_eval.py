@@ -19,6 +19,7 @@ REDIS_MESSAGE_ID_KEYS = {"message_id", "redis_message_id", "source_message_id"}
 PRESERVED_TEXT_KEYS = {"answer", "answer_text", "final_answer", "final_report", "message"}
 
 
+# 将列表字段转换为字符串列表，忽略不支持的输入类型。
 def _string_list(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
@@ -31,6 +32,7 @@ class AnswerContract:
     forbidden_claims: list[str]
     required_disclosures: list[str]
 
+    # 从配置映射读取答案必须包含的事实、披露项和禁止声明。
     @classmethod
     def from_mapping(cls, value: Mapping[str, object] | None) -> AnswerContract:
         data = value or {}
@@ -52,6 +54,7 @@ class GoldenExpected:
     required_evidence_refs: list[str]
     answer_contract: AnswerContract
 
+    # 将场景期望配置转换为路由、终态、工具和证据约束。
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> GoldenExpected:
         answer_contract = value.get("answer_contract")
@@ -94,6 +97,7 @@ class GoldenScenario:
     mock_observations: dict[str, object]
     expected: GoldenExpected
 
+    # 校验场景期望契约，并装配运行器、角色及模拟观察数据。
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> GoldenScenario:
         expected = value.get("expected")
@@ -132,6 +136,7 @@ class GoldenDiff:
     missing_required_disclosures: list[str]
     execution_error: str | None = None
 
+    # 检查路由、状态、工具、证据和答案约束是否均无差异。
     @property
     def is_empty(self) -> bool:
         return not any(
@@ -160,14 +165,17 @@ class GoldenEvaluationReport:
     p0_passed: int
     diffs: list[GoldenDiff]
 
+    # 计算自动化场景占全部场景的比例。
     @property
     def scenario_coverage(self) -> float:
         return self.automated_scenarios / max(1, self.total_scenarios)
 
+    # 计算 P0 场景的通过比例，避免空目录导致除零。
     @property
     def p0_coverage(self) -> float:
         return self.p0_passed / max(1, self.p0_total)
 
+    # 同时检查自动化覆盖、P0 覆盖和全部自动化场景通过情况。
     def meets_gate(self, *, min_coverage: float, required_p0_coverage: float) -> bool:
         return (
             self.scenario_coverage >= min_coverage
@@ -177,14 +185,17 @@ class GoldenEvaluationReport:
         )
 
 
+# 忽略大小写，判断答案是否包含契约要求的文本。
 def _contains(text: str, expected: str) -> bool:
     return expected.casefold() in text.casefold()
 
 
+# 按首次出现顺序去除重复项，保留报告中的稳定顺序。
 def _unique(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
+# 对照场景契约检查实际路由、工具、事件、引用及答案文本。
 def compare_expected_actual(
     scenario_id: str,
     expected: GoldenExpected,
@@ -225,6 +236,7 @@ def compare_expected_actual(
     )
 
 
+# 将场景运行异常转换为差异记录，标出未完成的契约要求。
 def _execution_error_diff(scenario: GoldenScenario, exc: Exception) -> GoldenDiff:
     return GoldenDiff(
         scenario_id=scenario.id,
@@ -244,6 +256,7 @@ def _execution_error_diff(scenario: GoldenScenario, exc: Exception) -> GoldenDif
     )
 
 
+# 加载场景目录并逐个执行自动化场景，累计通过率和差异。
 def evaluate_catalog(
     catalog_path: Path,
     runner: Callable[[GoldenScenario], GoldenActual],
@@ -280,6 +293,7 @@ def evaluate_catalog(
     )
 
 
+# 递归替换时间、耗时和随机标识等易变字段，保留指定正文。
 def _normalize_value(value: object, key: str | None = None) -> object:
     if key in PRESERVED_TEXT_KEYS:
         return value
@@ -298,16 +312,19 @@ def _normalize_value(value: object, key: str | None = None) -> object:
     return value
 
 
+# 规范化报告中的易变字段，以便稳定比较多次执行结果。
 def normalize_volatile_fields(payload: Mapping[str, object]) -> dict[str, object]:
     return {str(key): _normalize_value(value, str(key)) for key, value in payload.items()}
 
 
+# 将一组差异项渲染为 Markdown 列表，空集合也保留占位。
 def _markdown_list(title: str, values: list[str]) -> list[str]:
     lines = [f"### {title}"]
     lines.extend([f"- `{value}`" for value in values] or ["- None"])
     return lines
 
 
+# 把单个场景的路由、终态和契约差异整理成 Markdown 报告。
 def _diff_to_markdown(diff: GoldenDiff) -> str:
     lines = [f"# Golden Diff: {diff.scenario_id}", ""]
     if diff.expected_route_type != diff.actual_route_type:
@@ -343,6 +360,7 @@ def _diff_to_markdown(diff: GoldenDiff) -> str:
     return "\n".join(lines) + "\n"
 
 
+# 将单个场景差异写入 JSON 和 Markdown 文件。
 def write_diff_report(diff: GoldenDiff, output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "golden-diff.json").write_text(
@@ -352,6 +370,7 @@ def write_diff_report(diff: GoldenDiff, output_dir: Path) -> None:
     (output_dir / "golden-diff.md").write_text(_diff_to_markdown(diff), encoding="utf-8")
 
 
+# 保存完整评测统计及场景差异，并返回 Markdown 内容。
 def write_evaluation_report(report: GoldenEvaluationReport, output_dir: Path) -> str:
     output_dir.mkdir(parents=True, exist_ok=True)
     payload = {

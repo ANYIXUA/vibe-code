@@ -30,6 +30,7 @@ class ToolCallConflict(RuntimeError):
 
 
 class ToolCallStateConflict(RuntimeError):
+    # 保存冲突的租户、任务、调用及尝试次数，便于上层识别状态竞争。
     def __init__(
         self,
         tenant_id: str,
@@ -79,6 +80,7 @@ _TOOL_EXCLUSIVE_CLAIM_TARGETS = {"executing": "execution_claim_id"}
 _EXPECTED_TOOL_CLAIM_UNSET = object()
 
 
+# 进入 executing 前必须提供有效执行认领，确保执行所有权可追踪。
 def _validate_exclusive_tool_claim(
     next_status: str,
     fields: Mapping[str, object],
@@ -97,6 +99,7 @@ def _validate_exclusive_tool_claim(
         )
 
 
+# 从 executing 状态迁移时必须明确旧执行认领，阻止其他执行者回写。
 def _validate_expected_tool_claim(
     expected_status: str,
     expected_claim_id: object,
@@ -124,6 +127,7 @@ def _validate_expected_tool_claim(
         )
 
 
+# 从运行时读取状态迁移退避策略，未绑定运行时时使用单次无等待尝试。
 def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
     try:
         settings = get_runtime().settings
@@ -141,6 +145,7 @@ def _default_transition_retry() -> tuple[ExponentialBackoff, int]:
     )
 
 
+# 失效 ORM 缓存后按租户、任务与调用标识读取最新账本状态。
 def _load_tool_call_fresh(
     db: Session,
     *,
@@ -160,6 +165,7 @@ def _load_tool_call_fresh(
     )
 
 
+# 核对目标字段是否已落库，用于识别同一迁移的幂等重放。
 def _tool_transition_values_match(
     tool_call: CodeAgentToolCall,
     fields: Mapping[str, object],
@@ -167,6 +173,7 @@ def _tool_transition_values_match(
     return all(getattr(tool_call, name) == expected for name, expected in fields.items())
 
 
+# 以原状态和可选执行认领作为条件，原子更新工具调用状态及允许字段。
 def _conditional_tool_call_update(
     db: Session,
     *,
@@ -189,6 +196,7 @@ def _conditional_tool_call_update(
     return int(query.update({"status": next_status, **fields}, synchronize_session=False))
 
 
+# 构造严格限定租户、任务和调用标识的账本查询。
 def _query_tool_call(db: Session, request: ToolCallCreateRequest):
     return db.query(CodeAgentToolCall).filter(
         CodeAgentToolCall.tenant_id == request.tenant_id,
@@ -197,6 +205,7 @@ def _query_tool_call(db: Session, request: ToolCallCreateRequest):
     )
 
 
+# 仅在参数、策略、工具、Agent 和权限动作均一致时复用旧调用。
 def _return_existing_or_raise(
     existing: CodeAgentToolCall,
     request: ToolCallCreateRequest,
@@ -221,6 +230,7 @@ def _return_existing_or_raise(
     return existing, False
 
 
+# 将新工具调用的归属和权限标签与持久化任务核对，防止跨边界写入。
 def _validate_request_boundary(db: Session, request: ToolCallCreateRequest) -> None:
     task = (
         db.query(CodeAgentTask)
@@ -238,6 +248,7 @@ def _validate_request_boundary(db: Session, request: ToolCallCreateRequest) -> N
         raise ToolCallConflict("Tool call permission tags do not match the persisted task.")
 
 
+# 按调用标识幂等创建账本，并在唯一约束竞争后重新核验已有记录。
 def create_or_get_tool_call(
     db: Session,
     request: ToolCallCreateRequest,
@@ -281,6 +292,7 @@ def create_or_get_tool_call(
     return tool_call, True
 
 
+# 用条件更新推进工具状态，区分幂等重放、不可兼容冲突和可退避重试。
 def transition_tool_call(
     db: Session,
     *,
@@ -310,6 +322,7 @@ def transition_tool_call(
         raise ValueError("max_attempts must be at least 1")
 
     for attempt in range(1, attempt_limit + 1):
+        # 状态与执行认领一并作为比较条件，防止旧执行者覆盖接管后的调用。
         updated = _conditional_tool_call_update(
             db,
             tenant_id=tenant_id,
@@ -422,6 +435,7 @@ def transition_tool_call(
     raise AssertionError("unreachable")
 
 
+# 验证待确认调用属于同一任务，再保存带租户和权限标签的检查点。
 def save_task_checkpoint(
     db: Session,
     task_id: str,
@@ -461,6 +475,7 @@ def save_task_checkpoint(
     return checkpoint
 
 
+# 按递减版本读取任务最新检查点，供恢复流程继续执行。
 def get_latest_task_checkpoint(db: Session, task_id: str) -> CodeAgentTaskCheckpoint | None:
     return (
         db.query(CodeAgentTaskCheckpoint)

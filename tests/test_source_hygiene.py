@@ -16,7 +16,6 @@ SCAN_TARGETS = [
     ROOT / "docs" / "api-reference.md",
     ROOT / "docs" / "runbook.md",
     ROOT / "docs" / "runbook-readonly-database.md",
-    ROOT / "docs" / "superpowers" / "plans" / "2026-07-21-rag-vector-rerank-integration.md",
     ROOT / ".env.example",
     ROOT / ".env.production.example",
     ROOT / "alembic.ini",
@@ -39,7 +38,7 @@ HISTORICAL_OPERATIONAL_VALUES = (
 MOJIBAKE_MARKERS = tuple(
     chr(codepoint)
     for codepoint in (
-        0x93B5,  # mojibake marker for old corrupted Chinese comments
+        0x93B5,  # 历史中文注释损坏时出现的乱码标记
         0x9428,
         0x93C4,
         0x9286,
@@ -87,7 +86,7 @@ def test_first_party_text_files_do_not_contain_mojibake_markers() -> None:
 
 
 def test_deployment_and_runtime_material_has_no_historical_operational_defaults() -> None:
-    """A reintroduced live credential/default must fail before deployment or bundle release."""
+    """重新引入真实凭据或不安全默认值时，必须在部署或发布前端包前阻止通过。"""
     source = "\n".join(
         path.read_text(encoding="utf-8", errors="ignore")
         for path in _iter_secure_text_files()
@@ -98,7 +97,7 @@ def test_deployment_and_runtime_material_has_no_historical_operational_defaults(
 
 
 def test_alembic_config_has_no_executable_database_default() -> None:
-    """Alembic must obtain the validated DSN from env.py, never a tracked fallback."""
+    """Alembic 必须通过 env.py 获取已校验的数据库连接地址，不得使用版本库中的回退值。"""
     config = ConfigParser()
     config.read(ROOT / "alembic.ini", encoding="utf-8")
 
@@ -109,7 +108,7 @@ def test_alembic_config_has_no_executable_database_default() -> None:
 
 
 def test_api_reference_documents_the_only_error_envelope_and_runtime_controls() -> None:
-    """Removing the public fail-closed contract would make safe client operation ambiguous."""
+    """移除公开的默认拒绝错误约定，会使客户端无法明确判断安全处理方式。"""
     document = (ROOT / "docs" / "api-reference.md").read_text(encoding="utf-8")
 
     assert "X-Trace-ID" in document
@@ -139,7 +138,7 @@ def test_api_reference_documents_the_only_error_envelope_and_runtime_controls() 
 
 
 def test_readme_documents_context_bound_runtime_ownership() -> None:
-    """Removing request/Worker context cleanup would make connection ownership unsafe."""
+    """移除请求或 Worker 的上下文清理，会破坏连接归属的安全边界。"""
     document = (ROOT / "README.md").read_text(encoding="utf-8")
 
     for required_contract in ("ContextVar", "bind_runtime", "reset", "Worker", "入口"):
@@ -169,7 +168,7 @@ def _error_codes_from_source() -> tuple[str, ...]:
 
 
 class _ImportTimeConstructionVisitor(ast.NodeVisitor):
-    """Find Settings/resource construction reachable during module import."""
+    """查找模块导入期间会执行的 Settings 或运行资源构造。"""
 
     forbidden_calls = {
         "Settings",
@@ -339,7 +338,7 @@ def _import_time_violations_for_module(
 
 
 def test_import_time_construction_guard_resolves_aliases_and_signature_expressions() -> None:
-    """Aliases, decorators, signatures, and class expressions execute before a function body."""
+    """别名、装饰器、函数签名和类体表达式会在函数体执行之前求值。"""
     source = """
 from app.core.config import Settings as Config
 from app.services.model_gateway import ModelGateway as Gateway
@@ -374,7 +373,7 @@ def safe_nested_body():
 
 
 def test_import_time_construction_guard_resolves_redis_factories_and_assignment_aliases() -> None:
-    """Redis factory aliases and local function bodies must not share an import-time outcome."""
+    """必须区分 Redis 工厂别名在导入时的调用，以及仅在局部函数体内的调用。"""
     source = """
 import redis
 import redis.asyncio as cache
@@ -412,7 +411,7 @@ def safe_local_body():
 
 
 def test_import_time_construction_guard_resolves_relative_constructor_imports() -> None:
-    """Only known relative package paths may resolve to guarded constructors."""
+    """只有已知的相对包路径才能解析为需要保护的构造器。"""
     cases = (
         (
             "app.core.runtime",
@@ -553,7 +552,7 @@ Cache.from_url("redis://class-alias")
 
 
 def test_import_time_construction_guard_keeps_alias_scope_and_redis_paths_precise() -> None:
-    """Class aliases must not leak, reassignment must clear, and foreign Redis classes stay safe."""
+    """类的别名不得泄漏到外层作用域，重新赋值必须清除别名，第三方 Redis 类不得被误报。"""
     source = """
 import third_party
 from sqlalchemy import create_engine
@@ -575,7 +574,7 @@ third_party.Redis.from_url("redis://foreign")
 
 
 def test_runtime_modules_do_not_construct_global_settings_or_resources() -> None:
-    """Import-time runtime singletons would bind stale settings and unreleased resources."""
+    """导入时创建运行时单例，会绑定过期配置并保留未释放的资源。"""
     offenders: list[str] = []
     for path in (ROOT / "app").rglob("*.py"):
         source = path.read_text(encoding="utf-8")

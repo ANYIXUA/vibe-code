@@ -31,6 +31,7 @@ class RagQualityThresholds:
     minimum_averages: dict[str, float]
 
 
+# 从 JSON 文件读取检索问题及预期路径、引用等评测样例。
 def load_rag_eval_cases(path: str | Path = DEFAULT_RAG_EVAL_CASES_PATH) -> list[RagEvalCase]:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     return [
@@ -46,6 +47,7 @@ def load_rag_eval_cases(path: str | Path = DEFAULT_RAG_EVAL_CASES_PATH) -> list[
     ]
 
 
+# 读取检索数量、最少样例数和各平均指标的质量门槛。
 def load_rag_quality_thresholds(path: str | Path = DEFAULT_RAG_QUALITY_GATE_PATH) -> RagQualityThresholds:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     minimum_averages = {
@@ -59,6 +61,7 @@ def load_rag_quality_thresholds(path: str | Path = DEFAULT_RAG_QUALITY_GATE_PATH
     )
 
 
+# 根据预期路径和引用，计算单个样例的命中率、召回率、MRR 和引用命中率。
 def calculate_case_metrics(case: RagEvalCase, hits: list[dict[str, object]]) -> dict[str, float]:
     expected_paths = set(case.expected_paths)
     returned_paths = [str(hit.get("path") or "") for hit in hits]
@@ -83,6 +86,7 @@ def calculate_case_metrics(case: RagEvalCase, hits: list[dict[str, object]]) -> 
     }
 
 
+# 对照配置检查样例规模与平均检索指标，列出未通过的门禁项。
 def evaluate_rag_quality_gate(
     report: dict[str, object],
     thresholds: RagQualityThresholds,
@@ -132,11 +136,13 @@ def evaluate_rag_quality_gate(
     }
 
 
+# 先分类样例意图，再按分类得到的范围执行检索。
 def _run_retrieval(case: RagEvalCase, top_k: int) -> list[dict[str, object]]:
     intent = classify_codeagent_intent(case.query)
     return retrieve_context_for_scopes(case.query, intent.retrieval_scopes, top_k=top_k)
 
 
+# 汇总所有样例的指标均值，空样例集返回零值。
 def _average_metrics(case_reports: Iterable[dict[str, object]]) -> dict[str, float]:
     reports = list(case_reports)
     if not reports:
@@ -150,6 +156,7 @@ def _average_metrics(case_reports: Iterable[dict[str, object]]) -> dict[str, flo
     return averages
 
 
+# 逐个运行检索样例并统计结果路径、引用和整体平均指标。
 def evaluate_rag_cases(cases: list[RagEvalCase], top_k: int = 5) -> dict[str, object]:
     normalized_top_k = max(1, int(top_k))
     case_reports: list[dict[str, object]] = []

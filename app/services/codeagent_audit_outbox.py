@@ -8,12 +8,13 @@ from app.db.models import CodeAgentAuditOutbox
 from app.services.codeagent_tool_audit import audit_agent_tool_call
 
 
+# 批量领取待发布审计，将审计记录与 outbox 完成状态在同一事务提交。
 def flush_audit_outbox(db: Session, batch_size: int = 100) -> int:
-    """Publish pending audit events in one database transaction.
+    """在同一个数据库事务中发布待处理审计事件。
 
-    PostgreSQL workers use ``FOR UPDATE SKIP LOCKED`` so several workers can
-    drain the queue without waiting on or duplicating each other's batches.
-    SQLite ignores the locking clause, which keeps local and unit tests simple.
+    PostgreSQL Worker 使用 ``FOR UPDATE SKIP LOCKED``，让多个 Worker
+    跳过其他 Worker 已锁定的批次，避免等待和重复处理。
+    SQLite 忽略该锁定子句，便于本地运行和单元测试。
     """
     if batch_size < 1:
         raise ValueError("batch_size must be at least 1")
@@ -28,6 +29,7 @@ def flush_audit_outbox(db: Session, batch_size: int = 100) -> int:
         .order_by(CodeAgentAuditOutbox.created_at, CodeAgentAuditOutbox.id)
     )
     if db.get_bind().dialect.name != "sqlite":
+        # 跳过其他 Worker 已领取的行，让同一批审计只由一个事务发布。
         query = query.with_for_update(skip_locked=True)
     events = query.limit(batch_size).all()
     if not events:
@@ -59,6 +61,7 @@ def flush_audit_outbox(db: Session, batch_size: int = 100) -> int:
             event.status = "published"
             event.attempt_count = int(event.attempt_count or 0) + 1
             event.published_at = now
+        # 审计写入与 published 标记一起提交，避免发布状态领先于审计事实。
         db.commit()
     except Exception:
         db.rollback()

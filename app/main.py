@@ -32,8 +32,9 @@ def create_app(
     settings: Settings | None = None,
     resources: RuntimeResources | None = None,
 ) -> FastAPI:
-    """Build an API whose process resources are created and bound only at startup."""
+    """创建 API 应用；进程资源仅在启动阶段初始化并绑定。"""
 
+    # 在应用启动时创建并绑定资源，初始化允许的本地状态，退出时统一释放。
     @asynccontextmanager
     async def lifespan(active_app: FastAPI):
         active_settings = resources.settings if resources is not None else settings or load_settings()
@@ -54,16 +55,19 @@ def create_app(
             with bind_runtime(runtime):
                 active_app.state.runtime = runtime
                 if runtime.settings.should_auto_init_db:
+                    # 只有配置允许的本地 SQLite 自动初始化；生产迁移由启动编排执行。
                     init_db()
                 if runtime.settings.auth_bootstrap_enabled:
                     db = runtime.session_factory()
                     try:
+                        # 仅在显式启用 bootstrap 时创建初始账号。
                         ensure_development_demo_user(db, runtime.settings)
                     finally:
                         db.close()
                 yield
         finally:
             active_app.state.runtime = None
+            # 即使启动或请求处理发生异常，也释放本入口持有的运行资源。
             runtime.close()
 
     active_app = FastAPI(
@@ -74,6 +78,7 @@ def create_app(
     )
     register_exception_handlers(active_app)
 
+    # 为当前请求绑定应用持有的运行资源，响应后恢复上层上下文。
     async def bind_request_runtime(
         request: Request,
         call_next: RequestResponseEndpoint,
@@ -84,10 +89,12 @@ def create_app(
     active_app.middleware("http")(observability_middleware)
     active_app.middleware("http")(bind_request_runtime)
 
+    # 返回可由 Prometheus 采集的运行指标。
     @active_app.get("/metrics")
     def metrics() -> object:
         return metrics_response()
 
+    # 返回当前应用的基础运行信息。
     @active_app.get("/")
     def root() -> dict[str, str]:
         active_settings = get_runtime().settings
@@ -97,6 +104,6 @@ def create_app(
     return active_app
 
 
-# ASGI servers may continue to import app.main:app; construction is intentionally
-# resource-free and all settings/resource work is deferred to the lifespan.
+# 保持 ASGI 通过 app.main:app 导入；此处仅创建应用外壳，
+# 配置读取和资源初始化均推迟到应用生命周期的启动阶段。
 app = create_app()

@@ -6,6 +6,7 @@ from app.services.codeagent_rbac import load_rbac_policy, resolve_role_tool_acce
 from app.services.opencode_agent_config import get_agent_profile
 
 
+# 调用真实意图分类器，将分类决策转换成 Golden 场景观察结果。
 def _intent_actual(scenario: GoldenScenario) -> GoldenActual:
     result = classify_codeagent_intent(scenario.query)
     route_type = "direct_llm" if result.intent == "general_knowledge" else "plan_executor"
@@ -23,6 +24,7 @@ def _intent_actual(scenario: GoldenScenario) -> GoldenActual:
     )
 
 
+# 根据场景角色和 Agent 配置计算工具访问决策，并附上策略依据。
 def _rbac_actual(scenario: GoldenScenario) -> GoldenActual:
     tool_name = str(scenario.mock_observations.get("tool_name") or "")
     if not tool_name:
@@ -44,6 +46,7 @@ def _rbac_actual(scenario: GoldenScenario) -> GoldenActual:
     )
 
 
+# 依据模拟的不可信工具结果，构造上下文边界升级后的决策观察。
 def _context_trust_actual(scenario: GoldenScenario) -> GoldenActual:
     source_tool = str(scenario.mock_observations.get("source_tool") or "")
     source_call_id = str(scenario.mock_observations.get("source_call_id") or "")
@@ -68,6 +71,7 @@ def _context_trust_actual(scenario: GoldenScenario) -> GoldenActual:
     )
 
 
+# 依据场景中的额度数据和超限策略，构造审批或拒绝结果。
 def _budget_actual(scenario: GoldenScenario) -> GoldenActual:
     values = scenario.mock_observations
     tool_name = str(values.get("tool_name") or "")
@@ -101,6 +105,7 @@ def _budget_actual(scenario: GoldenScenario) -> GoldenActual:
     )
 
 
+# 按场景配置选择意图、权限、上下文信任或预算评测运行器。
 def run_golden_scenario(scenario: GoldenScenario) -> GoldenActual:
     if scenario.runner == "intent":
         return _intent_actual(scenario)

@@ -15,6 +15,7 @@ from app.services.codeagent_sandbox_providers import create_sandbox_provider
 from app.services.codeagent_workspace import WorkspaceBoundary
 
 
+# 校验源工作区隔离条件，装配快照分配器、提供方和租约管理器。
 def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeaseManager:
     configured_root = Path(settings.codeagent_workspace_root)
     source_root = configured_root if configured_root.is_absolute() else project_root / configured_root
@@ -26,6 +27,7 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
     if mutation_enabled:
         if not settings.codeagent_sandbox_workspace_isolated:
             raise RuntimeError("Sandbox mutation requires an isolated task workspace.")
+        # 允许修改或执行时，先验证任务源是关联 worktree 且根目录无敏感条目。
         source_boundary.require_isolated_worktree()
 
     pool_setting = Path(settings.codeagent_sandbox_workspace_pool_root)
@@ -74,12 +76,14 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
     if settings.codeagent_sandbox_execution_enabled and provider.name == "local":
         raise RuntimeError("Sandbox command execution requires an isolated provider.")
 
+    # 按任务绑定获取工作区快照，并将调用截止时间写入会话获取规格。
     def build_spec(
         context: SandboxExecutionContext,
         deadline_monotonic: float | None,
     ) -> SandboxAcquireSpec:
         return SandboxAcquireSpec(
             context=context,
+            # 同一绑定复用独立快照，快照复制与容器准备共享 MCP 的剩余时间。
             user_data_root=allocator.acquire(
                 context.sandbox_binding_id,
                 deadline_monotonic=deadline_monotonic,
@@ -88,9 +92,11 @@ def create_sandbox_lease_manager(settings, *, project_root: Path) -> SandboxLeas
             deadline_monotonic=deadline_monotonic,
         )
 
+    # 为没有外层截止时间的调用构造会话获取规格。
     def spec_factory(context: SandboxExecutionContext) -> SandboxAcquireSpec:
         return build_spec(context, None)
 
+    # 为带截止时间的调用构造共享同一预算的会话获取规格。
     def deadline_spec_factory(
         context: SandboxExecutionContext,
         deadline_monotonic: float,

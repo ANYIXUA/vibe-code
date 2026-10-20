@@ -1,4 +1,4 @@
-"""Exercise the real loop with deterministic provider/tool boundaries."""
+"""使用确定的服务商和工具边界替身，验证真实执行循环。"""
 from dataclasses import replace
 
 import pytest
@@ -82,11 +82,11 @@ def test_explicit_small_hard_budget_keeps_existing_final_turn_contract():
 def test_overlapping_source_ranges_count_only_new_lines_and_ignore_search_scores():
     from app.services.codeagent_loop_budget import evidence_fingerprints
     def lines(numbers):
-        return {'status': 'succeeded', 'result': {'file_path': 'app/main.py',
+        return {'status': 'succeeded', 'tool_name': 'view_source_code', 'result': {'file_path': 'app/main.py',
                 'lines': [{'line_number': number, 'text': f'line {number}'} for number in numbers]}}
     assert len(evidence_fingerprints(lines([1, 2])) | evidence_fingerprints(lines([2, 3]))) == 3
-    first = {'status': 'succeeded', 'result': {'hits': [{'path': 'a.py', 'content': 'x', 'score': 1}]}}
-    second = {'status': 'succeeded', 'result': {'hits': [{'path': 'a.py', 'content': 'x', 'score': 2}]}}
+    first = {'status': 'succeeded', 'tool_name': 'search_code', 'result': {'hits': [{'path': 'a.py', 'content': 'x', 'score': 1}]}}
+    second = {'status': 'succeeded', 'tool_name': 'search_code', 'result': {'hits': [{'path': 'a.py', 'content': 'x', 'score': 2}]}}
     assert evidence_fingerprints(first) == evidence_fingerprints(second)
 
 
@@ -103,7 +103,7 @@ def test_wrapped_empty_results_and_truncation_metadata_are_not_new_evidence():
     for result in ({'status': 'success', 'summary': 'search completed', 'data': {'query': 'a', 'hits': []}},
                    {'status': 'success', 'result_truncated': True, 'original_bytes': 1000,
                     'pagination_ref': 'sha256:new-but-unseen-content', 'summary': 'truncated'}):
-        assert evidence_fingerprints({'status': 'succeeded', 'result': result}) == set()
+        assert evidence_fingerprints({'status': 'succeeded', 'tool_name': 'api_doc_search', 'result': result}) == set()
 
 
 def test_stale_evidence_cannot_extend_budget_during_verifier_feedback_only_turns():

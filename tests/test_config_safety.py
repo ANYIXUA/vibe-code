@@ -247,7 +247,7 @@ def test_examples_compose_readme_and_console_source_have_no_default_credentials(
     ):
         assert forbidden not in text
 
-    # Check known weak literals by digest without publishing their plaintext.
+    # 通过摘要识别已知弱凭据字面量，避免公开其明文。
     candidates = re.split(r"[\s\"'`=,:{}\[\]()<>]+", text)
     assert all(sha256(value.lstrip("-").encode()).hexdigest()
                != "ac0e7d037817094e9e0b4441f9bae3209d67b02fa484917065f71b16109a1a78" for value in candidates)

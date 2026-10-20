@@ -48,22 +48,27 @@ const WORKFLOW_STEPS = [
   { id: "finalizer", label: "finalizer", title: "生成报告" },
 ];
 
+// 未选择 Agent 时回退到通用配置。
 function selectedAgentName(agentName) {
   return agentName || "general";
 }
 
+// 将数据格式化为技术详情中易读的 JSON 文本。
 function safeJson(value) {
   return JSON.stringify(value || {}, null, 2);
 }
 
+// 判断值是否为非空的非数组对象。
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+// 统计非数组对象的字段数量。
 function getObjectSize(value) {
   return isPlainObject(value) ? Object.keys(value).length : 0;
 }
 
+// 为缺失值和布尔值提供适合界面展示的简短文本。
 function compactText(value, fallback = "暂无") {
   if (value === null || value === undefined || value === "") {
     return fallback;
@@ -74,10 +79,12 @@ function compactText(value, fallback = "暂无") {
   return String(value);
 }
 
+// 按优先级返回第一个非空文本。
 function firstText(...values) {
   return values.find((value) => typeof value === "string" && value.trim()) || "";
 }
 
+// 读取浏览器保存的最近任务，缓存损坏时返回空列表。
 function loadRecentTasks() {
   try {
     return JSON.parse(localStorage.getItem(RECENT_TASKS_KEY) || "[]");
@@ -86,6 +93,7 @@ function loadRecentTasks() {
   }
 }
 
+// 兼容简写和对象形式的工具权限，未配置时默认拒绝。
 function getToolAction(access) {
   if (!access) {
     return "deny";
@@ -96,6 +104,7 @@ function getToolAction(access) {
   return access.action || "deny";
 }
 
+// 从工具权限配置中读取能力域。
 function getToolDomain(access) {
   if (!access || typeof access === "string") {
     return "unknown";
@@ -103,6 +112,7 @@ function getToolDomain(access) {
   return access.domain || "unknown";
 }
 
+// 从工具权限配置中提取策略原因。
 function getToolReason(access) {
   if (!access || typeof access === "string") {
     return "";
@@ -110,14 +120,17 @@ function getToolReason(access) {
   return access.reason || "";
 }
 
+// 结合事件类型、序号和位置生成列表项标识。
 function eventKey(item, index) {
   return `${item.event || "event"}-${item.sequence || index}-${index}`;
 }
 
+// 从事件历史中查找指定类型的最新记录。
 function lastMatchingEvent(events, eventName) {
   return [...events].reverse().find((item) => item.event === eventName) || null;
 }
 
+// 将持久化事件外层字段补入负载，统一历史与实时事件结构。
 function normalizeTaskEvent(eventRecord) {
   const payload = { ...(eventRecord.payload || {}) };
   payload.sequence ??= eventRecord.sequence;
@@ -128,6 +141,7 @@ function normalizeTaskEvent(eventRecord) {
   return payload;
 }
 
+// 根据阶段和事件名称判断记录归属的工作流步骤。
 function eventBelongsToStep(event, stepId) {
   const stage = String(event?.stage || "").toLowerCase();
   const name = String(event?.event || "").toLowerCase();
@@ -149,14 +163,17 @@ function eventBelongsToStep(event, stepId) {
   return false;
 }
 
+// 为事件选取第一个匹配步骤，未匹配时归入通用工作流。
 function stepIdForEvent(event) {
   return WORKFLOW_STEPS.find((step) => eventBelongsToStep(event, step.id))?.id || "workflow";
 }
 
+// 按公开消息优先级生成步骤摘要。
 function summarizeStepEvent(event) {
   return firstText(event?.customer_message, event?.public_message, event?.message, event?.summary, event?.event);
 }
 
+// 按工作流步骤聚合事件数量、最新状态和证据摘要。
 function buildStepCards(events = [], finalResult = {}) {
   const eventList = Array.isArray(events) ? events : [];
   return WORKFLOW_STEPS.map((step, index) => {
@@ -185,6 +202,7 @@ function buildStepCards(events = [], finalResult = {}) {
   });
 }
 
+// 读取接口响应，区分空响应和无法解析的 JSON。
 async function readJsonResponse(response) {
   const text = await response.text();
   if (!text) {
@@ -197,16 +215,19 @@ async function readJsonResponse(response) {
   }
 }
 
+// 根据当前页面协议生成同源 WebSocket 地址。
 function websocketUrl(path) {
   const url = new URL(path, window.location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return url.toString();
 }
 
+// 查找事件列表中的最大序号，作为历史续传位置。
 function lastPersistedSequence(items) {
   return items.reduce((maximum, item) => Math.max(maximum, Number(item.sequence) || 0), 0);
 }
 
+// 组织登录、任务提交、事件追踪与报告展示的控制台状态。
 export default function App() {
   const [health, setHealth] = useState({ text: "Checking", state: "" });
   const [auth, setAuth] = useState({ token: "", user: null, state: "signed_out", pill: "未登录" });
@@ -244,6 +265,7 @@ export default function App() {
   const finalResult = completedEvent?.result || output || {};
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
+  // 将任务快照与事件历史统一投影为状态、时间线和确认信息。
   const taskPresentation = useMemo(
     () => createTaskPresentation({ events, task: activeTask }),
     [activeTask, events],
@@ -253,6 +275,7 @@ export default function App() {
     () => buildStepCards(taskPresentation.timeline, finalResult),
     [finalResult, taskPresentation.timeline],
   );
+  // 将内部结果整理成客户可读报告，供正式报告区域复用。
   const customerReport = useMemo(
     () =>
       createCustomerReport({
@@ -265,11 +288,13 @@ export default function App() {
     [contextEvent, events, finalAnswerEvent, finalResult, output],
   );
 
+  // 页面挂载时检查服务健康，卸载时释放事件流连接。
   useEffect(() => {
     checkHealth();
     return () => cancelActiveStream();
   }, []);
 
+  // 为接口请求附加认证信息，并统一解析响应及错误。
   async function request(path, options = {}, tokenOverride = "") {
     const headers = {
       "Content-Type": "application/json",
@@ -287,6 +312,7 @@ export default function App() {
     return body || {};
   }
 
+  // 查询后端健康状态并更新服务状态标记。
   async function checkHealth() {
     try {
       const body = await request("/api/v1/health", { method: "GET" });
@@ -296,12 +322,14 @@ export default function App() {
     }
   }
 
+  // 通过指定令牌加载当前用户并完成登录状态更新。
   async function loadCurrentUser(token) {
     const user = await request("/api/v1/auth/me", { method: "GET" }, token);
     setAuth((current) => ({ ...current, user, state: "signed_in", pill: "已登录" }));
     return user;
   }
 
+  // 加载当前角色可用的 Agent、权限摘要和默认选项。
   async function loadAgentProfiles(token) {
     const body = await request("/api/v1/code-agent/agents", { method: "GET" }, token);
     const nextAgents = body.agents?.length ? body.agents : FALLBACK_AGENTS;
@@ -317,6 +345,7 @@ export default function App() {
     return body;
   }
 
+  // 提交登录凭据，再加载用户、Agent、最近任务与运行状态。
   async function handleLogin(event) {
     event.preventDefault();
     try {
@@ -337,6 +366,7 @@ export default function App() {
     }
   }
 
+  // 关闭事件连接并清理当前登录会话及浏览器任务缓存。
   function handleLogout() {
     cancelActiveStream();
     setAuth({ token: "", user: null, state: "signed_out", pill: "未登录" });
@@ -356,6 +386,7 @@ export default function App() {
     localStorage.removeItem(RECENT_TASKS_KEY);
   }
 
+  // 停止当前事件追踪，并重置任务输入与结果展示。
   function resetTaskComposer() {
     cancelActiveStream();
     setQuery(DEFAULT_QUERY);
@@ -368,6 +399,7 @@ export default function App() {
     setConfirmationSubmitting(false);
   }
 
+  // 按任务标识去重，保存最近八条任务到状态和浏览器缓存。
   function saveRecentTask(task) {
     setRecentTasks((current) => {
       const next = [task, ...current.filter((item) => item.task_id !== task.task_id)].slice(0, 8);
@@ -376,6 +408,7 @@ export default function App() {
     });
   }
 
+  // 加载服务端最近任务，并刷新浏览器缓存。
   async function loadServerTasks(tokenOverride = auth.token) {
     if (!tokenOverride) {
       return null;
@@ -387,6 +420,7 @@ export default function App() {
     return body;
   }
 
+  // 在已登录状态下刷新运行信息，并展示权限或请求错误。
   async function refreshRuntimeStatus(tokenOverride = auth.token) {
     if (!tokenOverride) {
       setRuntimeState({ text: "未登录", state: "error" });
@@ -405,6 +439,7 @@ export default function App() {
     }
   }
 
+  // 提交所选 Agent 的任务，记录最近任务并启动实时事件追踪。
   async function queueTask(event) {
     event.preventDefault();
     if (!auth.token) {
@@ -446,12 +481,14 @@ export default function App() {
     }
   }
 
+  // 替换旧连接，并从指定事件序号开始追踪任务。
   function autoStartTaskStream(taskId, token, afterSequence = 0) {
     cancelActiveStream();
     setStreamState({ text: "Connecting", state: "running" });
     streamTaskEvents(taskId, token || auth.token, afterSequence);
   }
 
+  // 恢复任务快照与首批历史事件，然后继续回放剩余事件。
   async function restoreTaskFromServer(taskId) {
     if (!auth.token) {
       setOutput({ error: "请先登录，再回放任务事件。" });
@@ -469,7 +506,7 @@ export default function App() {
       setOutput(snapshot);
       setConfirmationOutcome("");
       const lastSequence = lastPersistedSequence(restoredEvents);
-      // The REST response is one page; replay the rest even for paused or finished tasks.
+      // REST 响应仅包含一页事件；暂停或已结束的任务也要继续回放其余历史。
       autoStartTaskStream(taskId, auth.token, lastSequence);
     } catch (error) {
       setStreamState({ text: "Restore failed", state: "error" });
@@ -477,6 +514,7 @@ export default function App() {
     }
   }
 
+  // 将任务事件流回调接入控制台状态、时间线和重连提示。
   function streamTaskEvents(taskId, token, afterSequence = 0) {
     let stream;
     stream = createWebSocketTaskStream({
@@ -509,6 +547,7 @@ export default function App() {
     return stream;
   }
 
+  // 追加实时事件，并处理回答、人工确认与任务终态。
   function handleWebSocketTaskEvent(payload) {
     appendEvent(payload);
     if (payload.event === "answer_generated") {
@@ -537,6 +576,7 @@ export default function App() {
     return "continue";
   }
 
+  // 同步当前任务在最近任务列表和浏览器缓存中的状态。
   function updateRecentTaskStatus(status) {
     if (!activeTask?.task_id) {
       return;
@@ -548,6 +588,7 @@ export default function App() {
     });
   }
 
+  // 仅处理当前连接的错误，记录中断信息并释放连接引用。
   function handleStreamError(error, stream = activeStream.current) {
     if (activeStream.current !== stream) {
       return;
@@ -561,6 +602,7 @@ export default function App() {
     finishActiveStream(stream);
   }
 
+  // 清除当前事件流引用，并取消连接及后续重连。
   function cancelActiveStream() {
     if (activeStream.current) {
       const socket = activeStream.current;
@@ -569,12 +611,14 @@ export default function App() {
     }
   }
 
+  // 事件流结束时，仅清除仍指向该流的活动引用。
   function finishActiveStream(stream = activeStream.current) {
     if (activeStream.current === stream) {
       activeStream.current = null;
     }
   }
 
+  // 按持久化事件序号去重后追加时间线记录。
   function appendEvent(payload) {
     setEvents((current) => {
       const sequence = Number(payload.sequence) || 0;
@@ -585,6 +629,7 @@ export default function App() {
     });
   }
 
+  // 防止重复提交确认，携带一次性令牌发送决定并恢复事件流。
   async function handleConfirmation(decision) {
     if (
       !pendingConfirmation ||
@@ -616,6 +661,7 @@ export default function App() {
         tool_call_id: pendingConfirmation.toolCallId,
       });
       setStreamState({ text: "恢复执行", state: "running" });
+      // 确认提交后从已有最大序号续传，补齐恢复执行期间的事件。
       autoStartTaskStream(activeTask.task_id, auth.token, lastPersistedSequence(events));
     } catch (error) {
       setOutput({ error: "确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。" });
@@ -626,6 +672,7 @@ export default function App() {
     }
   }
 
+  // 滚动到步骤对应的事件，并短暂高亮该步骤。
   function revealStepEvents(stepId) {
     if (!stepId) {
       return;
@@ -641,6 +688,7 @@ export default function App() {
     }, 2200);
   }
 
+  // 校验登录与能力域权限后调用所选诊断接口。
   async function runDiagnostic(item) {
     if (!auth.token) {
       setDiagnostics((current) => ({ ...current, [item.id]: { error: "请先登录。" } }));
@@ -667,6 +715,7 @@ export default function App() {
     }
   }
 
+  // 根据角色能力域或管理员身份判断诊断访问权限。
   function isDomainAllowed(domain) {
     if (!roleSummary) {
       return false;
@@ -880,6 +929,7 @@ export default function App() {
   );
 }
 
+// 显示当前执行阶段及已到达的阶段节点。
 function ExecutionStateRail({ activeState }) {
   const states = [
     ["analyzing", "分析"],
@@ -904,6 +954,7 @@ function ExecutionStateRail({ activeState }) {
   );
 }
 
+// 展示待批准操作的风险、参数、预算和确认按钮。
 function ConfirmationCard({ pending, confirmationSubmitting, onApprove, onReject }) {
   const argumentsList = Object.entries(pending.arguments || {});
   return (
@@ -953,6 +1004,7 @@ function ConfirmationCard({ pending, confirmationSubmitting, onApprove, onReject
   );
 }
 
+// 展示 Agent 与 RAG 工作模式切换入口。
 function WorkModeTabs({ workMode, onChange }) {
   return (
     <div className="work-mode-tabs" role="tablist" aria-label="选择工作模式">
@@ -975,6 +1027,7 @@ function WorkModeTabs({ workMode, onChange }) {
   );
 }
 
+// 按工作模式展示步骤摘要，并关联事件定位操作。
 function StepInspectorPanel({ stepCards, workMode, highlightedStep, onRevealStep }) {
   const visibleSteps = workMode === "rag" ? stepCards.filter((step) => ["retrieval", "finalizer"].includes(step.id)) : stepCards;
   return (
@@ -1016,6 +1069,7 @@ function StepInspectorPanel({ stepCards, workMode, highlightedStep, onRevealStep
   );
 }
 
+// 按报告章节展示处理过程与最终回答。
 function CustomerFormalReport({ report }) {
   const sections = report?.customerView?.sections || [];
   return (
@@ -1039,6 +1093,7 @@ function CustomerFormalReport({ report }) {
   );
 }
 
+// 组合错误提示、正式报告与结果为空时的说明。
 function CustomerResultPanel({ report, output, finalResult }) {
   const errorText = output?.error || finalResult?.error || "";
   const hasOutput = getObjectSize(output) > 0;
@@ -1061,6 +1116,7 @@ function CustomerResultPanel({ report, output, finalResult }) {
   );
 }
 
+// 根据用户加载状态展示任务开始前的引导。
 function CustomerEmptyResult({ hasOutput, user, agents }) {
   if (user) {
     return (
@@ -1080,6 +1136,7 @@ function CustomerEmptyResult({ hasOutput, user, agents }) {
   );
 }
 
+// 将简化的标题和列表文本转换为报告段落。
 function FormattedReport({ text }) {
   const lines = String(text || "")
     .split("\n")
@@ -1112,6 +1169,7 @@ function FormattedReport({ text }) {
   );
 }
 
+// 展示诊断卡片列表及可展开的原始技术详情。
 function DiagnosticSummaryPanel({ diagnostics }) {
   const entries = Object.entries(diagnostics || {});
   return (
@@ -1129,6 +1187,7 @@ function DiagnosticSummaryPanel({ diagnostics }) {
   );
 }
 
+// 将单项诊断的状态和关键字段渲染为摘要卡片。
 function DiagnosticCard({ id, result }) {
   const summary = summarizeDiagnostic(id, result);
   return (
@@ -1149,6 +1208,7 @@ function DiagnosticCard({ id, result }) {
   );
 }
 
+// 按诊断类型选取模型、队列、工具或通用字段摘要。
 function summarizeDiagnostic(id, result) {
   const value = result || {};
   const titleMap = {
@@ -1223,6 +1283,7 @@ function summarizeDiagnostic(id, result) {
   };
 }
 
+// 有内容时提供可展开的格式化 JSON 详情。
 function TechnicalDetails({ title, data }) {
   if (getObjectSize(data) === 0) {
     return null;
@@ -1235,6 +1296,7 @@ function TechnicalDetails({ title, data }) {
   );
 }
 
+// 展示登录表单、服务健康状态与登录错误。
 function LoginScreen({ credentials, auth, health, output, onChangeCredentials, onSubmit, onRefreshHealth }) {
   const signingIn = auth.state === "signing_in";
   const loginError = auth.state === "error" ? output.error || "登录失败，请检查账号密码或后端状态。" : "";
@@ -1304,6 +1366,7 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
   );
 }
 
+// 显示当前用户和角色，并提供退出入口。
 function UserCluster({ auth, roleSummary, onLogout }) {
   return (
     <div className="user-cluster">
@@ -1318,6 +1381,7 @@ function UserCluster({ auth, roleSummary, onLogout }) {
   );
 }
 
+// 以统一卡片展示指标名称、数值和补充说明。
 function MetricCard({ label, value, note }) {
   return (
     <article className="metric-card">
@@ -1328,6 +1392,7 @@ function MetricCard({ label, value, note }) {
   );
 }
 
+// 展示单个事件的阶段、序号、消息与工具名称。
 function TimelineItem({ payload, stepId, highlighted }) {
   return (
     <li className={`timeline-item ${payload.event || "message"} ${highlighted ? "highlighted" : ""}`} data-step-id={stepId}>
@@ -1343,6 +1408,7 @@ function TimelineItem({ payload, stepId, highlighted }) {
   );
 }
 
+// 汇总证据质量、检索轮次、引用、缺口与冲突。
 function EvidenceSummary({ contextEvent, finalResult }) {
   const quality = contextEvent?.retrieval_quality || finalResult.retrieval_quality || {};
   const gaps = contextEvent?.gaps || finalResult.gaps || [];

@@ -1,0 +1,1 @@
+Execution budget: turn {turn} of {max_turns}, including the final answer. Current soft limit: {turn_limit}; consecutive completed tool turns without new evidence: {no_progress_count}. Finalization reason: {finalization_reason}.

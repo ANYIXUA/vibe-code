@@ -2,6 +2,7 @@ import { responseError } from "./apiErrors.js";
 
 const DEFAULT_RECONNECT_DELAYS = [250, 500, 1000, 2000, 4000];
 
+// 保留已有异常对象，或将其他错误值转换为异常。
 function asError(value, fallback) {
   if (value instanceof Error) {
     return value;
@@ -9,6 +10,7 @@ function asError(value, fallback) {
   return new Error(String(value || fallback));
 }
 
+// 创建支持认证、事件续传、去重和有限重连的任务流。
 export function createWebSocketTaskStream({
   taskId,
   token,
@@ -34,6 +36,7 @@ export function createWebSocketTaskStream({
   let terminalError = null;
   const deliveredSequences = new Set();
 
+  // 将服务端任务状态映射为界面状态，兼顾历史同步与取消过程。
   function projectTaskState(status, eventName) {
     const states = {
       queued: { text: "Queued", state: "running" },
@@ -50,12 +53,14 @@ export function createWebSocketTaskStream({
       ? { text: "Cancelling", state: "running" } : states[status] });
   }
 
+  // 关闭当前连接，并保留关闭原因。
   function closeSocket(code, reason) {
     if (socket) {
       socket.close(code, reason);
     }
   }
 
+  // 终止事件流和待执行重连，再向调用方报告最终错误。
   function stopWithError(error) {
     if (stopped) {
       return;
@@ -69,6 +74,7 @@ export function createWebSocketTaskStream({
     onError(terminalError);
   }
 
+  // 按预设延迟安排重连，超过重试次数后终止事件流。
   function scheduleReconnect(closeCode) {
     if (stopped || streamEnded || reconnectTimer) {
       return;
@@ -88,6 +94,7 @@ export function createWebSocketTaskStream({
     }, delay);
   }
 
+  // 从最后已接收序号建立连接，并注册认证和消息处理回调。
   function connect() {
     if (stopped || streamEnded) {
       return;
@@ -104,6 +111,7 @@ export function createWebSocketTaskStream({
         nextSocket.close(1000, "superseded");
         return;
       }
+      // 连接建立后先通过协议消息认证，避免令牌进入地址。
       nextSocket.send(JSON.stringify({ type: "authenticate", token }));
     });
     nextSocket.addEventListener("message", (messageEvent) => {
@@ -142,6 +150,7 @@ export function createWebSocketTaskStream({
         const sequence = Number(message.sequence ?? payload.sequence) || 0;
         if (sequence > 0) {
           lastSequence = Math.max(lastSequence, sequence);
+          // 历史回放和重连可能重复发送事件，已投递序号只处理一次。
           if (deliveredSequences.has(sequence)) {
             return;
           }
@@ -180,6 +189,7 @@ export function createWebSocketTaskStream({
   }
 
   const controller = {
+    // 主动停止事件流，同时清理重连定时器和连接。
     cancel(reason = "client_cancelled") {
       if (stopped) {
         return;
@@ -191,11 +201,13 @@ export function createWebSocketTaskStream({
       }
       closeSocket(1000, reason);
     },
+    // 返回最后接收的事件序号，供调用方继续回放。
     getLastSequence() {
       return lastSequence;
     },
   };
 
+  // 创建控制器时立即连接，后续连接由重连调度器驱动。
   connect();
   return controller;
 }

@@ -30,6 +30,7 @@ class AgentContext:
     estimated_tokens: int
 
 
+# 从真实工具观察与模型声明分别提取证据，再按预算组装受限上下文。
 def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
     if budget < 32:
         raise ValueError("Context budget must be at least 32 tokens.")
@@ -118,6 +119,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
     return _fit_budget(context, budget)
 
 
+# 兼容运行时观察、旧工具结果和执行报告，提取字典形式的观察列表。
 def _observations(state: Mapping[str, object]) -> list[dict[str, object]]:
     candidates = list(state.get("dynamic_observations") or state.get("tool_results") or [])
     if not candidates:
@@ -127,6 +129,7 @@ def _observations(state: Mapping[str, object]) -> list[dict[str, object]]:
     return [dict(item) for item in candidates if isinstance(item, dict)]
 
 
+# 保留工具状态、证据引用和文件变更摘要，控制单条观察的上下文体积。
 def _compact_observation(observation: dict[str, object]) -> dict[str, object]:
     result = observation.get("result") if isinstance(observation.get("result"), dict) else {}
     refs = _evidence_refs(result)
@@ -147,6 +150,7 @@ def _compact_observation(observation: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 仅保留计划相关字段，并限制字符串与列表长度。
 def _compact_plan_step(step: dict[str, object]) -> dict[str, object]:
     return {
         key: (
@@ -170,6 +174,7 @@ def _compact_plan_step(step: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 递归提取结果中的引用、链接及证据标识，按出现顺序去重。
 def _evidence_refs(value: object) -> list[str]:
     refs: list[str] = []
     if isinstance(value, dict):
@@ -186,6 +191,7 @@ def _evidence_refs(value: object) -> list[str]:
     return _ordered_unique(refs)
 
 
+# 递归收集结果中的路径和变更文件列表，供后续核验使用。
 def _changed_files(value: object) -> list[str]:
     files: list[str] = []
     if isinstance(value, dict):
@@ -202,6 +208,7 @@ def _changed_files(value: object) -> list[str]:
     return _ordered_unique(files)
 
 
+# 保留检索降级状态及有界原因，避免上下文压缩掩盖检索失败。
 def _retrieval_degradations(
     observations: list[dict[str, object]],
 ) -> list[dict[str, str]]:
@@ -227,6 +234,7 @@ def _retrieval_degradations(
     return degradations
 
 
+# 将输入转为非空文本并稳定去重，保留首次出现的顺序。
 def _ordered_unique(values) -> list[str]:
     seen: set[str] = set()
     result: list[str] = []
@@ -238,6 +246,7 @@ def _ordered_unique(values) -> list[str]:
     return result
 
 
+# 用序列化字符数估算上下文 token 数，作为压缩决策的统一口径。
 def _estimate(context: AgentContext) -> int:
     values = {
         "goal": context.user_goal,
@@ -260,6 +269,7 @@ def _estimate(context: AgentContext) -> int:
     return max(1, math.ceil(len(json.dumps(values, ensure_ascii=False, default=str)) / 4))
 
 
+# 依次裁剪观察、事实和元数据，同时尽量保留最新证据及 fail_closed 标记。
 def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
     compacted = context.compacted
     working = context

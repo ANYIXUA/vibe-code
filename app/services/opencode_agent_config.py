@@ -35,15 +35,18 @@ class ToolPermissionDecision:
     reason: str
 
 
+# 通过统一策略加载器读取并校验 OpenCode 配置，避免使用陈旧授权内容。
 def load_opencode_project_config(path: str | Path | None = None) -> dict[str, object]:
     config_path = Path(path) if path else DEFAULT_CONFIG_PATH
     return load_policy_file("opencode", config_path, _parse_config)
 
 
+# 清除 OpenCode 配置缓存和可用性记录，触发下次重新读取。
 def clear_opencode_project_config_cache() -> None:
     clear_policy_availability_state("opencode")
 
 
+# 将配置中的合法 Agent 条目规范化并序列化为身份列表。
 def list_agent_profiles(config: dict[str, object] | None = None) -> list[dict[str, object]]:
     active_config = config or load_opencode_project_config()
     agents = active_config.get("agents", {})
@@ -72,6 +75,7 @@ def get_agent_profile(agent_name: str | None = None, config: dict[str, object] |
     return _agent_from_mapping(profile_name, raw_profile if isinstance(raw_profile, dict) else {})
 
 
+# 按工具名或通配符解析 Agent 权限，无效动作默认拒绝。
 def evaluate_tool_permission(profile: AgentProfile, tool_name: str) -> ToolPermissionDecision:
     # opencode 风格权限：allow 自动执行，ask 需要确认，deny 直接阻断。
     action = profile.tools.get(tool_name) or profile.tools.get("*") or "deny"
@@ -87,10 +91,12 @@ def evaluate_tool_permission(profile: AgentProfile, tool_name: str) -> ToolPermi
     )
 
 
+# 将标准 Agent 身份对象转换为字典供接口展示。
 def serialize_agent_profile(profile: AgentProfile) -> dict[str, object]:
     return asdict(profile)
 
 
+# 仅保留支持的顶层配置字段，并复制容器防止修改原始配置。
 def _normalize_config(config: dict[str, object]) -> dict[str, object]:
     return {
         "schema": config["schema"],
@@ -101,6 +107,7 @@ def _normalize_config(config: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 校验配置版本、默认 Agent 和工具动作后，返回规范化配置。
 def _parse_config(text: str) -> dict[str, object]:
     config = json.loads(text)
     if not isinstance(config, dict):

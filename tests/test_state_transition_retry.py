@@ -567,8 +567,8 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
                 self.db = db
 
             def persist(self, claimed_task, event):
-                # The real DatabaseEventSink commits each unstaged event. Release
-                # its task lock before this test simulates a later takeover.
+                # 真实 DatabaseEventSink 会逐条提交未暂存的事件。
+                # 测试模拟后续接管前，先释放它持有的任务锁。
                 self.db.commit()
                 if event.event != "human_confirm_required":
                     return

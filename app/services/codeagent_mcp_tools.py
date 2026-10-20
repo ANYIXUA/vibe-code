@@ -11,6 +11,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
+from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, EvidenceContract
+
 from app.services.codeagent_code_index import build_call_graph, search_symbols
 from app.services.codeagent_retrieval import retrieve_local_context_for_scopes
 from app.services.codeagent_retrieval import search_api_docs, search_code, search_docs
@@ -18,8 +20,10 @@ from app.services.codeagent_sandbox_tools import execute_sandbox_tool
 from app.services.codeagent_sandbox import SandboxExecutionContext
 from app.services.deepresearch_retrieval import (
     ALLOWED_RETRIEVAL_SCOPES,
+    resolve_retrieval_scopes,
     run_deepresearch_retrieval,
 )
+from app.services.model_governance import model_call_context
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
     query_api_reference,
@@ -70,8 +74,10 @@ SKIP_DIRS = {
 CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
 CODEAGENT_MCP_DEADLINE_KEY = "__codeagent_mcp_deadline_monotonic"
 SANDBOX_TOOL_NAMES = frozenset({"read_file", "git_diff", "apply_patch", "run_test", "run_build"})
+DEADLINE_TOOL_NAMES = SANDBOX_TOOL_NAMES | {"deepresearch_retrieval"}
 
 
+# 历史兼容常量；当前 dynamic-agent-v1 使用 app.prompts，不读取此处。
 AGENT_CORE_SYSTEM_PROMPT = """You are CodeAgent Agent Core in a LangGraph ReAct workloop.
 
 Use the registered MCP tools only when the user asks about a concrete project,
@@ -124,6 +130,7 @@ class MCPToolDefinition:
     risk_tier: str = "T1"
     max_result_bytes: int = 65536
     side_effect: bool = False
+    evidence_contract: EvidenceContract | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +141,7 @@ class MCPToolResult:
     result: dict[str, object]
 
 
+# 把工具参数类型声明转换为 JSON Schema，并确定必填字段。
 def _tool_spec_to_json_schema(input_schema: dict[str, object]) -> dict[str, object]:
     properties: dict[str, object] = {}
     required: list[str] = []
@@ -145,6 +153,7 @@ def _tool_spec_to_json_schema(input_schema: dict[str, object]) -> dict[str, obje
     return {"type": "object", "properties": properties, "required": required}
 
 
+# 将工具简写类型映射成 JSON Schema 类型，保留可空语义。
 def _json_schema_type(type_name: str) -> str | list[str]:
     normalized = type_name.lower()
     if "null" in normalized:
@@ -344,6 +353,7 @@ _INTEGER_BOUNDS = {
 }
 
 
+# 为字符串、数组和整数参数补充长度、数量及取值上限。
 def _strict_property_schema(name: str, raw_schema: dict[str, object]) -> dict[str, object]:
     schema = dict(raw_schema)
     raw_type = schema.get("type")
@@ -367,6 +377,7 @@ def _strict_property_schema(name: str, raw_schema: dict[str, object]) -> dict[st
     return schema
 
 
+# 收紧工具对象参数结构，禁止未声明的额外属性。
 def _strict_object_schema(raw_schema: dict[str, object]) -> dict[str, object]:
     schema = dict(raw_schema)
     raw_properties = schema.get("properties")
@@ -382,6 +393,7 @@ def _strict_object_schema(raw_schema: dict[str, object]) -> dict[str, object]:
     return schema
 
 
+# 根据工具名单判定风险等级，供结果限长和治理策略使用。
 def _risk_tier(tool_name: str) -> str:
     if tool_name in T3_TOOLS:
         return "T3"
@@ -398,23 +410,30 @@ MCP_TOOL_DEFINITIONS = [
         risk_tier=_risk_tier(tool.name),
         side_effect=tool.name in {"apply_patch", "run_test", "run_build"},
         max_result_bytes={"T1": 65536, "T2": 32768, "T3": 16384}[_risk_tier(tool.name)],
+        evidence_contract=tool.evidence_contract or EVIDENCE_CONTRACTS.get(tool.name),
     )
     for tool in _RAW_MCP_TOOL_DEFINITIONS
 ]
 
 
+# 返回注册工具定义的副本，供 MCP 服务发布能力。
 def list_mcp_tools() -> list[MCPToolDefinition]:
     return list(MCP_TOOL_DEFINITIONS)
 
 
+# 按名称查找工具定义，未知工具返回空值。
 def get_mcp_tool_definition(tool_name: str) -> MCPToolDefinition | None:
     return next((tool for tool in MCP_TOOL_DEFINITIONS if tool.name == tool_name), None)
 
 
+# 将工具定义序列化为可传输的字典列表。
 def mcp_tool_definitions_as_dicts() -> list[dict[str, object]]:
-    return [asdict(tool) for tool in MCP_TOOL_DEFINITIONS]
+    # 证据契约仅由本地运行时使用，不让模型或远端工具声明自己的进展。
+    return [{key: value for key, value in asdict(tool).items() if key != 'evidence_contract'}
+            for tool in MCP_TOOL_DEFINITIONS]
 
 
+# 将统一工具响应转换成字典，交给 MCP 传输层输出。
 def mcp_tool_result_to_dict(result: MCPToolResult) -> dict[str, object]:
     return asdict(result)
 
@@ -439,10 +458,12 @@ SENSITIVE_TEXT_PATTERNS = (
 )
 
 
+# 统一结果键的大小写和分隔符，便于识别敏感字段。
 def normalize_result_key(key: object) -> str:
     return str(key).strip().casefold().replace("-", "_")
 
 
+# 检查结果键是否属于令牌、密码或凭据等敏感字段。
 def is_sensitive_result_key(key: object) -> bool:
     normalized = normalize_result_key(key)
     return normalized in SENSITIVE_RESULT_KEYS or normalized.endswith(
@@ -450,6 +471,7 @@ def is_sensitive_result_key(key: object) -> bool:
     )
 
 
+# 遮盖文本中以授权头或键值形式出现的敏感信息。
 def _redact_sensitive_text(value: str) -> str:
     redacted = value
     for pattern in SENSITIVE_TEXT_PATTERNS:
@@ -457,6 +479,7 @@ def _redact_sensitive_text(value: str) -> str:
     return redacted
 
 
+# 递归清理对象、列表和文本中的敏感字段与凭据内容。
 def redact_sensitive_data(value: object) -> object:
     if isinstance(value, dict):
         return {
@@ -476,6 +499,7 @@ def redact_sensitive_data(value: object) -> object:
     return value
 
 
+# 先脱敏再限制结果字节数，超限时返回带摘要哈希的截断信息。
 def bound_mcp_result_payload(
     payload: dict[str, object],
     *,
@@ -520,6 +544,7 @@ def bound_mcp_result_payload(
     return bounded
 
 
+# 分离可信内部上下文后分派工具调用，并统一参数错误和失败响应。
 def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
     """MCP server 内部唯一的工具分发入口，集中处理参数、状态和异常形态。"""
     normalized_payload = dict(payload or {})
@@ -544,6 +569,7 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
                 deadline_monotonic = float(internal_deadline)
                 if not math.isfinite(deadline_monotonic) or deadline_monotonic <= 0:
                     raise ValueError("Sandbox MCP deadline is invalid.")
+            # 可信上下文与单调时钟截止时间已校验，交由沙盒统一处理资源和路径边界。
             result = execute_sandbox_tool(
                 tool_name,
                 normalized_payload,
@@ -576,7 +602,15 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
             result={"summary": f"MCP tool is not registered: {tool_name}"},
         )
     try:
-        result = handler(normalized_payload)
+        if tool_name == "deepresearch_retrieval" and internal_deadline is not None:
+            if (type(internal_deadline) not in (int, float)
+                    or not math.isfinite(internal_deadline) or internal_deadline <= 0):
+                raise ValueError("Invalid research MCP deadline.")
+            import time
+            with model_call_context(deadline_seconds=max(0, internal_deadline - time.monotonic())):
+                result = handler(normalized_payload)
+        else:
+            result = handler(normalized_payload)
         return MCPToolResult(
             tool_name=tool_name,
             payload=normalized_payload,
@@ -614,6 +648,7 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
         )
 
 
+# 严格校验任务、父任务、绑定和租户字段，构造沙盒执行上下文。
 def _parse_sandbox_execution_context(value: object) -> SandboxExecutionContext:
     if not isinstance(value, dict):
         raise ValueError("Sandbox task context must be an object.")
@@ -642,6 +677,7 @@ def _parse_sandbox_execution_context(value: object) -> SandboxExecutionContext:
     )
 
 
+# 在本地代码与文档范围内检索，返回带引用的知识命中。
 def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     hits = retrieve_local_context_for_scopes(
@@ -657,16 +693,26 @@ def _search_knowledge_base(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 运行多轮证据检索门禁，并根据 RAG 可用性补充降级摘要。
 def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
-    # DeepResearch 返回 evidence quality 字段，供 Planner 判断是否允许生成最终答案。
+    # DeepResearch 返回证据质量字段，供规划器判断是否允许生成最终答案。
     query = _required_string(payload, "user_query")
-    result = run_deepresearch_retrieval(
-        user_query=query,
-        intent=_optional_string(payload, "intent"),
-        normalized_query=_optional_string(payload, "normalized_query"),
-        retrieval_scopes=_string_list(payload, "retrieval_scopes"),
-        task_plan=_string_list(payload, "task_plan"),
-    )
+    intent = _optional_string(payload, "intent")
+    normalized_query = _optional_string(payload, "normalized_query")
+    scopes = resolve_retrieval_scopes(query, intent, _string_list(payload, "retrieval_scopes"))
+    task_plan = _string_list(payload, "task_plan")
+    try:
+        result = run_deepresearch_retrieval(user_query=query, intent=intent,
+            normalized_query=normalized_query, retrieval_scopes=scopes, task_plan=task_plan)
+    except TimeoutError:
+        return {"status": "failed", "error_code": "mcp_call_timeout",
+                "summary": "DeepResearch execution deadline exceeded."}
+    except PolicyUnavailableError:
+        raise
+    except Exception:
+        # 参数校验已经完成；子图/索引内部异常不能误报为模型参数错误或证据不足。
+        return {"status": "failed", "error_code": "deepresearch_execution_failed",
+                "summary": "DeepResearch retrieval execution failed."}
     status = str(result.get("rag_status") or "not_applicable")
     if status in {"unavailable", "disabled", "bad_response"}:
         if result.get("fallback_strategy") == "local_keyword":
@@ -680,6 +726,7 @@ def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
     return result
 
 
+# 检索公共网页并规范化来源、摘要与相关度分数。
 def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     raw_results = _duckduckgo_search(query)
@@ -706,6 +753,7 @@ def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 通过网络策略检查后请求搜索页面，解析受数量限制的网页结果。
 def _duckduckgo_search(query: str) -> list[dict[str, object]]:
     from app.core.network_policy import assert_network_allowed
 
@@ -729,6 +777,7 @@ def _duckduckgo_search(query: str) -> list[dict[str, object]]:
 
 
 class _DuckDuckGoResultParser(HTMLParser):
+    # 初始化搜索结果列表及标题、摘要的 HTML 捕获状态。
     def __init__(self) -> None:
         super().__init__()
         self.results: list[dict[str, object]] = []
@@ -736,6 +785,7 @@ class _DuckDuckGoResultParser(HTMLParser):
         self._capture_title = False
         self._capture_snippet = False
 
+    # 识别搜索结果链接和摘要标签，开始收集对应字段。
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
         classes = str(attributes.get("class") or "")
@@ -745,6 +795,7 @@ class _DuckDuckGoResultParser(HTMLParser):
         elif self._active_result is not None and "result__snippet" in classes:
             self._capture_snippet = True
 
+    # 将当前标签中的非空文本拼入结果标题或摘要。
     def handle_data(self, data: str) -> None:
         if self._active_result is None:
             return
@@ -756,6 +807,7 @@ class _DuckDuckGoResultParser(HTMLParser):
         elif self._capture_snippet:
             self._active_result["snippet"] = f"{self._active_result.get('snippet', '')} {text}".strip()
 
+    # 结束字段捕获并保存已解析、已还原链接的搜索结果。
     def handle_endtag(self, tag: str) -> None:
         if tag == "a" and self._capture_title:
             self._capture_title = False
@@ -766,6 +818,7 @@ class _DuckDuckGoResultParser(HTMLParser):
             self._capture_snippet = False
 
 
+# 从搜索引擎跳转链接中提取原始目标地址。
 def _normalize_duckduckgo_url(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
     query = urllib.parse.parse_qs(parsed.query)
@@ -775,6 +828,7 @@ def _normalize_duckduckgo_url(url: str) -> str:
     return url
 
 
+# 按网址区分 GitHub、问答社区和其他网页来源。
 def _web_result_source(url: str) -> str:
     normalized = url.lower()
     if "github.com" in normalized:
@@ -784,6 +838,7 @@ def _web_result_source(url: str) -> str:
     return "web"
 
 
+# 结合查询词覆盖、技术来源和错误线索计算网页相关度。
 def _web_result_score(query: str, result: dict[str, object]) -> float:
     query_tokens = _query_tokens(query)
     haystack = " ".join(str(result.get(key) or "") for key in ("title", "url", "snippet")).lower()
@@ -796,10 +851,12 @@ def _web_result_score(query: str, result: dict[str, object]) -> float:
     return round(min(1.0, overlap_score * 0.78 + source_boost + issue_boost), 4)
 
 
+# 提取中英文查询词，供网页结果的关键词相关度计算使用。
 def _query_tokens(text: str) -> set[str]:
     return {token.lower() for token in re.findall(r"[A-Za-z0-9_/\-.]+|[\u4e00-\u9fff]{2,}", text) if len(token) > 1}
 
 
+# 校验检索参数并查询本地代码片段索引。
 def _search_code(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
@@ -812,6 +869,7 @@ def _search_code(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 校验检索参数并查询本地文档索引。
 def _knowledge_search(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
@@ -824,6 +882,7 @@ def _knowledge_search(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 在本地规范与文档范围内检索编码约定。
 def _coding_standard_search(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
@@ -836,12 +895,14 @@ def _coding_standard_search(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 校验参数后调用 API 参考查询，转换为统一运行结果。
 def _api_doc_search(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=5, minimum=1, maximum=20)
     return runtime_result_to_dict(query_api_reference(query, top_k=top_k))
 
 
+# 在本地表结构与文档范围内查找指定表的定义依据。
 def _table_schema_search(payload: dict[str, object]) -> dict[str, object]:
     table = _required_string(payload, "table")
     hits = retrieve_local_context_for_scopes(table, ["schema", "docs"], top_k=5)
@@ -854,6 +915,7 @@ def _table_schema_search(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 按查询词检索函数、类和路由处理器的静态符号索引。
 def _code_symbol_search(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=10, minimum=1, maximum=50)
@@ -865,6 +927,7 @@ def _code_symbol_search(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 限制种子和关联节点数量，返回局部源码调用图。
 def _call_graph_query(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
     top_k = _bounded_int(payload, "top_k", default=3, minimum=1, maximum=10)
@@ -877,10 +940,12 @@ def _call_graph_query(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 校验错误码后查询其运行时参考资料。
 def _error_code_query(payload: dict[str, object]) -> dict[str, object]:
     return runtime_result_to_dict(query_error_code(_required_string(payload, "error_code")))
 
 
+# 按可选追踪标识、关键词和接口路径查询有数量限制的日志。
 def _log_query(payload: dict[str, object]) -> dict[str, object]:
     limit = _bounded_int(payload, "limit", default=20, minimum=1, maximum=50)
     return runtime_result_to_dict(
@@ -893,15 +958,18 @@ def _log_query(payload: dict[str, object]) -> dict[str, object]:
     )
 
 
+# 按关键词查找有限数量的历史工单样本。
 def _ticket_query(payload: dict[str, object]) -> dict[str, object]:
     keyword = str(payload.get("keyword") or "")
     limit = _bounded_int(payload, "limit", default=5, minimum=1, maximum=20)
     return runtime_result_to_dict(query_tickets(keyword, limit=limit))
 
 
+# 先执行只读策略校验，再要求人工确认，最后调用受控 SQL 执行器。
 def _readonly_sql_query(payload: dict[str, object]) -> dict[str, object]:
     sql = _required_string(payload, "sql")
     max_rows = _bounded_int(payload, "max_rows", default=100, minimum=1, maximum=500)
+    # 只读校验通过和人工确认是两个独立条件，均满足后才进入真实查询执行。
     validation = validate_readonly_sql(sql, max_rows)
     validation_payload = sql_validation_to_dict(validation)
     if not validation.allowed:
@@ -919,6 +987,7 @@ def _readonly_sql_query(payload: dict[str, object]) -> dict[str, object]:
     return runtime_result_to_dict(execute_readonly_sql(sql, max_rows=max_rows))
 
 
+# 在支持的仓库文本中搜索匹配行，并限制扫描量和结果数量。
 def _grep_search_pattern(payload: dict[str, object]) -> dict[str, object]:
     pattern = _required_string(payload, "pattern").strip()
     if len(pattern) < 2:
@@ -956,6 +1025,7 @@ def _grep_search_pattern(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 校验仓库内路径及行号区间，返回有行数上限的源码片段。
 def _view_source_code(payload: dict[str, object]) -> dict[str, object]:
     file_path = _resolve_workspace_path(_required_string(payload, "file_path"))
     if not file_path.exists() or not file_path.is_file():
@@ -982,6 +1052,7 @@ def _view_source_code(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 查询运行日志并按服务名筛选，返回受数量限制的最近记录。
 def _fetch_latest_logs(payload: dict[str, object]) -> dict[str, object]:
     service_name = _required_string(payload, "service_name").strip() or "api"
     lines = min(_positive_int(payload, "lines"), 100)
@@ -1006,6 +1077,7 @@ def _fetch_latest_logs(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
+# 尝试编译查询正则，语法无效时退回字面量匹配。
 def _compile_pattern(pattern: str) -> re.Pattern[str]:
     try:
         return re.compile(pattern, re.IGNORECASE)
@@ -1013,6 +1085,7 @@ def _compile_pattern(pattern: str) -> re.Pattern[str]:
         return re.compile(re.escape(pattern), re.IGNORECASE)
 
 
+# 枚举支持的仓库文本文件，排除缓存、依赖和构建目录。
 def _iter_text_files() -> list[Path]:
     files: list[Path] = []
     for path in REPO_ROOT.rglob("*"):
@@ -1027,6 +1100,7 @@ def _iter_text_files() -> list[Path]:
     return files
 
 
+# 规范化相对或绝对路径，并验证最终路径仍位于仓库根目录内。
 def _resolve_workspace_path(file_path: str) -> Path:
     candidate = Path(file_path)
     resolved = candidate.resolve() if candidate.is_absolute() else (REPO_ROOT / candidate).resolve()
@@ -1037,6 +1111,7 @@ def _resolve_workspace_path(file_path: str) -> Path:
     return resolved
 
 
+# 优先生成仓库相对路径，仓库外路径保留其 POSIX 表示。
 def _relative_path(file_path: Path) -> str:
     try:
         return file_path.resolve().relative_to(REPO_ROOT).as_posix()
@@ -1044,6 +1119,7 @@ def _relative_path(file_path: Path) -> str:
         return file_path.as_posix()
 
 
+# 读取必填文本参数，拒绝缺失、非字符串和全空白内容。
 def _required_string(payload: dict[str, object], key: str) -> str:
     value = payload.get(key)
     if not isinstance(value, str) or not value.strip():
@@ -1051,6 +1127,7 @@ def _required_string(payload: dict[str, object], key: str) -> str:
     return value
 
 
+# 读取正整数参数，拒绝布尔值、无效格式和非正数。
 def _positive_int(payload: dict[str, object], key: str) -> int:
     value = payload.get(key)
     if isinstance(value, bool):
@@ -1064,12 +1141,14 @@ def _positive_int(payload: dict[str, object], key: str) -> int:
     return integer
 
 
+# 对可选正整数应用默认值，并限制在允许区间内。
 def _bounded_int(payload: dict[str, object], key: str, *, default: int, minimum: int, maximum: int) -> int:
     if key not in payload or payload.get(key) is None:
         return default
     return max(minimum, min(_positive_int(payload, key), maximum))
 
 
+# 读取可选参数并去除首尾空白，空文本转换为空值。
 def _optional_string(payload: dict[str, object], key: str) -> str | None:
     value = payload.get(key)
     if value is None:
@@ -1078,6 +1157,7 @@ def _optional_string(payload: dict[str, object], key: str) -> str | None:
     return text or None
 
 
+# 读取列表参数，转换并过滤为空的字符串项。
 def _string_list(payload: dict[str, object], key: str) -> list[str]:
     value = payload.get(key)
     if not isinstance(value, list):

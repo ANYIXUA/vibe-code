@@ -73,8 +73,8 @@ def test_definite_failure_reconciles_shared_key_once_without_resend(effect_db, r
     assert effects.reconcile_side_effects(db, adapters=adapters)["repaired"] == 0
     assert db.query(CodeAgentTaskEvent).filter_by(event="tool_reconciled").count() == 2
     assert db.query(CodeAgentTaskDispatchOutbox).filter_by(status="pending").count() == 2
-    # Neither the original call nor another task with the same business key
-    # receives permission to send again, even when the provider says retry_safe.
+    # 即使服务商标记 retry_safe，原调用以及使用相同业务键的其他任务
+    # 都不能获得再次发送请求的权限。
     assert gateway.execute(first).status == "failed"
     assert gateway.execute(second).status == "failed"
     assert approve_and_execute(db, gateway, effect_request(db)).status == "failed"

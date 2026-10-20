@@ -31,7 +31,7 @@ def poison_dotenv_directory(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
-    """Provide deterministic test-only runtime config without inheriting host credentials."""
+    """提供确定的测试运行配置，避免继承宿主机凭据。"""
     runtime_values = {
         "APP_ENV": "test",
         "DATABASE_URL": "sqlite:///:memory:",
@@ -81,7 +81,7 @@ def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
 def unshadowed_runtime_environment(
     isolated_runtime_environment,
 ) -> dict[str, str]:
-    """Remove values that must come from defaults or the subprocess cwd dotenv."""
+    """移除应由默认值或子进程工作目录中的 dotenv 提供的配置项。"""
     environment = dict(isolated_runtime_environment)
     for name in ("APP_ENV", "REDIS_HOST", "MODEL_API_KEY", "QWEN_API_KEY"):
         environment.pop(name, None)
@@ -99,7 +99,7 @@ class _FakeModelGateway:
 
 @pytest.fixture
 def make_test_runtime():
-    """Create isolated RuntimeResources and dispose their in-memory engines after a test."""
+    """创建隔离的 RuntimeResources，并在测试结束后释放其内存数据库引擎。"""
     from app.core.config import Settings
     from app.core.runtime import RuntimeResources
 
@@ -153,7 +153,7 @@ def make_test_runtime():
 
 @pytest.fixture
 def bound_test_runtime(make_test_runtime):
-    """Bind explicit process resources for direct service-function tests."""
+    """为直接调用服务函数的测试绑定显式进程资源。"""
     from app.core.runtime import bind_runtime
     from app.services.codeagent_mcp_client import close_codeagent_mcp_client
     from app.services.codeagent_sandbox_tools import close_sandbox_tool_executor
@@ -168,7 +168,7 @@ def bound_test_runtime(make_test_runtime):
 
 @pytest.fixture(autouse=True)
 def _disable_real_network_for_offline_golden_tests():
-    """Make a pytest process fail immediately if an offline Golden run opens a socket."""
+    """离线 Golden 测试尝试打开套接字时，立即使 pytest 进程中的该操作失败。"""
     if not golden_offline_enabled():
         yield
         return

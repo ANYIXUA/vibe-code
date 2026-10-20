@@ -23,6 +23,7 @@ DEFAULT_PERMISSION_TAGS_JSON = '["public"]'
 LEGACY_RUNTIME_VERSION = "planner-executor-v1"
 
 
+# 为表添加租户字段，回填默认租户后施加非空约束与索引。
 def _add_tenant_column(table_name: str) -> None:
     op.add_column(table_name, sa.Column("tenant_id", sa.String(length=100), nullable=True))
     op.execute(
@@ -34,6 +35,7 @@ def _add_tenant_column(table_name: str) -> None:
     op.create_index(op.f(f"ix_{table_name}_tenant_id"), table_name, ["tenant_id"], unique=False)
 
 
+# 为存量记录回填默认权限标签，再将字段设为非空。
 def _add_permission_tags_column(table_name: str) -> None:
     op.add_column(
         table_name,
@@ -54,6 +56,7 @@ def _add_permission_tags_column(table_name: str) -> None:
     )
 
 
+# 补齐租户、权限和运行时字段，并创建工具调用、审计发件箱与检查点表。
 def upgrade() -> None:
     for table_name in (
         "user_accounts",
@@ -215,6 +218,7 @@ def upgrade() -> None:
     )
 
 
+# 先移除控制面依赖表，再撤销运行时、权限和租户字段。
 def downgrade() -> None:
     op.drop_index("ix_codeagent_task_checkpoints_task_created", table_name="codeagent_task_checkpoints")
     op.drop_index(op.f("ix_codeagent_task_checkpoints_task_id"), table_name="codeagent_task_checkpoints")

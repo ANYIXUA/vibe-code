@@ -4,15 +4,19 @@ import argparse
 import asyncio
 import copy
 import json
+import logging
+import sys
 from typing import Any
 
 from app.core.config import load_settings
+from app.core.logging import JsonFormatter
 from app.core.network_policy import install_offline_socket_guard
 from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.codeagent_sandbox_tools import close_sandbox_tool_executor
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
     CODEAGENT_MCP_DEADLINE_KEY,
+    DEADLINE_TOOL_NAMES,
     SANDBOX_TOOL_NAMES,
     execute_mcp_tool,
     mcp_tool_definitions_as_dicts,
@@ -24,10 +28,15 @@ from app.services.model_governance import MODEL_CONTEXT_TRANSPORT_KEY, received_
 SERVER_NAME = "codeagent-tools"
 
 
+# 复制公开工具目录，并为内部 stdio 传输补充预算、执行上下文和截止时间字段。
 def build_tool_catalog() -> list[dict[str, Any]]:
     catalog = copy.deepcopy(mcp_tool_definitions_as_dicts())
     for tool in catalog:
         tool['input_schema'].setdefault('properties', {})[MODEL_CONTEXT_TRANSPORT_KEY] = {'type': 'object'}
+        if tool.get("name") in DEADLINE_TOOL_NAMES:
+            tool["input_schema"]["properties"][CODEAGENT_MCP_DEADLINE_KEY] = {
+                "type": "number", "exclusiveMinimum": 0,
+            }
         if tool.get("name") not in SANDBOX_TOOL_NAMES:
             continue
         schema = tool["input_schema"]
@@ -43,19 +52,16 @@ def build_tool_catalog() -> list[dict[str, Any]]:
             "required": ["task_id", "sandbox_binding_id", "tenant_id"],
             "additionalProperties": False,
         }
-        properties[CODEAGENT_MCP_DEADLINE_KEY] = {
-            "type": "number",
-            "exclusiveMinimum": 0,
-        }
     return catalog
 
 
 def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
-    """把 MCP 协议请求转换为统一的工具结果结构，方便前端渲染 Execution Trace。"""
+    """把 MCP 协议请求转换为统一的工具结果结构，方便前端渲染执行轨迹。"""
     payload = dict(arguments or {})
     metadata = payload.pop(MODEL_CONTEXT_TRANSPORT_KEY, None)
     try:
         with received_model_context(metadata):
+            # 先移出仅用于内部传输的预算元数据，再按统一工具目录执行。
             result = execute_mcp_tool(tool_name, payload)
     except ValueError:
         return {'tool_name': tool_name, 'payload': payload, 'status': 'failed',
@@ -63,6 +69,7 @@ def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -
     return mcp_tool_result_to_dict(result)
 
 
+# 创建 MCP 服务，并注册工具目录与统一调用处理器。
 def create_mcp_server():
     try:
         from mcp.server import Server
@@ -75,6 +82,7 @@ def create_mcp_server():
 
     server = Server(SERVER_NAME)
 
+    # 将内部工具定义转换为 MCP 协议使用的工具列表。
     @server.list_tools()
     async def list_tools() -> list[Tool]:
         return [
@@ -86,10 +94,15 @@ def create_mcp_server():
             for tool in build_tool_catalog()
         ]
 
+    # 执行协议层工具调用，并将统一结果编码为 JSON 文本内容。
     @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any] | None = None) -> list[TextContent]:
-        payload = call_tool_for_mcp(name, arguments)
-        # stdio transport 只返回文本内容；这里固定用 JSON，保持客户端解析契约稳定。
+        if name == "deepresearch_retrieval":
+            # 同步图移出协议事件循环，使取消消息可被处理；线程仍依赖 deadline 协作退出。
+            payload = await asyncio.to_thread(call_tool_for_mcp, name, arguments)
+        else:
+            payload = call_tool_for_mcp(name, arguments)
+        # 标准输入输出传输只返回文本内容；统一编码为 JSON，保持客户端解析契约稳定。
         return [
             TextContent(
                 type="text",
@@ -100,6 +113,7 @@ def create_mcp_server():
     return server
 
 
+# 在标准输入输出传输上启动 MCP 会话并处理协议请求。
 async def run_stdio_server() -> None:
     try:
         from mcp.server.stdio import stdio_server
@@ -114,6 +128,7 @@ async def run_stdio_server() -> None:
         await server.run(read_stream, write_stream, server.create_initialization_options())
 
 
+# 校验配置并绑定进程资源后运行 MCP，退出时清理沙盒执行器和连接资源。
 def main(argv: list[str] | None = None) -> None:
     install_offline_socket_guard()
     parser = argparse.ArgumentParser(description="Run the CodeAgent MCP tool server.")
@@ -130,12 +145,17 @@ def main(argv: list[str] | None = None) -> None:
 
     settings = load_settings()
     settings.validate_runtime_security()
+    # stdout 只承载 MCP 帧；关联日志写 stderr，并保留结构化身份字段。
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(JsonFormatter())
+    logging.basicConfig(level=settings.log_level.upper(), handlers=[handler], force=True)
     runtime = create_runtime_resources(settings)
     try:
         with bind_runtime(runtime):
             asyncio.run(run_stdio_server())
     finally:
         try:
+            # 先释放 MCP 持有的沙盒执行会话，再关闭进程级连接资源。
             close_sandbox_tool_executor()
         finally:
             runtime.close()

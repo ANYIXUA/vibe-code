@@ -19,6 +19,7 @@ RAG_FAIL_CLOSED_DISCLOSURE = (
 RAG_OUTAGE_STATUSES = frozenset({"unavailable", "disabled", "bad_response"})
 
 
+# 根据检索故障、回退和降级状态，选择答案必须包含的披露前缀。
 def required_rag_disclosure(
     degradations: Iterable[Mapping[str, object]],
 ) -> str:
@@ -52,6 +53,7 @@ class VerificationResult:
     semantic_scores: dict[str, float]
 
 
+# 核验补丁后检查、证据引用、测试声明和降级披露，再执行可选语义评判。
 def verify_completion(
     context: AgentContext,
     proposed_answer: str,
@@ -74,6 +76,7 @@ def verify_completion(
         and str(item.get("status") or "") in successful_statuses
     ]
     if successful_patch_indexes:
+        # 只认可最后一次成功修改之后的差异和测试，旧验证不能证明新补丁有效。
         after_patch = observations[successful_patch_indexes[-1] + 1 :]
         diff_verified = any(
             item.get("tool_name") == "git_diff"
@@ -101,6 +104,7 @@ def verify_completion(
             missing.append("successful run_test or run_build Observation after apply_patch")
             actions.append("run_test_or_build")
 
+    # 最终声明引用必须来自已观察到的工具证据，不能使用模型自行编造的引用。
     unobserved_refs = sorted(
         set(context.claimed_evidence_refs) - set(context.observed_evidence_refs)
     )
@@ -193,6 +197,7 @@ def verify_completion(
         )
 
     judge = semantic_judge or InProcessSemanticJudge()
+    # 确定性证据门禁全部通过后再做语义评判；模型不可用会在 notes 中明确记录。
     semantic = judge.evaluate(context, answer)
     notes: tuple[str, ...] = ()
     if not semantic.available:

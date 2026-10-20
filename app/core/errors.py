@@ -35,8 +35,9 @@ class ErrorCode(StrEnum):
 
 
 class ApiError(HTTPException):
-    """A classified HTTP failure whose message is safe for API consumers."""
+    """带稳定分类的 HTTP 错误，其消息可以安全返回给接口调用方。"""
 
+    # 保存公开错误码、可安全返回的消息以及可选详情和响应头。
     def __init__(
         self,
         status_code: int,
@@ -51,6 +52,7 @@ class ApiError(HTTPException):
         self.details = [dict(item) for item in details] if details else None
 
 
+# 优先读取请求绑定的追踪编号，缺失时回退到当前上下文。
 def _request_trace_id(request: Request) -> str:
     return (
         getattr(request.state, "trace_id", None)
@@ -60,6 +62,7 @@ def _request_trace_id(request: Request) -> str:
     )
 
 
+# 使用统一错误信封生成 JSON 响应，并附带追踪编号。
 def error_response(error: ApiError, request: Request) -> JSONResponse:
     trace_id = _request_trace_id(request)
     error_payload: dict[str, Any] = {
@@ -76,6 +79,7 @@ def error_response(error: ApiError, request: Request) -> JSONResponse:
     )
 
 
+# 将旧式 HTTP 异常转换为统一错误模型，兼容现有接口。
 def _legacy_error(exc: StarletteHTTPException) -> ApiError:
     status_code = int(exc.status_code)
     code_and_message = {
@@ -93,6 +97,7 @@ def _legacy_error(exc: StarletteHTTPException) -> ApiError:
     )
 
 
+# 提取参数校验错误的公开字段，避免将原始敏感输入带入响应。
 def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
     details: list[dict[str, str]] = []
     for error in exc.errors():
@@ -111,16 +116,20 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
     return details
 
 
+# 注册应用、参数校验、依赖与未知异常的统一处理器。
 def register_exception_handlers(app: FastAPI) -> None:
+    # 将应用明确声明的业务错误转换为标准响应。
     async def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc, request)
 
+    # 兼容旧 HTTP 异常并返回统一错误结构。
     async def handle_legacy_http_error(
         request: Request,
         exc: StarletteHTTPException,
     ) -> JSONResponse:
         return error_response(_legacy_error(exc), request)
 
+    # 将请求参数校验失败转换为附带安全详情的响应。
     async def handle_validation_error(
         request: Request,
         exc: RequestValidationError,
@@ -135,6 +144,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             request,
         )
 
+    # 记录数据库或队列依赖故障，并返回统一的依赖不可用错误。
     async def handle_dependency_error(
         request: Request,
         exc: Exception,
@@ -157,6 +167,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             request,
         )
 
+    # 记录未预期异常，对外返回不泄露内部细节的服务器错误。
     async def handle_unhandled_error(request: Request, exc: Exception) -> JSONResponse:
         trace_id = _request_trace_id(request)
         log_exception(

@@ -42,10 +42,12 @@ class _ProcessCapture:
     output_limit_exceeded: bool
     output: SandboxOutput
 
+    # 读取已受字节预算限制的标准输出文本。
     @property
     def stdout(self) -> str:
         return self.output.stdout
 
+    # 读取已受字节预算限制的标准错误文本。
     @property
     def stderr(self) -> str:
         return self.output.stderr
@@ -61,6 +63,7 @@ class _StreamingChannelCapture:
     exact: bytearray | None = field(default_factory=bytearray)
     digest: Any = field(default_factory=hashlib.sha256)
 
+    # 累计通道字节数和哈希，同时只保留受限的头尾及可选完整缓冲。
     def update(self, payload: bytes) -> None:
         self.byte_count += len(payload)
         self.digest.update(payload)
@@ -75,15 +78,18 @@ class _StreamingChannelCapture:
         if len(self.tail) > self.retain_bytes:
             del self.tail[: len(self.tail) - self.retain_bytes]
 
+    # 返回截至当前已读取的全部通道字节的 SHA-256。
     @property
     def sha256(self) -> str:
         return self.digest.hexdigest()
 
+    # 在全部输出仍包含于头部缓冲时返回完整内容。
     def complete_payload(self) -> bytes | None:
         if self.byte_count <= len(self.head):
             return bytes(self.head[: self.byte_count])
         return None
 
+    # 在完整缓冲未超限且字节计数一致时返回精确内容。
     def exact_payload(self) -> bytes | None:
         if self.exact is not None and len(self.exact) == self.byte_count:
             return bytes(self.exact)
@@ -96,6 +102,7 @@ class _DockerImageIdentity:
     environment: tuple[str, ...]
 
 
+# 终止命令进程及其子进程，并等待退出以收回系统资源。
 def _terminate_process_tree(process: subprocess.Popen[bytes]) -> None:
     if process.poll() is not None:
         return
@@ -120,6 +127,7 @@ def _terminate_process_tree(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=5)
 
 
+# 持续排空两路输出并限制内存，超时或输出超限时终止进程树。
 def _run_bounded_process(
     argv: Sequence[str],
     *,
@@ -128,7 +136,7 @@ def _run_bounded_process(
     timeout: float,
     max_output_bytes: int,
 ) -> _ProcessCapture:
-    """Continuously drain pipes into fixed head/tail buffers and kill on overflow."""
+    """持续排空管道并使用固定大小的头尾缓冲，输出超限时终止进程。"""
 
     capture_limit = max(1_048_576, max_output_bytes * 16)
     started = time.monotonic()
@@ -162,6 +170,7 @@ def _run_bounded_process(
         **popen_kwargs,
     )
 
+    # 读取单路管道并更新有界缓冲，超限时等待终止信号后完成排空。
     def drain(stream, channel: _StreamingChannelCapture) -> None:
         nonlocal total_captured
         try:
@@ -199,6 +208,7 @@ def _run_bounded_process(
         reader.start()
 
     while process.poll() is None:
+        # 输出达到捕获上限后停止整个进程树，避免后台子进程继续占用资源。
         if limit_event.wait(timeout=0.005):
             _terminate_process_tree(process)
             break
@@ -235,6 +245,7 @@ def _run_bounded_process(
     )
 
 
+# 根据通道完整性和预算生成输出，保留原始字节数与组合哈希。
 def _format_streaming_output(
     stdout: _StreamingChannelCapture,
     stderr: _StreamingChannelCapture,
@@ -288,6 +299,7 @@ def _format_streaming_output(
     )
 
 
+# 按预算渲染通道头尾和省略标记，避免切断 UTF-8 字符。
 def _render_streaming_channel(channel: _StreamingChannelCapture, budget: int) -> str:
     if budget <= 0 or channel.byte_count == 0:
         return ""
@@ -308,6 +320,7 @@ def _render_streaming_channel(channel: _StreamingChannelCapture, budget: int) ->
     return head + marker.decode("utf-8") + tail
 
 
+# 校验参数数量、类型和长度，拒绝空值及包含 NUL 的命令参数。
 def _validated_argv(argv: Sequence[str]) -> list[str]:
     if not argv or len(argv) > 128:
         raise ValueError("sandbox argv must contain between 1 and 128 entries")
@@ -319,6 +332,7 @@ def _validated_argv(argv: Sequence[str]) -> list[str]:
     return command
 
 
+# 仅保留允许的环境变量，并固定离线评测和禁用系统 Git 配置等约束。
 def _sanitized_environment(explicit: Mapping[str, str]) -> dict[str, str]:
     sanitized = {
         key: value
@@ -342,6 +356,7 @@ def _sanitized_environment(explicit: Mapping[str, str]) -> dict[str, str]:
     return sanitized
 
 
+# 统一构造禁用 Shell、限制超时和文本输出的子进程参数。
 def _runner_kwargs(*, cwd: Path, env: Mapping[str, str], timeout: float) -> dict[str, Any]:
     kwargs: dict[str, Any] = {
         "cwd": str(cwd),
@@ -363,12 +378,14 @@ def _runner_kwargs(*, cwd: Path, env: Mapping[str, str], timeout: float) -> dict
 class LocalSandboxProvider:
     name = "local"
 
+    # 配置本地命令运行器和输出大小限制。
     def __init__(self, *, runner: Runner = subprocess.run, max_output_bytes: int = 65536) -> None:
         if max_output_bytes < 256:
             raise ValueError("max_output_bytes must be at least 256")
         self.runner = runner
         self.max_output_bytes = max_output_bytes
 
+    # 检查截止时间并验证宿主目录，构造本地开发会话。
     def acquire(self, spec: SandboxAcquireSpec) -> SandboxSession:
         if spec.deadline_monotonic is not None and time.monotonic() >= spec.deadline_monotonic:
             raise SandboxDeadlineExhausted(
@@ -386,8 +403,10 @@ class LocalSandboxProvider:
             npm_executable="npm.cmd" if sys.platform == "win32" else "npm",
         )
 
+    # 解析受限工作目录和环境，以有界输出捕获执行本地命令。
     def execute(self, session: SandboxSession, command: SandboxCommand) -> SandboxResult:
         argv = _validated_argv(command.argv)
+        # 本地提供方也必须将虚拟目录映射到已校验的挂载根内。
         execution_cwd = self._host_cwd(session, command.cwd)
         env = _sanitized_environment(command.env)
         started_at = time.perf_counter()
@@ -454,6 +473,7 @@ class LocalSandboxProvider:
             output_limit_exceeded=output_limit_exceeded,
         )
 
+    # 通过挂载对应的工作区边界，读取有限头部或指定行窗口。
     def read_file(
         self,
         session: SandboxSession,
@@ -486,6 +506,7 @@ class LocalSandboxProvider:
             line_truncated=result.line_truncated,
         )
 
+    # 检查截止时间和写权限，通过工作区边界原子写入目标文件。
     def write_file(
         self,
         session: SandboxSession,
@@ -501,9 +522,11 @@ class LocalSandboxProvider:
         result = path.mount.boundary.write_bytes_atomic(relative, bytes(content))
         return SandboxFileWrite(bytes_written=result.bytes_written, sha256=result.after_sha256)
 
+    # 本地会话不持有容器等外部资源，释放时直接返回。
     def release(self, session: SandboxSession) -> None:
         return None
 
+    # 在文件操作开始前拒绝已经到期的 MCP 调用。
     @staticmethod
     def _require_file_deadline(deadline_monotonic: float | None) -> None:
         if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
@@ -511,6 +534,7 @@ class LocalSandboxProvider:
                 "sandbox MCP deadline expired during file operation"
             )
 
+    # 将允许的虚拟工作目录映射回对应宿主根，并验证目标是目录。
     @staticmethod
     def _host_cwd(session: SandboxSession, cwd: PurePosixPath) -> Path:
         raw = cwd.as_posix()
@@ -527,6 +551,7 @@ class LocalSandboxProvider:
             raise WorkspaceViolation("sandbox cwd must be a directory")
         return resolved
 
+    # 将超时异常中的字节或文本输出统一转换为字符串。
     @staticmethod
     def _decode_timeout(value: object) -> str:
         if value is None:
@@ -539,6 +564,7 @@ class LocalSandboxProvider:
 class DockerSandboxProvider:
     name = "docker"
 
+    # 校验非 root 用户和资源限制，保存镜像、运行器与传输配置。
     def __init__(
         self,
         *,
@@ -567,9 +593,11 @@ class DockerSandboxProvider:
         self.run_as_user = run_as_user
         self.transfer_chunk_bytes = transfer_chunk_bytes
 
+    # 核验同绑定容器的真实策略，按需创建启动，并清理创建失败的容器。
     def acquire(self, spec: SandboxAcquireSpec) -> SandboxSession:
         binding = spec.context.sandbox_binding_id
         container_name = "codeagent-sandbox-" + hashlib.sha256(binding.encode("utf-8")).hexdigest()[:20]
+        # 复用验证绑定镜像真实 ID，避免同名标签指向新镜像时继续复用旧容器。
         image_identity = self._inspect_image_identity(spec)
         spec_hash = self._spec_hash(spec, image_id=image_identity.image_id)
         creation_attempted = False
@@ -604,6 +632,7 @@ class DockerSandboxProvider:
                     timeout=self._acquire_timeout(spec, 30),
                 )
         except Exception:
+            # 仅回收本次尝试创建的容器，避免异常路径删除既有会话容器。
             if creation_attempted:
                 try:
                     self._run_docker(
@@ -624,6 +653,7 @@ class DockerSandboxProvider:
             npm_executable="npm",
         )
 
+    # 在允许的虚拟目录执行受控容器命令，超时或溢出后重启会话容器。
     def execute(self, session: SandboxSession, command: SandboxCommand) -> SandboxResult:
         argv = _validated_argv(command.argv)
         if not self._valid_virtual_cwd(command.cwd):
@@ -670,6 +700,7 @@ class DockerSandboxProvider:
                 timed_out = True
             output_limit_exceeded = False
             captured_output_bytes = len((stdout + "\n" + stderr).encode("utf-8"))
+        # 终止 Docker 客户端不能保证容器内进程结束，重启会话容器清理残留执行。
         if timed_out or output_limit_exceeded:
             self._restart_after_timeout(session.session_id)
         if streamed_output is None and timed_out and not stderr:
@@ -705,6 +736,7 @@ class DockerSandboxProvider:
             output_limit_exceeded=output_limit_exceeded,
         )
 
+    # 复用宿主挂载的安全读取逻辑，按行数和字节上限返回文件内容。
     def read_file(
         self,
         session: SandboxSession,
@@ -724,6 +756,7 @@ class DockerSandboxProvider:
             deadline_monotonic=deadline_monotonic,
         )
 
+    # 通过容器内分块传输写入文件，并为异常时删除临时文件保留预算。
     def write_file(
         self,
         session: SandboxSession,
@@ -732,6 +765,7 @@ class DockerSandboxProvider:
         *,
         deadline_monotonic: float | None = None,
     ) -> SandboxFileWrite:
+        # 清理运行器使用单独的预算计算，正常写入预算耗尽后仍可尝试移除临时文件。
         writer = Base64ChunkWriter(
             lambda argv, input_text=None: self._control_exec(
                 session,
@@ -750,11 +784,13 @@ class DockerSandboxProvider:
         )
         return writer.write(path, bytes(content))
 
+    # 强制移除会话容器；容器已不存在时视为释放完成。
     def release(self, session: SandboxSession) -> None:
         result = self._run_docker(["rm", "--force", session.session_id], timeout=15, check=False)
         if result.returncode != 0 and "No such container" not in str(result.stderr or ""):
             raise SandboxTransportError(str(result.stderr or "sandbox release failed").strip())
 
+    # 创建无网络、只读根文件系统且受资源限制的非 root 容器。
     def _create_container(
         self,
         spec: SandboxAcquireSpec,
@@ -811,6 +847,7 @@ class DockerSandboxProvider:
             timeout=self._acquire_timeout(spec, 30),
         )
 
+    # 计算提供方准备步骤的超时，为失败后的资源清理预留十五秒。
     @staticmethod
     def _acquire_timeout(spec: SandboxAcquireSpec, maximum: float) -> float:
         if spec.deadline_monotonic is None:
@@ -822,12 +859,14 @@ class DockerSandboxProvider:
             )
         return min(maximum, max(0.1, remaining))
 
+    # 依据剩余绝对预算，限定获取会话失败后的清理耗时。
     @staticmethod
     def _cleanup_timeout(spec: SandboxAcquireSpec, maximum: float) -> float:
         if spec.deadline_monotonic is None:
             return maximum
         return min(maximum, max(0.1, spec.deadline_monotonic - time.monotonic()))
 
+    # 在容器中执行固定文件传输命令，分别使用正常操作和清理预算。
     def _control_exec(
         self,
         session: SandboxSession,
@@ -853,6 +892,7 @@ class DockerSandboxProvider:
             check=False,
         )
 
+    # 为文件传输步骤计算剩余时间，并为清理保留十五秒。
     @staticmethod
     def _file_operation_timeout(
         deadline_monotonic: float | None,
@@ -867,6 +907,7 @@ class DockerSandboxProvider:
             )
         return min(maximum, max(0.1, remaining))
 
+    # 用剩余总预算限定文件传输失败后的清理命令。
     @staticmethod
     def _file_cleanup_timeout(
         deadline_monotonic: float | None,
@@ -876,6 +917,7 @@ class DockerSandboxProvider:
             return maximum
         return min(maximum, max(0.1, deadline_monotonic - time.monotonic()))
 
+    # 停止再启动会话容器，清除超时或输出溢出命令残留的进程。
     def _restart_after_timeout(self, container_name: str) -> None:
         try:
             stopped = self._run_docker(
@@ -890,6 +932,7 @@ class DockerSandboxProvider:
             message = str(started.stderr or stopped.stderr or "restart failed").strip()
             raise SandboxTransportError(f"sandbox container restart failed: {message}")
 
+    # 识别 Docker 守护进程或连接错误，区分传输失败与命令退出失败。
     @staticmethod
     def _raise_for_exec_transport_failure(completed) -> None:
         if int(completed.returncode) == 0:
@@ -905,6 +948,7 @@ class DockerSandboxProvider:
         ):
             raise SandboxTransportError(message or "docker exec transport failed")
 
+    # 使用清理后的环境和超时运行 Docker 命令，按需检查退出码。
     def _run_docker(
         self,
         arguments: Sequence[str],
@@ -929,6 +973,7 @@ class DockerSandboxProvider:
             )
         return completed
 
+    # 读取镜像真实 ID 和环境配置，拒绝重复或未批准的敏感变量。
     def _inspect_image_identity(self, spec: SandboxAcquireSpec) -> _DockerImageIdentity:
         inspected = self._run_docker(
             ["image", "inspect", self.image],
@@ -964,6 +1009,7 @@ class DockerSandboxProvider:
             seen_environment_keys.add(key)
         return _DockerImageIdentity(image_id=image_id, environment=environment)
 
+    # 对镜像身份、挂载路径、用户与隔离策略生成会话规格摘要。
     def _spec_hash(self, spec: SandboxAcquireSpec, *, image_id: str) -> str:
         payload = "|".join(
             [
@@ -984,6 +1030,7 @@ class DockerSandboxProvider:
         )
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+    # 逐项核验容器标签、镜像、权限、资源、挂载和环境后返回运行状态。
     def _validate_existing_container(
         self,
         document: object,
@@ -1045,6 +1092,7 @@ class DockerSandboxProvider:
             )
         return bool(state.get("Running"))
 
+    # 要求容器仅绑定预期的用户数据和技能目录，且读写权限一致。
     def _valid_mounts(self, mounts: list[object], spec: SandboxAcquireSpec) -> bool:
         expected = {
             "/mnt/user-data": (Path(spec.user_data_root).resolve(), True),
@@ -1072,6 +1120,7 @@ class DockerSandboxProvider:
             for destination, (source, writable) in expected.items()
         )
 
+    # 对照镜像环境和固定运行变量，拒绝额外、重复或敏感配置。
     @staticmethod
     def _valid_container_environment(
         value: object,
@@ -1080,6 +1129,7 @@ class DockerSandboxProvider:
         if not isinstance(value, list):
             return False
 
+        # 解析环境变量键值，拒绝缺少等号、重复键和敏感字段。
         def parse(entries: Sequence[str]) -> dict[str, str] | None:
             parsed: dict[str, str] = {}
             for entry in entries:
@@ -1105,6 +1155,7 @@ class DockerSandboxProvider:
         )
         return actual == expected
 
+    # 比较挂载源路径，兼容 Docker Desktop 对 Windows 盘符的映射形式。
     @staticmethod
     def _mount_source_matches(actual: str, expected: Path) -> bool:
         normalized = str(expected).replace("\\", "/").rstrip("/")
@@ -1128,6 +1179,7 @@ class DockerSandboxProvider:
             )
         return actual_normalized in variants
 
+    # 检查临时目录包含写入、禁止执行与禁止提权选项，且容量为 64 MiB。
     @classmethod
     def _valid_tmpfs(cls, value: object) -> bool:
         if not isinstance(value, dict):
@@ -1139,6 +1191,7 @@ class DockerSandboxProvider:
         size = next((part.split("=", 1)[1] for part in parts if part.startswith("size=")), None)
         return size is not None and cls._parse_size(size) == cls._parse_size("64m")
 
+    # 把带 b、k、m、g 后缀的容量配置转换为字节数。
     @staticmethod
     def _parse_size(value: str) -> int:
         match = re.fullmatch(r"(\d+(?:\.\d+)?)([bkmg]?)", str(value).strip().casefold())
@@ -1150,6 +1203,7 @@ class DockerSandboxProvider:
         ]
         return int(number * multiplier)
 
+    # 规范化宿主挂载源并生成绑定参数，拒绝会破坏参数结构的逗号。
     @staticmethod
     def _mount_value(source: str | Path, destination: str, *, readonly: bool) -> str:
         resolved = str(Path(source).resolve())
@@ -1158,12 +1212,14 @@ class DockerSandboxProvider:
         suffix = ",readonly" if readonly else ""
         return f"type=bind,src={resolved},dst={destination}{suffix}"
 
+    # 按字符串前缀检查命令目录是否使用允许的虚拟根；此处不执行规范路径解析。
     @staticmethod
     def _valid_virtual_cwd(cwd: PurePosixPath) -> bool:
         value = cwd.as_posix()
         return value == "/mnt/user-data" or value.startswith("/mnt/user-data/") or value == "/mnt/skills" or value.startswith("/mnt/skills/")
 
 
+# 按配置选择本地或 Docker 提供方，未知后端直接报错。
 def create_sandbox_provider(name: str, **kwargs):
     normalized = str(name).strip().lower()
     if normalized == "local":

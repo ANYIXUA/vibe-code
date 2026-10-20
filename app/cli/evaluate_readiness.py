@@ -10,6 +10,7 @@ from app.services.commercial_readiness import (
 )
 
 
+# 解析命令行参数，用于根据当前准入规则评估部署准备状态。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate CodeAgent controlled pilot readiness.")
     parser.add_argument("--gate", action="store_true", help="Exit with code 1 when pilot readiness is not met.")
@@ -22,6 +23,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# 读取配置，根据当前准入规则评估准备状态，并输出报告及退出码。
 def main() -> None:
     args = parse_args()
     report = evaluate_pilot_readiness(Settings(), gate_path=args.config)

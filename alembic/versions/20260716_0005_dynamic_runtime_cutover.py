@@ -1,8 +1,8 @@
-"""Set the dynamic Agent Runtime as the default for new tasks.
+"""将动态 Agent 运行时设为新任务的默认运行时。
 
-Revision ID: 20260716_0005
-Revises: 20260711_0004
-Create Date: 2026-07-16 00:05:00
+修订 ID： 20260716_0005
+上一版本： 20260711_0004
+创建日期： 2026-07-16 00:05:00
 """
 
 from typing import Sequence, Union
@@ -17,9 +17,10 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+# 将新任务的默认运行时切换为动态 Agent。
 def upgrade() -> None:
-    # Existing rows stay pinned to their original runtime_version. Operators
-    # must drain legacy in-flight tasks before deploying the code cutover.
+    # 存量任务继续使用原有 runtime_version。
+    # 部署运行时代码切换前，运维人员必须排空仍在执行的旧版任务。
     op.alter_column(
         "codeagent_tasks",
         "runtime_version",
@@ -29,6 +30,7 @@ def upgrade() -> None:
     )
 
 
+# 将新任务的默认运行时恢复为旧版规划执行流程。
 def downgrade() -> None:
     op.alter_column(
         "codeagent_tasks",

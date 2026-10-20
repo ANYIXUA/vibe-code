@@ -1,4 +1,4 @@
-"""Commit dispatch intent with task state; deliver to Redis at least once."""
+"""随任务状态提交派发意图，并以至少一次语义投递到 Redis。"""
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -7,10 +7,11 @@ from app.db.models import CodeAgentTask, CodeAgentTaskDispatchOutbox
 from app.services.codeagent_execution_store import begin_write
 
 
+# 为任务当前状态版本暂存唯一派发意图，由外层事务连同状态变更提交。
 def stage_task_dispatch(db, task, reason="state_transition"):
     db.flush()
-    existing = db.query(CodeAgentTaskDispatchOutbox).filter_by(
-        task_id=task.id, task_state_version=task.state_version,
+    existing = db.query(CodeAgentTaskDispatchOutbox).filter_by( # 去重查询
+        task_id=task.id, task_state_version=task.state_version, #业务主键查找已有意图
     ).one_or_none()
     if existing is not None:
         if existing.status == "pending" and reason != "state_transition":
@@ -18,16 +19,18 @@ def stage_task_dispatch(db, task, reason="state_transition"):
         return existing
     record = CodeAgentTaskDispatchOutbox(tenant_id=task.tenant_id, task_id=task.id,
         task_state_version=task.state_version, reason=reason,
-        available_at=task.next_retry_at or datetime.now(timezone.utc), status="pending")
+        available_at=task.next_retry_at or datetime.now(timezone.utc), status="pending") #重试任务不会立刻派发，而是等到预定的退避时间
     db.add(record)
     db.flush()
     return record
 
 
+# 为数据库返回的无时区时间补充 UTC，保持派发时间比较一致。
 def _utc(value):
     return value.replace(tzinfo=value.tzinfo or timezone.utc)
 
 
+# 领取到期或超时的派发记录，校验任务版本后投递 Redis 并按认领标识回写结果。
 def flush_task_dispatch_outbox(db, *, publisher=None, dead_letter_publisher=None, limit=100, task_id=None, now=None):
     if limit < 1:
         raise ValueError("limit must be positive")
@@ -68,6 +71,7 @@ def flush_task_dispatch_outbox(db, *, publisher=None, dead_letter_publisher=None
         record.status, record.delivery_claim_id = "publishing", claim
         record.attempt_count += 1
         record.updated_at = now
+        # 先提交领取标识再执行 Redis I/O，避免持有数据库锁等待外部投递。
         db.commit()
         try:
             if dead_letter:
@@ -82,6 +86,7 @@ def flush_task_dispatch_outbox(db, *, publisher=None, dead_letter_publisher=None
         else:
             delivered = True
         begin_write(db)
+        # 只允许当前领取者回写，超时接管后的旧投递结果不能覆盖新状态。
         record = db.query(CodeAgentTaskDispatchOutbox).filter_by(id=record_id,
             status="publishing", delivery_claim_id=claim).with_for_update().one_or_none()
         if record is None:

@@ -8,6 +8,7 @@ from app.core.runtime import bind_runtime, create_runtime_resources
 from app.services.task_queue import list_codeagent_dlq_entries, replay_codeagent_dlq_entry
 
 
+# 解析命令行参数，用于将指定死信消息重新投递到任务流。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Inspect or redeliver DLQ transport messages. Terminal tasks stay terminal; use the task fork API for a new execution.")
     parser.add_argument("--entry-id", help="Redis Stream entry id to replay.")
@@ -16,6 +17,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# 命令行入口：将指定死信消息重新投递到任务流，并管理所需运行资源。
 def main() -> None:
     args = parse_args()
     settings = load_settings()

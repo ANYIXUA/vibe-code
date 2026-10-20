@@ -1,8 +1,8 @@
-"""Add tool-result trust and task budget records.
+"""添加工具结果可信度与任务预算记录。
 
-Revision ID: 20260811_0009
-Revises: 20260809_0008
-Create Date: 2026-08-11 00:09:00
+修订 ID： 20260811_0009
+上一版本： 20260809_0008
+创建日期： 2026-08-11 00:09:00
 """
 
 from typing import Sequence, Union
@@ -17,6 +17,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+# 添加工具结果可信度，以及按任务和调用记录的预算账本。
 def upgrade() -> None:
     op.add_column(
         "codeagent_tool_calls",
@@ -83,6 +84,7 @@ def upgrade() -> None:
     )
 
 
+# 删除预算账本，并移除工具结果可信度及其索引。
 def downgrade() -> None:
     op.drop_index(
         "ix_codeagent_budget_records_tenant_id",

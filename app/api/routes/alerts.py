@@ -18,10 +18,12 @@ class AlertAckRequest(BaseModel):
     acknowledged_by: str = "operator"
 
 
+# 生成带 UTC 时区的告警接收或确认时间。
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# 校验告警入口的 Bearer 凭证，失败时返回统一的未认证错误。
 def _require_alert_webhook_token(authorization: str | None) -> None:
     expected = f"Bearer {get_runtime().settings.alert_webhook_token}"
     if authorization != expected:
@@ -33,10 +35,12 @@ def _require_alert_webhook_token(authorization: str | None) -> None:
         )
 
 
+# 将告警字段编码为保留中文、键序稳定的 JSON 文本。
 def _json_dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
+# 解析 Redis 中保存的 JSON 字段，格式异常时使用指定默认值。
 def _json_loads(value: str, default: Any) -> Any:
     try:
         return json.loads(value)
@@ -44,6 +48,7 @@ def _json_loads(value: str, default: Any) -> Any:
         return default
 
 
+# 将一条告警流记录转换为接口返回结构，并还原告警列表。
 def _delivery_from_stream_entry(entry_id: str, fields: dict[str, str]) -> dict[str, Any]:
     return {
         "entry_id": entry_id,
@@ -56,6 +61,7 @@ def _delivery_from_stream_entry(entry_id: str, fields: dict[str, str]) -> dict[s
     }
 
 
+# 验证 webhook 凭证后，将告警写入 Redis Stream 并返回记录编号。
 @router.post("/webhook")
 async def receive_alertmanager_webhook(
     payload: dict[str, Any],
@@ -75,6 +81,7 @@ async def receive_alertmanager_webhook(
     return {"status": "received", "entry_id": str(entry_id)}
 
 
+# 按接收顺序倒序读取最近的告警记录，并限制查询数量。
 @router.get("/deliveries/latest")
 def list_latest_alert_deliveries(limit: int = 20) -> dict[str, object]:
     settings = get_runtime().settings
@@ -85,6 +92,7 @@ def list_latest_alert_deliveries(limit: int = 20) -> dict[str, object]:
     return {"deliveries": [_delivery_from_stream_entry(str(entry_id), fields) for entry_id, fields in entries]}
 
 
+# 读取指定告警，再追加一条包含确认人和确认时间的流记录。
 @router.post("/deliveries/{entry_id}/ack")
 def acknowledge_alert_delivery(entry_id: str, payload: AlertAckRequest) -> dict[str, object]:
     settings = get_runtime().settings

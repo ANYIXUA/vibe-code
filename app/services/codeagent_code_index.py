@@ -42,10 +42,12 @@ class CodeIndex:
     edges: list[dict[str, str]]
 
 
+# 生成仓库相对路径，供索引和证据引用使用。
 def _relative(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
 
 
+# 枚举 app 下的 Python 源码，并跳过缓存和开发环境目录。
 def _iter_python_files() -> list[Path]:
     files = []
     for root in (REPO_ROOT / "app",):
@@ -57,6 +59,7 @@ def _iter_python_files() -> list[Path]:
     return files
 
 
+# 从普通函数调用或属性调用中提取末级名称。
 def _call_name(node: ast.AST) -> str | None:
     if isinstance(node, ast.Name):
         return node.id
@@ -65,6 +68,7 @@ def _call_name(node: ast.AST) -> str | None:
     return None
 
 
+# 遍历语法树，汇总当前节点内调用过的名称并去重。
 def _extract_calls(node: ast.AST) -> list[str]:
     calls = []
     for child in ast.walk(node):
@@ -75,6 +79,7 @@ def _extract_calls(node: ast.AST) -> list[str]:
     return sorted(set(calls))
 
 
+# 识别 HTTP 路由装饰器，记录接口与源码处理函数的对应关系。
 def _extract_routes(decorators: list[ast.expr], relative_path: str, handler: str, line: int) -> list[dict[str, str]]:
     # 识别 FastAPI 装饰器，如 @router.get("/path")，建立接口到函数的映射。
     routes: list[dict[str, str]] = []
@@ -100,6 +105,7 @@ def _extract_routes(decorators: list[ast.expr], relative_path: str, handler: str
     return routes
 
 
+# 解析源码中的函数、类和路由，建立符号索引与局部调用边并缓存。
 @lru_cache(maxsize=1)
 def build_code_index() -> CodeIndex:
     # AST 索引是只读静态分析，不执行项目代码，因此适合内网安全沙盒。
@@ -140,12 +146,14 @@ def build_code_index() -> CodeIndex:
     return CodeIndex(symbols=symbols, api_routes=api_routes, edges=edges)
 
 
+# 按查询词在符号名称、类型和路径中的命中数量计算相关度。
 def _score(query: str, symbol: CodeSymbolInfo) -> float:
     haystack = f"{symbol.name} {symbol.qualified_name} {symbol.path} {symbol.kind}".lower()
     tokens = [token.lower() for token in query.split()]
     return sum(1 for token in tokens if token in haystack)
 
 
+# 检索静态符号索引，返回按相关度排序且带源码引用的结果。
 def search_symbols(query: str, top_k: int = 10) -> list[dict[str, object]]:
     scored = [(symbol, _score(query, symbol)) for symbol in build_code_index().symbols]
     scored = [(symbol, score) for symbol, score in scored if score > 0]
@@ -156,10 +164,12 @@ def search_symbols(query: str, top_k: int = 10) -> list[dict[str, object]]:
     ]
 
 
+# 将索引中的 API 路由转换成可序列化的字典列表。
 def list_api_routes() -> list[dict[str, object]]:
     return [asdict(route) for route in build_code_index().api_routes]
 
 
+# 统计已索引的符号、接口路由和调用边数量。
 def get_code_index_summary() -> dict[str, object]:
     index = build_code_index()
     return {
@@ -169,6 +179,7 @@ def get_code_index_summary() -> dict[str, object]:
     }
 
 
+# 以检索命中的符号为起点，提取相邻调用边及关联节点。
 def build_call_graph(query: str, top_k: int = 3, max_related: int = 8) -> dict[str, object]:
     # 先找命中的符号作为种子，再展开与这些符号相邻的调用边。
     index = build_code_index()
@@ -191,5 +202,6 @@ def build_call_graph(query: str, top_k: int = 3, max_related: int = 8) -> dict[s
     return {"nodes": nodes, "edges": edges}
 
 
+# 清除静态索引缓存，使后续检索重新扫描当前源码。
 def clear_code_index_cache() -> None:
     build_code_index.cache_clear()

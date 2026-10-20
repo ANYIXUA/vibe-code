@@ -77,9 +77,10 @@ NON_RETRYABLE_STOP_REASONS = frozenset(
 
 
 class TerminalWorkflowError(RuntimeError):
-    """A governed terminal outcome that must not be retried or dead-lettered."""
+    """治理规则已确定的终态，不能再次重试或转入死信。"""
 
 
+# 记录任务状态竞争，并判断最新状态是否已经允许确认当前消息。
 def _handle_task_state_conflict(exc: TaskStateConflict) -> bool:
     log_exception(
         logger,
@@ -98,20 +99,24 @@ def _handle_task_state_conflict(exc: TaskStateConflict) -> bool:
     return exc.current_status in {*TASK_TERMINAL_STATUSES, "waiting_confirmation"}
 
 
+# 解析 Worker 是否只处理一次消息的启动参数。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="CodeAgent async task worker")
     parser.add_argument("--once", action="store_true", help="Process one message then exit.")
     return parser.parse_args()
 
 
+# 用主机名和进程编号构造当前 Redis 消费者名称。
 def _build_consumer_name() -> str:
     return f"{socket.gethostname()}-{os.getpid()}"
 
 
+# 获取当前 Worker 入口绑定的运行配置。
 def _settings() -> Settings:
     return get_runtime().settings
 
 
+# 读取故障演练开关，供验证重试与恢复路径使用。
 def _worker_force_fail() -> bool:
     return os.getenv("CODEAGENT_WORKER_FORCE_FAIL", "").strip().lower() in {
         "1",
@@ -121,6 +126,7 @@ def _worker_force_fail() -> bool:
     }
 
 
+# 对缺少显式租约的历史任务，根据更新时间判断运行是否过期。
 def _task_is_running_stale(task_updated_at) -> bool:
     if not task_updated_at:
         return True
@@ -130,6 +136,7 @@ def _task_is_running_stale(task_updated_at) -> bool:
     )
 
 
+# 优先检查显式租约期限，兼容历史任务的更新时间判定。
 def _lease_expired(task) -> bool:
     if task.lease_expires_at is None:
         return _task_is_running_stale(task.updated_at)
@@ -139,7 +146,8 @@ def _lease_expired(task) -> bool:
 
 
 class _TaskHeartbeat:
-    """Renew only our live claim, with a separate session and bounded shutdown."""
+    """使用独立会话只为当前有效执行权续租，并限制停止等待时间。"""
+    # 保存任务和执行权身份，并创建独立的租约续期线程。
     def __init__(self, task_id, claim_id):
         self.factory = get_runtime().session_factory
         self.task_id, self.claim_id = task_id, claim_id
@@ -147,6 +155,7 @@ class _TaskHeartbeat:
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._run, name="codeagent-lease", daemon=True)
 
+    # 定期使用独立会话续租，执行权失效时停止续期。
     def _run(self):
         while not self.stop.wait(max(0.1, min(30, self.seconds / 3))):
             try:
@@ -156,11 +165,13 @@ class _TaskHeartbeat:
             except Exception:
                 logger.warning("Task lease renewal failed", extra={"task_id": self.task_id})
 
+    # 通知续租线程停止，并在有限时间内等待退出。
     def close(self):
         self.stop.set()
         self.thread.join(timeout=1)
 
 
+# 锁定任务并再次确认租约过期，再提交取消或安排重试与死信。
 def _recover_stale_task(db, task, queue_message):
     from app.services.codeagent_execution_store import begin_write
     begin_write(db)
@@ -176,6 +187,7 @@ def _recover_stale_task(db, task, queue_message):
     return True
 
 
+# 投递已到期的重试任务，并清除已成功投递的时间标记。
 def _recover_scheduled_retries() -> None:
     settings = _settings()
     due_task_ids = flush_due_codeagent_retries(settings=settings, limit=settings.codeagent_recovery_batch_size)
@@ -189,6 +201,7 @@ def _recover_scheduled_retries() -> None:
         db.close()
 
 
+# 分批接管租约过期任务，并补投逾期但尚未恢复的重试任务。
 def _recover_stale_tasks() -> None:
     settings = _settings()
     db = get_runtime().session_factory()
@@ -216,6 +229,7 @@ def _recover_stale_tasks() -> None:
         db.close()
 
 
+# 在重试上限内持久化指数退避计划，耗尽后保存失败和死信投递意图。
 def _schedule_retry_or_dead_letter(
     db,
     task,
@@ -248,12 +262,15 @@ def _schedule_retry_or_dead_letter(
         commit=False,
     )
     from app.services.codeagent_dispatch_outbox import stage_task_dispatch
+    # 失败终态与死信意图同事务保存，Redis 故障恢复后仍可继续补投。
     stage_task_dispatch(db, task, "dead_letter")
     db.commit()
+    # 只发布已提交的调度意图，允许重复投递但由持久化账本保证恢复依据。
     flush_task_dispatch_outbox(db, task_id=task.id,
         dead_letter_publisher=push_codeagent_task_to_dlq)
 
 
+# 读取任务发起账号的当前角色，兼容没有账号查询接口的测试替身。
 def _resolve_task_user_role(db, task) -> str:
     try:
         user = get_user_by_username(db, task.requested_by)
@@ -262,6 +279,7 @@ def _resolve_task_user_role(db, task) -> str:
     return user.role if user else "user"
 
 
+# 读取任务已有最大事件序号，为本次执行确定连续的起始位置。
 def _event_sink_start_sequence(db, task) -> int:
     latest_sequence = (
         db.query(func.max(CodeAgentTaskEvent.sequence))
@@ -272,13 +290,12 @@ def _event_sink_start_sequence(db, task) -> int:
 
 
 def _require_live_execution_claim(db, task, required_claim_id):
-    """Fence Worker writes while holding the task lock through their commit.
+    """在持有任务锁直至提交期间校验执行权，阻止过期 Worker 写入。
 
-    Recovery deliberately does not use this guard: it owns the transition away
-    from an expired claim after checking expiry under the same task lock.
+    恢复流程在同一任务锁下确认租约过期后负责接管，因而不使用此保护入口。
     """
     if required_claim_id is None:
-        return task  # Synchronous callers have no Worker lease to renew or fence.
+        return task  # 同步调用没有需要续期或校验的 Worker 租约。
     from app.services.codeagent_execution_store import begin_write, task_lease_expired
     begin_write(db)
     current = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one_or_none()
@@ -290,6 +307,7 @@ def _require_live_execution_claim(db, task, required_claim_id):
     return current
 
 
+# 驱动统一 AgentRuntime，将事件持久化，并区分暂停、可重试失败和确定终态。
 def _run_workflow_with_event_persistence(
     db,
     task,
@@ -315,7 +333,7 @@ def _run_workflow_with_event_persistence(
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):
         if event.event == "cancelled":
-            # The cancellation transition already committed its durable event.
+            # 取消状态变更已提交持久化事件，此处直接返回，避免重复写入。
             return dict(event.payload.get("result") or {}, stop_reason="cancelled")
         if event.persisted_id is None:
             _require_live_execution_claim(db, task, required_claim_id)
@@ -356,6 +374,7 @@ def _run_workflow_with_event_persistence(
     return terminal_result
 
 
+# 校验并认领队列任务，在租约保护下运行 Agent，处理结果及失败恢复。
 def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
     settings = _settings()
     db = get_runtime().session_factory()
@@ -382,9 +401,11 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             return _recover_stale_task(db, task, queue_message)
 
         candidate_claim_id = str(uuid.uuid4())
+        # 将任务推进到运行状态，并记录本次执行权及租约边界。
         update_codeagent_task_running(db, task, claim_id=candidate_claim_id)
         execution_claim_id = candidate_claim_id
         heartbeat = _TaskHeartbeat(task.id, candidate_claim_id)
+        # 使用独立心跳续租，长模型调用期间不占用业务会话维持租约。
         heartbeat.thread.start()
         if _worker_force_fail():
             raise RuntimeError("Forced worker failure.")
@@ -460,6 +481,7 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         return True
     finally:
         if heartbeat is not None:
+            # 任务结束或执行权失效后停止心跳，避免旧执行者继续续租。
             heartbeat.close()
         try:
             if task is not None and task.status in TASK_TERMINAL_STATUSES:
@@ -472,11 +494,13 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         db.close()
 
 
+# 处理任务消息，仅在处理结果允许时确认 Redis 投递。
 def _process_and_ack(queue_message: CodeAgentQueueMessage) -> None:
     if process_queue_message(queue_message):
         acknowledge_codeagent_task_message(queue_message.message_id, settings=_settings())
 
 
+# 执行任务恢复及审计、投递和副作用补偿等后台维护。
 def _run_recovery_cycle() -> None:
     settings = _settings()
     _recover_scheduled_retries()
@@ -484,6 +508,7 @@ def _run_recovery_cycle() -> None:
     db = get_runtime().session_factory()
     try:
         reconcile_side_effects(db, limit=settings.codeagent_recovery_batch_size)
+        # 只发布已提交的调度意图，允许重复投递但由持久化账本保证恢复依据。
         flush_task_dispatch_outbox(db, limit=settings.codeagent_recovery_batch_size)
         published = flush_audit_outbox(db, batch_size=settings.codeagent_recovery_batch_size)
         if published:
@@ -492,6 +517,7 @@ def _run_recovery_cycle() -> None:
         db.close()
 
 
+# 优先接管一条待确认消息；没有可接管消息时，再读取一条新任务。
 def _consume_single_batch(consumer_name: str) -> bool:
     settings = _settings()
     reclaimed_messages = claim_stale_codeagent_task_messages(
@@ -509,6 +535,7 @@ def _consume_single_batch(consumer_name: str) -> bool:
     return False
 
 
+# 循环调用消费函数，异常时使用有上限的退避，并响应停止信号。
 def run_worker_loop(
     consumer_name: str,
     consume_once: Callable[[str], object],
@@ -559,6 +586,7 @@ def run_worker_loop(
             consecutive_failures = 0
 
 
+# 显式创建并绑定 Worker 资源，启动消费循环并在退出时释放。
 def worker_main(
     settings: Settings | None = None,
     resources: RuntimeResources | None = None,
@@ -580,6 +608,7 @@ def worker_main(
                 return
             last_recovery_at = 0.0
 
+            # 到达恢复周期时先执行维护，再尝试消费一条任务消息。
             def consume_once(active_consumer_name: str) -> bool:
                 nonlocal last_recovery_at
                 now = time.monotonic()
@@ -598,6 +627,7 @@ def worker_main(
         runtime.close()
 
 
+# 启动 Worker 的命令行入口。
 def main() -> None:
     worker_main()
 

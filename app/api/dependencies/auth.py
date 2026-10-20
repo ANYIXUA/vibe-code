@@ -21,6 +21,7 @@ class AuthenticatedUser(TypedDict):
     permission_tags: list[str]
 
 
+# 从请求依赖中取得访问令牌，再验证账号是否存在且处于启用状态。
 def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
@@ -31,7 +32,7 @@ def get_current_user(
 
 
 def authenticate_access_token(db: Session, token: str) -> AuthenticatedUser:
-    """Resolve an access token without coupling authentication to HTTP dependencies."""
+    """独立验证访问令牌，避免将认证逻辑绑定到 HTTP 依赖注入。"""
 
     settings = get_runtime().settings
     try:

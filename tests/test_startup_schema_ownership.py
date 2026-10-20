@@ -1,4 +1,4 @@
-"""Service entrypoints must not create PostgreSQL tables ahead of Alembic."""
+"""服务入口不得在 Alembic 迁移之前创建 PostgreSQL 表。"""
 from types import SimpleNamespace
 
 from sqlalchemy import create_engine, create_mock_engine, inspect

@@ -12,7 +12,7 @@ from app.services.rag_knowledge_client import RAGKnowledgeClient, RAGNodeSetting
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# 当前版本是本地优先检索：先验证任务链路，后续再接向量库、BM25 服务和 rerank。
+# 本模块组合本地代码检索与可选外部知识库；外部向量检索和重排由 RAG 服务负责。
 SKIP_DIRS = {".git", ".idea", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache"}
 CODE_DIRS = ("app", "alembic", "ops")
 DOC_FILES = ("README.md",)
@@ -76,6 +76,7 @@ class RetrievalBatch:
     fallback_strategy: str | None = None
 
 
+# 读取当前运行时配置，创建携带租户与权限标签的 RAG 客户端。
 def get_rag_knowledge_client() -> RAGKnowledgeClient:
     settings = get_runtime().settings
     return RAGKnowledgeClient(
@@ -91,24 +92,29 @@ def get_rag_knowledge_client() -> RAGKnowledgeClient:
     )
 
 
+# 将文件路径转换为仓库相对路径，保持检索引用一致。
 def _relative_path(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
 
 
+# 检查路径是否穿过缓存或虚拟环境等不参与检索的目录。
 def _should_skip(path: Path) -> bool:
     return any(part in SKIP_DIRS for part in path.parts)
 
 
+# 跳过超出大小限制的文件，以 UTF-8 容错方式读取候选文本。
 def _safe_read_text(path: Path) -> str:
     if path.stat().st_size > MAX_FILE_BYTES:
         return ""
     return path.read_text(encoding="utf-8", errors="ignore")
 
 
+# 提取英文标识符、路径片段和单个汉字，供关键词打分使用。
 def _tokenize(text: str) -> list[str]:
     return [item.lower() for item in re.findall(r"[A-Za-z0-9_/\-.]+|[\u4e00-\u9fff]", text)]
 
 
+# 按指定根文件、目录和扩展名收集可建立索引的文件。
 def _iter_files(base_dirs: tuple[str, ...], root_files: tuple[str, ...], extensions: set[str]) -> list[Path]:
     files: list[Path] = []
     for root_file in root_files:
@@ -125,11 +131,13 @@ def _iter_files(base_dirs: tuple[str, ...], root_files: tuple[str, ...], extensi
     return files
 
 
+# 识别 Python 函数和类的声明行，提取分块标题。
 def _detect_symbol_from_line(line: str) -> str | None:
     match = re.match(r"\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)", line)
     return match.group(1) if match else None
 
 
+# 按源码符号或文档标题切分内容，并为每块保存路径、行号和引用。
 def _build_chunks(path: Path, source_type: str) -> list[RetrievalHit]:
     # 按函数/类/Markdown 标题切块，比整文件检索更容易命中相关上下文。
     content = _safe_read_text(path)
@@ -185,6 +193,7 @@ def _build_chunks(path: Path, source_type: str) -> list[RetrievalHit]:
     return chunks
 
 
+# 按代码或文档类型扫描并缓存检索片段，减少重复读盘。
 @lru_cache(maxsize=8)
 def _cached_chunks(index_type: str) -> tuple[RetrievalHit, ...]:
     # 扫描仓库比较耗时，缓存 chunk 可以让多次检索保持轻量。
@@ -200,6 +209,7 @@ def _cached_chunks(index_type: str) -> tuple[RetrievalHit, ...]:
     return tuple(chunks)
 
 
+# 结合封顶词频、标题、路径和领域提示计算片段的关键词相关度。
 def _score(query: str, hit: RetrievalHit) -> tuple[float, str]:
     # 简化版 BM25/Rerank：词频封顶避免长文档刷分，再叠加标题、路径和工程领域提示。
     query_tokens = _tokenize(query)
@@ -219,6 +229,7 @@ def _score(query: str, hit: RetrievalHit) -> tuple[float, str]:
     return math.log1p(score), "keyword/title/path/domain match"
 
 
+# 查询涉及特定工程领域时，提高对应实现文件的检索权重。
 def _domain_path_boost(query: str, path: str) -> float:
     normalized_query = query.lower()
     normalized_path = path.lower()
@@ -230,12 +241,14 @@ def _domain_path_boost(query: str, path: str) -> float:
     return 0.0
 
 
+# 判断查询是否包含代码或工程运维线索，以补充本地代码检索范围。
 def _has_code_hint(query: str) -> bool:
     normalized_query = query.lower()
     query_tokens = set(_tokenize(query))
     return bool(query_tokens & CODE_HINT_TOKENS) or any(phrase in normalized_query for phrase in CODE_HINT_PHRASES)
 
 
+# 为缓存片段评分、排序并截取指定数量的检索结果。
 def _search_index(query: str, index_type: str, top_k: int) -> list[dict[str, object]]:
     scored = []
     for hit in _cached_chunks(index_type):
@@ -253,14 +266,17 @@ def _search_index(query: str, index_type: str, top_k: int) -> list[dict[str, obj
     return results
 
 
+# 在本地代码片段索引中检索相关实现。
 def search_code(query: str, top_k: int = 5) -> list[dict[str, object]]:
     return _search_index(query, "code", top_k)
 
 
+# 在本地文档片段索引中检索相关说明。
 def search_docs(query: str, top_k: int = 5) -> list[dict[str, object]]:
     return _search_index(query, "docs", top_k)
 
 
+# 合并文档和代码检索结果，筛选包含 API 线索的条目。
 def search_api_docs(query: str, top_k: int = 5) -> list[dict[str, object]]:
     hits = [
         item
@@ -270,6 +286,7 @@ def search_api_docs(query: str, top_k: int = 5) -> list[dict[str, object]]:
     return hits[:top_k]
 
 
+# 优先按引用去重，否则使用路径和起始行标识同一条命中。
 def _dedupe_hits(hits: list[dict[str, object]]) -> list[dict[str, object]]:
     deduped: list[dict[str, object]] = []
     seen: set[str] = set()
@@ -282,6 +299,7 @@ def _dedupe_hits(hits: list[dict[str, object]]) -> list[dict[str, object]]:
     return deduped
 
 
+# 为外部知识和本地实现分配结果名额，再去重补齐剩余名额。
 def _merge_domain_hits(
     rag_hits: list[dict[str, object]],
     local_hits: list[dict[str, object]],
@@ -311,6 +329,7 @@ def _merge_domain_hits(
     return selected[:top_k]
 
 
+# 按检索范围组合外部 RAG 与本地检索，保留降级状态和回退策略。
 def retrieve_context_batch_for_scopes(
     query: str,
     retrieval_scopes: list[str],
@@ -334,6 +353,7 @@ def retrieve_context_batch_for_scopes(
         rag_client = get_rag_knowledge_client()
         rag_fail_open = bool(getattr(rag_client.settings, "fail_open", True))
         if allow_external_rag:
+            # 外部知识查询携带独立状态和轨迹，调用失败后仍需保留降级依据。
             rag_result = rag_client.query(query, top_k=normalized_top_k)
             rag_status = rag_result.status
             rag_reason = rag_result.degradation_reason
@@ -350,6 +370,7 @@ def retrieve_context_batch_for_scopes(
     )
     fallback = outage_or_suppressed and rag_fail_open
     fail_closed = outage_or_suppressed and not rag_fail_open
+    # 只有允许回退时才补查本地文档；关闭回退策略仍保留独立的代码检索结果。
     if fallback:
         local_hits.extend(search_docs(query, normalized_top_k))
     if not knowledge_active and not local_active:
@@ -361,6 +382,7 @@ def retrieve_context_batch_for_scopes(
         key=lambda item: float(item.get("score", 0.0)),
         reverse=True,
     )
+    # 分配两类来源的名额，避免某一类分数尺度压过另一类证据。
     hits = _merge_domain_hits(rag_hits, sorted_local_hits, normalized_top_k)
     return RetrievalBatch(
         hits=hits,
@@ -373,12 +395,13 @@ def retrieve_context_batch_for_scopes(
     )
 
 
+# 为旧 MCP 知识工具执行本地检索，不创建或调用外部 RAG 客户端。
 def retrieve_local_context_for_scopes(
     query: str,
     retrieval_scopes: list[str],
     top_k: int = 5,
 ) -> list[dict[str, object]]:
-    """Resolve legacy MCP retrieval scopes without resolving or calling external RAG."""
+    """为旧 MCP 工具解析本地检索范围，不创建或调用外部 RAG。"""
     normalized_top_k = max(1, int(top_k))
     scopes = set(retrieval_scopes)
     if _has_code_hint(query):
@@ -401,6 +424,7 @@ def retrieve_local_context_for_scopes(
     )[:normalized_top_k]
 
 
+# 执行按范围检索，并仅向兼容调用方返回命中列表。
 def retrieve_context_for_scopes(
     query: str,
     retrieval_scopes: list[str],
@@ -409,6 +433,7 @@ def retrieve_context_for_scopes(
     return retrieve_context_batch_for_scopes(query, retrieval_scopes, top_k).hits
 
 
+# 将旧工具名映射成检索范围，再复用统一的上下文检索入口。
 def retrieve_context_for_tools(query: str, tool_names: list[str], top_k: int = 5) -> list[dict[str, object]]:
     # 兼容旧调用方；新的 Agent 主链路应传 retrieval_scopes，而不是混用工具名。
     tool_scope_map = {
@@ -424,5 +449,6 @@ def retrieve_context_for_tools(query: str, tool_names: list[str], top_k: int = 5
     return retrieve_context_for_scopes(query, scopes, top_k)
 
 
+# 清除本地片段缓存，使后续检索重新读取代码和文档。
 def clear_retrieval_cache() -> None:
     _cached_chunks.cache_clear()

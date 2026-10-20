@@ -18,19 +18,21 @@ class SemanticJudgeResult:
 
 
 class SemanticJudge(Protocol):
+    # 约定按任务上下文和最终答案返回语义验收结果的接口。
     def evaluate(self, context: AgentContext, answer: str) -> SemanticJudgeResult: ...
 
 
 class InProcessSemanticJudge:
-    """Optional adapter for a process-local deterministic semantic model.
+    """当前进程内确定性语义模型的可选适配器。
 
-    The adapter deliberately accepts only an already loaded local model object;
-    it has no URL, transport, or socket integration.
+    只接受已经加载的本地模型对象，不接入 URL、传输层或套接字。
     """
 
+    # 保存已经加载到当前进程的可选语义模型对象。
     def __init__(self, local_model: object | None = None) -> None:
         self.local_model = local_model
 
+    # 调用本地模型的固定量表，校验返回结构并整理接受状态、原因和评分。
     def evaluate(self, context: AgentContext, answer: str) -> SemanticJudgeResult:
         if self.local_model is None:
             return SemanticJudgeResult(

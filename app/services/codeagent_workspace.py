@@ -32,11 +32,11 @@ WINDOWS_RESERVED_NAMES = {
 
 
 class WorkspaceViolation(ValueError):
-    """A requested path or operation escaped the canonical workspace boundary."""
+    """请求的路径或操作越过了规范化工作区边界。"""
 
 
 class WorkspaceEditConflict(WorkspaceViolation):
-    """The requested deterministic text replacement could not be applied safely."""
+    """请求的确定性文本替换无法安全应用。"""
 
 
 @dataclass(frozen=True)
@@ -60,18 +60,21 @@ class WorkspaceReadResult:
     line_truncated: bool = False
 
 
+# 在平台提供检测接口时识别目录联接。
 def _is_junction(path: Path) -> bool:
     checker = getattr(os.path, "isjunction", None)
     return bool(checker(path)) if checker is not None else False
 
 
+# 提取设备号和文件节点号，供打开前后的文件身份比较。
 def _identity(stat_result: os.stat_result) -> tuple[int, int]:
     return int(stat_result.st_dev), int(stat_result.st_ino)
 
 
 class WorkspaceBoundary:
-    """Resolve and open repository paths without trusting lexical path prefixes."""
+    """通过规范路径与文件校验解析、打开仓库文件，不依赖字符串前缀判断归属。"""
 
+    # 拒绝链接根目录，并记录实际存在的规范化工作区根路径。
     def __init__(self, root: str | Path) -> None:
         configured_root = Path(root).expanduser()
         if configured_root.is_symlink() or _is_junction(configured_root):
@@ -85,6 +88,7 @@ class WorkspaceBoundary:
         self.root = canonical_root
         self._root_key = self._path_key(canonical_root)
 
+    # 校验相对路径、设备名和每级链接，确认规范化目标仍在工作区内。
     def resolve(self, path: str | Path, *, must_exist: bool = True) -> Path:
         raw = os.fspath(path)
         if not raw or "\x00" in raw:
@@ -102,6 +106,7 @@ class WorkspaceBoundary:
                 raise WorkspaceViolation("workspace path contains a reserved device name")
 
         lexical = self.root.joinpath(candidate_path)
+        # 规范化前后均检查链接或联接，既校验请求路径，也校验解析后的目标路径。
         self._reject_reparse_points(lexical)
         try:
             resolved = lexical.resolve(strict=must_exist)
@@ -113,11 +118,13 @@ class WorkspaceBoundary:
             raise WorkspaceViolation("workspace path does not exist")
         return resolved
 
+    # 先确认目标属于工作区，再生成统一的相对路径表示。
     def relative_path(self, path: str | Path) -> str:
         candidate = Path(path).resolve(strict=False)
         self._ensure_within_root(candidate)
         return candidate.relative_to(self.root).as_posix()
 
+    # 识别凭据目录、密钥和真实环境文件，保留示例配置可访问。
     def is_sensitive(self, path: str | Path) -> bool:
         raw_parts = [part.casefold() for part in Path(os.fspath(path)).parts]
         if any(part in SENSITIVE_PATH_PARTS for part in raw_parts):
@@ -129,8 +136,9 @@ class WorkspaceBoundary:
             name.startswith(".env.") and name not in {".env.example", ".env.production.example"}
         )
 
+    # 验证工作区是有效的关联 Git worktree，并拒绝根目录中的敏感条目。
     def require_isolated_worktree(self) -> None:
-        """Require a clean linked worktree before enabling model-controlled mutation."""
+        """启用模型控制的修改前，要求使用有效且根目录无敏感条目的关联 worktree。"""
 
         marker = self.root / ".git"
         if marker.is_symlink() or _is_junction(marker) or not marker.is_file():
@@ -163,6 +171,7 @@ class WorkspaceBoundary:
                 + ", ".join(sensitive_entries)
             )
 
+    # 安全打开非敏感文件并校验身份，在字节上限内读取 UTF-8 文本。
     def read_text(self, path: str | Path, *, max_bytes: int) -> str:
         if max_bytes < 1:
             raise ValueError("max_bytes must be positive")
@@ -180,6 +189,7 @@ class WorkspaceBoundary:
         except OSError as exc:
             raise WorkspaceViolation("workspace file could not be opened safely") from exc
         try:
+            # 比较已打开文件与预检对象的身份，减少检查到打开之间的路径替换风险。
             if _identity(os.fstat(descriptor)) != _identity(before):
                 raise WorkspaceViolation("workspace file changed while opening")
             if self.resolve(relative, must_exist=True) != resolved:
@@ -189,6 +199,7 @@ class WorkspaceBoundary:
             os.close(descriptor)
         return payload.decode("utf-8", errors="replace")
 
+    # 流式计算全文件长度和哈希，仅保留受预算限制的头部内容。
     def read_bytes_head(self, path: str | Path, *, max_bytes: int) -> WorkspaceReadResult:
         if max_bytes < 1:
             raise ValueError("max_bytes must be positive")
@@ -230,6 +241,7 @@ class WorkspaceBoundary:
             truncated=total > max_bytes,
         )
 
+    # 流式扫描指定行窗口并计算完整文件哈希，限制所选内容占用的内存。
     def read_bytes_window(
         self,
         path: str | Path,
@@ -238,12 +250,11 @@ class WorkspaceBoundary:
         max_lines: int,
         max_bytes: int,
     ) -> WorkspaceReadResult:
-        """Read a bounded line window while hashing the complete file.
+        """读取受限的行窗口，同时计算完整文件的哈希。
 
-        The scanner never retains bytes before the requested line and caps an
-        oversized selected line at ``max_bytes``. A truncated oversized line
-        advances continuation to the following line so callers cannot loop on
-        an unreachable byte offset in a line-oriented API.
+        扫描时不保留请求起始行之前的字节，并将超长目标行限制在 ``max_bytes`` 内。
+        超长行被截断后，续读位置推进到下一行，避免按行读取的调用方反复请求
+        无法用行号表示的行内字节偏移。
         """
 
         if line_start < 1 or max_lines < 1 or max_bytes < 1:
@@ -275,6 +286,7 @@ class WorkspaceBoundary:
         total_lines = 0
         last_byte: int | None = None
 
+        # 仅为目标行收集受字节上限限制的数据片段，记录单行溢出。
         def collect(segment: bytes) -> None:
             nonlocal current_overflow
             if (
@@ -290,6 +302,7 @@ class WorkspaceBoundary:
             if len(accepted) < len(segment):
                 current_overflow = True
 
+        # 完成当前行的预算判断和收集，计算下一次应继续读取的行号。
         def finish_line() -> None:
             nonlocal current_line, current, current_overflow, used
             nonlocal selected_line_truncated, selection_done, continuation_line
@@ -369,6 +382,7 @@ class WorkspaceBoundary:
             line_truncated=selected_line_truncated,
         )
 
+    # 安全创建同目录临时文件，持久化后原子替换目标并返回前后哈希。
     def write_bytes_atomic(self, path: str | Path, content: bytes) -> WorkspaceEditResult:
         resolved = self.resolve(path, must_exist=False)
         relative = self.relative_path(resolved)
@@ -393,6 +407,7 @@ class WorkspaceBoundary:
             os.close(descriptor)
             descriptor = -1
             self._reject_reparse_points(temporary)
+            # 同目录临时文件写入并同步后再替换，避免目标暴露未写完的内容。
             os.replace(temporary, resolved)
         except Exception:
             if descriptor >= 0:
@@ -411,6 +426,7 @@ class WorkspaceBoundary:
             bytes_written=len(encoded),
         )
 
+    # 在同一安全文件描述符上执行唯一文本替换，并在写入前复核文件身份。
     def replace_text(
         self,
         path: str | Path,
@@ -471,6 +487,7 @@ class WorkspaceBoundary:
             bytes_written=len(encoded),
         )
 
+    # 逐级拒绝符号链接或目录联接，阻止路径穿过重解析点。
     def _reject_reparse_points(self, candidate: Path) -> None:
         try:
             relative = candidate.relative_to(self.root)
@@ -484,6 +501,7 @@ class WorkspaceBoundary:
             if current.is_symlink() or _is_junction(current):
                 raise WorkspaceViolation("workspace path cannot cross symlinks or junctions")
 
+    # 比较规范化公共路径，拒绝跨盘或逃出工作区根的目标。
     def _ensure_within_root(self, candidate: Path) -> None:
         candidate_key = self._path_key(candidate)
         try:
@@ -493,10 +511,12 @@ class WorkspaceBoundary:
         if common != self._root_key:
             raise WorkspaceViolation("workspace path escaped the canonical root")
 
+    # 生成适合当前平台路径比较的绝对路径键。
     @staticmethod
     def _path_key(path: Path) -> str:
         return os.path.normcase(os.path.abspath(os.fspath(path)))
 
+    # 从描述符起点读取至多上限加一字节，超限时明确拒绝。
     @staticmethod
     def _read_descriptor(descriptor: int, *, max_bytes: int) -> bytes:
         chunks: list[bytes] = []

@@ -36,7 +36,7 @@ _BUCKET_NAME = re.compile(r"^[a-z][a-z0-9-]{0,99}$")
 
 
 class BudgetConcurrencyError(RuntimeError):
-    """A task budget could not be locked safely before execution."""
+    """执行前无法安全锁定任务预算。"""
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,7 @@ class BudgetBucket:
     on_exceed: BudgetExceedAction
     contributors: tuple[BudgetContributor, ...]
 
+    # 查找当前工具在该预算桶中一次执行应计入的额度。
     def amount_for(self, tool_name: str) -> int | None:
         for contributor in self.contributors:
             if tool_name in contributor.tools:
@@ -78,10 +79,12 @@ class BudgetUsage:
     window_key: str
     on_exceed: BudgetExceedAction
 
+    # 计算本次请求获准后预算桶的预计累计用量。
     @property
     def would_use(self) -> int:
         return self.used + self.requested
 
+    # 序列化预算用量、限额和超额策略，供观察结果与审计复用。
     def as_dict(self) -> dict[str, object]:
         return {
             "bucket_name": self.bucket_name,
@@ -105,6 +108,7 @@ class BudgetCheck:
     consumed: bool
 
 
+# 对工具名和风险级别取指纹，使注册表变化触发预算策略重新校验。
 def _tool_registry_version() -> str:
     payload = [
         {"name": tool.name, "risk_tier": tool.risk_tier}
@@ -114,6 +118,7 @@ def _tool_registry_version() -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+# 校验任务窗口或有界的滚动小时窗口，拒绝布尔值等无效配置。
 def _parse_window(raw: object) -> tuple[Literal["task", "rolling"], int | None]:
     if raw == "task":
         return "task", None
@@ -129,6 +134,7 @@ def _parse_window(raw: object) -> tuple[Literal["task", "rolling"], int | None]:
     raise ValueError("Budget window must be task or a bounded rolling-hours object")
 
 
+# 校验预算结构、工具引用及桶内唯一性，并构造不可变策略。
 def _parse_policy(text: str) -> BudgetPolicy:
     raw = json.loads(text)
     if not isinstance(raw, dict) or set(raw) != {"version", "buckets"}:
@@ -207,6 +213,7 @@ def _parse_policy(text: str) -> BudgetPolicy:
     return BudgetPolicy(version=POLICY_VERSION, buckets=tuple(buckets))
 
 
+# 按显式路径、运行时配置和默认值的顺序确定预算策略位置。
 def _active_policy_path(path: str | Path | None) -> Path:
     if path is not None:
         active = Path(path)
@@ -218,6 +225,7 @@ def _active_policy_path(path: str | Path | None) -> Path:
     return active if active.is_absolute() else PROJECT_ROOT / active
 
 
+# 通过统一策略加载器读取预算规则，并绑定当前工具注册表版本。
 def load_budget_policy(path: str | Path | None = None) -> BudgetPolicy:
     return load_policy_file(
         "budget",
@@ -227,16 +235,19 @@ def load_budget_policy(path: str | Path | None = None) -> BudgetPolicy:
     )
 
 
+# 清除预算策略的缓存及可用性状态，供后续加载重新验证。
 def clear_budget_policy_cache() -> None:
     clear_policy_availability_state("budget")
 
 
+# 将有无时区的时间统一成 UTC，确保预算窗口可比较。
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
 
 
+# 生成预算窗口标识，并为滚动窗口提供历史用量的查询下界。
 def _window(bucket: BudgetBucket, now: datetime) -> tuple[str, datetime | None]:
     if bucket.window_type == "task":
         return "task", None
@@ -246,6 +257,7 @@ def _window(bucket: BudgetBucket, now: datetime) -> tuple[str, datetime | None]:
     return window_key, utc_now - timedelta(hours=bucket.rolling_hours)
 
 
+# 对任务版本做条件更新，串行化同一任务的预算检查与预留。
 def _lock_task_budget_boundary(db: Session, tenant_id: str, task_id: str) -> None:
     version = (
         db.query(CodeAgentTask.state_version)
@@ -276,6 +288,7 @@ def _lock_task_budget_boundary(db: Session, tenant_id: str, task_id: str) -> Non
         raise BudgetConcurrencyError("Budget task boundary changed concurrently")
 
 
+# 从持久化账本累计任务在指定预算桶及时间窗口内的已用额度。
 def _used_amount(
     db: Session,
     *,
@@ -292,6 +305,7 @@ def _used_amount(
     return int(query.scalar() or 0)
 
 
+# 按工具调用与事件类型去重，暂存预算审计意图以随外层事务提交。
 def _add_outbox_once(
     db: Session,
     *,
@@ -337,6 +351,7 @@ def _add_outbox_once(
     )
 
 
+# 在任务边界锁内检查所有适用预算，按调用幂等扣减并记录超额审批需求。
 def evaluate_and_consume_budget(
     db: Session,
     *,
@@ -371,6 +386,7 @@ def evaluate_and_consume_budget(
     ):
         raise ValueError("Budget tool call does not match its task boundary")
 
+    # 先锁任务再读取历史用量，防止不同调用同时通过相同的剩余额度检查。
     _lock_task_budget_boundary(db, tenant_id, task_id)
     active_now = now or datetime.now(timezone.utc)
     usages: list[BudgetUsage] = []
@@ -453,12 +469,13 @@ def evaluate_and_consume_budget(
             created_at=active_now,
         )
         try:
+            # 唯一键竞争仅回滚当前保存点，保留外层已取得的任务预算锁。
             with db.begin_nested():
                 db.add(record)
                 db.flush()
         except IntegrityError:
-            # A same-call race is an idempotent replay; the task lock prevents
-            # different calls from both reserving beyond the same task limit.
+            # 同一调用的竞争按幂等重放处理；任务锁阻止不同调用
+            # 同时预留额度而突破同一任务的预算上限。
             continue
         created = True
     if created:

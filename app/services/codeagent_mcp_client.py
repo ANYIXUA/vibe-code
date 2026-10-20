@@ -28,8 +28,8 @@ from app.core.observability import (
 )
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_MCP_DEADLINE_KEY,
+    DEADLINE_TOOL_NAMES,
     MCPToolResult,
-    SANDBOX_TOOL_NAMES,
     bound_mcp_result_payload,
     get_mcp_tool_definition,
 )
@@ -52,21 +52,23 @@ class MCPRequest:
 
 
 class MCPCallTimeoutError(TimeoutError):
-    """The active MCP call exceeded its absolute deadline."""
+    """当前 MCP 调用已超过绝对截止时间。"""
 
 
 class MCPGenerationExpiredError(RuntimeError):
-    """A queued request belongs to a session generation that was invalidated."""
+    """排队请求所属的会话代次已经失效。"""
 
 
 _Request = MCPRequest | None
 
 
+# 复制父进程环境，使 MCP 子进程继承离线评测等运行约束。
 def mcp_server_environment() -> dict[str, str]:
-    """Preserve the parent environment, including the Golden offline guard."""
+    """保留父进程环境，包括 Golden 离线评测约束。"""
     return dict(os.environ)
 
 
+# 启动 stdio MCP 子进程并初始化会话，在退出上下文时关闭连接。
 @asynccontextmanager
 async def _default_session_context() -> AsyncIterator[Any]:
     from mcp import ClientSession
@@ -88,6 +90,7 @@ async def _default_session_context() -> AsyncIterator[Any]:
 class _CodeAgentMCPClient:
     """复用 stdio MCP 会话，并在单调用卡死时隔离和重建会话。"""
 
+    # 校验队列容量与超时配置，初始化后台会话线程和运行指标。
     def __init__(
         self,
         *,
@@ -143,17 +146,29 @@ class _CodeAgentMCPClient:
         self._stale_result_count = 0
         self._result_truncation_count = 0
 
+    # 将调用放入有界队列，等待截止时间内的结果并统一解析、脱敏和限长。
     def call_tool(self, tool_name: str, payload: dict[str, object]) -> MCPToolResult:
         context = current_model_context()
-        wire_payload = {key: value for key, value in payload.items() if key != MODEL_CONTEXT_TRANSPORT_KEY}
+        # 启动、排队和工具 I/O 共享预算；调用方普通参数不得扩大内部截止时间。
+        deadline = time.monotonic() + self._call_timeout_seconds
+        if context.deadline is not None:
+            deadline = min(deadline, context.deadline)
+        if deadline <= time.monotonic():
+            return _failed_result(tool_name, payload, "MCP call deadline expired before startup.",
+                                  error_code="mcp_call_timeout")
+        wire_payload = {key: value for key, value in payload.items()
+                        if key not in {MODEL_CONTEXT_TRANSPORT_KEY, CODEAGENT_MCP_DEADLINE_KEY}}
         if context.task_id:
             settings = get_runtime().settings
-            context = replace(context,
+            context = replace(context, deadline=deadline,
                 task_token_budget=context.task_token_budget if context.task_token_budget is not None else settings.model_task_token_budget,
                 task_cost_budget=context.task_cost_budget if context.task_cost_budget is not None else settings.model_task_cost_budget)
             wire_payload[MODEL_CONTEXT_TRANSPORT_KEY] = asdict(context)
         try:
-            self._ensure_started()
+            self._ensure_started(deadline=deadline)
+        except MCPCallTimeoutError as exc:
+            return _failed_result(tool_name, payload, str(exc), type(exc).__name__,
+                                  error_code="mcp_call_timeout")
         except Exception as exc:
             return _failed_result(
                 tool_name,
@@ -166,9 +181,7 @@ class _CodeAgentMCPClient:
         future: concurrent.futures.Future[Any] = concurrent.futures.Future()
         with self._lock:
             generation = self._generation
-        deadline = time.monotonic() + self._call_timeout_seconds
-        if context.deadline is not None:
-            deadline = min(deadline, context.deadline)
+        # 请求入队前确定绝对截止时间，排队等待也会消耗同一份调用预算。
         request = MCPRequest(
             tool_name=tool_name,
             payload=wire_payload,
@@ -177,6 +190,7 @@ class _CodeAgentMCPClient:
             generation=generation,
         )
         try:
+            # 有界队列已满时立即拒绝，避免调用线程无限堆积待处理请求。
             self._requests.put_nowait(request)
         except queue.Full:
             with self._lock:
@@ -192,7 +206,7 @@ class _CodeAgentMCPClient:
             )
         record_mcp_queue_depth(self._requests.qsize())
 
-        # The worker owns the real deadline and cancellation. This margin only detects a dead worker.
+        # 工作线程负责真正的截止时间和取消；此额外等待余量仅用于识别工作线程失去响应。
         wait_timeout = max(0, deadline - time.monotonic()) + min(self._startup_timeout_seconds, 1.0)
         try:
             response = future.result(timeout=wait_timeout)
@@ -261,6 +275,7 @@ class _CodeAgentMCPClient:
 
         public_payload = dict(parsed.get('payload') or payload)
         public_payload.pop(MODEL_CONTEXT_TRANSPORT_KEY, None)
+        public_payload.pop(CODEAGENT_MCP_DEADLINE_KEY, None)
         return MCPToolResult(
             tool_name=str(parsed.get("tool_name") or tool_name),
             payload=public_payload,
@@ -268,8 +283,9 @@ class _CodeAgentMCPClient:
             result=bounded,
         )
 
+    # 读取线程、队列、会话代次和异常计数，供运行健康检查使用。
     def health_snapshot(self) -> dict[str, object]:
-        """Return operational state only; request and result payloads are intentionally excluded."""
+        """仅返回运行状态，不包含请求和结果的载荷。"""
         with self._lock:
             thread_alive = self._thread is not None and self._thread.is_alive()
             return {
@@ -290,6 +306,7 @@ class _CodeAgentMCPClient:
                 "result_truncation_count": self._result_truncation_count,
             }
 
+    # 通知并取消后台工作任务，最多等待线程五秒，再重置客户端引用和队列状态。
     def close(self) -> None:
         with self._lock:
             thread = self._thread
@@ -312,7 +329,8 @@ class _CodeAgentMCPClient:
             self._requests = queue.Queue(maxsize=self._max_pending_calls)
             record_mcp_queue_depth(0)
 
-    def _ensure_started(self) -> None:
+    # 按需启动后台线程，并在启动超时或初始化失败时反馈异常。
+    def _ensure_started(self, *, deadline: float | None = None) -> None:
         with self._lock:
             thread_alive = self._thread is not None and self._thread.is_alive()
             if not thread_alive:
@@ -327,18 +345,25 @@ class _CodeAgentMCPClient:
                 )
                 self._thread.start()
 
-        if not self._ready.wait(timeout=self._startup_timeout_seconds):
+        wait_seconds = self._startup_timeout_seconds
+        if deadline is not None:
+            wait_seconds = min(wait_seconds, max(0, deadline - time.monotonic()))
+        if not self._ready.wait(timeout=wait_seconds):
             with self._lock:
                 self._startup_timeout_count += 1
             record_mcp_startup_timeout()
             self.close()
+            if deadline is not None and time.monotonic() >= deadline:
+                raise MCPCallTimeoutError("MCP call deadline expired during startup.")
             raise TimeoutError("CodeAgent MCP server did not initialize in time.")
         with self._lock:
             error = self._startup_error
         if error is not None:
             raise RuntimeError(error)
 
+    # 为后台线程创建事件循环，保存启动异常以唤醒等待方。
     def _run_worker(self) -> None:
+        # 绑定事件循环和工作任务，退出时清理线程共享的运行句柄。
         async def run() -> None:
             with self._lock:
                 self._loop = asyncio.get_running_loop()
@@ -360,8 +385,10 @@ class _CodeAgentMCPClient:
                     self._startup_error = exc
                     self._ready.set()
 
+    # 按会话代次处理队列；工具超时导致会话失效时重新建立连接。
     async def _worker_async(self) -> None:
         while not self._shutdown.is_set():
+            # 离开上下文会关闭旧连接；完成旧会话收尾后才进入下一代会话。
             async with self._session_context_factory() as session:
                 with self._lock:
                     self._generation += 1
@@ -372,6 +399,7 @@ class _CodeAgentMCPClient:
             if self._shutdown.is_set() or not restart:
                 return
 
+    # 检查请求代次与剩余预算，执行工具并在超时时取消调用、触发重建。
     async def _serve_session(self, session: Any, generation: int) -> bool:
         while not self._shutdown.is_set():
             try:
@@ -384,6 +412,7 @@ class _CodeAgentMCPClient:
                 return False
             if not request.future.set_running_or_notify_cancel():
                 continue
+            # 旧代次请求不能在重建后的会话继续执行，避免重试跨越失效边界。
             if request.generation != generation:
                 request.future.set_exception(
                     MCPGenerationExpiredError(
@@ -401,10 +430,12 @@ class _CodeAgentMCPClient:
 
             started_at = time.perf_counter()
             call_payload = dict(request.payload)
-            if request.tool_name in SANDBOX_TOOL_NAMES:
+            if request.tool_name in DEADLINE_TOOL_NAMES:
+                # 沙盒与研究检索都消费同一截止时间，服务端不能重新获得完整预算。
                 call_payload[CODEAGENT_MCP_DEADLINE_KEY] = request.deadline
             call_task = asyncio.create_task(session.call_tool(request.tool_name, call_payload))
             try:
+                # shield 让超时返回不依赖工具的取消响应；随后显式取消并消费迟到结果。
                 response = await asyncio.wait_for(asyncio.shield(call_task), timeout=remaining)
             except asyncio.CancelledError:
                 call_task.cancel()
@@ -412,6 +443,7 @@ class _CodeAgentMCPClient:
                 raise
             except asyncio.TimeoutError:
                 duration = time.perf_counter() - started_at
+                # 先停止使用当前会话，再取消调用；下一轮通过上下文退出和重建隔离残留任务。
                 self._invalidate_generation_for_timeout(request.tool_name)
                 call_task.cancel()
                 call_task.add_done_callback(self._consume_stale_task)
@@ -438,11 +470,13 @@ class _CodeAgentMCPClient:
                 request.future.set_result(response)
         return False
 
+    # 更新调用超时计数，并记录对应工具的监控指标。
     def _record_call_timeout(self, tool_name: str) -> None:
         with self._lock:
             self._call_timeout_count += 1
         record_mcp_call_timeout(tool_name)
 
+    # 标记当前会话不再就绪，并累计超时及重启指标。
     def _invalidate_generation_for_timeout(self, tool_name: str) -> None:
         with self._lock:
             self._call_timeout_count += 1
@@ -451,6 +485,7 @@ class _CodeAgentMCPClient:
         record_mcp_call_timeout(tool_name)
         record_mcp_session_restart()
 
+    # 回收失效会话的迟到结果或异常，并记录丢弃数量。
     def _consume_stale_task(self, task: asyncio.Task[Any]) -> None:
         if task.cancelled():
             return
@@ -462,6 +497,7 @@ class _CodeAgentMCPClient:
             self._stale_result_count += 1
         record_mcp_stale_result()
 
+    # 消费取消后残留任务的异常，避免未读取异常警告。
     @staticmethod
     def _discard_canceled_task(task: asyncio.Task[Any]) -> None:
         if task.cancelled():
@@ -472,6 +508,7 @@ class _CodeAgentMCPClient:
             pass
 
 
+# 从 MCP 文本内容块中寻找可解析的 JSON 对象结果。
 def _parse_text_result(content: list[Any]) -> dict[str, Any] | None:
     for item in content:
         text = getattr(item, "text", None)
@@ -486,6 +523,7 @@ def _parse_text_result(content: list[Any]) -> dict[str, Any] | None:
     return None
 
 
+# 构造统一的 MCP 失败响应，附带错误类型与可选错误码。
 def _failed_result(
     tool_name: str,
     payload: dict[str, object],
@@ -510,6 +548,7 @@ def _failed_result(
 _MCP_CLIENT_RESOURCE_NAME = "codeagent_mcp_client"
 
 
+# 从当前运行时资源容器取得或创建 MCP 客户端。
 def _get_codeagent_mcp_client() -> _CodeAgentMCPClient:
     runtime = get_runtime()
     return runtime.get_or_create_managed_resource(
@@ -518,18 +557,21 @@ def _get_codeagent_mcp_client() -> _CodeAgentMCPClient:
     )
 
 
+# 通过当前运行时持有的 MCP 客户端发起工具调用。
 def call_codeagent_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
     return _get_codeagent_mcp_client().call_tool(tool_name, payload)
 
 
+# 获取当前运行时 MCP 客户端的健康状态快照。
 def codeagent_mcp_health_snapshot() -> dict[str, object]:
     return _get_codeagent_mcp_client().health_snapshot()
 
 
+# 关闭当前运行时拥有的客户端；未绑定运行时时直接返回。
 def close_codeagent_mcp_client() -> None:
     try:
         get_runtime().close_managed_resource(_MCP_CLIENT_RESOURCE_NAME)
     except RuntimeContextNotBound:
-        # Before runtime-scoped ownership there was a process-global client to close.
-        # Without a bound runtime there is now no owned client for this compatibility call.
+        # 运行时接管资源所有权前，这里负责关闭进程级共享客户端。
+        # 当前没有绑定运行时时，此兼容入口没有归属明确的客户端可关闭。
         return

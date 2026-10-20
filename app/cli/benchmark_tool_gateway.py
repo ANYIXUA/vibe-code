@@ -38,12 +38,14 @@ class GatewayBenchmarkResult:
     passed: bool
 
 
+# 从排序后的样本中取指定分位的耗时。
 def _percentile(values: list[float], percentile: float) -> float:
     ordered = sorted(values)
     index = min(len(ordered) - 1, max(0, int(len(ordered) * percentile) - 1))
     return ordered[index]
 
 
+# 重复执行待测操作，收集每次调用的毫秒耗时样本。
 def _measure(iterations: int, operation) -> list[float]:
     samples: list[float] = []
     for _ in range(iterations):
@@ -53,6 +55,7 @@ def _measure(iterations: int, operation) -> list[float]:
     return samples
 
 
+# 只比较 T1 工具的旧式预检与网关决策耗时，不执行实际工具。
 def benchmark_gateway(
     iterations: int = 500,
     tool_tier: str = "T1",
@@ -101,6 +104,7 @@ def benchmark_gateway(
         arguments={"query": "gateway benchmark"},
     )
 
+    # 执行基准对照用的旧式权限预检，不触发实际工具副作用。
     def legacy_preflight() -> None:
         definition = get_mcp_tool_definition(request.tool_name)
         assert definition is not None
@@ -147,6 +151,7 @@ def benchmark_gateway(
     return report
 
 
+# 解析基准参数，输出 T1 预检开销报告，并根据阈值返回退出码。
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark T1 ToolPolicyGateway preflight overhead.")
     parser.add_argument("--iterations", type=int, default=500)

@@ -50,7 +50,7 @@ def retry_runtime():
 def seed_history(factory, task_id, *, final_status="completed", count=7):
     with factory() as db:
         task = get_task_by_id(db, task_id)
-        # An old persisted failure must remain readable after the format changes.
+        # 格式变更后，旧版持久化的失败记录仍必须可读取。
         names = {2: "task_running", 3: "failed", 4: "task_queued", count - 1: "completed", count: "task_completed"}
         db.add_all([
             CodeAgentTaskEvent(task_id=task_id, session_id=task.session_id, requested_by="alice",
@@ -130,7 +130,7 @@ def test_live_worker_retry_then_success_stays_open_and_replays(retry_runtime, mo
                                  payload={"result": {"status": "completed", "final_report": "recovered"}})
 
     monkeypatch.setattr(worker, "AgentRuntime", RetryThenSuccess)
-    # Queue transport is external; retain the actual Worker and database transitions.
+    # 替换外部队列传输，保留真实 Worker 处理流程及数据库状态迁移。
     monkeypatch.setattr(worker, "schedule_codeagent_task_retry", lambda *_args, **_kwargs: None)
     assert worker.process_queue_message(CodeAgentQueueMessage("first", task_id, "test"))
     with factory() as db:

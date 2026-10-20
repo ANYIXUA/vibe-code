@@ -38,9 +38,10 @@ _EXCLUDED_SNAPSHOT_NAMES = {
 
 
 class SandboxWorkspaceDeadlineExceeded(WorkspaceViolation):
-    """Workspace preparation cannot finish while preserving cleanup time."""
+    """保留必要清理时间后，工作区准备已无足够执行预算。"""
 
 
+# 校验容器用户采用非 root 的数字 UID:GID 格式。
 def parse_numeric_sandbox_user(value: str) -> tuple[int, int]:
     match = _NUMERIC_USER_PATTERN.fullmatch(str(value).strip())
     if match is None:
@@ -68,14 +69,16 @@ class SandboxResolvedPath:
 
 
 class SandboxMountTable:
-    """Resolve the two public sandbox roots through one canonical policy."""
+    """通过统一的规范路径策略解析两个公开沙盒根目录。"""
 
+    # 建立可写用户数据根和只读技能根的两项虚拟挂载。
     def __init__(self, *, user_data_root: str | Path, skills_root: str | Path) -> None:
         self._mounts = (
             self._mount("/mnt/user-data", user_data_root, writable=True),
             self._mount("/mnt/skills", skills_root, writable=False),
         )
 
+    # 将宿主目录规范化为工作区边界，再绑定到虚拟根路径。
     @staticmethod
     def _mount(virtual_root: str, host_root: str | Path, *, writable: bool) -> SandboxMount:
         boundary = WorkspaceBoundary(host_root)
@@ -86,10 +89,12 @@ class SandboxMountTable:
             boundary=boundary,
         )
 
+    # 返回已配置的虚拟挂载及其读写权限。
     @property
     def mounts(self) -> tuple[SandboxMount, ...]:
         return self._mounts
 
+    # 拒绝宿主路径、父级穿越和敏感文件，将允许的虚拟路径解析到挂载内。
     def resolve(
         self,
         path: str | Path,
@@ -130,6 +135,7 @@ class SandboxMountTable:
         relative = PurePosixPath(*relative_parts).as_posix() if relative_parts else "."
         if mount.boundary.is_sensitive(relative):
             raise WorkspaceViolation("sensitive sandbox path is not accessible")
+        # 虚拟路径匹配后再校验宿主真实路径，阻止通过链接或联接逃出挂载根。
         host_path = mount.boundary.resolve(relative, must_exist=must_exist)
         canonical_virtual = mount.virtual_root
         if relative != ".":
@@ -146,10 +152,11 @@ Runner = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class SandboxWorkspaceAllocator:
-    """Create and reuse a safe, Git-backed project snapshot for one binding."""
+    """为单个沙盒绑定创建并复用具有 Git 基线的安全项目快照。"""
 
     MARKER_NAME = ".codeagent-sandbox-binding"
 
+    # 校验快照源、资源池与可选所有者，准备串行分配工作区的锁。
     def __init__(
         self,
         *,
@@ -175,6 +182,7 @@ class SandboxWorkspaceAllocator:
         self.owner_gid = owner_gid
         self._lock = threading.RLock()
 
+    # 按绑定复用已验证快照，或分阶段复制并建立 Git 基线后发布工作区。
     def acquire(
         self,
         binding_id: str,
@@ -198,6 +206,7 @@ class SandboxWorkspaceAllocator:
                 return workspace
             staging = self.pool_root / f".{workspace.name}.{uuid.uuid4().hex}.tmp"
             try:
+                # 先复制到同一资源池下的临时目录，未完成的快照不会被其他调用复用。
                 shutil.copytree(
                     self.source.root,
                     staging,
@@ -227,6 +236,7 @@ class SandboxWorkspaceAllocator:
                     cleanup_margin_seconds=cleanup_margin_seconds,
                 )
                 try:
+                    # Git 基线和所有者准备完成后，再原子发布可复用的工作区。
                     os.replace(staging, workspace)
                 except OSError:
                     if not workspace.exists():
@@ -235,10 +245,12 @@ class SandboxWorkspaceAllocator:
                     shutil.rmtree(staging)
                 return workspace
             except Exception:
+                # 任一准备步骤失败都清理临时快照，保留已存在且通过验证的正式工作区。
                 if staging.exists():
                     shutil.rmtree(staging, ignore_errors=True)
                 raise
 
+    # 排除敏感文件、链接、缓存和工作区池，避免快照包含越界内容。
     def _snapshot_ignore(self, directory: str, names: list[str]) -> set[str]:
         ignored: set[str] = set()
         directory_path = Path(directory)
@@ -258,6 +270,7 @@ class SandboxWorkspaceAllocator:
                 ignored.add(name)
         return ignored
 
+    # 先检查复制预算，再计算当前目录应跳过的快照条目。
     def _deadline_snapshot_ignore(
         self,
         directory: str,
@@ -269,6 +282,7 @@ class SandboxWorkspaceAllocator:
         self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
         return self._snapshot_ignore(directory, names)
 
+    # 分块复制文件并反复检查截止时间，为失败清理保留预算。
     def _deadline_copy_file(
         self,
         source: str,
@@ -292,6 +306,7 @@ class SandboxWorkspaceAllocator:
         self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
         return str(destination_path)
 
+    # 初始化快照仓库并提交基线，排除内部绑定标记文件。
     def _initialize_git_baseline(
         self,
         workspace: Path,
@@ -331,6 +346,7 @@ class SandboxWorkspaceAllocator:
             cleanup_margin_seconds=cleanup_margin_seconds,
         )
 
+    # 禁用 Git 钩子并限制命令超时，将预算耗尽统一映射为准备超时。
     def _run_git(
         self,
         workspace: Path,
@@ -360,6 +376,7 @@ class SandboxWorkspaceAllocator:
                 "sandbox MCP deadline expired while creating the workspace baseline"
             ) from exc
 
+    # 检查剩余预算是否足以保留清理时间，否则停止准备工作区。
     @staticmethod
     def _require_deadline(
         deadline_monotonic: float | None,
@@ -375,6 +392,7 @@ class SandboxWorkspaceAllocator:
                 "sandbox MCP deadline has no remaining workspace cleanup budget"
             )
 
+    # 从剩余总预算扣除清理余量，计算当前步骤允许的最长时间。
     @classmethod
     def _deadline_timeout(
         cls,
@@ -391,6 +409,7 @@ class SandboxWorkspaceAllocator:
             max(0.1, deadline_monotonic - time.monotonic() - cleanup_margin_seconds),
         )
 
+    # 拒绝链接和异常目录，并校验快照绑定标记与请求一致。
     def _validate_existing(self, workspace: Path, binding_id: str) -> None:
         if workspace.is_symlink() or self._is_junction(workspace) or not workspace.is_dir():
             raise WorkspaceViolation("sandbox workspace is not a safe directory")
@@ -402,6 +421,7 @@ class SandboxWorkspaceAllocator:
         if recorded != binding_id:
             raise WorkspaceViolation("sandbox binding marker does not match the workspace")
 
+    # 在 POSIX 主机上递归设置快照所有者，供容器指定 UID:GID 使用。
     def _provision_owner(
         self,
         workspace: Path,
@@ -412,6 +432,7 @@ class SandboxWorkspaceAllocator:
         if os.name != "posix" or self.owner_uid is None or self.owner_gid is None:
             return
 
+        # 检查单个条目无符号链接，并在剩余预算内调整其所有者。
         def apply(path: Path) -> None:
             self._require_deadline(deadline_monotonic, cleanup_margin_seconds)
             if path.is_symlink():
@@ -445,6 +466,7 @@ class SandboxWorkspaceAllocator:
                 apply(root / name)
         apply(workspace)
 
+    # 在平台支持时识别目录联接，供工作区边界检查使用。
     @staticmethod
     def _is_junction(path: Path) -> bool:
         checker = getattr(os.path, "isjunction", None)

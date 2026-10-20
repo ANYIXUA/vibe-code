@@ -19,7 +19,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Even read-only tools create a Git-backed task snapshot before reading files.
+# 只读工具也会在读取文件前创建基于 Git 的任务快照。
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*

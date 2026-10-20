@@ -113,10 +113,12 @@ CODEAGENT_MCP_CALL_DURATION_SECONDS = Histogram(
 )
 
 
+# 获取当前请求或执行上下文中的追踪编号。
 def get_trace_id() -> str | None:
     return trace_id_var.get()
 
 
+# 按工具、状态和风险级别累计调用次数及耗时指标。
 def record_tool_call(tool_name: str, status: str, risk_level: str, duration_seconds: float) -> None:
     CODEAGENT_TOOL_CALLS_TOTAL.labels(
         tool_name=tool_name, status=status, risk_level=risk_level
@@ -126,12 +128,14 @@ def record_tool_call(tool_name: str, status: str, risk_level: str, duration_seco
     )
 
 
+# 记录 Agent 阶段的执行耗时和状态。
 def record_agent_node_duration(node_name: str, status: str, duration_seconds: float) -> None:
     CODEAGENT_AGENT_NODE_DURATION_SECONDS.labels(node_name=node_name, status=status).observe(
         max(0.0, duration_seconds)
     )
 
 
+# 根据命中结果更新检索数量等指标。
 def record_retrieval_results(hits: list[dict[str, object]]) -> None:
     for hit in hits:
         CODEAGENT_RETRIEVAL_HITS_TOTAL.labels(
@@ -139,38 +143,47 @@ def record_retrieval_results(hits: list[dict[str, object]]) -> None:
         ).inc()
 
 
+# 记录最终答复中已引用证据的占比。
 def record_answer_citation_ratio(cited_count: int, total_count: int) -> None:
     CODEAGENT_ANSWER_CITATION_RATIO.set(0 if total_count <= 0 else cited_count / total_count)
 
 
+# 更新 MCP 调用请求队列的当前深度。
 def record_mcp_queue_depth(depth: int) -> None:
     CODEAGENT_MCP_QUEUE_DEPTH.set(max(0, depth))
 
 
+# 累计 MCP 队列触发背压拒绝的次数。
 def record_mcp_backpressure() -> None:
     CODEAGENT_MCP_BACKPRESSURE_TOTAL.inc()
 
 
+# 累计 MCP 子进程或会话启动超时的次数。
 def record_mcp_startup_timeout() -> None:
     CODEAGENT_MCP_STARTUP_TIMEOUTS_TOTAL.inc()
 
 
+# 按工具累计 MCP 调用超时次数。
 def record_mcp_call_timeout(tool_name: str) -> None:
     CODEAGENT_MCP_CALL_TIMEOUTS_TOTAL.labels(tool_name=tool_name).inc()
 
 
+# 累计 MCP 会话被重新建立的次数。
 def record_mcp_session_restart() -> None:
     CODEAGENT_MCP_SESSION_RESTARTS_TOTAL.inc()
 
 
+# 累计失效会话产生的迟到结果数量。
 def record_mcp_stale_result() -> None:
     CODEAGENT_MCP_STALE_RESULTS_TOTAL.inc()
 
 
+# 累计工具结果因大小限制而被截断的次数。
 def record_mcp_result_truncation(tool_name: str) -> None:
     CODEAGENT_MCP_RESULT_TRUNCATIONS_TOTAL.labels(tool_name=tool_name).inc()
 
 
+# 按工具和调用结果记录 MCP 执行耗时。
 def record_mcp_call_duration(tool_name: str, status: str, duration_seconds: float) -> None:
     CODEAGENT_MCP_CALL_DURATION_SECONDS.labels(
         tool_name=tool_name,
@@ -178,11 +191,13 @@ def record_mcp_call_duration(tool_name: str, status: str, duration_seconds: floa
     ).observe(max(0.0, duration_seconds))
 
 
+# 优先使用路由模板作为指标标签，避免动态编号造成标签膨胀。
 def _route_path(request: Request) -> str:
     route = request.scope.get("route")
     return getattr(route, "path", request.url.path)
 
 
+# 从数据库与 Redis 刷新任务状态、待确认消息、重试和死信积压。
 def refresh_operational_metrics() -> None:
     from app.core.runtime import get_runtime
     from app.db.models import CodeAgentTask
@@ -232,6 +247,7 @@ def refresh_operational_metrics() -> None:
         CODEAGENT_DLQ_LENGTH_GAUGE.set(0)
 
 
+# 绑定请求追踪上下文，并在请求结束时记录日志、耗时和状态指标。
 async def observability_middleware(
     request: Request,
     call_next: RequestResponseEndpoint,
@@ -270,6 +286,7 @@ async def observability_middleware(
         trace_id_var.reset(token)
 
 
+# 尽力刷新运行指标，再返回 Prometheus 格式的采集结果。
 def metrics_response() -> Response:
     try:
         refresh_operational_metrics()

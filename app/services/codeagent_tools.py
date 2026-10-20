@@ -184,18 +184,22 @@ TOOL_REGISTRY = [
 ]
 
 
+# 将受治理工具注册表转换为可序列化的规格列表。
 def list_tool_specs() -> list[dict[str, object]]:
     return [asdict(tool) for tool in TOOL_REGISTRY]
 
 
+# 按工具名称查找规格，未知名称返回空值。
 def get_tool_spec(tool_name: str) -> ToolSpec | None:
     return next((tool for tool in TOOL_REGISTRY if tool.name == tool_name), None)
 
 
+# 去除标识符两端的引用符和空白，并统一为小写。
 def _normalize_identifier(identifier: str) -> str:
     return identifier.strip().strip("`\"[]").lower()
 
 
+# 将集合或单个字符串统一为列表，不支持的类型返回空列表。
 def _as_list(value: Any) -> list[Any]:
     if isinstance(value, (list, tuple, set)):
         return list(value)
@@ -204,16 +208,19 @@ def _as_list(value: Any) -> list[Any]:
     return []
 
 
+# 规范化策略标识符列表，去重并排序以稳定比较结果。
 def _normalize_policy_values(values: Any) -> list[str]:
     return sorted({_normalize_identifier(str(value)) for value in _as_list(values) if str(value).strip()})
 
 
+# 将按表配置的字段策略转换为规范化字典。
 def _normalize_policy_mapping(value: Any) -> dict[str, list[str]]:
     if not isinstance(value, dict):
         return {}
     return {_normalize_identifier(str(key)): _normalize_policy_values(raw_values) for key, raw_values in value.items()}
 
 
+# 将配置映射装配为表、字段、脱敏和星号查询控制策略。
 def _policy_from_mapping(mapping: dict[str, Any]) -> SqlToolPolicy:
     return SqlToolPolicy(
         allowed_tables=_normalize_policy_values(mapping.get("allowed_tables", [])),
@@ -225,6 +232,7 @@ def _policy_from_mapping(mapping: dict[str, Any]) -> SqlToolPolicy:
     )
 
 
+# 校验 SQL 策略的表名单和字段映射结构，再转换为策略对象。
 def _parse_sql_tool_policy(text: str) -> SqlToolPolicy:
     mapping = json.loads(text)
     if not isinstance(mapping, dict):
@@ -257,6 +265,7 @@ def _parse_sql_tool_policy(text: str) -> SqlToolPolicy:
     return _policy_from_mapping(mapping)
 
 
+# 解析策略文件位置，通过统一可用性管理器加载并验证策略。
 def load_sql_tool_policy(path: str | Path | None = None) -> SqlToolPolicy:
     active_path = Path(path or get_runtime().settings.sql_tool_policy_path)
     if not active_path.is_absolute():
@@ -264,14 +273,17 @@ def load_sql_tool_policy(path: str | Path | None = None) -> SqlToolPolicy:
     return load_policy_file("sql_tool", active_path, _parse_sql_tool_policy)
 
 
+# 清除 SQL 策略可用性状态，促使后续调用重新检查配置。
 def clear_sql_tool_policy_cache() -> None:
     clear_policy_availability_state("sql_tool")
 
 
+# 将请求行数限制在一至五百行之间，空值采用默认数量。
 def _effective_max_rows(max_rows: int) -> int:
     return max(1, min(int(max_rows or 100), 500))
 
 
+# 使用解析器要求输入只包含一条非空 SQL 语句。
 def _single_statement(sql: str) -> tuple[object | None, list[str]]:
     statements = [statement for statement in sqlparse.parse(sql) if str(statement).strip().strip(";")]
     if len(statements) != 1:
@@ -279,6 +291,7 @@ def _single_statement(sql: str) -> tuple[object | None, list[str]]:
     return statements[0], []
 
 
+# 移除语句末尾的一个分号，供后续多语句与 LIMIT 检查使用。
 def _strip_one_trailing_semicolon(statement: str) -> str:
     stripped = statement.strip()
     if stripped.endswith(";"):
@@ -286,6 +299,7 @@ def _strip_one_trailing_semicolon(statement: str) -> str:
     return stripped
 
 
+# 从查询中的表引用提取末级表名，规范化后按顺序去重。
 def _extract_tables(statement: str) -> list[str]:
     tables = []
     for match in TABLE_PATTERN.finditer(statement):
@@ -293,6 +307,7 @@ def _extract_tables(statement: str) -> list[str]:
     return list(dict.fromkeys(tables))
 
 
+# 拆分查询字段并去掉别名和引用符，保留星号字段标记。
 def _split_selected_fields(raw_fields: str) -> list[str]:
     fields: list[str] = []
     for item in raw_fields.split(","):
@@ -307,6 +322,7 @@ def _split_selected_fields(raw_fields: str) -> list[str]:
     return list(dict.fromkeys(fields))
 
 
+# 提取 SELECT 字段区间，转换为字段策略校验使用的列表。
 def _extract_selected_fields(statement: str) -> list[str]:
     match = SELECT_FIELDS_PATTERN.search(statement)
     if not match:
@@ -314,6 +330,7 @@ def _extract_selected_fields(statement: str) -> list[str]:
     return _split_selected_fields(match.group(1))
 
 
+# 按系统最大行数追加或下调 LIMIT，同时记录执行限制原因。
 def _replace_or_append_limit(statement: str, effective_max_rows: int, reasons: list[str]) -> str:
     limit_match = LIMIT_PATTERN.search(statement)
     if not limit_match:
@@ -326,10 +343,12 @@ def _replace_or_append_limit(statement: str, effective_max_rows: int, reasons: l
     return LIMIT_PATTERN.sub(f"LIMIT {effective_max_rows}", statement, count=1)
 
 
+# 合并全局星号配置与指定表的字段控制名单。
 def _policy_values(mapping: dict[str, list[str]], table: str) -> set[str]:
     return set(mapping.get("*", [])) | set(mapping.get(table, []))
 
 
+# 根据单表上下文或字段限定符确定字段归属，无法判断时返回空值。
 def _table_for_field(tables: list[str], field: str) -> str | None:
     if len(tables) == 1:
         return tables[0]
@@ -338,6 +357,7 @@ def _table_for_field(tables: list[str], field: str) -> str | None:
     return None
 
 
+# 检查表、字段及星号查询权限，汇总违规项并记录需要脱敏的字段。
 def _apply_policy(
     tables: list[str],
     selected_fields: list[str],
@@ -380,6 +400,7 @@ def _apply_policy(
     return violations
 
 
+# 依次检查单条 SELECT、危险语法、行数和表字段权限，生成只读校验结果。
 def validate_readonly_sql(
     sql: str,
     max_rows: int = 100,
@@ -449,5 +470,6 @@ def validate_readonly_sql(
     )
 
 
+# 将只读 SQL 校验结果转换为可输出的字典。
 def sql_validation_to_dict(result: SqlValidationResult) -> dict[str, object]:
     return asdict(result)

@@ -3,7 +3,7 @@ import { defineConfig, loadEnv } from "vite";
 import { resolve } from "node:path";
 
 export default defineConfig(({ mode }) => {
-  // Read only the backend's published port; keep backend secrets out of client env.
+  // 只读取后端对外发布的端口，避免将后端密钥带入客户端环境变量。
   const proxyEnv = loadEnv(mode, resolve(__dirname, "../.."), "API_PORT");
   const target = `http://127.0.0.1:${proxyEnv.API_PORT || "8000"}`;
   return {

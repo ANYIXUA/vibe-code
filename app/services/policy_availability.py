@@ -14,8 +14,9 @@ logger = logging.getLogger(__name__)
 
 
 class PolicyUnavailableError(RuntimeError):
-    """A required authorization control could not be loaded safely."""
+    """无法安全加载所需的授权控制。"""
 
+    # 保存策略名、规范路径和不可用原因，向外提供稳定的失败类型。
     def __init__(self, policy_name: str, path: Path, reason: str) -> None:
         self.policy_name = policy_name
         self.path = path
@@ -54,15 +55,18 @@ _identity_locks: dict[tuple[str, Path], RLock] = {}
 _MAX_STABLE_READ_ATTEMPTS = 32
 
 
+# 规范策略名和绝对路径，构造缓存与加载锁的共同身份。
 def _identity(policy_name: str, path: Path) -> tuple[str, Path]:
     return policy_name.strip(), path.expanduser().resolve(strict=False)
 
 
+# 在注册表锁保护下为每个策略身份分配独立可重入锁。
 def _identity_lock(identity: tuple[str, Path]) -> RLock:
     with _lock:
         return _identity_locks.setdefault(identity, RLock())
 
 
+# 严格按 UTF-8 读取策略并计算内容指纹，区分缺失、不可读和无效编码。
 def _read_policy_source(path: Path) -> _PolicySource:
     try:
         content = path.read_bytes()
@@ -90,6 +94,7 @@ def _read_policy_source(path: Path) -> _PolicySource:
     )
 
 
+# 捕获策略探测中的异常，将意外读取失败收敛为不可用源状态。
 def _probe_policy_source(path: Path) -> _PolicySource:
     try:
         return _read_policy_source(path)
@@ -101,31 +106,36 @@ def _probe_policy_source(path: Path) -> _PolicySource:
         )
 
 
+# 比较源状态与内容指纹，判断读取期间是否发生策略变更。
 def _same_source(left: _PolicySource, right: _PolicySource) -> bool:
     return left.status == right.status and left.fingerprint == right.fingerprint
 
 
+# 为测试提供发布前权威读取之前的注入点。
 def _before_policy_commit(
     identity: tuple[str, Path],
     fingerprint: str,
 ) -> None:
-    """Test seam before the authoritative pre-publication source read."""
+    """测试注入点：在发布前的权威源读取之前执行。"""
 
 
+# 为测试提供最后一次发布前读取之后的注入点。
 def _after_authoritative_policy_read(
     identity: tuple[str, Path],
     fingerprint: str,
 ) -> None:
-    """Test seam after the last pre-publication read and before publication."""
+    """测试注入点：在最后一次发布前读取之后、发布之前执行。"""
 
 
+# 为测试提供发布完成、最终验证尚未执行时的注入点。
 def _after_policy_publish(
     identity: tuple[str, Path],
     fingerprint: str,
 ) -> None:
-    """Test seam after publication and before authoritative post-verification."""
+    """测试注入点：在发布之后、权威结果复验之前执行。"""
 
 
+# 在发布前再次核验策略源指纹，拒绝将读取期间变化的内容发布为授权策略。
 def _source_stable_before_publish(
     identity: tuple[str, Path],
     expected: _PolicySource,
@@ -144,11 +154,13 @@ def _source_stable_before_publish(
     return True
 
 
+# 清除同名策略旧路径的就绪状态，避免路径切换后保留陈旧结论。
 def _drop_other_policy_states(identity: tuple[str, Path]) -> None:
     for other in [key for key in _states if key[0] == identity[0] and key != identity]:
         _states.pop(other, None)
 
 
+# 记录结构化策略不可用告警，保留策略名和失败原因。
 def _warn_policy_unavailable(identity: tuple[str, Path], reason: str, event: str) -> None:
     logger.warning(
         event,
@@ -161,6 +173,7 @@ def _warn_policy_unavailable(identity: tuple[str, Path], reason: str, event: str
     )
 
 
+# 读取依赖版本并隔离加载异常，使依赖失败进入策略不可用流程。
 def _dependency_version(
     loader: Callable[[], str] | None,
 ) -> tuple[str | None, Exception | None]:
@@ -172,11 +185,13 @@ def _dependency_version(
         return None, exc
 
 
+# 验证依赖仍可读取且版本未变，防止发布绑定陈旧依赖的策略。
 def _dependency_matches(loader: Callable[[], str] | None, expected: str | None) -> bool:
     current, error = _dependency_version(loader)
     return error is None and current == expected
 
 
+# 按发布令牌撤销本次缓存及状态，避免覆盖其他已更新的发布。
 def _rollback_publication(
     identity: tuple[str, Path],
     publication: object,
@@ -195,6 +210,7 @@ def _rollback_publication(
             )
 
 
+# 确认源及依赖的失败状态稳定后发布不可用状态，并清除旧授权缓存。
 def _publish_unavailable_if_stable(
     identity: tuple[str, Path],
     source: _PolicySource,
@@ -244,6 +260,7 @@ def _publish_unavailable_if_stable(
     return True
 
 
+# 在发布前后核验源与依赖版本，只有稳定内容才能进入可用授权缓存。
 def _publish_available_if_stable(
     identity: tuple[str, Path],
     source: _PolicySource,
@@ -282,6 +299,7 @@ def _publish_available_if_stable(
         )
         _rollback_publication(identity, publication, observed)
         return False
+    # 发布后再读一次源与依赖，若发生变化则仅撤销本次发布令牌对应的缓存。
     observed = _probe_policy_source(identity[1])
     if not _same_source(observed, source) or not _dependency_matches(
         dependency_loader,
@@ -292,6 +310,7 @@ def _publish_available_if_stable(
     return True
 
 
+# 在稳定读取次数耗尽后清除缓存，并记录策略持续变化导致的不可用状态。
 def _commit_unstable(identity: tuple[str, Path]) -> None:
     source = _probe_policy_source(identity[1])
     state = _PolicyState(
@@ -308,6 +327,7 @@ def _commit_unstable(identity: tuple[str, Path]) -> None:
         _warn_policy_unavailable(identity, "unstable", "policy_file_invalid")
 
 
+# 按内容和依赖指纹加载策略，稳定性校验失败时拒绝复用旧授权。
 def load_policy_file(
     policy_name: str,
     path: str | Path,
@@ -315,9 +335,10 @@ def load_policy_file(
     *,
     dependency_version_loader: Callable[[], str] | None = None,
 ) -> T:
-    """Load a policy by content fingerprint and never reuse stale authorization state."""
+    """按内容指纹加载策略，不复用陈旧的授权状态。"""
 
     identity = _identity(policy_name, Path(path))
+    # 单个策略的加载串行化；文件和依赖 I/O 不占用共享注册表锁。
     with _identity_lock(identity):
         for _attempt in range(_MAX_STABLE_READ_ATTEMPTS):
             dependency_value, dependency_error = _dependency_version(
@@ -399,6 +420,7 @@ def load_policy_file(
         raise PolicyUnavailableError(identity[0], identity[1], "unstable")
 
 
+# 在锁内复制策略状态，并按策略名汇总当前可用性快照。
 def policy_readiness_snapshot() -> dict[str, object]:
     with _lock:
         states = list(_states.items())
@@ -419,6 +441,7 @@ def policy_readiness_snapshot() -> dict[str, object]:
     }
 
 
+# 按可选策略名和路径清除授权缓存及就绪状态。
 def clear_policy_availability_state(
     policy_name: str | None = None,
     path: str | Path | None = None,

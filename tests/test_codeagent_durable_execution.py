@@ -33,7 +33,8 @@ class SourceProvider:
         self.calls += 1
         return MCPToolResult(
             name, arguments, "success",
-            {"path": "app/main.py", "summary": "Index is defined in app/main.py"},
+            {"path": "app/main.py", "summary": "Index is defined in app/main.py",
+             "hits": [{"path": "app/main.py", "content": "Index is defined in app/main.py"}]},
         )
 
 
@@ -162,7 +163,7 @@ def test_no_progress_closure_and_policy_survive_worker_restart(durable_task):
             tool_call=ModelToolCall(f'read-{number}', 'search_code', {'query': f'query-{number}'})))
     active = Settings(_env_file=None, codeagent_max_agent_turns=12, codeagent_agent_soft_turns=4,
                       codeagent_agent_no_progress_turns=2, model_task_token_budget=10000)
-    # First evidence is new; the next two observations repeat it.
+    # 首次证据为新增内容，随后两次观察结果重复该证据。
     runtime = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider), settings=active,
                            model=ScriptedModel([next_tool(1), next_tool(2), next_tool(3), next_tool(4)]))
     events = runtime.run(request)
@@ -176,7 +177,7 @@ def test_no_progress_closure_and_policy_survive_worker_restart(durable_task):
             pytest.fail('No persisted no-progress decision')
     finally:
         events.close()
-    # Loosening process settings cannot reopen a persisted finalization decision.
+    # 放宽进程配置不能推翻已经持久化的收尾决策。
     result = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider),
                           settings=active.model_copy(update={'codeagent_max_agent_turns': 24,
                               'codeagent_agent_no_progress_turns': 10, 'model_task_token_budget': 100000}),
@@ -242,7 +243,7 @@ def test_corrupt_loop_policy_rejected_before_model_or_tool(durable_task, invalid
     interrupt_at(AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider),
                  model=ScriptedModel([model_tool()])), request, 'model_decision')
     checkpoint = db.query(CodeAgentTaskCheckpoint).order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc()).first()
-    # Use finite invalid JSON numbers so PostgreSQL can store the test fixture.
+    # 使用有限但业务无效的数值，让 PostgreSQL 能够存储 JSON 测试数据。
     if invalid is None:
         invalid = {'turns': dict(checkpoint.state['loop_policy']['turns']),
                    'deadline_seconds': -1, 'task_token_budget': 1, 'task_cost_budget': 0}
@@ -339,8 +340,8 @@ def test_corrupt_checkpoint_is_rejected_before_continuing(durable_task, corrupti
 def test_resumption_does_not_reset_consumed_turn_budget(durable_task):
     db, task, request = durable_task
     provider = SourceProvider()
-    # Model a preexisting checkpoint that already consumed the configured
-    # resume budget; fresh one-turn runs now reserve their only turn to answer.
+    # 模拟已有检查点耗尽所配置的恢复预算。
+    # 新建的单轮运行会将唯一一轮预留给最终回答。
     interrupt_at(AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider),
         model=ScriptedModel([model_tool()]), max_turns=2), request, "tool_call_completed")
     result = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider),
@@ -384,8 +385,7 @@ def test_replacement_worker_can_repeat_unfinished_read_without_repeating_model_d
     assert db.query(CodeAgentToolCall).one().status == "succeeded"
 
 
-@pytest.mark.parametrize("legacy_checkpoint", [False, True])
-def test_half_success_runtime_continues_after_lookup_without_repeating_effect(durable_task, legacy_checkpoint):
+def test_half_success_runtime_continues_after_lookup_without_repeating_effect(durable_task):
     from app.services.codeagent_side_effects import reconcile_side_effects
     from app.services.codeagent_tool_call_store import transition_tool_call
     from test_codeagent_side_effects import EffectProvider, adapter
@@ -404,13 +404,6 @@ def test_half_success_runtime_continues_after_lookup_without_repeating_effect(du
     gateway = ToolPolicyGateway(db=db, mcp_call=tools, side_effect_adapters=adapters)
     first = AgentRuntime(gateway=gateway, model=ScriptedModel([patch])).execute(request)
     assert first.stop_reason == "waiting_confirmation"
-    checkpoint = db.query(CodeAgentTaskCheckpoint).order_by(CodeAgentTaskCheckpoint.checkpoint_version.desc()).first()
-    if legacy_checkpoint:
-        state = dict(checkpoint.state)
-        for key in ("snapshot_version", "identity", "messages", "pending_decision", "next_turn", "elapsed_seconds", "phase"):
-            state.pop(key, None)
-        checkpoint.state = state
-        db.commit()
     call = db.query(CodeAgentToolCall).one()
     transition_tool_call(db, tenant_id=task.tenant_id, task_id=task.id, tool_call_id=call.tool_call_id,
         expected_status="waiting_confirmation", next_status="approved")

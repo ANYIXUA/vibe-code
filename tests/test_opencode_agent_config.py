@@ -17,8 +17,8 @@ def test_project_config_exposes_opencode_style_agents() -> None:
 
     assert config["schema"] == "codeagent.opencode.v1"
     assert config["default_agent"] == "general"
-    # MCP client startup is controlled by runtime configuration; this optional
-    # project metadata flag is not read by the client and may be omitted.
+    # MCP 客户端启动由运行配置控制；客户端不会读取这个可选的
+    # 项目元数据标志，因此配置中可以省略。
     assert config["mcp"]["servers"]["codeagent-tools"]["args"] == ["-m", "app.mcp.codeagent_server"]
     assert {agent["name"] for agent in list_agent_profiles(config)} >= {
         "general",

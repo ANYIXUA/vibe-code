@@ -105,7 +105,7 @@ def test_usage_context_price_snapshot_and_restart_charge(model_db, monkeypatch):
         assert sum(bucket.charged_tokens for bucket in db.scalars(select(ModelQuotaBucket))
                    if bucket.key.startswith('global:')) == 15
         assert db.get(ModelQuotaBucket, 'task:task-1:tokens').charged_tokens == 15
-    # A fresh gateway cannot forget already consumed quota.
+    # 新建网关实例也不能丢失已经消耗的配额。
     with pytest.raises(ModelGatewayError, match="budget"):
         ModelGateway(active.model_copy(update={"model_daily_token_budget": 15}), session_factory=model_db).chat(messages=[{"role": "user", "content": "hi"}])
 
@@ -301,8 +301,8 @@ def test_deadline_expiring_during_reservation_does_not_send_or_charge(model_db, 
 
     def delayed_reservation(**kwargs):
         call_id = reserve(**kwargs)
-        # The database admitted this call, but its lock/commit wait exhausted
-        # the caller's deadline before the provider request was sent.
+        # 数据库已准入此调用，但锁等待或提交等待在请求发往服务商前
+        # 就耗尽了调用方的时限。
         clock[0] += 2
         return call_id
 

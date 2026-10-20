@@ -39,10 +39,12 @@ ERROR_CODE_KNOWLEDGE = {
 }
 
 
+# 获取带时区的 UTC 时间，供演示日志统一构造时间戳。
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# 构造本地演示日志样本，供查询工具展示过滤行为。
 def _sample_logs() -> list[dict[str, object]]:
     # 当前是本地演示日志，真实内网可以替换成日志平台查询接口。
     now = _now()
@@ -68,6 +70,7 @@ def _sample_logs() -> list[dict[str, object]]:
     ]
 
 
+# 从内置错误码知识中返回含义与建议，无命中时列出已知编码。
 def query_error_code(error_code: str) -> RuntimeToolResult:
     normalized = str(error_code).strip()
     item = ERROR_CODE_KNOWLEDGE.get(normalized)
@@ -80,6 +83,7 @@ def query_error_code(error_code: str) -> RuntimeToolResult:
     return RuntimeToolResult("success", f"{normalized}: {item['meaning']}", {"error_code": normalized, **item})
 
 
+# 按链路标识、接口路径和关键词过滤演示日志，并限制返回条数。
 def query_logs(
     *,
     trace_id: str | None = None,
@@ -104,6 +108,7 @@ def query_logs(
     return RuntimeToolResult("success", f"Matched {len(matched)} log entries.", {"logs": matched, "source": "local_demo_logs"})
 
 
+# 在内置历史工单样本中匹配关键词并返回有界结果。
 def query_tickets(keyword: str, limit: int = 5) -> RuntimeToolResult:
     tickets = [
         {
@@ -128,11 +133,13 @@ def query_tickets(keyword: str, limit: int = 5) -> RuntimeToolResult:
     return RuntimeToolResult("success", f"Matched {len(matched)} historical tickets.", {"tickets": matched})
 
 
+# 通过 API 文档检索服务取得引用，再封装为统一运行时工具结果。
 def query_api_reference(query: str, top_k: int = 5) -> RuntimeToolResult:
     hits = search_api_docs(query, top_k=top_k)
     return RuntimeToolResult("success", f"Matched {len(hits)} API references.", {"hits": hits})
 
 
+# 按敏感字段规则或强制标记遮罩字段值，空值原样保留。
 def _mask_value(field_name: str, value: Any, force: bool = False) -> Any:
     if value is None:
         return None
@@ -142,10 +149,12 @@ def _mask_value(field_name: str, value: Any, force: bool = False) -> Any:
     return value
 
 
+# 合并全局通配规则与指定表规则，得到字段策略集合。
 def _policy_values(mapping: dict[str, list[str]], table: str) -> set[str]:
     return set(mapping.get("*", [])) | set(mapping.get(table, []))
 
 
+# 规范列名后综合敏感字段模式与表级策略判断是否脱敏。
 def _should_mask_column(column_name: str, tables: list[str], policy: SqlToolPolicy) -> bool:
     normalized = column_name.strip().strip("`\"[]").split(".")[-1].lower()
     if SENSITIVE_FIELD_PATTERNS.search(normalized):
@@ -153,6 +162,7 @@ def _should_mask_column(column_name: str, tables: list[str], policy: SqlToolPoli
     return any(normalized in _policy_values(policy.masked_fields, table) for table in tables or ["*"])
 
 
+# 在 PostgreSQL 当前事务设置语句超时，限制只读查询占用时间。
 def _apply_statement_timeout(connection: Connection, settings: Settings) -> None:
     if connection.dialect.name != "postgresql":
         return
@@ -160,14 +170,16 @@ def _apply_statement_timeout(connection: Connection, settings: Settings) -> None
     connection.exec_driver_sql(f"SET LOCAL statement_timeout = {timeout_ms}")
 
 
+# 在 PostgreSQL 下设置只读事务和语句超时；其他数据库连接跳过此步骤。
 def _apply_readonly_transaction(connection: Connection, settings: Settings) -> None:
-    """Enforce the database-side boundary before any SQL text is executed."""
+    """执行 SQL 前建立 PostgreSQL 侧的只读事务边界；其他数据库直接返回。"""
     if connection.dialect.name != "postgresql":
         return
     connection.exec_driver_sql("SET TRANSACTION READ ONLY")
     _apply_statement_timeout(connection, settings)
 
 
+# 只使用已绑定的只读引擎，在策略校验和限行后执行查询并脱敏返回值。
 def execute_readonly_sql(
     sql: str,
     max_rows: int = 100,
@@ -208,6 +220,7 @@ def execute_readonly_sql(
 
     try:
         with runtime.readonly_engine.begin() as connection:
+            # PostgreSQL 下先启用只读事务，再执行规范化 SQL；其他数据库跳过事务设置。
             _apply_readonly_transaction(connection, active_settings)
             result = connection.execute(text(validation.normalized_sql))
             rows = result.fetchmany(validation.effective_max_rows)
@@ -242,5 +255,6 @@ def execute_readonly_sql(
     )
 
 
+# 将统一运行时结果转换为普通字典，供 API 与上层工具复用。
 def runtime_result_to_dict(result: RuntimeToolResult) -> dict[str, object]:
     return asdict(result)

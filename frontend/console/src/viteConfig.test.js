@@ -7,8 +7,9 @@ import { loadConfigFromFile } from "vite";
 
 const consoleRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+// 在隔离目录和环境中加载真实 Vite 配置，并注册测试清理。
 async function configFor(t, { dotenv = "", processPort } = {}) {
-  // Keep the fixture under node_modules so Vite resolves the real installed plugins.
+  // 将测试目录放在 node_modules 下，使 Vite 能解析实际安装的插件。
   const fixture = mkdtempSync(join(consoleRoot, "node_modules", ".config-test-"));
   const fixtureConsole = join(fixture, "frontend", "console");
   mkdirSync(fixtureConsole, { recursive: true });
@@ -29,6 +30,7 @@ async function configFor(t, { dotenv = "", processPort } = {}) {
   return result.config;
 }
 
+// 校验 HTTP、WebSocket 和指标代理共用预期的后端端口。
 function assertTarget(config, port) {
   assert.equal(config.server.proxy["/api"].target, `http://127.0.0.1:${port}`);
   assert.equal(config.server.proxy["/api"].ws, true);

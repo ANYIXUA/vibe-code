@@ -18,6 +18,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+# 创建任务事件表，并为任务内事件序号建立唯一约束。
 def upgrade() -> None:
     op.create_table(
         "codeagent_task_events",
@@ -46,6 +47,7 @@ def upgrade() -> None:
     op.create_index(op.f("ix_codeagent_task_events_created_at"), "codeagent_task_events", ["created_at"], unique=False)
 
 
+# 删除任务事件表及其检索索引。
 def downgrade() -> None:
     op.drop_index(op.f("ix_codeagent_task_events_created_at"), table_name="codeagent_task_events")
     op.drop_index(op.f("ix_codeagent_task_events_stage"), table_name="codeagent_task_events")

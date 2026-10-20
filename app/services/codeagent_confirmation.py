@@ -26,10 +26,12 @@ class ConfirmationClaims:
     expires_at: datetime
 
 
+# 生成适合令牌传输且省略填充符的 URL 安全 Base64 文本。
 def _b64encode(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
 
+# 恢复省略的填充符并解码令牌，统一转换无效编码异常。
 def _b64decode(value: str) -> bytes:
     try:
         return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
@@ -37,12 +39,14 @@ def _b64decode(value: str) -> bytes:
         raise InvalidConfirmationToken("Confirmation token is not valid base64.") from exc
 
 
+# 统一确认令牌的时间基准，兼容数据库返回的无时区时间。
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
 
 
+# 将调用归属、参数哈希和有效期绑定到 HMAC 签名令牌。
 def create_confirmation_token(
     tool_call: CodeAgentToolCall,
     secret: str,
@@ -72,10 +76,12 @@ def create_confirmation_token(
     return f"{encoded}.{signature}"
 
 
+# 计算令牌摘要，供数据库保存绑定值而无需持久化令牌明文。
 def hash_confirmation_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+# 验证签名、调用归属、操作者及有效期，防止令牌跨调用复用。
 def validate_confirmation_token(
     token: str,
     tool_call: CodeAgentToolCall,
@@ -116,6 +122,7 @@ def validate_confirmation_token(
     return ConfirmationClaims(expires_at=expires_at, **expected)
 
 
+# 固定首次过期时间并保存令牌摘要，可与调用方事务一同提交。
 def issue_confirmation_token(
     db: Session,
     tool_call: CodeAgentToolCall,
@@ -128,6 +135,7 @@ def issue_confirmation_token(
         tool_call.confirmation_expires_at = (
             datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
         ).replace(microsecond=0)
+    # 令牌使用持久化的固定有效期，重复签发不能延长原审批窗口。
     token = create_confirmation_token(tool_call, secret, ttl_seconds)
     tool_call.confirmation_token_hash = hash_confirmation_token(token)
     if commit:
@@ -138,6 +146,7 @@ def issue_confirmation_token(
     return token
 
 
+# 先验证尚未消费的持久化摘要，再核验签名声明与数据库有效期。
 def validate_persisted_confirmation(
     token: str,
     tool_call: CodeAgentToolCall,

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.db.model_call import ModelCall, ModelQuotaBucket  # register durable model accounting
+from app.db.model_call import ModelCall, ModelQuotaBucket  # 注册持久化模型用量账本
 
 import uuid
 from datetime import datetime
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
+# 选择 SQLite 可用的 JSON 类型，并为 PostgreSQL 切换到 JSONB。
 def json_column_type():
     # SQLite 测试环境用 JSON，PostgreSQL 生产环境自动切到 JSONB。
     return JSON().with_variant(JSONB, "postgresql")
@@ -178,6 +179,7 @@ class CodeAgentTask(Base):
     )
 
 
+# 为新根任务设置默认沙盒绑定，使后续子任务可以共享工作区身份。
 @event.listens_for(CodeAgentTask, "before_insert")
 def _bind_root_codeagent_task_sandbox(_mapper, _connection, task: CodeAgentTask) -> None:
     if not task.id:
@@ -187,7 +189,7 @@ def _bind_root_codeagent_task_sandbox(_mapper, _connection, task: CodeAgentTask)
 
 
 class CodeAgentTaskEvent(Base):
-    # 任务事件时间线，每个 LangGraph 节点事件都会按 sequence 落库。
+    # 任务事件时间线；运行时公开事件按 sequence 顺序持久化，供回放与实时推送使用。
     __tablename__ = "codeagent_task_events"
     __table_args__ = (
         UniqueConstraint("task_id", "sequence", name="uq_codeagent_task_events_task_sequence"),

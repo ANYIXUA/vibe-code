@@ -1,8 +1,8 @@
-"""Persist parent task relationships and sandbox binding identities.
+"""持久化父任务关系和沙箱绑定标识。
 
-Revision ID: 20260806_0007
-Revises: 20260716_0006
-Create Date: 2026-08-06 00:07:00
+修订 ID： 20260806_0007
+上一版本： 20260716_0006
+创建日期： 2026-08-06 00:07:00
 """
 
 from typing import Sequence, Union
@@ -17,6 +17,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+# 添加父任务关系与沙箱绑定标识，并为存量任务回填绑定。
 def upgrade() -> None:
     op.add_column(
         "codeagent_tasks",
@@ -53,6 +54,7 @@ def upgrade() -> None:
     )
 
 
+# 删除沙箱绑定和父任务关系的索引、约束及字段。
 def downgrade() -> None:
     op.drop_index("ix_codeagent_tasks_sandbox_binding_id", table_name="codeagent_tasks")
     op.drop_column("codeagent_tasks", "sandbox_binding_id")

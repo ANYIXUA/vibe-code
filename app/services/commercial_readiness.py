@@ -20,6 +20,7 @@ class PilotReadinessGate:
     checks: list[dict[str, Any]]
 
 
+# 从门禁 JSON 读取试点评分阈值和检查项定义。
 def load_readiness_gate(path: str | Path = DEFAULT_PILOT_READINESS_GATE_PATH) -> PilotReadinessGate:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     return PilotReadinessGate(
@@ -28,6 +29,7 @@ def load_readiness_gate(path: str | Path = DEFAULT_PILOT_READINESS_GATE_PATH) ->
     )
 
 
+# 按项目根目录检查证据路径，分别记录存在和缺失的文件。
 def _path_evidence_status(root: Path, evidence_paths: list[str]) -> tuple[bool, list[str], list[str]]:
     existing: list[str] = []
     missing: list[str] = []
@@ -39,6 +41,7 @@ def _path_evidence_status(root: Path, evidence_paths: list[str]) -> tuple[bool, 
     return not missing, existing, missing
 
 
+# 结合证据文件及实际 RBAC、模型治理配置评定检查项状态。
 def _dynamic_check_status(check_id: str, settings: Settings, paths_ok: bool, root: Path) -> tuple[str, str, str]:
     if check_id in {"plan_executor", "tool_governance", "rag_quality_gate", "deepresearch_retrieval"}:
         if paths_ok:
@@ -70,6 +73,7 @@ def _dynamic_check_status(check_id: str, settings: Settings, paths_ok: bool, roo
     return "warning", "证据文件不完整。", "补齐证据文件。"
 
 
+# 汇总加权得分和必需阻断项，生成当前配置与证据下的试点就绪报告。
 def evaluate_pilot_readiness(
     settings: Settings | None = None,
     *,
@@ -130,6 +134,7 @@ def evaluate_pilot_readiness(
     }
 
 
+# 根据试点就绪状态生成面向交付的中文结论。
 def _summary_for_status(status: str) -> str:
     if status == "pilot_ready":
         return "当前核心链路可进入受控试点，但仍需保留人工确认、审计和灰度范围。"

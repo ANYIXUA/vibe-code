@@ -15,6 +15,7 @@ from app.services.codeagent_rag_eval import (
 )
 
 
+# 解析命令行参数，用于评估检索命中、召回和引用质量，并检查质量阈值。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate CodeAgent local RAG retrieval quality.")
     parser.add_argument("--cases", default=str(DEFAULT_RAG_EVAL_CASES_PATH), help="Path to RAG evaluation cases JSON.")
@@ -29,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# 绑定运行资源，执行检索质量评估并按需检查门禁，退出时释放资源。
 def main() -> None:
     args = parse_args()
     settings = load_settings()

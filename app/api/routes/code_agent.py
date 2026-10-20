@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import asyncio
 import json
 import logging
@@ -38,7 +39,7 @@ from app.services.codeagent_code_index import (
     list_api_routes,
     search_symbols,
 )
-from app.services.codeagent_intent import classify_codeagent_intent, intent_to_dict
+from app.services.codeagent_intent import classify_codeagent_intent, intent_to_dict, _extract_entities
 from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts
 from app.services.codeagent_rbac import (
     evaluate_role_agent_access,
@@ -102,10 +103,12 @@ logger = logging.getLogger(__name__)
 RETRIEVAL_STRATEGY = "local_keyword"
 
 
+# 根据外部 RAG 开关，生成公开检索策略的后缀。
 def _external_rag_strategy_suffix() -> str:
     return "+external_rag" if get_runtime().settings.rag_node_enabled else ""
 
 
+# 组合本地关键词检索与可选外部 RAG 的策略名称。
 def _retrieval_strategy() -> str:
     return f"{RETRIEVAL_STRATEGY}{_external_rag_strategy_suffix()}"
 
@@ -189,6 +192,7 @@ class ConfirmToolCallRequest(BaseModel):
     confirmation_token: str = Field(..., min_length=20, max_length=2000)
 
 
+# 将任务 ORM 对象转换为包含状态、租约、重试和结果的接口字段。
 def _serialize_task(task) -> dict[str, object]:
     return {
         "task_id": task.id,
@@ -215,6 +219,7 @@ def _serialize_task(task) -> dict[str, object]:
     }
 
 
+# 加载当前 RBAC 策略，并将读取失败转换为统一的服务不可用错误。
 def _current_policy():
     try:
         return load_rbac_policy()
@@ -222,6 +227,7 @@ def _current_policy():
         raise _policy_unavailable_error() from exc
 
 
+# 构造策略不可用时的 503 错误，阻止在缺少授权规则时继续执行。
 def _policy_unavailable_error() -> ApiError:
     return ApiError(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -230,6 +236,7 @@ def _policy_unavailable_error() -> ApiError:
     )
 
 
+# 读取指定 Agent 的配置，并统一处理策略文件不可用的情况。
 def _get_agent_profile(agent_name: str | None = None):
     try:
         return _load_agent_profile(agent_name)
@@ -237,6 +244,7 @@ def _get_agent_profile(agent_name: str | None = None):
         raise _policy_unavailable_error() from exc
 
 
+# 将权限拒绝原因封装为统一的 403 错误。
 def _forbidden(detail: str) -> ApiError:
     return ApiError(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -245,12 +253,14 @@ def _forbidden(detail: str) -> ApiError:
     )
 
 
+# 检查当前角色能否使用指定 Agent，未获授权时立即拒绝。
 def _require_agent_access(current_user: AuthenticatedUser, agent_name: str) -> None:
     decision = evaluate_role_agent_access(_current_policy(), current_user["role"], agent_name)
     if not decision.allowed:
         raise _forbidden(decision.reason)
 
 
+# 将 Agent 的工具权限与当前角色约束合并后返回。
 def _serialize_agent_for_role(role: str, agent_payload: dict[str, object]) -> dict[str, object]:
     agent = _get_agent_profile(str(agent_payload.get("name") or "general"))
     tools = {
@@ -261,6 +271,7 @@ def _serialize_agent_for_role(role: str, agent_payload: dict[str, object]) -> di
     return {**agent_payload, "tools": tools}
 
 
+# 叠加角色与 Agent 的工具策略，阻止被明确禁止的工具请求。
 def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, agent_name: str = "general") -> None:
     decision = resolve_role_tool_access(
         _current_policy(),
@@ -272,6 +283,7 @@ def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, ag
         raise _forbidden(decision.reason)
 
 
+# 补齐事件序号、阶段和时间字段，生成 WebSocket 的公开事件载荷。
 def _task_event_payload(event) -> dict[str, object]:
     payload = dict(event.payload or {})
     payload.setdefault("sequence", event.sequence)
@@ -292,6 +304,7 @@ class _TaskEventSnapshot:
     created_at: object
 
 
+# 使用短生命周期数据库会话，读取租户和用户可见的任务状态与一页事件。
 def _read_events_once(
     session_factory: Callable[[], Session],
     task_id: str,
@@ -328,9 +341,9 @@ def _read_events_once(
 
 
 async def _wait_for_websocket_activity(websocket: WebSocket, delay: float) -> bool:
-    """Wait for disconnect/ping while an idle stream backs off.
+    """在事件流空闲退避期间等待断连或心跳消息。
 
-    Returns false after a disconnect. A timeout means the next database poll is due.
+    断连时返回 False；等待超时则表示可以继续下一次数据库轮询。
     """
 
     try:
@@ -359,7 +372,7 @@ async def stream_task_events_over_websocket(
     session_factory: Callable[[], Session],
     wait_for_activity: Callable[[WebSocket, float], Awaitable[bool]] = _wait_for_websocket_activity,
 ) -> None:
-    """Replay and follow persisted task events over one authenticated WebSocket."""
+    """通过已认证的 WebSocket 回放并持续跟随持久化任务事件。"""
 
     settings = get_runtime().settings
     backoff = ExponentialBackoff(
@@ -395,7 +408,7 @@ async def stream_task_events_over_websocket(
                             "event": _task_event_payload(event),
                         }
                     )
-                # Drain every page, including facts after an earlier pause or terminal event.
+                # 继续排空所有历史分页，不能被较早的暂停或终态事件截断。
                 continue
             if task_status is None or task_status in {"completed", "failed", "cancelled", "waiting_confirmation"}:
                 await websocket.send_json(
@@ -424,6 +437,7 @@ async def stream_task_events_over_websocket(
         )
 
 
+# 先发送约定的错误消息，再使用指定状态码关闭 WebSocket。
 async def _close_websocket_with_error(
     websocket: WebSocket,
     *,
@@ -440,6 +454,7 @@ async def _close_websocket_with_error(
     await websocket.close(code=close_code)
 
 
+# 记录脱敏的内部异常，并尽力通知客户端及关闭事件流。
 async def _close_websocket_after_internal_error(
     websocket: WebSocket,
     *,
@@ -477,6 +492,7 @@ async def _close_websocket_after_internal_error(
         pass
 
 
+# 在独立会话中验证令牌和任务归属，返回已校验的用户及租户身份。
 def _authorize_websocket_task(
     session_factory: Callable[[], Session],
     token: str,
@@ -546,6 +562,7 @@ def _audit_runtime_tool(
     return {"audit_id": audit.id, "requested_by": requested_by, "result": audit.output_summary}
 
 
+# 兼容 Redis 客户端不同的 XPENDING 返回格式，提取待确认数量。
 def _pending_count_from_xpending(value: object) -> int:
     if isinstance(value, dict):
         return int(value.get("pending") or 0)
@@ -554,6 +571,7 @@ def _pending_count_from_xpending(value: object) -> int:
     return 0
 
 
+# 汇总任务流、消费组、重试队列与死信队列的当前积压。
 def _codeagent_queue_status() -> dict[str, object]:
     settings = get_runtime().settings
     client = get_runtime().redis_client
@@ -570,6 +588,7 @@ def _codeagent_queue_status() -> dict[str, object]:
     }
 
 
+# 预览请求的意图分类，供调用方了解后续处理方向。
 @router.post("/intent/preview")
 def preview_intent(
     payload: IntentPreviewRequest,
@@ -579,6 +598,7 @@ def preview_intent(
     return {"requested_by": current_user["username"], "query": payload.query, "intent": intent_to_dict(intent)}
 
 
+# 返回完整工具目录，并附加当前角色与 general Agent 的工具权限信息。
 @router.get("/tools")
 def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     role = current_user["role"]
@@ -600,11 +620,13 @@ def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> d
     }
 
 
+# 返回当前模型接入状态和治理能力摘要。
 @router.get("/llm/status")
 def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     return {"requested_by": current_user["username"], "llm": qwen_status()}
 
 
+# 列出当前角色可以使用的 Agent 配置及其有效工具权限。
 @router.get("/agents")
 def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     try:
@@ -632,6 +654,7 @@ def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_
     }
 
 
+# 为已认证用户按关键词查询本地源码上下文。
 @router.post("/retrieval/code")
 def search_code_context(
     payload: RetrievalSearchRequest,
@@ -645,6 +668,7 @@ def search_code_context(
     }
 
 
+# 为已认证用户查询项目文档中的相关片段。
 @router.post("/retrieval/docs")
 def search_doc_context(
     payload: RetrievalSearchRequest,
@@ -658,6 +682,7 @@ def search_doc_context(
     }
 
 
+# 为已认证用户查询本地 API 文档中的接口说明。
 @router.post("/retrieval/api-docs")
 def search_api_doc_context(
     payload: RetrievalSearchRequest,
@@ -671,6 +696,7 @@ def search_api_doc_context(
     }
 
 
+# 根据请求意图选择检索范围，并组合本地上下文；此接口不直接调用外部 RAG。
 @router.post("/retrieval/context")
 def retrieve_codeagent_context(
     payload: RetrievalSearchRequest,
@@ -695,6 +721,7 @@ def retrieve_codeagent_context(
     }
 
 
+# 在通过权限检查后清除检索缓存及相关代码索引。
 @router.post("/retrieval/cache/clear")
 def clear_codeagent_retrieval_cache(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     _require_tool_not_denied(current_user, "retrieval_cache_clear")
@@ -703,16 +730,19 @@ def clear_codeagent_retrieval_cache(current_user: AuthenticatedUser = Depends(ge
     return {"requested_by": current_user["username"], "status": "cleared"}
 
 
+# 返回代码索引汇总，供调用方了解项目结构。
 @router.get("/code-index/summary")
 def get_code_structure_summary(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     return {"requested_by": current_user["username"], "summary": get_code_index_summary()}
 
 
+# 读取静态代码索引中的 API 路由清单。
 @router.get("/code-index/api-routes")
 def get_code_api_routes(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
     return {"requested_by": current_user["username"], "api_routes": list_api_routes()}
 
 
+# 按名称或关键词查找代码索引中的函数、类等符号。
 @router.post("/code-index/symbols/search")
 def search_code_symbols(
     payload: CodeSymbolSearchRequest,
@@ -721,6 +751,7 @@ def search_code_symbols(
     return {"requested_by": current_user["username"], "query": payload.query, "symbols": search_symbols(payload.query, payload.top_k)}
 
 
+# 围绕匹配符号查询调用关系，并限制相关节点数量。
 @router.post("/code-index/call-graph")
 def get_code_call_graph(
     payload: CodeCallGraphRequest,
@@ -733,6 +764,7 @@ def get_code_call_graph(
     }
 
 
+# 校验权限、查询错误码说明，并记录工具实际执行结果的审计。
 @router.post("/tools/error-code/query")
 def query_error_code_tool(
     payload: ErrorCodeQueryRequest,
@@ -758,6 +790,7 @@ def query_error_code_tool(
     )
 
 
+# 校验日志查询权限，执行有数量限制的查询并保存审计摘要。
 @router.post("/tools/logs/query")
 def query_logs_tool(
     payload: LogQueryRequest,
@@ -785,6 +818,7 @@ def query_logs_tool(
     )
 
 
+# 校验工单查询权限，返回匹配工单并记录审计。
 @router.post("/tools/tickets/query")
 def query_tickets_tool(
     payload: TicketQueryRequest,
@@ -810,6 +844,7 @@ def query_tickets_tool(
     )
 
 
+# 执行受权限约束的 API 参考查询，并保存输入输出审计摘要。
 @router.post("/tools/api-docs/query")
 def query_api_docs_tool(
     payload: ApiDocToolQueryRequest,
@@ -835,6 +870,7 @@ def query_api_docs_tool(
     )
 
 
+# 返回当前用户的任务状态计数，以及任务流、重试和死信队列积压。
 @router.get("/runtime/status")
 def get_codeagent_runtime_status(
     current_user: AuthenticatedUser = Depends(get_current_user),
@@ -852,6 +888,7 @@ def get_codeagent_runtime_status(
     }
 
 
+# 按用户和租户隔离条件查询任务列表，并可按状态筛选。
 @router.get("/tasks")
 def list_codeagent_tasks_for_user(
     status_filter: Annotated[str | None, Query(alias="status")] = None,
@@ -887,9 +924,9 @@ def queue_codeagent_task(
     :return:
     """
     _require_agent_access(current_user, payload.agent)
-    #加载用户选取的Agent配置
+    # 加载用户选定的 Agent 配置，并检查当前角色的访问权限。
     agent = _get_agent_profile(payload.agent)
-    #获取session
+    # 获取当前用户和租户可见的会话，未指定会话时创建新会话。
     if payload.session_id:
         session = get_owned_session(
             db,
@@ -904,16 +941,19 @@ def queue_codeagent_task(
                 message="Session not found.",
             )
     else:
+        entity = _extract_entities(payload.query)  # 提炼实体
+        temp_title=_title_from_entities(entity,payload.query)
+        title = f"CodeAgent: {temp_title}" if temp_title else f"CodeAgent: {payload.query[:40]}"
         session = create_session(
             db,
             current_user["username"],
-            f"CodeAgent: {payload.query[:40]}",
+            # f"CodeAgent: {payload.query[:40]}",
+            title,
             tenant_id=current_user["tenant_id"],
         )
-    #意图识别的入口
+    # 识别请求意图，将分类结果保存到任务上下文供后续执行使用。
     intent = classify_codeagent_intent(payload.query)
-    #创建任务记录
-    #写入数据库
+    # 持久化任务记录，后续投递通过与任务关联的 Outbox 保存恢复依据。
     task = persist_codeagent_task(
         db,
         session.id,
@@ -925,9 +965,10 @@ def queue_codeagent_task(
         runtime_version=CURRENT_RUNTIME_VERSION,
         commit=False,
     )
-    #写入会话消息
+    # 保存用户消息，使会话历史能够关联本次任务。
     create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"], commit=False)
     db.commit()
+    # 提交后的投递由 Outbox 负责重试，避免丢失任务或审批恢复消息。
     flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=task.id, limit=1)
 
     return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
@@ -939,6 +980,7 @@ def queue_codeagent_task(
     }
 
 
+# 从有权访问的父任务创建子任务，继承安全边界和沙盒绑定后投递。
 @router.post("/tasks/{parent_task_id}/fork")
 def fork_codeagent_task(
     parent_task_id: str,
@@ -965,6 +1007,7 @@ def fork_codeagent_task(
     _require_agent_access(current_user, agent_name)
     agent = _get_agent_profile(agent_name)
     intent = classify_codeagent_intent(payload.query)
+    # 先保存任务事实，队列消息只负责调度，不能替代数据库中的任务状态。
     child = persist_codeagent_task(
         db,
         parent.session_id,
@@ -987,6 +1030,7 @@ def fork_codeagent_task(
         commit=False,
     )
     db.commit()
+    # 提交后的投递由 Outbox 负责重试，避免丢失任务或审批恢复消息。
     flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=child.id, limit=1)
 
     return {
@@ -998,6 +1042,7 @@ def fork_codeagent_task(
     }
 
 
+# 验证持久化审批凭证，并原子更新工具审批、任务状态和恢复投递意图。
 @router.post("/tasks/{task_id}/confirm")
 def confirm_codeagent_tool_call(
     task_id: str,
@@ -1033,6 +1078,7 @@ def confirm_codeagent_tool_call(
             "Tool call is not waiting for confirmation.",
         )
     try:
+        # 校验 token、任务、工具调用和有效期，审批不能转用于其他调用。
         validate_persisted_confirmation(
             payload.confirmation_token,
             tool_call,
@@ -1080,6 +1126,7 @@ def confirm_codeagent_tool_call(
             "Task confirmation conflicted with a concurrent state change.",
         ) from exc
     try:
+        # 通过账本状态转换消费审批决定，阻止重复确认改变既定结果。
         tool_call = transition_tool_call(
             db,
             tenant_id=task.tenant_id,
@@ -1092,8 +1139,8 @@ def confirm_codeagent_tool_call(
             confirmation_expires_at=None,
             result_summary=result_summary,
             commit=False,
-            # The task transition above shares this transaction. A retry after
-            # rollback would approve the tool without reapplying the task state.
+            # 上述任务状态变更属于同一事务；回滚后不能只重试工具批准，
+            # 否则工具已获批准而任务状态没有同步恢复。
             max_attempts=1,
         )
     except ToolCallStateConflict as exc:
@@ -1119,10 +1166,12 @@ def confirm_codeagent_tool_call(
             "Tool call confirmation was already consumed.",
         ) from exc
     reason = f"human_confirmation_{'approved' if payload.decision == 'approve' else 'rejected'}"
+    # 将待投递意图与任务状态放入同一事务，保留 Redis 暂时不可用时的恢复依据。
     stage_task_dispatch(db, task, reason)
     db.commit()
     db.refresh(task)
     db.refresh(tool_call)
+    # 提交后的投递由 Outbox 负责重试，避免丢失任务或审批恢复消息。
     flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=task.id, limit=1)
     return {
         "task_id": task.id,
@@ -1132,6 +1181,7 @@ def confirm_codeagent_tool_call(
     }
 
 
+# 为当前用户可见的任务记录取消意图，由执行安全点完成取消。
 @router.post("/tasks/{task_id}/cancel")
 def cancel_codeagent_task_request(
     task_id: str,
@@ -1141,10 +1191,12 @@ def cancel_codeagent_task_request(
     task = get_owned_task(db, task_id, current_user["username"], tenant_id=current_user["tenant_id"])
     if task is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
+    # 先记录取消意图；正在进行的外部副作用不能靠请求取消直接撤销。
     task = request_codeagent_task_cancel(db, task)
     return {"task": _serialize_task(task)}
 
 
+# 按用户和租户归属返回单个任务，避免暴露其他账号的数据。
 @router.get("/tasks/{task_id}")
 def get_codeagent_task(
     task_id: str,
@@ -1162,6 +1214,7 @@ def get_codeagent_task(
     return {"task": _serialize_task(task), "intent": intent_to_dict(classify_codeagent_intent(task.topic))}
 
 
+# 从指定序号之后分页读取当前用户有权查看的任务事件。
 @router.get("/tasks/{task_id}/events")
 def list_codeagent_task_events_for_task(
     task_id: str,
@@ -1189,6 +1242,7 @@ def list_codeagent_task_events_for_task(
     return {"task_id": task.id, "events": [serialize_codeagent_task_event(event) for event in events]}
 
 
+# 完成 WebSocket 认证和任务归属检查后，回放并跟随已持久化事件。
 @router.websocket("/tasks/{task_id}/events/ws")
 async def websocket_codeagent_task_events_for_task(
     websocket: WebSocket,
@@ -1280,6 +1334,7 @@ async def websocket_codeagent_task_events_for_task(
             )
 
 
+# 检查只读 SQL 的策略、参数和权限，并记录校验结果。
 @router.post("/tools/readonly-sql/validate")
 def validate_sql_tool_request(
     payload: ReadonlySqlValidationRequest,
@@ -1315,6 +1370,7 @@ def validate_sql_tool_request(
     return {"audit_id": audit.id, "requested_by": current_user["username"], "validation": validation_payload}
 
 
+# 执行通过治理检查的只读 SQL，返回受限结果并保存审计。
 @router.post("/tools/readonly-sql/execute")
 def execute_sql_tool_request(
     payload: ReadonlySqlExecutionRequest,
@@ -1348,3 +1404,10 @@ def execute_sql_tool_request(
         session_id=payload.session_id,
         started_at=started_at,
     )
+def _title_from_entities(entities: dict[str, str], fallback_query: str) -> str:
+    # 按信息量优先级取第一个；status_code 放最后，因为它单独当标题没意义
+    for key in ("api_path", "table", "trace_id", "status_code"):
+        value = entities.get(key)
+        if value:
+            return value[:40]
+    return fallback_query[:40]

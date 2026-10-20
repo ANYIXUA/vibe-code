@@ -16,6 +16,7 @@ from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
 from app.services.codeagent_execution_store import begin_write, task_lease_expired
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
+from app.services.model_governance import model_call_context
 from app.services.codeagent_side_effects import (
     SideEffectKeyConflict, claim_side_effect, default_side_effect_adapters,
     finish_side_effect, pause_for_manual_review, invoke_side_effect,
@@ -127,11 +128,13 @@ class ToolObservation:
     budget_approved: bool = False
 
 
+# 从 MCP 定义读取风险级别，未知工具按最高风险 T3 处理。
 def get_tool_risk_tier(tool_name: str) -> str:
     definition = get_mcp_tool_definition(tool_name)
     return definition.risk_tier if definition is not None else "T3"
 
 
+# 规范 JSON 参数并计算稳定哈希，作为调用幂等与业务键冲突校验依据。
 def _canonical_arguments(arguments: dict[str, object]) -> tuple[dict[str, object], str]:
     encoded = json.dumps(
         arguments,
@@ -144,6 +147,7 @@ def _canonical_arguments(arguments: dict[str, object]) -> tuple[dict[str, object
 
 
 class ToolPolicyGateway:
+    # 绑定数据库、执行器和副作用适配器，并初始化授权策略及决策缓存。
     def __init__(
         self,
         *,
@@ -177,6 +181,7 @@ class ToolPolicyGateway:
         self._decision_cache: dict[tuple[object, ...], ToolPolicyDecision] = {}
         self._agent_policy_versions: dict[str, str] = {}
 
+    # 依次验证请求、任务边界、角色权限、标签及可信上下文，生成收紧后的工具决策。
     def decide(self, request: ToolCallRequest) -> ToolPolicyDecision:
         envelope_error = self._validate_envelope(request)
         if envelope_error is not None:
@@ -249,6 +254,7 @@ class ToolPolicyGateway:
         if previous_agent_version is not None and previous_agent_version != agent_policy_version:
             self._decision_cache.clear()
         self._agent_policy_versions[agent.name] = agent_policy_version
+        # 角色和 Agent 权限只会合并收紧，随后还必须通过权限域标签校验。
         access = resolve_role_tool_access(
             self.policy,
             request.context.user_role,
@@ -345,6 +351,7 @@ class ToolPolicyGateway:
         self._decision_cache[decision_key] = decision
         return decision
 
+    # 重载动态 RBAC，版本变化或策略不可用时清空旧决策缓存。
     def _refresh_dynamic_policy(self) -> None:
         if not self._dynamic_policy:
             return
@@ -364,9 +371,11 @@ class ToolPolicyGateway:
         self.policy_unavailable = None
         self.policy_version = policy_version
 
+    # 包装执行与观察回调的事务收尾，异常时回滚尚未提交的状态。
     def execute(self, request: ToolCallRequest) -> ToolObservation:
         callback = request.on_observation
         notified = False
+        # 转发观察并标记已通知，避免同一次执行重复调用观察回调。
         def notify(observation):
             nonlocal notified
             callback(observation)
@@ -382,11 +391,13 @@ class ToolPolicyGateway:
             self.db.rollback()
             raise
 
+    # 在调用方提供回调时暂存观察，便于与工具状态在同一事务保存。
     @staticmethod
     def _notify_observation(request, observation):
         if request.on_observation is not None:
             request.on_observation(observation)
 
+    # 统一编排授权、确认、预算预留、执行认领和结果落库，未知副作用转入对账。
     def _execute(self, request: ToolCallRequest) -> ToolObservation:
         started_at = time.perf_counter()
         decision = self.decide(request)
@@ -586,6 +597,7 @@ class ToolPolicyGateway:
                 if isinstance(item, dict) and item.get("bucket_name")
             )
             try:
+                # 在外层执行意图事务内预留预算，使重放不会重复扣减同一工具调用。
                 budget_check = evaluate_and_consume_budget(
                     self.db,
                     tenant_id=request.context.tenant_id,
@@ -698,6 +710,7 @@ class ToolPolicyGateway:
         effect_receipt, effect_owned = None, False
         if adapter is not None:
             try:
+                # 服务端业务键决定发送权；已有未知回执必须查询对账，不能再次发送。
                 effect_receipt, effect_owned = claim_side_effect(self.db, request, ledger, adapter)
             except SideEffectKeyConflict:
                 ledger = transition_tool_call(self.db, tenant_id=ledger.tenant_id, task_id=ledger.task_id,
@@ -747,6 +760,7 @@ class ToolPolicyGateway:
             return self._state_conflict_observation(request, decision)
         if request.on_intent is not None:
             request.on_intent(ledger)
+        # 执行认领、预算与意图检查点先持久化，实际工具 I/O 才能开始。
         self.db.commit()
 
         execution_arguments = dict(normalized_arguments)
@@ -764,7 +778,12 @@ class ToolPolicyGateway:
                 mcp_result = invoke_side_effect(adapter, request.tool_name, execution_arguments,
                                                 request.context, effect_operation_key)
             else:
-                mcp_result = self.mcp_call(request.tool_name, execution_arguments)
+                # 身份来自已经校验并认领的任务边界，不接受模型参数提供的内部元数据。
+                with model_call_context(task_id=request.context.task_id,
+                        tenant_id=request.context.tenant_id, tool_call_id=request.tool_call_id,
+                        permission_tags=request.context.permission_tags,
+                        execution_claim_id=request.context.execution_claim_id):
+                    mcp_result = self.mcp_call(request.tool_name, execution_arguments)
             if (not isinstance(mcp_result, MCPToolResult) or mcp_result.tool_name != request.tool_name
                     or not isinstance(mcp_result.result, dict) or mcp_result.status not in {"success", "failed", "blocked"}):
                 raise ValueError("Provider returned an invalid tool result")
@@ -798,6 +817,7 @@ class ToolPolicyGateway:
         unknown_effect = (effect_receipt is not None and effect_owned and final_status != "succeeded"
                           and (transport_failure or remote_uncertainty) and remote_error not in safe_rejections)
         if unknown_effect:
+            # 传输中断不能证明副作用失败，保留未知事实并交由查询对账处理。
             final_status, observation_status, error_code = "outcome_unknown", "manual_review", "SIDE_EFFECT_OUTCOME_UNKNOWN"
             raw_result = {"summary": "Provider outcome is unknown; lookup or manual review is required."}
         definition = get_mcp_tool_definition(request.tool_name)
@@ -819,7 +839,7 @@ class ToolPolicyGateway:
             }
             observation_status = "blocked"
             error_code = "TOOL_RESULT_BLOCKED"
-        # Match intent/reconciliation lock order, including late provider responses.
+        # 与意图持久化及对账流程保持相同锁顺序，迟到的提供方响应也遵循该顺序。
         begin_write(self.db)
         active_task = self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
             tenant_id=request.context.tenant_id).populate_existing().with_for_update().one()
@@ -836,7 +856,7 @@ class ToolPolicyGateway:
             self.db.rollback()
             return self._observation(request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
         if current_call.status in {"succeeded", "failed"}:
-            # A lookup may have committed the authoritative outcome while the sender was returning.
+            # 发送结果返回期间，对账查询可能已经提交权威结果，应复用该结果。
             observation = self._terminal_observation(request, decision, current_call)
             if owns_task:
                 self._notify_observation(request, observation)
@@ -889,7 +909,7 @@ class ToolPolicyGateway:
             budget=(self._budget_payload(budget_check) if budget_check is not None else None),
             budget_approved=budget_approved)
         if not owns_task:
-            # Preserve the provider fact; only the current worker may checkpoint or park the task.
+            # 保留提供方执行事实；只有当前 Worker 可以写检查点或暂停任务。
             self.db.commit()
             return self._observation(request, decision, status="conflict", error_code="EXECUTION_CLAIM_LOST")
         self._notify_observation(request, observation)
@@ -900,6 +920,7 @@ class ToolPolicyGateway:
         self.db.refresh(ledger)
         return observation
 
+    # 将预算检查结果转换为公开观察与审批可用的用量载荷。
     @staticmethod
     def _budget_payload(check: BudgetCheck) -> dict[str, object]:
         return {
@@ -908,6 +929,7 @@ class ToolPolicyGateway:
             "exceeded": [usage.as_dict() for usage in check.exceeded],
         }
 
+    # 根据首个超额预算生成拒绝或需审批的原因说明。
     @staticmethod
     def _budget_reason(check: BudgetCheck) -> str:
         usage = check.exceeded[0]
@@ -918,6 +940,7 @@ class ToolPolicyGateway:
             f"limit {usage.limit} {usage.unit}."
         )
 
+    # 在策略失效等执行前异常下持久化拒绝状态和观察，阻止实际工具发送。
     def _deny_before_execution(
         self,
         request: ToolCallRequest,
@@ -961,6 +984,7 @@ class ToolPolicyGateway:
         self.db.commit()
         return observation
 
+    # 检查调用身份字段、长度与参数容器，尽早拒绝无效请求封套。
     def _validate_envelope(self, request: ToolCallRequest) -> tuple[str, str] | None:
         required_values = {
             "tool_call_id": request.tool_call_id,
@@ -981,6 +1005,7 @@ class ToolPolicyGateway:
             return "INVALID_TOOL_ARGUMENTS", "Tool arguments must be an object."
         return None
 
+    # 缓存工具 JSON Schema 校验器，并返回排序后首个参数错误。
     def _validate_arguments(
         self,
         definition: MCPToolDefinition,
@@ -1000,6 +1025,7 @@ class ToolPolicyGateway:
         path = ".".join(str(part) for part in error.absolute_path) or "arguments"
         return f"{path}: {error.message}"
 
+    # 缓存并核对任务持久化的租户、会话、用户、Agent 和权限标签。
     def _context_matches_task(self, context: ToolCallContext) -> bool:
         persisted = self._task_context_cache.get(context.task_id)
         if context.task_id not in self._task_context_cache:
@@ -1024,6 +1050,7 @@ class ToolPolicyGateway:
             frozenset(context.permission_tags),
         )
 
+    # 从已验证的任务缓存构造沙箱绑定信息，避免使用模型提供的执行上下文。
     def _sandbox_execution_context(self, context: ToolCallContext) -> dict[str, object]:
         persisted = self._task_context_cache.get(context.task_id)
         if persisted is None:
@@ -1035,6 +1062,7 @@ class ToolPolicyGateway:
             "tenant_id": persisted[0],
         }
 
+    # 合并 RBAC、可信数据和预算策略版本，使幂等调用绑定完整治理配置。
     def _effective_policy_version(
         self,
         trust_policy_version: str,
@@ -1053,6 +1081,7 @@ class ToolPolicyGateway:
         )
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
+    # 将请求身份、参数、策略版本和信任边界纳入决策缓存键。
     @staticmethod
     def _decision_cache_key(
         request: ToolCallRequest,
@@ -1084,6 +1113,7 @@ class ToolPolicyGateway:
             context_trust.ledger_updated_at,
         )
 
+    # 为格式或边界校验失败构造明确拒绝的统一决策。
     def _invalid_decision(
         self,
         request: ToolCallRequest,
@@ -1103,6 +1133,7 @@ class ToolPolicyGateway:
             error_code=error_code,
         )
 
+    # 对参数脱敏后构造策略决策审计意图，随调用账本一并提交。
     @staticmethod
     def _decision_outbox(
         request: ToolCallRequest,
@@ -1150,6 +1181,7 @@ class ToolPolicyGateway:
             available_at=datetime.now(timezone.utc),
         )
 
+    # 对执行参数与结果脱敏，构造含耗时和错误码的执行审计意图。
     @staticmethod
     def _execution_outbox(
         request: ToolCallRequest,
@@ -1195,6 +1227,7 @@ class ToolPolicyGateway:
             available_at=datetime.now(timezone.utc),
         )
 
+    # 构造结果可信度分类的审计意图，记录分类原因与策略版本。
     @staticmethod
     def _classification_outbox(
         request: ToolCallRequest,
@@ -1228,6 +1261,7 @@ class ToolPolicyGateway:
             available_at=datetime.now(timezone.utc),
         )
 
+    # 将已有账本状态还原为观察，复用已执行结果并保留确认或对账要求。
     def _terminal_observation(
         self,
         request: ToolCallRequest,
@@ -1307,6 +1341,7 @@ class ToolPolicyGateway:
             )
         return None
 
+    # 回滚竞争失败的事务，并返回统一工具状态冲突观察。
     def _state_conflict_observation(
         self,
         request: ToolCallRequest,
@@ -1320,6 +1355,7 @@ class ToolPolicyGateway:
             error_code="TOOL_CALL_STATE_CONFLICT",
         )
 
+    # 将治理决策、执行状态、可信来源和预算信息组装为统一工具观察。
     @staticmethod
     def _observation(
         request: ToolCallRequest,

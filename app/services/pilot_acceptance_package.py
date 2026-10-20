@@ -29,13 +29,14 @@ STAKEHOLDERS = [
 ]
 
 
+# 将当前就绪报告转成验收项、阻断原因和待签署清单。
 def build_pilot_acceptance_package(
     settings: Settings | None = None,
     *,
     root: str | Path = ".",
     gate_path: str | Path = DEFAULT_PILOT_READINESS_GATE_PATH,
 ) -> dict[str, Any]:
-    """Convert the current readiness report into a compact acceptance package."""
+    """将当前就绪报告转换为简洁的验收包。"""
 
     active_settings = settings or get_runtime().settings
     delivery_report = build_pilot_delivery_report(active_settings, root=root, gate_path=gate_path)
@@ -68,6 +69,7 @@ def build_pilot_acceptance_package(
     }
 
 
+# 将验收包渲染为包含决策、证据、责任人及签署模板的 Markdown。
 def render_acceptance_package_markdown(package: dict[str, Any]) -> str:
     lines = [
         "# CodeAgent DeepResearch Acceptance Package",
@@ -98,6 +100,7 @@ def render_acceptance_package_markdown(package: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+# 将证据矩阵行映射为验收结果，并补充责任角色与所需证据。
 def _acceptance_item(evidence_row: dict[str, Any], delivery_report: dict[str, Any]) -> dict[str, Any]:
     check = _check_by_id(delivery_report, str(evidence_row["id"]))
     status = str(evidence_row["status"])
@@ -114,6 +117,7 @@ def _acceptance_item(evidence_row: dict[str, Any], delivery_report: dict[str, An
     }
 
 
+# 从交付报告各状态分组查找检查项，无命中时返回补证据兜底项。
 def _check_by_id(delivery_report: dict[str, Any], check_id: str) -> dict[str, Any]:
     for group in ("blockers", "warnings", "passed"):
         for item in delivery_report[group]:
@@ -122,6 +126,7 @@ def _check_by_id(delivery_report: dict[str, Any], check_id: str) -> dict[str, An
     return {"id": check_id, "required_for_pilot": False, "next_action": "Add acceptance evidence."}
 
 
+# 将检查状态映射为已接受、阻断或待补证据的验收结果。
 def _acceptance_result(status: str) -> str:
     if status == "passed":
         return "accepted"
@@ -130,6 +135,7 @@ def _acceptance_result(status: str) -> str:
     return "needs_evidence"
 
 
+# 优先列出缺失文件，否则使用检查项后续行动作为验收证据要求。
 def _evidence_required(check: dict[str, Any], evidence_row: dict[str, Any]) -> str:
     missing = list(evidence_row.get("missing_evidence") or [])
     if missing:
@@ -137,6 +143,7 @@ def _evidence_required(check: dict[str, Any], evidence_row: dict[str, Any]) -> s
     return str(check.get("next_action") or "Keep current evidence and complete owner signoff.")
 
 
+# 生成包含当前决策和签署信息占位字段的模板。
 def _signoff_template(go_no_go: str) -> str:
     return "\n".join(
         [
@@ -150,6 +157,7 @@ def _signoff_template(go_no_go: str) -> str:
     )
 
 
+# 将普通文本列表转换为 Markdown 条目，并处理空列表说明。
 def _simple_list(items: list[str], empty: str) -> list[str]:
     if not items:
         return [f"- {empty}"]

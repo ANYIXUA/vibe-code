@@ -1,8 +1,8 @@
 """${message}
 
-Revision ID: ${up_revision}
-Revises: ${down_revision | comma,n}
-Create Date: ${create_date}
+修订 ID： ${up_revision}
+上一版本： ${down_revision | comma,n}
+创建日期： ${create_date}
 """
 
 from typing import Sequence, Union
@@ -18,9 +18,11 @@ branch_labels: Union[str, Sequence[str], None] = ${repr(branch_labels)}
 depends_on: Union[str, Sequence[str], None] = ${repr(depends_on)}
 
 
+# 执行本修订的数据库升级操作。
 def upgrade() -> None:
     ${upgrades if upgrades else "pass"}
 
 
+# 撤销本修订引入的数据库结构变更。
 def downgrade() -> None:
     ${downgrades if downgrades else "pass"}

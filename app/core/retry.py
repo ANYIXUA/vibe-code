@@ -13,6 +13,7 @@ class ExponentialBackoff:
     jitter_ratio: float
     random_float: Callable[[], float]
 
+    # 校验退避参数均为有限非负数，避免无效延时进入运行循环。
     def __post_init__(self) -> None:
         for field_name in ("base_seconds", "max_seconds", "multiplier", "jitter_ratio"):
             value = getattr(self, field_name)
@@ -21,6 +22,7 @@ class ExponentialBackoff:
             if value < 0:
                 raise ValueError(f"{field_name} must be non-negative")
 
+    # 根据尝试次数计算带抖动和上限保护的指数退避延时。
     def delay_for_attempt(self, attempt: int) -> float:
         if attempt < 1:
             raise ValueError("attempt must be at least 1")

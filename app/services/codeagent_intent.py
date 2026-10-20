@@ -270,6 +270,7 @@ SMALLTALK_MARKERS = (
 QUERY_STATEMENT_MARKERS = ("select ", " from ", "insert ", "update ", "delete ", "drop ", "alter ")
 
 
+# 统一全角字符、大小写和空白，使规则匹配使用稳定的查询形式。
 def normalize_query(user_query: str) -> str:
     # NFKC 同时处理全角英数、全角空格和常见全角标点，再统一小写和空白。
     normalized = unicodedata.normalize("NFKC", user_query)
@@ -277,6 +278,7 @@ def normalize_query(user_query: str) -> str:
     return normalized.casefold()
 
 
+# 提取接口路径、状态码、链路标识和表名，作为意图规则的额外信号。
 def _extract_entities(normalized_query: str) -> dict[str, str]:
     entities: dict[str, str] = {}
     api_path = re.search(r"(/[A-Za-z0-9_.:{}\-]+(?:/[A-Za-z0-9_.:{}\-]+)*)", normalized_query)
@@ -294,6 +296,7 @@ def _extract_entities(normalized_query: str) -> dict[str, str]:
     return entities
 
 
+# 汇总关键词与实体权重，并要求事故数据查询同时具备排障和数据查询信号。
 def _score_rule(rule: IntentRule, normalized_query: str, entities: dict[str, str]) -> dict[str, object]:
     #关键词命中打分
     matched_keywords = [
@@ -326,6 +329,7 @@ def _score_rule(rule: IntentRule, normalized_query: str, entities: dict[str, str
     }
 
 
+# 结合最高得分强度与领先幅度计算置信度，无命中时保留低置信度。
 def _confidence(best_score: float, second_score: float) -> float:
     if best_score <= 0:
         return 0.2#保留低置信度，说明不是系统崩溃
@@ -334,14 +338,17 @@ def _confidence(best_score: float, second_score: float) -> float:
     return round(min(0.95, 0.35 + 0.35 * strength + 0.25 * separation), 2)
 
 
+# 取得代码解释兜底规则，供没有有效命中的查询使用。
 def _default_rule() -> IntentRule:
     return next(rule for rule in INTENT_RULES if rule.intent == "code_explain")
 
 
+# 仅为具有默认策略的可执行工具复制策略，避免修改共享配置。
 def _tool_policies_for(tools: list[str]) -> dict[str, dict[str, object]]:
     return {tool: dict(TOOL_POLICY_DEFAULTS.get(tool, {})) for tool in tools if tool in TOOL_POLICY_DEFAULTS}
 
 
+# 识别无需项目检索的简短技术概念问题，并排除具体项目与查询上下文。
 def _is_general_knowledge_query(normalized_query: str, entities: dict[str, str]) -> bool:
     if not normalized_query or len(normalized_query) > 120:
         return False
@@ -364,6 +371,7 @@ def _is_general_knowledge_query(normalized_query: str, entities: dict[str, str])
     return not has_project_context or has_general_clarification
 
 
+# 识别没有实体和查询语句的短闲聊，允许直接回答。
 def _is_smalltalk_query(normalized_query: str, entities: dict[str, str]) -> bool:
     if not normalized_query or len(normalized_query) > 32:
         return False
@@ -375,6 +383,7 @@ def _is_smalltalk_query(normalized_query: str, entities: dict[str, str]) -> bool
     return stripped in SMALLTALK_MARKERS
 
 
+# 按规则路由查询、计算置信度，并在低置信度时关闭自动工具执行。
 def classify_codeagent_intent(user_query: str) -> IntentResult:
     #意图识别前的核心准备
     normalized_query = normalize_query(user_query)#标准化输入
@@ -444,6 +453,7 @@ def classify_codeagent_intent(user_query: str) -> IntentResult:
     )
 
 
+# 序列化意图结果，并补充兼容旧调用方的 need_tools 字段。
 def intent_to_dict(intent: IntentResult) -> dict[str, object]:
     payload = asdict(intent)
     payload["need_tools"] = intent.need_tools
