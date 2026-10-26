@@ -366,6 +366,30 @@ def test_mcp_startup_respects_shorter_call_deadline():
     assert time.monotonic() - started < 0.3
 
 
+@pytest.mark.parametrize("call_timeout,startup_timeout,error_code", [
+    (0.04, 1, "mcp_call_timeout"),
+    (1, 0.04, "mcp_startup_failed"),
+])
+def test_mcp_startup_timeout_uses_limiting_budget(monkeypatch, call_timeout, startup_timeout, error_code):
+    from app.services import codeagent_mcp_client
+
+    @asynccontextmanager
+    async def slow_start():
+        await asyncio.sleep(0.5)
+        yield SimpleNamespace()
+
+    # 等待已报告超时，但时钟读数尚未跨过边界时，错误码仍须对应限制等待的预算。
+    monkeypatch.setattr(codeagent_mcp_client, "time", SimpleNamespace(
+        monotonic=lambda: 100.0, perf_counter=time.perf_counter))
+    client = _CodeAgentMCPClient(call_timeout_seconds=call_timeout, startup_timeout_seconds=startup_timeout,
+                               session_context_factory=slow_start)
+    try:
+        result = client.call_tool("deepresearch_retrieval", {"user_query": "guidance"})
+    finally:
+        client.close()
+    assert result.result["data"]["error_code"] == error_code
+
+
 @pytest.mark.parametrize("metadata", [
     {"tenant_id": "tenant-a"},
     {"tenant_id": "tenant-a", "tool_call_id": "c", "permission_tags": "admin"},

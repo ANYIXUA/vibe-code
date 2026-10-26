@@ -346,14 +346,18 @@ class _CodeAgentMCPClient:
                 self._thread.start()
 
         wait_seconds = self._startup_timeout_seconds
+        call_deadline_limited = False
         if deadline is not None:
-            wait_seconds = min(wait_seconds, max(0, deadline - time.monotonic()))
+            remaining = max(0, deadline - time.monotonic())
+            call_deadline_limited = remaining <= wait_seconds
+            wait_seconds = min(wait_seconds, remaining)
         if not self._ready.wait(timeout=wait_seconds):
             with self._lock:
                 self._startup_timeout_count += 1
             record_mcp_startup_timeout()
             self.close()
-            if deadline is not None and time.monotonic() >= deadline:
+            # 按实际限制等待的预算分类，避免线程等待与时钟读数的边界精度差异。
+            if call_deadline_limited or (deadline is not None and time.monotonic() >= deadline):
                 raise MCPCallTimeoutError("MCP call deadline expired during startup.")
             raise TimeoutError("CodeAgent MCP server did not initialize in time.")
         with self._lock:
