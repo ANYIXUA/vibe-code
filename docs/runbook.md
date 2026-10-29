@@ -111,13 +111,13 @@ LIMIT 100;
 
 ## Checkpoint 恢复
 
-`checkpoint_saved` 必须先于 `human_confirm_required`。Worker 恢复时读取最新 checkpoint，并核对 `pending_tool_call_id`：
+`checkpoint_saved` 必须先于 `human_confirm_required`。Worker 恢复时读取最新 checkpoint，只接受 `state.snapshot_version=1` 且校验通过的运行快照，并核对 `pending_tool_call_id`。旧格式或损坏存档以 `invalid_checkpoint` 停止，不自动升级或重新开始任务：
 
 - pending call 仍 waiting：保持暂停，不 retry、不 DLQ。
-- 已批准：从 Ledger 读取原始工具名、参数和 canonical tool call id，直接恢复执行；不要求模型重放原调用。
+- 已批准：复用快照中的 `pending_decision` 及其工具调用编号，由网关核对 Ledger 并恢复执行；不要求模型重放原调用。
 - 已拒绝/取消：形成安全终态，不执行 MCP。
 
-恢复成功时应先出现 `checkpoint_resumed`。Runtime 会把已完成的 Ledger Observation 恢复成标准 assistant tool-call/tool 消息，再从下一轮模型决策继续；同一调用不会重新规划或生成新 id。
+恢复成功时应先出现 `checkpoint_resumed`。Runtime 直接恢复快照中已保存的消息与 Observation，并按 `next_turn` 继续；存在 `pending_decision` 时先复用该决策，同一调用不会重新规划或生成新 id。
 
 若事件显示等待确认但没有 checkpoint，或 checkpoint 指向其他 task 的 call，立即冻结任务；这是状态完整性故障，不能靠重放 Redis 消息修复。
 
