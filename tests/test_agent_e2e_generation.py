@@ -76,7 +76,29 @@ class GenerationTests(unittest.TestCase):
             "tool_failure": 5, "loop_context": 4,
         })
 
-    @unittest.skipIf(importlib.util.find_spec("app.services") is None, "full tool registry is checked in repository CI")
+    @unittest.skipIf(importlib.util.find_spec("app.services.codeagent_rbac") is None,
+                     "full RBAC policy is checked in repository CI")
+    def test_catalog_required_tools_can_execute_under_declared_actor(self):
+        """Do not count human-confirmation tools as automatically executed."""
+        project_root = Path(__file__).parent.parent
+        cases = json.loads((project_root / "tests/fixtures/agent_e2e_cases.v1.json").read_text(encoding="utf-8"))["scenarios"]
+        policy = json.loads((project_root / "config/rbac_policy.json").read_text(encoding="utf-8"))
+        opencode = json.loads((project_root / "opencode.json").read_text(encoding="utf-8"))
+        from app.services.codeagent_rbac import get_tool_domain
+
+        for case in cases:
+            role = policy["roles"][case["actor"]["role"]]["tools"]
+            agent = opencode["agents"][case["actor"]["agent_name"]]["tools"]
+            tags = set(case["actor"]["permission_tags"])
+            for tool in case["expected"]["required_tools"]:
+                with self.subTest(case=case["id"], tool=tool):
+                    self.assertEqual(role.get(tool, role.get("*", "deny")), "allow")
+                    self.assertEqual(agent.get(tool, agent.get("*", "deny")), "allow")
+                    domain = get_tool_domain(tool)
+                    self.assertTrue(tags.intersection(policy["domain_permission_tags"][domain]))
+
+    @unittest.skipIf(importlib.util.find_spec("app.services.codeagent_mcp_tools") is None,
+                     "full tool registry is checked in repository CI")
     def test_initial_catalog_passes_real_tool_registry_validation(self):
         from app.evals.agent_e2e_schema import load_catalog
         path = Path(__file__).parent / "fixtures" / "agent_e2e_cases.v1.json"
