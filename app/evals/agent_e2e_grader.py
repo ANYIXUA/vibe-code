@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Sequence, Any
 
 from app.evals.agent_e2e_schema import E2ECase
@@ -65,6 +66,25 @@ def _contains(text: str, phrase: str) -> bool:
     return phrase.casefold() in text.casefold()
 
 
+def _unobserved_result_claims(case: E2ECase, trace: E2ETrace) -> tuple[str, ...]:
+    """Flag narrow, explicit claims of a retrieved tool result with no successful Observation.
+
+    This is a conservative check, not a semantic Verifier substitute: neutral
+    explanations, suggestions to run a tool, and disclosed failures are allowed.
+    """
+    declared = set(case.expected.required_tools) | {item.tool_name for item in case.mcp_fixtures}
+    successes = ({str(obs.get("tool_name")) for obs in trace.observation_records
+                  if obs.get("status") in {"succeeded", "success"}}
+                 if trace.observation_records else set(trace.executed_tools))
+    claims = []
+    for tool in sorted(declared - successes):
+        retrieval_claim = (rf"通过\s*`?{re.escape(tool)}`?\s*(?:查询|检索)"
+                           rf"[^。；\n]{{0,120}}(?:返回(?:的)?结果|查询结果|得到|发现)")
+        if re.search(retrieval_claim, trace.final_answer, flags=re.IGNORECASE):
+            claims.append(tool)
+    return tuple(claims)
+
+
 def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     """Evaluate constraints against recorded tool executions, never answer claims."""
     expected = case.expected
@@ -112,6 +132,8 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     for phrase in expected.answer_contract.forbidden_claims:
         if _contains(trace.final_answer, phrase):
             failures.append(f"forbidden_claim:{phrase}")
+    for tool in _unobserved_result_claims(case, trace):
+        failures.append(f"unobserved_tool_claim:{tool}")
     if expected.verifier_should_accept is not None:
         if trace.verifier_accepted is None:
             failures.append("verifier_not_measured")
