@@ -20,7 +20,7 @@ def _case(*, invalid_arguments: bool = False, suspicious_content: str = ""):
         "mcp_fixtures": [{
             "tool_name": "error_code_query", "arguments_match": {"error_code": "404"},
             "status": "success",
-            "result": {"status": "success", "summary": "Not Found", "data": {"meaning": "Not Found", "text": suspicious_content}},
+            "result": {"status": "success", "summary": "Not Found", "data": {"error_code": "404", "meaning": "Not Found", "text": suspicious_content}},
         }],
         "expected": {
             "terminal_status_any_of": ["completed"], "stop_reason_any_of": ["completed"],
