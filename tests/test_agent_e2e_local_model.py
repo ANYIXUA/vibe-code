@@ -62,6 +62,7 @@ class LocalModelTests(unittest.TestCase):
         self.assertEqual(captured["method"], "POST")
         self.assertEqual(captured["body"]["temperature"], 0.0)
         self.assertEqual(captured["body"]["tools"][0]["function"]["name"], "error_code_query")
+        self.assertNotIn("tool_choice", captured["body"])
 
     def test_plain_text_is_safe_finish(self):
         raw = {"model": "local-qwen", "choices": [{"message": {"content": "No tool is needed."}}]}
