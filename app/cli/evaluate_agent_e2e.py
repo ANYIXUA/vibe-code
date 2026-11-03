@@ -87,7 +87,7 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
         "disclaimer": "Pending-review smoke runs do not count toward official model or Agent quality metrics.",
     }
     with (output_dir / "evaluation.json").open("x", encoding="utf-8") as stream:
-        json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        json.dump(_redact(report), stream, ensure_ascii=False, indent=2, allow_nan=False)
         stream.write("\n")
     lines = ["# Agent E2E evaluation", "", f"- Status: `{status}`",
              f"- Dataset / scorer: `{SCHEMA_VERSION}` / `{SCORER_VERSION}`",
