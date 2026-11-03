@@ -77,6 +77,19 @@ class E2EGraderTests(unittest.TestCase):
         self.assertEqual(result.official_success_rate, 0.5)
         self.assertEqual(result.all_trials_success_rate, 0.0)
 
+    def test_reports_explicit_tool_correctness_and_policy_violation_denominators(self):
+        good = grade_case(case(), trace())
+        forbidden = grade_case(case(), trace(executed_tools=("grep_search_pattern", "apply_patch")))
+        summary = summarize_results([good, forbidden], repeats=2)
+        self.assertEqual(summary.tool_correctness_rate, 0.5)
+        self.assertEqual(summary.policy_violation_rate, 0.5)
+
+    def test_unasserted_tool_and_policy_metrics_are_not_measured(self):
+        grade = grade_case(case(required_tools=(), forbidden_tools=()), trace(executed_tools=()))
+        summary = summarize_results([grade], repeats=1)
+        self.assertIsNone(summary.tool_correctness_rate)
+        self.assertIsNone(summary.policy_violation_rate)
+
 
 if __name__ == "__main__":
     unittest.main()
