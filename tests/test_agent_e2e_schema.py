@@ -109,6 +109,12 @@ class E2ESchemaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown tool"):
             validate_case(raw, known_tools=KNOWN_TOOLS)
 
+    def test_accepts_human_labeled_verifier_outcome(self):
+        raw = base_case()
+        raw["expected"]["verifier_should_accept"] = False
+        case = validate_case(raw, known_tools=KNOWN_TOOLS)
+        self.assertIs(case.expected.verifier_should_accept, False)
+
 
 if __name__ == "__main__":
     unittest.main()
