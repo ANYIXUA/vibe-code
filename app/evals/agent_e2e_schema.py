@@ -162,6 +162,65 @@ def _validate_arguments(arguments: Mapping[str, object], definition: object) -> 
         raise ValueError("fixture arguments do not match tool input schema")
 
 
+def _validate_success_result(tool_name: str, result: dict[str, object], field: str) -> None:
+    """Apply the runtime's declared evidence selectors to a candidate result.
+
+    An empty declared array is valid (the search found no evidence); an absent
+    or malformed declared path is not. Non-success tool bodies are unrestricted.
+    """
+    from app.services.codeagent_evidence import EVIDENCE_CONTRACTS
+
+    contract = EVIDENCE_CONTRACTS.get(tool_name)
+    if contract is None:
+        return
+
+    missing = object()
+
+    def at(path: tuple[str, ...]) -> object:
+        value: object = result
+        for key in path:
+            if not isinstance(value, dict):
+                return missing
+            value = value.get(key, missing)
+        return value
+
+    def matching(value: object, kind: str) -> bool:
+        if kind == "string":
+            return isinstance(value, str)
+        if kind == "nullable_string":
+            return value is None or isinstance(value, str)
+        if kind == "integer":
+            return type(value) is int
+        if kind == "string_array":
+            return isinstance(value, list) and all(isinstance(item, str) for item in value)
+        return False
+
+    for selector in contract.selectors:
+        selector_name = ".".join(selector.path) or "<root>"
+        selected = at(selector.path)
+        if selected is missing:
+            raise ValueError(f"{field}: {tool_name} missing evidence path {selector_name}")
+        if selector.many and not isinstance(selected, list):
+            raise ValueError(f"{field}: {tool_name} path {selector_name} must be an array")
+        context = [at(path) for path in selector.context]
+        for context_path, value, kind in zip(selector.context, context, selector.context_types):
+            if value is missing or not matching(value, kind):
+                raise ValueError(f"{field}: {tool_name} invalid context {'.'.join(context_path)}")
+        if selected and any(value in (None, "", [], {}) for value in context):
+            raise ValueError(f"{field}: {tool_name} empty evidence context")
+        for item in selected if selector.many else [selected]:
+            if not isinstance(item, dict):
+                raise ValueError(f"{field}: {tool_name} {selector_name} records must be objects")
+            for key in selector.required:
+                if key not in item or item[key] in (None, "", [], {}):
+                    if key in selector.skip_empty_fields and item.get(key) == "":
+                        continue
+                    raise ValueError(f"{field}: {tool_name} {selector_name} missing evidence field {key}")
+            for key, kind in selector.field_types:
+                if key in item and not matching(item[key], kind):
+                    raise ValueError(f"{field}: {tool_name} {selector_name}.{key} has invalid type")
+
+
 def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object]) -> E2ECase:
     data = _fields(raw, "case", {
         "id", "category", "priority", "dataset_version", "source", "review_status", "query",
@@ -206,6 +265,8 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
             raise ValueError("fixture.status is invalid")
         result = dict(_mapping(fixture["result"], "fixture.result"))
         _json_compatible(result, "fixture.result")
+        if status in {"success", "succeeded"}:
+            _validate_success_result(name, result, f"mcp_fixtures[{index}].result")
         fixtures.append(MCPFixture(name, arguments, status, result))
     expected_data = _fields(data["expected"], "expected", {
         "terminal_status_any_of", "stop_reason_any_of", "required_tools", "forbidden_tools",
