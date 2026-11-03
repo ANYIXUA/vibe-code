@@ -68,7 +68,11 @@ class LocalModelTests(unittest.TestCase):
 
     def test_plain_text_is_safe_finish(self):
         raw = {"model": "local-qwen", "choices": [{"message": {"content": "No tool is needed."}}]}
-        with patch("http.client.HTTPConnection", return_value=_Connection(_Response(raw))):
+        def connection_factory(host, port, timeout):
+            self.assertEqual(host, "127.0.0.1")  # Never resolve a rewritten localhost hosts entry.
+            return _Connection(_Response(raw))
+
+        with patch("http.client.HTTPConnection", side_effect=connection_factory):
             result = LocalToolCallingModel("http://localhost:11434/v1", "local-qwen", 5).chat_with_tools(messages=[], tools=[])
         self.assertEqual(result.decision.action, "finish")
         self.assertEqual(result.decision.final_answer, "No tool is needed.")
