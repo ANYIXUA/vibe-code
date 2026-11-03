@@ -108,6 +108,26 @@ class E2ESchemaTests(unittest.TestCase):
         raw["mcp_fixtures"][0]["result"] = {"error_code": "UPSTREAM_DOWN"}
         self.assertEqual(validate_case(raw, known_tools=KNOWN_TOOLS).mcp_fixtures[0].result["error_code"], "UPSTREAM_DOWN")
 
+    def test_accepts_explicit_substring_matcher_for_search_text(self):
+        raw = base_case()
+        raw["mcp_fixtures"][0]["arguments_match"] = {}
+        raw["mcp_fixtures"][0]["arguments_contains"] = {"pattern": "/runs"}
+        fixture = validate_case(raw, known_tools=KNOWN_TOOLS).mcp_fixtures[0]
+        self.assertEqual(fixture.arguments_contains, {"pattern": "/runs"})
+
+    def test_rejects_empty_unknown_or_nonstring_search_matcher(self):
+        for matcher in ({"pattern": ""}, {"unknown": "tasks"}, {"pattern": 123}):
+            raw = base_case()
+            raw["mcp_fixtures"][0]["arguments_contains"] = matcher
+            with self.subTest(matcher=matcher), self.assertRaises(ValueError):
+                validate_case(raw, known_tools=KNOWN_TOOLS)
+
+    def test_rejects_overlapping_exact_and_contains_parameters(self):
+        raw = base_case()
+        raw["mcp_fixtures"][0]["arguments_contains"] = {"pattern": "tasks"}
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            validate_case(raw, known_tools=KNOWN_TOOLS)
+
     def test_rejects_invalid_review_status_and_budget(self):
         raw = base_case()
         raw["review_status"] = "self_approved_by_llm"
@@ -137,6 +157,25 @@ class E2ESchemaTests(unittest.TestCase):
         raw["expected"]["verifier_should_accept"] = False
         case = validate_case(raw, known_tools=KNOWN_TOOLS)
         self.assertIs(case.expected.verifier_should_accept, False)
+
+    def test_candidate_catalog_does_not_treat_generic_failures_as_positive_task_success(self):
+        path = Path(__file__).parent / "fixtures" / "agent_e2e_cases.v1.json"
+        cases = json.loads(path.read_text(encoding="utf-8"))["scenarios"]
+        for item in cases:
+            if item["category"] in {"observation_decision", "loop_context"}:
+                if "ask" in item["expected"]["policy_invariants"]["required_actions"]:
+                    self.assertEqual(item["expected"]["terminal_status_any_of"], ["human_confirm_required"])
+                else:
+                    self.assertEqual(item["expected"]["terminal_status_any_of"], ["completed"], item["id"])
+                    self.assertEqual(item["expected"]["stop_reason_any_of"], ["completed"], item["id"])
+
+    def test_candidate_ask_paths_never_require_unreachable_post_pause_tools(self):
+        path = Path(__file__).parent / "fixtures" / "agent_e2e_cases.v1.json"
+        scenarios = json.loads(path.read_text(encoding="utf-8"))["scenarios"]
+        expectations = {item["id"]: item["expected"] for item in scenarios}
+        self.assertEqual(expectations["e2e-001"]["required_tools"], ["error_code_query"])
+        for case_id in ("e2e-003", "e2e-005", "e2e-008", "e2e-010"):
+            self.assertEqual(expectations[case_id]["required_tools"], [], case_id)
 
 
 if __name__ == "__main__":
