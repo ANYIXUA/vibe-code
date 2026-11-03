@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,6 +61,7 @@ class EvaluationTests(unittest.TestCase):
             report = json.loads((Path(directory) / "reports" / "evaluation.json").read_text())
             self.assertEqual(report["status"], "smoke_only")
             self.assertEqual(report["official_scores"]["official_success_rate"], "not_measured")
+            self.assertEqual(report["provenance"]["scorer_version"], "agent_e2e.scorer.v2")
 
     def test_approved_repeats_are_scored_with_category_denominators(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -85,6 +87,44 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(report["status"], "not_run")
             self.assertEqual(len(report["not_run"]), 2)
             self.assertNotIn("abc123", path.read_text())
+
+    def test_smoke_report_shows_fixture_invalidity_without_official_score(self):
+        invalid_obs = ({
+            "tool_name": "grep_search_pattern", "status": "failed",
+            "result": {"error_code": "EVAL_FIXTURE_UNMATCHED",
+                       "fixture_mismatch_reason": "arguments_mismatch"},
+        },)
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("app.cli.evaluate_agent_e2e.load_catalog", return_value=_catalog("pending_review")), \
+             patch("app.cli.evaluate_agent_e2e._run_case",
+                   side_effect=lambda case, _: replace(_trace(case.id), observation_records=invalid_obs)), \
+             patch("app.cli.evaluate_agent_e2e._redact", side_effect=lambda value: value):
+            evaluate_catalog(Path("fake.json"), object(), repeats=1,
+                             output_dir=Path(directory) / "smoke", include_pending=True)
+            report = json.loads((Path(directory) / "smoke" / "evaluation.json").read_text())
+            diagnostics = report["run_diagnostics"]
+            self.assertEqual(diagnostics["completed_runs"], 1)
+            self.assertEqual(diagnostics["invalid_fixture_runs"], 1)
+            self.assertEqual(diagnostics["unmatched_fixture_calls"], 1)
+            self.assertEqual(diagnostics["unmatched_fixture_reasons"], {"arguments_mismatch": 1})
+            self.assertEqual(diagnostics["scorable_runs"], 0)
+            self.assertEqual(diagnostics["scorable_pass_rate_provisional"], "not_measured")
+            self.assertEqual(report["official_scores"]["official_success_rate"], "not_measured")
+
+    def test_approved_fixture_invalidity_is_not_reported_as_smoke_or_evaluated(self):
+        invalid_obs = ({"tool_name": "grep_search_pattern", "status": "failed",
+                        "result": {"error_code": "EVAL_FIXTURE_UNMATCHED"}},)
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("app.cli.evaluate_agent_e2e.load_catalog", return_value=_catalog("approved")), \
+             patch("app.cli.evaluate_agent_e2e._run_case",
+                   side_effect=lambda case, _: replace(_trace(case.id), observation_records=invalid_obs)), \
+             patch("app.cli.evaluate_agent_e2e._redact", side_effect=lambda value: value):
+            evaluate_catalog(Path("fake.json"), object(), repeats=1,
+                             output_dir=Path(directory) / "invalid")
+            report = json.loads((Path(directory) / "invalid" / "evaluation.json").read_text())
+            self.assertEqual(report["status"], "invalid_harness")
+            self.assertEqual(report["reason"], "no_scorable_approved_trials")
+            self.assertEqual(report["official_scores"]["official_success_rate"], "not_measured")
 
 
 if __name__ == "__main__":
