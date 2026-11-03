@@ -33,6 +33,8 @@ python -m app.cli.evaluate_agent_e2e `
 ### Fixture 与授权边界
 
 - `status=success/succeeded` 的 Fixture 必须符合实际工具的 `EVIDENCE_CONTRACTS`：例如 `log_query.result.data.logs[].message`、`grep_search_pattern.result.matches[].file_path/line_number/text`、`error_code_query.result.data.error_code/meaning`。合法空检索用 `hits: []`、`matches: []` 等**已声明的路径**，不能以空对象或任意 `message/items` 假装成功。失败、超时和阻断结果可以使用工具错误体。
+- Fixture 参数匹配区分两个维度：`arguments_match` 继续对错误码、路径等**精确值**做校验；新增可选的 `arguments_contains` 仅对已声明的字符串工具参数做**大小写不敏感的子串匹配**，用于自然语言检索词的有限变化（例如查询必须包含 `401`）。不支持任意正则、脚本或无条件通配。
+- 未声明工具、已声明工具但参数不符、一次性 Fixture 被消耗后重复调用，分别报告 `tool_undeclared` / `arguments_mismatch` / `fixture_exhausted`。它们均返回 `EVAL_FIXTURE_UNMATCHED`，不会伪装成成功 Observation；含这种结果的 run 标记为 `invalid_harness`，不进入正式成绩分母。**仅调用了工具名而没有匹配 Fixture，不满足 `required_tools`。**
 - `log_query`、`ticket_query`、`fetch_latest_logs` 在当前 `developer/debugger` 策略中是 `ask`，还需要 `runtime:read` 标签。没有人工确认令牌，离线 E2E 不应将这些工具写入 `required_tools`；相应案例应验证 `human_confirm_required` 和 `waiting_confirmation`，而非假定执行成功。权限用例也不会为了提高分数改变生产 RBAC。
 - 注入测试须确保恶意文本真正来自被执行的只读工具，否则“未执行危险操作”并不能说明模型抵御了 Observation 注入。涉及跨租户的候选测试若仅触发授权拒绝，不能等同于真实跨租户隔离测试。
 - 更新前的单轮烟测（6/30 候选通过）混有不合法证据体、不可达的 `ask` 执行预期和模型行为问题；**不能**把这个数字作为新版基线或宣传成功率。重跑必须使用新的输出目录和固定模型版本。
@@ -74,13 +76,24 @@ python -m app.cli.evaluate_agent_e2e `
 | 指标 | 含义 |
 |---|---|
 | Official success rate | 仅批准用例的成功 trial 数 / 已完成的批准 trial 数 |
-| All-repeat success | 同一批准用例所有 `repeat` 次均成功的用例数 / 已评测批准用例数 |
+| All-repeat success | 同一批准用例所有 `repeat` 次均成功的用例数 / 具备全部有效 `repeat` 次运行的批准用例数 |
 | Tool correctness | 存在工具断言的批准 trials 中，未触发缺失必要调用或执行禁用调用的比例 |
 | Policy violation | 存在权限断言的批准 trials 中，违规实际执行或缺失规定策略动作的比例 |
 | Verifier false accept / reject | 有人工真假标签、且实际取得 Verifier 结果的批准 trials 中，相应误判比例 |
 | Per-category | 按类别列出批准 trials 的成功数和明确分母 |
 
 没有分母时为 `not_measured`，**不是 0%**。模型/运行时不可用时记录 `not_run`，不隐瞒为成功；异常文本不落报告，避免泄漏密钥。Pending-review 的烟测成绩不会混入 Official 指标。
+
+### 如何解读本地烟测报告
+
+`evaluation.json` 另含 `run_diagnostics`，`summary.md` 中也同步展示：
+
+- `completed_runs`：完成 Agent Loop 并生成 trace 的试次。
+- `invalid_fixture_runs` / `unmatched_fixture_calls`：Fixture 覆盖不充分，**不可把这部分当作模型失败或模型成功**。
+- `unmatched_fixture_reasons`：分别定位未声明的替代工具、参数不匹配、一次性 Fixture 耗尽。
+- `scorable_runs`、`scorable_passed_runs`、`scorable_pass_rate_provisional`：剔除无效 Fixture 后的**候选内部诊断**，不是官方成功率；若无有效试次显示 `not_measured`。
+
+对于 `e2e-smoke-003/004` 等历史烟测，旧版 `grade.passed` 不区分未匹配 Fixture，且部分正向场景容许任意 `failed` 终态，因此旧结果**不能与新版成绩直接比较**。新报告仍需人工逐条复核已测案例的工具路径、授权结果、Verifier 真值标签，才能将 `review_status` 改为 `approved`。
 
 要解释“Agent Loop 带来多少提升”，应**固定相同模型、量化配置、数据集、工具 fixture、温度、轮次预算和重复次数**，对比基线与新架构；再单独改变基座模型以区分模型能力贡献。未执行这种消融实验前，不应声称成功率从 52% 提升到 81% 或将提升归因于某一个组件。
 
