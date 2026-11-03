@@ -801,6 +801,11 @@ class ToolPolicyGateway:
             if final_status == "succeeded":
                 observation_status = "succeeded"
                 error_code = None
+            elif mcp_result.status == "blocked":
+                observation_status = "blocked"
+                error_code = mcp_error_code or "MCP_RESULT_BLOCKED"
+                raw_result["status"] = "blocked"
+                raw_result["error_code"] = error_code
             elif mcp_error_code == "MCP_INVALID_ARGUMENTS":
                 observation_status = "invalid_arguments"
                 error_code = mcp_error_code
@@ -1286,12 +1291,14 @@ class ToolPolicyGateway:
                 request,
                 decision,
                 status=(
+                    "blocked" if result.get("status") == "blocked" else
                     "invalid_arguments"
                     if stored_error_code == "MCP_INVALID_ARGUMENTS"
                     else "failed"
                 ),
                 result=result,
                 error_code=(
+                    (stored_error_code or "MCP_RESULT_BLOCKED") if result.get("status") == "blocked" else
                     stored_error_code
                     if stored_error_code == "MCP_INVALID_ARGUMENTS"
                     else "MCP_EXECUTION_FAILED"

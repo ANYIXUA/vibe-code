@@ -42,13 +42,16 @@ class FixtureMCP:
                    for key, text in fixture.arguments_contains.items()):
                 continue
             self._remaining.pop(index)
-            # The real gateway accepts only success/failed/blocked. Logical timeouts
-            # and not-found cases are represented by a failed/successful result body.
-            status = "success" if fixture.status in {"success", "succeeded"} else (
+            # not_found is a completed empty lookup, never a positive finding.
+            # Preserve logical outcome in the body across gateway/ledger replay.
+            status = "success" if fixture.status in {"success", "succeeded", "not_found"} else (
                 fixture.status if fixture.status in {"failed", "blocked"} else "failed"
             )
+            result = dict(fixture.result)
+            if fixture.status not in {"success", "succeeded"}:
+                result["status"] = fixture.status
             return MCPToolResult(tool_name=tool_name, payload=dict(arguments),
-                                 status=status, result=dict(fixture.result))
+                                 status=status, result=result)
         mismatch_reason = ("tool_undeclared" if tool_name not in self._declared_tools else
                            "arguments_mismatch" if any(item.tool_name == tool_name for item in self._remaining)
                            else "fixture_exhausted")

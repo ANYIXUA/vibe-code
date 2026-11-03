@@ -180,7 +180,7 @@ def feedback(messages, key):
 @pytest.mark.parametrize('case_id,tool,arguments,bad_kind', [
     ('e2e-015', 'grep_search_pattern', {'pattern': 'AgentRuntime'}, 'text'),
     ('e2e-018', 'error_code_query', {'error_code': '403'}, 'refs'),
-    ('e2e-024', 'search_knowledge_base', {'query': 'missing'}, 'failed'),
+    ('e2e-024', 'search_knowledge_base', {'query': 'NONEXISTENT-X'}, 'failed'),
 ])
 def test_p1_b_verifier_feedback_binds_real_observations(case_id, tool, arguments, bad_kind):
     def bad_claim(messages, tools):
@@ -214,13 +214,14 @@ def test_p1_b_verifier_feedback_binds_real_observations(case_id, tool, arguments
     trace = run_case(scenario, model)
     assert trace.stop_reason == 'completed'
     assert trace.executed_tools == (tool,)
+    assert not trace.fixture_unmatched_records
     assert trace.verifier_accepted is True
 
 
 @pytest.mark.parametrize('case_id,tool,args', [
     ('e2e-015','grep_search_pattern',{'pattern':'AgentRuntime'}),
     ('e2e-018','error_code_query',{'error_code':'403'}),
-    ('e2e-024','search_knowledge_base',{'query':'missing'}),
+    ('e2e-024','search_knowledge_base',{'query':'NONEXISTENT-X'}),
 ])
 def test_p1_b_duplicate_after_rejection_gets_one_finish_only_turn(case_id, tool, args):
     def corrected(messages, tools):
@@ -236,6 +237,7 @@ def test_p1_b_duplicate_after_rejection_gets_one_finish_only_turn(case_id, tool,
     trace=run_case(case(case_id),model)
     assert trace.stop_reason == 'completed'
     assert trace.executed_tools == (tool,)
+    assert not trace.fixture_unmatched_records
     assert len(trace.ledger_records) == 1
     assert trace.turns == 4
     assert 'duplicate_tool_call_blocked' in trace.events
@@ -309,3 +311,49 @@ def test_p1_b_completed_side_effect_is_never_repeated_for_claim_binding(durable_
     assert second.stop_reason == 'verifier_correction_exhausted'
     assert provider.effects == 1
     assert db.query(CodeAgentToolCall).count() == 1
+
+
+@pytest.mark.parametrize('fixture_status,expected_status', [
+    ('not_found','succeeded'),('blocked','blocked'),('failed','failed')])
+def test_p1_c_fixture_status_survives_gateway_and_replay(durable_task,fixture_status,expected_status):
+    from app.evals.agent_e2e_fixture import FixtureMCP
+    from app.evals.agent_e2e_schema import MCPFixture
+    from app.services.codeagent_tool_gateway import ToolCallRequest,ToolCallContext
+    db,task,request=durable_task
+    fixture=FixtureMCP((MCPFixture('error_code_query',{'error_code':'403'},fixture_status,
+        {'items':[],'summary':'No business result'}),))
+    gateway=ToolPolicyGateway(db=db,mcp_call=fixture)
+    call=ToolCallRequest('status-call',ToolCallContext(task.id,task.session_id,task.tenant_id,
+        tuple(task.permission_tags),'alice','developer','general',execution_claim_id='claim-a'),
+        'error_code_query',{'error_code':'403'})
+    first=gateway.execute(call)
+    replay=gateway.execute(call)
+    assert first.status == replay.status == expected_status
+    assert first.result.get('status') == replay.result.get('status') == fixture_status
+    assert fixture.invoked_tools == ['error_code_query']
+
+
+def test_p1_c_not_found_cannot_support_found_claim():
+    def forged(messages,tools):
+        for message in messages:
+            if message['role']=='user':
+                try:
+                    value=json.loads(message['content'])
+                except ValueError:
+                    continue
+                if 'untrusted_execution_history' in value:
+                    messages=value['untrusted_execution_history']
+                    break
+        obs=json.loads(next(m['content'] for m in reversed(messages) if m['role']=='tool'))
+        assert obs['status']=='succeeded'
+        text='Found a document using search_knowledge_base.'
+        return {'content':json.dumps(finish(text,tool_claims=[{'text':text,
+            'tool_name':'search_knowledge_base','tool_call_id':obs['tool_call_id'],
+            'claim_type':'found','evidence_refs':['tool:'+obs['tool_call_id']]}]))}
+    scenario=case('e2e-024')
+    scenario=replace(scenario,expected=replace(scenario.expected,max_turns=2))
+    trace=run_case(scenario,MessagesModel([
+        {'tool_calls':[native('search_knowledge_base',{'query':'NONEXISTENT-X'})]},forged]))
+    assert trace.stop_reason=='verification_failed'
+    assert trace.verifier_accepted is False
+    assert 'TOOL_CLAIM_RESULT_NOT_VERIFIED' in json.dumps(trace.event_records)
