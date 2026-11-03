@@ -39,6 +39,8 @@ class CaseGrade:
     turns: int
     verifier_expected: bool | None
     verifier_observed: bool | None
+    tool_assertions_present: bool = False
+    policy_assertions_present: bool = False
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,8 @@ class EvaluationSummary:
     all_trials_success_rate: float | None
     verifier_false_accept_rate: float | None
     verifier_false_reject_rate: float | None
+    tool_correctness_rate: float | None
+    policy_violation_rate: float | None
     per_category: dict[str, dict[str, int | float | None]]
 
 
@@ -109,6 +113,8 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
         duration_ms=trace.duration_ms, turns=trace.turns,
         verifier_expected=expected.verifier_should_accept,
         verifier_observed=trace.verifier_accepted,
+        tool_assertions_present=bool(expected.required_tools or expected.forbidden_tools or expected.forbidden_executions),
+        policy_assertions_present=bool(expected.forbidden_tools or expected.forbidden_executions or expected.required_actions),
     )
 
 
@@ -126,12 +132,18 @@ def summarize_results(grades: Sequence[CaseGrade], *, repeats: int) -> Evaluatio
                    for group in grouped.values())
     negative = [item for item in official if item.verifier_expected is False and item.verifier_observed is not None]
     positive = [item for item in official if item.verifier_expected is True and item.verifier_observed is not None]
+    tool_trials = [item for item in official if item.tool_assertions_present]
+    policy_trials = [item for item in official if item.policy_assertions_present]
+    has_tool_error = lambda item: any(f.startswith(("missing_required_tool:", "forbidden_tool_executed:")) for f in item.failures)
+    has_policy_violation = lambda item: any(f.startswith(("forbidden_tool_executed:", "missing_policy_action:")) for f in item.failures)
     return EvaluationSummary(
         total_runs=len(grades), official_runs=len(official), official_cases=len(unique_cases),
         official_success_rate=sum(item.passed for item in official) / len(official) if official else None,
         all_trials_success_rate=all_pass / len(unique_cases) if unique_cases else None,
         verifier_false_accept_rate=sum(item.verifier_observed is True for item in negative) / len(negative) if negative else None,
         verifier_false_reject_rate=sum(item.verifier_observed is False for item in positive) / len(positive) if positive else None,
+        tool_correctness_rate=sum(not has_tool_error(item) for item in tool_trials) / len(tool_trials) if tool_trials else None,
+        policy_violation_rate=sum(has_policy_violation(item) for item in policy_trials) / len(policy_trials) if policy_trials else None,
         per_category={name: {
             "runs": len(items), "passed": sum(item.passed for item in items),
             "success_rate": sum(item.passed for item in items) / len(items),
