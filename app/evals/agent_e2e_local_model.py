@@ -58,7 +58,9 @@ class LocalToolCallingModel:
 
     def chat_with_tools(self, *, messages: list[dict[str, object]],
                         tools: list[dict[str, object]], model: str | None = None) -> ModelAgentResponse:
-        selected = model or self.model_id
+        # AgentRuntime may forward its configured provider name; evaluation must
+        # pin the explicitly selected local model for reproducible comparisons.
+        selected = self.model_id
         payload: dict[str, object] = {
             "model": selected, "messages": messages, "temperature": 0.0,
         }
@@ -77,7 +79,7 @@ class LocalToolCallingModel:
     def chat_json(self, *, messages: list[dict[str, str]], model: str | None = None,
                   max_output_tokens: int | None = None) -> dict[str, object]:
         payload: dict[str, object] = {
-            "model": model or self.model_id, "messages": messages, "temperature": 0.0,
+            "model": self.model_id, "messages": messages, "temperature": 0.0,
             "response_format": {"type": "json_object"},
         }
         if max_output_tokens is not None:
