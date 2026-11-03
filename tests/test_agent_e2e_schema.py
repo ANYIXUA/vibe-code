@@ -40,7 +40,7 @@ def base_case(case_id="loop-001"):
             "tool_name": "grep_search_pattern",
             "arguments_match": {"pattern": "tasks"},
             "status": "success",
-            "result": {"matches": [{"path": "app/api/routes/code_agent.py", "line": 1}]},
+            "result": {"matches": [{"file_path": "app/api/routes/code_agent.py", "line_number": 1, "text": "def create_run():"}]},
         }],
         "expected": {
             "terminal_status_any_of": ["completed"],
@@ -84,6 +84,29 @@ class E2ESchemaTests(unittest.TestCase):
         raw["mcp_fixtures"][0]["arguments_match"] = {"pattern": 123}
         with self.assertRaisesRegex(ValueError, "arguments"):
             validate_case(raw, known_tools=KNOWN_TOOLS)
+
+    def test_rejects_success_without_declared_evidence_path(self):
+        raw = base_case()
+        raw["mcp_fixtures"][0]["result"] = {"message": "Not a grep result", "items": []}
+        with self.assertRaisesRegex(ValueError, "mcp_fixtures\\[0\\].result.*matches"):
+            validate_case(raw, known_tools=KNOWN_TOOLS)
+
+    def test_rejects_success_with_malformed_evidence_record(self):
+        raw = base_case()
+        raw["mcp_fixtures"][0]["result"] = {"matches": [{"path": "file.py", "line": 1}]}
+        with self.assertRaisesRegex(ValueError, "mcp_fixtures\\[0\\].result.*file_path"):
+            validate_case(raw, known_tools=KNOWN_TOOLS)
+
+    def test_accepts_valid_empty_evidence_array(self):
+        raw = base_case()
+        raw["mcp_fixtures"][0]["result"] = {"matches": []}
+        self.assertEqual(validate_case(raw, known_tools=KNOWN_TOOLS).mcp_fixtures[0].result, {"matches": []})
+
+    def test_failed_fixture_allows_error_without_evidence_path(self):
+        raw = base_case()
+        raw["mcp_fixtures"][0]["status"] = "failed"
+        raw["mcp_fixtures"][0]["result"] = {"error_code": "UPSTREAM_DOWN"}
+        self.assertEqual(validate_case(raw, known_tools=KNOWN_TOOLS).mcp_fixtures[0].result["error_code"], "UPSTREAM_DOWN")
 
     def test_rejects_invalid_review_status_and_budget(self):
         raw = base_case()
