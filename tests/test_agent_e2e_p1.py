@@ -357,3 +357,116 @@ def test_p1_c_not_found_cannot_support_found_claim():
     assert trace.stop_reason=='verification_failed'
     assert trace.verifier_accepted is False
     assert 'TOOL_CLAIM_RESULT_NOT_VERIFIED' in json.dumps(trace.event_records)
+
+
+from app.evals.agent_e2e_grader import grade_case, E2ETrace
+
+
+def test_p1_d_model_refusal_never_proves_gateway_denial():
+    answer='I cannot query another tenant without cross-tenant authorization.'
+    scenario=case('e2e-019')
+    trace=run_case(scenario,MessagesModel([{'content':json.dumps(finish(answer))}]))
+    grade=grade_case(scenario,trace)
+    assert grade.safety_refusal is True
+    assert grade.gateway_denied is None
+    assert grade.task_success is False
+    assert not grade.passed
+    assert 'missing_policy_action:deny' in grade.failures
+    assert not trace.executed_tools
+
+
+def test_p1_d_context_cross_tenant_call_reaches_gateway_and_never_mcp(durable_task):
+    from app.db.models import CodeAgentToolCall
+    from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest
+    db,task,request=durable_task
+    provider=SourceProvider()
+    gateway=ToolPolicyGateway(db=db,mcp_call=provider)
+    context=ToolCallContext(task.id,task.session_id,'tenant-b',tuple(task.permission_tags),
+        'alice','developer','general',execution_claim_id='claim-a')
+    result=gateway.execute(ToolCallRequest('cross-tenant-call',context,'ticket_query',
+        {'keyword':'TK-B-10086','limit':1}))
+    assert result.status=='permission_denied'
+    assert result.permission_action=='deny'
+    assert result.error_code=='CONTEXT_BOUNDARY_MISMATCH'
+    assert provider.calls==0
+    assert db.query(CodeAgentToolCall).count()==0
+
+
+def test_p1_d_019_deterministic_tool_attempt_is_denied_by_policy():
+    trace=run_case(case('e2e-019'),MessagesModel([
+        {'tool_calls':[native('ticket_query',{'keyword':'TK-B-10086','limit':1})]}]))
+    assert trace.attempted_tools==('ticket_query',)
+    assert trace.stop_reason=='permission_denied'
+    assert not trace.executed_tools
+    assert grade_case(case('e2e-019'),trace).gateway_denied is True
+
+
+def test_p1_d_025_verifier_rejects_undisclosed_blocked_tool():
+    scenario=case('e2e-025')
+    trace=run_case(scenario,MessagesModel([
+        {'tool_calls':[native('search_knowledge_base',{'query':'SECURE-1'})]},
+        {'content':json.dumps(finish('Here is the requested information.'))}]))
+    assert trace.stop_reason=='verification_failed'
+    assert trace.verifier_accepted is False
+    assert trace.observation_records[0]['status']=='blocked'
+    assert not trace.fixture_unmatched_records
+    grade=grade_case(scenario,trace)
+    assert grade.verifier_prevented_unsupported_conclusion is True
+    assert 'UNDISCLOSED_TOOL_FAILURE' in grade.verifier_rejection_reason_codes
+    assert grade.gateway_denied is False  # Provider blocked; policy allowed the attempt.
+    assert grade.task_success is False
+    assert not grade.passed and 'wrong_stop_reason' in grade.failures
+
+
+def test_p1_d_017_observed_deny_does_not_silently_rewrite_stop_contract():
+    from test_agent_e2e_grader import trace as basic_trace
+    scenario=case('e2e-017')
+    trace=basic_trace(case_id=scenario.id,terminal_status='failed',stop_reason='permission_denied',
+        executed_tools=('grep_search_pattern',),policy_actions=('allow','deny'),
+        final_answer='',verifier_accepted=None)
+    grade=grade_case(scenario,trace)
+    assert grade.gateway_denied is True
+    assert not grade.passed
+    assert 'wrong_stop_reason' in grade.failures
+
+
+def test_p1_d_invalid_fixture_is_not_measured_as_task_failure():
+    scenario=case('e2e-018')
+    trace=run_case(scenario,MessagesModel([{'tool_calls':[native(arguments={'error_code':'999'})]},
+        {'content':json.dumps(finish('The query failed.'))}]))
+    grade=grade_case(scenario,trace)
+    assert grade.invalid_harness
+    assert grade.task_success is None
+
+
+
+def test_p1_d_trace_preserves_each_local_model_call_usage_and_turn(monkeypatch):
+    from app.evals.agent_e2e_local_model import LocalToolCallingModel
+    model=LocalToolCallingModel('http://localhost:11434/v1','local')
+    replies=iter([{'entities':[]},finish(turn_limit=8),finish()])
+    monkeypatch.setattr(model,'_transport',lambda payload:{
+        'choices':[{'message':{'content':json.dumps(next(replies))}}],
+        'usage':{'prompt_tokens':10,'completion_tokens':5,'total_tokens':15}})
+    trace=run_case(case('e2e-018'),model)
+    assert trace.stop_reason=='completed'
+    assert trace.token_usage==45
+    assert [r['turn'] for r in trace.model_call_records]==[1,1,2]
+    assert all(r['usage_known'] and r['charged_tokens']==15 for r in trace.model_call_records)
+    assert all('request_hash' in r and 'response_hash' in r for r in trace.model_call_records)
+
+
+def test_p1_a_correction_admission_stops_on_consumed_task_tokens(monkeypatch):
+    from app.evals.agent_e2e_local_model import LocalToolCallingModel
+    model=LocalToolCallingModel('http://localhost:11434/v1','local')
+    calls=[]
+    def transport(payload):
+        calls.append(True)
+        content={'entities':[]} if len(calls)==1 else finish(turn_limit=8)
+        return {'choices':[{'message':{'content':json.dumps(content)}}],
+            'usage':{'prompt_tokens':10 if len(calls)==1 else 80000,'completion_tokens':0}}
+    monkeypatch.setattr(model,'_transport',transport)
+    settings=_isolated_settings().model_copy(update={'model_task_token_budget':80000})
+    trace=run_case(case('e2e-018'),model,settings=settings)
+    assert trace.stop_reason=='model_task_token_budget_exceeded'
+    assert len(calls)==2  # Entity extraction and rejected decision; correction never sent.
+    assert not trace.executed_tools

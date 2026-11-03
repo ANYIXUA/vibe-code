@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import Settings
 from app.core.runtime import RuntimeResources, bind_runtime
 from app.db.base import Base
+from app.db.model_call import ModelCall
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentToolCall
 from app.evals.agent_e2e_fixture import FixtureMCP
 from app.evals.agent_e2e_grader import E2ETrace
@@ -122,6 +123,14 @@ def run_case(case: E2ECase, model_client: object, *, settings: Settings | None =
                         references.extend(str(ref) for ref in value.get("evidence_refs", []) if isinstance(ref, str))
                 verification = result.get("verification")
                 accepted = verification.get("accepted") if isinstance(verification, dict) else None
+                calls = db.query(ModelCall).filter_by(task_id=task.id).order_by(ModelCall.turn, ModelCall.created_at, ModelCall.id).all()
+                model_records = tuple({key: getattr(call, key) for key in (
+                    'id', 'turn', 'attempt', 'provider_attempt', 'model', 'interface', 'status',
+                    'request_hash', 'response_hash', 'reserved_tokens', 'charged_tokens',
+                    'prompt_tokens', 'completion_tokens', 'total_tokens', 'usage_known', 'error_code',
+                )} for call in calls)
+                measured_tokens = (sum(call.total_tokens for call in calls)
+                                   if calls and all(call.usage_known and call.total_tokens is not None for call in calls) else None)
                 terminal = events[-1] if events else None
                 return E2ETrace(
                     case_id=case.id,
@@ -134,7 +143,8 @@ def run_case(case: E2ECase, model_client: object, *, settings: Settings | None =
                     verifier_accepted=accepted if type(accepted) is bool else None,
                     turns=max((int(item.get("turn") or 0) for item in decision_records if isinstance(item, dict)), default=0),
                     duration_ms=(time.perf_counter() - start) * 1000,
-                    token_usage=None, event_records=event_records, ledger_records=ledger_records,
+                    token_usage=measured_tokens, model_call_records=model_records,
+                    event_records=event_records, ledger_records=ledger_records,
                     observation_records=observations,
                     fixture_unmatched_records=fixture.unmatched_records,
                 )

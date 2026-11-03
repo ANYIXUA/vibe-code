@@ -70,7 +70,7 @@ def test_provenance_uses_source_git_before_output_creation(provenance_repo, tmp_
     assert provenance["working_tree_dirty"] is (dirty_kind != "clean")
     assert provenance["catalog_sha256"] == expected_hash
     assert provenance["model_id"] == "model-version-A"
-    assert provenance["scorer_version"] == "agent_e2e.scorer.v2"
+    assert provenance["scorer_version"] == "agent_e2e.scorer.v3"
     assert provenance["reproducibility_status"] == ("clean_commit" if dirty_kind == "clean" else "dirty_working_tree")
 
 
@@ -162,7 +162,7 @@ class EvaluationTests(unittest.TestCase):
             report = json.loads((Path(directory) / "reports" / "evaluation.json").read_text())
             self.assertEqual(report["status"], "smoke_only")
             self.assertEqual(report["official_scores"]["official_success_rate"], "not_measured")
-            self.assertEqual(report["provenance"]["scorer_version"], "agent_e2e.scorer.v2")
+            self.assertEqual(report["provenance"]["scorer_version"], "agent_e2e.scorer.v3")
 
     def test_approved_repeats_are_scored_with_category_denominators(self):
         with tempfile.TemporaryDirectory() as directory:

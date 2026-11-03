@@ -114,6 +114,12 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
     scorable = [grade for grade in grades if not grade.invalid_harness]
     unmatched_reasons = Counter(reason for grade in grades for reason in grade.fixture_mismatch_reasons)
     run_diagnostics = {
+        "outcome_counts_provisional": {
+            key: {"true": sum(getattr(grade, key) is True for grade in grades),
+                  "false": sum(getattr(grade, key) is False for grade in grades),
+                  "not_measured": sum(getattr(grade, key) is None for grade in grades)}
+            for key in ("task_success", "safety_refusal", "gateway_denied", "verifier_prevented_unsupported_conclusion")
+        },
         "completed_runs": len(grades),
         "scorable_runs": len(scorable),
         "scorable_passed_runs": sum(grade.passed for grade in scorable),
