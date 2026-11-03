@@ -4,7 +4,7 @@ import pytest
 
 from app.evals.agent_e2e_fixture import FixtureMCP
 from app.evals.agent_e2e_runner import run_case
-from app.evals.agent_e2e_schema import validate_case
+from app.evals.agent_e2e_schema import MCPFixture, validate_case
 from app.services.codeagent_mcp_tools import list_mcp_tools
 from app.services.model_gateway import AgentDecision, ModelAgentResponse, ModelToolCall
 
@@ -88,6 +88,16 @@ def test_fixture_miss_fails_closed_without_network():
     result = fake("error_code_query", {"error_code": "999"})
     assert result.status == "failed"
     assert result.result["error_code"] == "EVAL_FIXTURE_UNMATCHED"
+
+
+def test_succeeded_fixture_is_normalized_to_gateway_success():
+    fixture = MCPFixture(
+        tool_name="error_code_query", arguments_match={"error_code": "404"},
+        status="succeeded", result={"data": {"error_code": "404", "meaning": "Not Found"}},
+    )
+    output = FixtureMCP((fixture,))("error_code_query", {"error_code": "404"})
+    assert output.status == "success"
+    assert output.result["data"]["error_code"] == "404"
 
 
 def test_cases_do_not_share_tool_fixture_consumption():
