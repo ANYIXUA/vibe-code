@@ -22,7 +22,9 @@ class FixtureMCP:
             self._remaining.pop(index)
             # The real gateway accepts only success/failed/blocked. Logical timeouts
             # and not-found cases are represented by a failed/successful result body.
-            status = fixture.status if fixture.status in {"success", "failed", "blocked"} else "failed"
+            status = "success" if fixture.status in {"success", "succeeded"} else (
+                fixture.status if fixture.status in {"failed", "blocked"} else "failed"
+            )
             return MCPToolResult(tool_name=tool_name, payload=dict(arguments),
                                  status=status, result=dict(fixture.result))
         return MCPToolResult(
