@@ -41,6 +41,7 @@ from app.services.model_gateway import (
     ModelGatewayError,
     ModelToolCall,
 )
+from app.services.model_errors import ModelProtocolError
 from app.services.codeagent_verifier import (
     RAG_DEGRADED_DISCLOSURE,
     RAG_FAIL_CLOSED_DISCLOSURE,
@@ -415,6 +416,48 @@ class AgentRuntime:
                         return
                     decision = self._validated_dynamic_decision(response)
             except ModelGatewayError as exc:
+                if isinstance(exc, ModelProtocolError) and not replaying_decision:
+                    cancelled = self._cancel_at_safe_point(request)
+                    if cancelled is not None:
+                        yield cancelled
+                        return
+                    previous_errors = sum(item.get('action') == 'protocol_error' for item in decisions)
+                    decisions.append({'turn': turn, 'action': 'protocol_error',
+                                      'reason_codes': ['MODEL_PROTOCOL_REJECTED'],
+                                      'turn_limit': self._loop_status['turn_limit']})
+                    # The rejected response is never executed or echoed as an example.
+                    # A correction is a new normal turn, never an extra call in this turn.
+                    can_correct = (previous_errors == 0 and turn < self._loop_status['turn_limit']
+                                   and not finalization_reason
+                                   and not self._deadline_exceeded(started_at)
+                                   and self.clock() - model_started_at < self.model_timeout_seconds)
+                    if can_correct:
+                        messages.append({'role': 'user', 'content': json.dumps({
+                            'model_protocol_correction': 'The entire previous response was rejected; no tool executed.',
+                            'instruction': 'Return exactly one native tool call or a valid finish decision. '
+                                'Never include runtime telemetry. Do not silently remove invalid claims: '
+                                'regenerate the answer and all claims from actual Observations.',
+                            'finish_protocol': {
+                                'action': 'finish', 'reason_codes': [], 'evidence_refs': [],
+                                'decision_summary': 'Brief conclusion', 'tool_call': None,
+                                'final_answer': 'Grounded user-facing answer', 'tool_claims': [],
+                            },
+                            'claim_fields': ['text', 'tool_name', 'tool_call_id', 'claim_type', 'evidence_refs'],
+                            'claim_types': ['executed', 'succeeded', 'found'],
+                        }, ensure_ascii=False)})
+                    self._save_execution_snapshot(request, messages, observations, decisions,
+                        turn + 1, started_at, None, 'protocol_feedback')
+                    yield self._event('model_output_rejected', 'agent_runtime',
+                        'Model response rejected without execution.', turn=turn,
+                        correction_scheduled=can_correct, correction_budget_remaining=int(can_correct))
+                    if can_correct:
+                        continue
+                    reason = ('model_protocol_correction_exhausted' if previous_errors else
+                              'deadline_exceeded' if self._deadline_exceeded(started_at) else
+                              'model_timeout' if self.clock() - model_started_at >= self.model_timeout_seconds else
+                              'invalid_model_output')
+                    yield self._dynamic_terminal(request, 'failed', reason, observations, decisions)
+                    return
                 # 安全点①：提供方报错或超时返回时同样检查取消。
                 cancelled = self._cancel_at_safe_point(request)
                 if cancelled is not None:
@@ -557,7 +600,7 @@ class AgentRuntime:
                             {
                                 "role": "assistant",
                                 "content": json.dumps(
-                                    decision_record,
+                                    asdict(decision),
                                     ensure_ascii=False,
                                     sort_keys=True,
                                 ),
@@ -849,6 +892,9 @@ class AgentRuntime:
         db = getattr(self.gateway, "db", None)
         if isinstance(db, Session):
             events = []
+            if phase == 'protocol_feedback':
+                events.append(self._event('model_output_rejected', 'agent_runtime',
+                    'Model response rejected without execution.', turn=decisions[-1]['turn']))
             if phase == "model_decided":
                 events.append(self._event("model_decision", "agent_runtime",
                     "Model produced a governed Agent decision.", **decisions[-1]))
@@ -1084,14 +1130,9 @@ class AgentRuntime:
     def _validated_dynamic_decision(response: object) -> AgentDecision:
         if not isinstance(response, ModelAgentResponse):
             raise TypeError("chat_with_tools must return ModelAgentResponse.")
-        decision = response.decision
-        if len(decision.decision_summary) > 500 or not decision.decision_summary.strip():
-            raise ValueError("decision_summary is invalid.")
-        if decision.action == "call_tool" and decision.tool_call is None:
-            raise ValueError("call_tool requires tool_call.")
-        if decision.tool_call is not None and not isinstance(decision.tool_call.arguments, dict):
-            raise TypeError("tool arguments must be a JSON object.")
-        return decision
+        return ModelGateway._parse_agent_decision({
+            'content': json.dumps(asdict(response.decision), ensure_ascii=False, allow_nan=False),
+        })
 
     # 用单调时钟判断已记录的执行时间是否达到总时限。
     def _deadline_exceeded(self, started_at: float) -> bool:

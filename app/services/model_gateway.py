@@ -11,7 +11,7 @@ from typing import Any, Literal
 from app.core.config import Settings
 from app.core.codeagent_limits import MAX_AGENT_TURNS
 from app.core.network_policy import assert_network_allowed
-from app.services.model_errors import ModelGatewayError
+from app.services.model_errors import ModelGatewayError, ModelProtocolError
 from app.services.codeagent_tool_claims import ToolExecutionClaim, parse_tool_claims
 from app.services.model_governance import ModelAccounting, current_model_context, model_call_context, redact_payload, price_for
 
@@ -126,6 +126,7 @@ class ModelGateway:
         if tools:
             payload['tools'] = [self._openai_tool(tool) for tool in tools]
             payload['tool_choice'] = 'auto'
+            payload['parallel_tool_calls'] = False
         raw = self._post_json(
             self.settings.model_chat_path,
             payload,
@@ -161,6 +162,13 @@ class ModelGateway:
     # 严格解析单个原生工具调用或结构化决策，将普通文本答案转换为 finish。
     @classmethod
     def _parse_agent_decision(cls, message: dict[str, object]) -> ModelAgentDecision:
+        try:
+            return cls._parse_agent_message(message)
+        except ModelGatewayError as exc:
+            raise ModelProtocolError(str(exc)) from exc
+
+    @classmethod
+    def _parse_agent_message(cls, message: dict[str, object]) -> ModelAgentDecision:
         raw_tool_calls = message.get("tool_calls") or []
         if raw_tool_calls:
             if not isinstance(raw_tool_calls, list) or len(raw_tool_calls) != 1:

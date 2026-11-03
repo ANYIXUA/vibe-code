@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import http.client
 import json
+import time
+import uuid
 from urllib.parse import urlsplit
 
 from app.services.model_gateway import ModelAgentResponse, ModelGateway, ModelGatewayError
@@ -33,10 +35,47 @@ class LocalToolCallingModel:
         self.timeout_seconds = timeout_seconds
 
     def _request(self, payload: dict[str, object]) -> dict[str, object]:
+        from app.services.model_governance import current_model_context, ModelAccounting
+        context = current_model_context()
+        if context.task_id is None:
+            return self._transport(payload)
+        # Evaluation has its own bound SQLite runtime: use the same durable
+        # admission/accounting as production, never the user's production DB.
+        from app.core.runtime import get_runtime
+        runtime = get_runtime()
+        payload = dict(payload, max_tokens=min(int(payload.get('max_tokens', runtime.settings.model_max_output_tokens)),
+                                              runtime.settings.model_max_output_tokens))
+        accounting = ModelAccounting(runtime.settings, runtime.session_factory)
+        if context.deadline is not None and time.monotonic() >= context.deadline:
+            raise ModelGatewayError('Local model deadline exceeded.', code='model_deadline_exceeded')
+        call_id = accounting.reserve(payload=payload,
+            body=json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8'),
+            interface='chat', invocation_id=str(uuid.uuid4()), provider_attempt=1)
+        started = time.monotonic()
+        raw, error, sent = None, None, False
+        try:
+            if context.deadline is not None and time.monotonic() >= context.deadline:
+                raise ModelGatewayError('Local model deadline exceeded.', code='model_deadline_exceeded')
+            sent = True
+            raw = self._transport(payload)
+            return raw
+        except ModelGatewayError as exc:
+            error = exc
+            raise
+        finally:
+            accounting.settle(call_id, raw=raw, error=error, request_sent=sent,
+                              latency_ms=int((time.monotonic() - started) * 1000))
+
+    def _transport(self, payload: dict[str, object]) -> dict[str, object]:
         connection = None
         try:
             body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-            connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout_seconds)
+            from app.services.model_governance import current_model_context
+            deadline = current_model_context().deadline
+            timeout = self.timeout_seconds if deadline is None else min(self.timeout_seconds, deadline - time.monotonic())
+            if timeout <= 0:
+                raise ModelGatewayError('Local model deadline exceeded.', code='model_deadline_exceeded')
+            connection = http.client.HTTPConnection(self.host, self.port, timeout=timeout)
             connection.request("POST", self.path, body=body,
                                headers={"Content-Type": "application/json", "Accept": "application/json"})
             response = connection.getresponse()
@@ -67,6 +106,7 @@ class LocalToolCallingModel:
         }
         if tools:
             payload["tools"] = [ModelGateway._openai_tool(tool) for tool in tools]
+            payload["parallel_tool_calls"] = False
         raw = self._request(payload)
         choices = raw.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
