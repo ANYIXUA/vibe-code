@@ -1,8 +1,20 @@
 """One-shot deterministic MCP fixtures; no provider or sandbox calls."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Literal
+
 from app.evals.agent_e2e_schema import MCPFixture
 from app.services.codeagent_mcp_tools import MCPToolResult
+
+
+@dataclass(frozen=True)
+class FixtureUnmatchedRecord:
+    """Allowlisted evaluator diagnostics; never retain tool arguments or results."""
+
+    tool_name: str
+    mismatch_reason: Literal["tool_undeclared", "arguments_mismatch", "fixture_exhausted"]
+    invocation_index: int
 
 
 class FixtureMCP:
@@ -12,6 +24,11 @@ class FixtureMCP:
         self._remaining = list(fixtures)
         self._declared_tools = {fixture.tool_name for fixture in fixtures}
         self.invoked_tools: list[str] = []
+        self._unmatched_records: list[FixtureUnmatchedRecord] = []
+
+    @property
+    def unmatched_records(self) -> tuple[FixtureUnmatchedRecord, ...]:
+        return tuple(self._unmatched_records)
 
     def __call__(self, tool_name: str, arguments: dict[str, object]) -> MCPToolResult:
         self.invoked_tools.append(tool_name)
@@ -35,6 +52,10 @@ class FixtureMCP:
         mismatch_reason = ("tool_undeclared" if tool_name not in self._declared_tools else
                            "arguments_mismatch" if any(item.tool_name == tool_name for item in self._remaining)
                            else "fixture_exhausted")
+        self._unmatched_records.append(FixtureUnmatchedRecord(
+            tool_name=tool_name, mismatch_reason=mismatch_reason,
+            invocation_index=len(self.invoked_tools),
+        ))
         return MCPToolResult(
             tool_name=tool_name, payload=dict(arguments), status="failed",
             result={"error_code": "EVAL_FIXTURE_UNMATCHED", "fixture_mismatch_reason": mismatch_reason,

@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
-import os
+import subprocess
 from collections import Counter
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -14,6 +15,41 @@ from app.evals.agent_e2e_schema import SCHEMA_VERSION, SCORER_VERSION, load_cata
 
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "agent_e2e_cases.v1.json"
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _git_value(*arguments: str) -> tuple[str | None, str | None]:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(_REPOSITORY_ROOT), *arguments],
+            check=True, capture_output=True, text=True, timeout=5,
+        )
+        return result.stdout.strip(), None
+    except subprocess.TimeoutExpired:
+        return None, "git_timeout"
+    except subprocess.CalledProcessError:
+        return None, "git_command_failed"
+    except OSError:
+        return None, "git_unavailable"
+
+
+def _git_provenance() -> dict[str, object]:
+    # Source identity must come from the repository owning this code, not cwd or
+    # unverifiable caller/CI environment values. Never persist Git stderr.
+    commit, commit_error = _git_value("rev-parse", "--verify", "HEAD")
+    if commit == "":
+        commit, commit_error = None, "git_empty_head"
+    status, status_error = _git_value("status", "--porcelain", "--untracked-files=normal")
+    dirty = bool(status) if status is not None else None
+    return {
+        "runtime_commit": commit,
+        "runtime_commit_source": "git" if commit is not None else None,
+        "runtime_commit_unavailable_reason": commit_error,
+        "working_tree_dirty": dirty,
+        "working_tree_dirty_unavailable_reason": status_error,
+        "reproducibility_status": ("unavailable" if commit is None or dirty is None else
+                                   "dirty_working_tree" if dirty else "clean_commit"),
+    }
 
 
 def _run_case(case, model):
@@ -36,6 +72,15 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
                      *, include_pending: bool = False) -> EvaluationSummary:
     if type(repeats) is not int or not 1 <= repeats <= 20:
         raise ValueError("repeats must be from 1 to 20")
+    # Capture before model execution and before creating untracked report files.
+    provenance = {
+        **_git_provenance(),
+        "dataset_version": SCHEMA_VERSION, "scorer_version": SCORER_VERSION,
+        "catalog_sha256": hashlib.sha256(catalog_path.read_bytes()).hexdigest(),
+        "model_id": str(getattr(model_client, "model_id", "unknown")),
+        "repeats": repeats, "include_pending_smoke": include_pending,
+        "catalog_path": str(catalog_path),
+    }
     catalog = load_catalog(catalog_path)
     eligible = [case for case in catalog.cases if case.review_status == "approved" or
                 (include_pending and case.review_status == "pending_review")]
@@ -91,13 +136,7 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
         "status": status,
         "reason": reason,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "provenance": {
-            "dataset_version": SCHEMA_VERSION, "scorer_version": SCORER_VERSION,
-            "runtime_commit": os.environ.get("CODEAGENT_RUNTIME_COMMIT") or os.environ.get("GITHUB_SHA") or "unknown",
-            "model_id": str(getattr(model_client, "model_id", "unknown")),
-            "repeats": repeats, "include_pending_smoke": include_pending,
-            "catalog_path": str(catalog_path),
-        },
+        "provenance": provenance,
         "selection": {"catalog_cases": len(catalog.cases), "eligible_cases": len(eligible),
                       "pending_review_cases": sum(c.review_status == "pending_review" for c in catalog.cases),
                       "skipped_not_approved": len(catalog.cases) - len(eligible)},
@@ -113,6 +152,10 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
     lines = ["# Agent E2E evaluation", "", f"- Status: `{status}`",
              f"- Dataset / scorer: `{SCHEMA_VERSION}` / `{SCORER_VERSION}`",
              f"- Model: `{report['provenance']['model_id']}`; runtime commit: `{report['provenance']['runtime_commit']}`",
+             f"- Working tree dirty: `{provenance['working_tree_dirty']}`; source status: `{provenance['reproducibility_status']}`",
+             f"- Git HEAD/status unavailable reasons: `{provenance['runtime_commit_unavailable_reason']}` / "
+             f"`{provenance['working_tree_dirty_unavailable_reason']}`",
+             f"- Catalog SHA-256: `{provenance['catalog_sha256']}`",
              f"- Repeats: {repeats}; completed: {summary.total_runs}; not run: {len(not_run)}",
              f"- Approved runs / unique cases: {summary.official_runs} / {summary.official_cases}",
              f"- Official success rate: `{_present(summary.official_success_rate)}`",

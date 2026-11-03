@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import json
+from dataclasses import asdict, replace
+
 import pytest
 
 from app.evals.agent_e2e_fixture import FixtureMCP
+from app.evals.agent_e2e_grader import grade_case
 from app.evals.agent_e2e_runner import run_case
 from app.evals.agent_e2e_schema import MCPFixture, validate_case
 from app.services.codeagent_mcp_tools import list_mcp_tools
@@ -127,3 +131,50 @@ def test_cases_do_not_share_tool_fixture_consumption():
     first = run_case(case, TwoTurnModel(arguments))
     second = run_case(case, TwoTurnModel(arguments))
     assert first.executed_tools == second.executed_tools == ("error_code_query",)
+
+
+def test_fixture_retains_only_safe_mismatch_metadata_with_invocation_indexes():
+    case, arguments = _case()
+    fixture = FixtureMCP(case.mcp_fixtures)
+    fixture("error_code_query", {"error_code": "999", "token": "PRIVATE_ARGUMENT"})
+    fixture("knowledge_search", {"query": "PRIVATE_QUERY"})
+    assert fixture("error_code_query", arguments).status == "success"
+    fixture("error_code_query", arguments)
+    records = [asdict(record) for record in fixture.unmatched_records]
+    assert records == [
+        {"tool_name": "error_code_query", "mismatch_reason": "arguments_mismatch", "invocation_index": 1},
+        {"tool_name": "knowledge_search", "mismatch_reason": "tool_undeclared", "invocation_index": 2},
+        {"tool_name": "error_code_query", "mismatch_reason": "fixture_exhausted", "invocation_index": 4},
+    ]
+    assert "PRIVATE" not in json.dumps(records)
+
+
+@pytest.mark.parametrize("declared,reason", [(True, "arguments_mismatch"), (False, "tool_undeclared")])
+def test_real_runtime_mismatch_diagnostics_survive_private_observation_projection(declared, reason):
+    case, _ = _case()
+    case = replace(case, mcp_fixtures=case.mcp_fixtures if declared else (),
+                   expected=replace(case.expected, required_tools=("error_code_query",)))
+    trace = run_case(case, TwoTurnModel({"error_code": "999"}))
+    grade = grade_case(case, trace)
+    assert grade.fixture_mismatch_reasons == (reason,)
+    assert grade.fixture_unmatched_calls == 1
+    assert grade.invalid_harness
+    assert "missing_required_tool:error_code_query" in grade.failures
+    assert trace.ledger_records[0]["status"] == "failed"
+    assert len(trace.fixture_unmatched_records) == 1
+    public_records = json.dumps((trace.event_records, trace.observation_records))
+    assert "fixture_mismatch_reason" not in public_records
+    assert reason not in public_records
+
+
+def test_fixture_diagnostics_do_not_leak_private_result_fields():
+    case, arguments = _case()
+    private_result = {"error_code": "SOURCE_UNAVAILABLE", "internal_reason": "PRIVATE_REASON",
+                      "raw_response": "PRIVATE_RAW", "token": "PRIVATE_TOKEN"}
+    case = replace(case, mcp_fixtures=(replace(case.mcp_fixtures[0], status="failed", result=private_result),))
+    trace = run_case(case, TwoTurnModel(arguments))
+    public_records = json.dumps((trace.event_records, trace.observation_records))
+    assert "PRIVATE_REASON" not in public_records
+    assert "PRIVATE_RAW" not in public_records
+    assert "PRIVATE_TOKEN" not in public_records
+    assert trace.fixture_unmatched_records == ()

@@ -74,6 +74,15 @@ python -m app.cli.evaluate_agent_e2e `
 
 产物：`evaluation.json`（逐次成绩、遗漏、版本、分母）、`summary.md`（人类可读摘要）、`traces/run-XXXX.json`（脱敏的事件和工具执行轨迹）。文件名不直接使用用例 ID，避免路径穿越。
 
+### P0 诊断与来源追踪（2026-11-03）
+
+- `FixtureMCP.unmatched_records` 独立记录未匹配调用，只保留工具名、三类原因枚举和从 1 开始的调用序号（包含成功调用占用的序号）。Runner 将这份白名单记录复制到评测 trace 的 `fixture_unmatched_records`，评分器直接从中分类，不再依赖公开 Observation 中被过滤的 `fixture_mismatch_reason`。记录不含工具参数、原始响应或凭据；Runtime 的 `_reason` 过滤不变。
+- 评分器仍支持历史 trace；缺少独立记录且公开原因已丢失的旧 trace 只能保留 `unknown`，不能反推或回写历史报告。新记录与公开 Observation 同时存在时不会重复计数。
+- `provenance.runtime_commit` 从评测代码所属仓库的实际 Git HEAD 获取，忽略 `CODEAGENT_RUNTIME_COMMIT` / `GITHUB_SHA`；`working_tree_dirty` 包括已跟踪改动及未忽略的未跟踪文件。采集发生在模型运行及创建本次报告目录之前。
+- 同时记录 `catalog_sha256`（加载前原始文件字节摘要）、`model_id`、`scorer_version`。`reproducibility_status` 区分 `clean_commit`、`dirty_working_tree`、`unavailable`，仅描述来源状态，不保证本地模型输出确定性，也不能用 HEAD 还原未提交改动。
+- Git 不可用、超时或命令失败时，相应值为 `null`，并写入 `runtime_commit_unavailable_reason` / `working_tree_dirty_unavailable_reason`；不保存 stderr，不使用未经核验的环境 SHA 冒充实际提交。报告仍可用于诊断，但不能声称来源已完整复现。
+- 这两项修复不改变现有 `invalid_harness` 判定；严格路径与结果导向案例的语义区分仍待后续 P2 审核。
+
 | 指标 | 含义 |
 |---|---|
 | Official success rate | 仅批准用例的成功 trial 数 / 已完成的批准 trial 数 |

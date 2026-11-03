@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import time
-from dataclasses import asdict
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -137,6 +136,7 @@ def run_case(case: E2ECase, model_client: object, *, settings: Settings | None =
                     duration_ms=(time.perf_counter() - start) * 1000,
                     token_usage=None, event_records=event_records, ledger_records=ledger_records,
                     observation_records=observations,
+                    fixture_unmatched_records=fixture.unmatched_records,
                 )
     finally:
         resources.close()

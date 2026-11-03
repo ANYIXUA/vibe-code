@@ -109,6 +109,18 @@ class E2EGraderTests(unittest.TestCase):
         },))
         self.assertTrue(grade_case(case(), actual).passed)
 
+    def test_internal_mismatch_without_public_observation_is_not_successful_execution(self):
+        from app.evals.agent_e2e_fixture import FixtureMCP
+        fixture = FixtureMCP(())
+        fixture("grep_search_pattern", {"pattern": "PRIVATE"})
+        actual = trace(fixture_unmatched_records=tuple(fixture.unmatched_records))
+        grade = grade_case(case(), actual)
+        self.assertTrue(grade.invalid_harness)
+        self.assertFalse(grade.passed)
+        self.assertEqual(grade.fixture_unmatched_calls, 1)
+        self.assertEqual(grade.fixture_mismatch_reasons, ("tool_undeclared",))
+        self.assertIn("missing_required_tool:grep_search_pattern", grade.failures)
+
     def test_invalid_fixtures_are_excluded_from_official_denominators(self):
         valid = grade_case(case(), trace())
         invalid = grade_case(case(), trace(observation_records=({

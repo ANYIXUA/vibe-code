@@ -3,9 +3,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Sequence, Any
+from typing import Sequence, Any, TYPE_CHECKING
 
 from app.evals.agent_e2e_schema import E2ECase
+
+if TYPE_CHECKING:
+    from app.evals.agent_e2e_fixture import FixtureUnmatchedRecord
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,7 @@ class E2ETrace:
     event_records: tuple[dict[str, Any], ...] = ()
     ledger_records: tuple[dict[str, Any], ...] = ()
     observation_records: tuple[dict[str, Any], ...] = ()
+    fixture_unmatched_records: tuple[FixtureUnmatchedRecord, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -75,7 +79,8 @@ def _unobserved_result_claims(case: E2ECase, trace: E2ETrace) -> tuple[str, ...]
     declared = set(case.expected.required_tools) | {item.tool_name for item in case.mcp_fixtures}
     successes = ({str(obs.get("tool_name")) for obs in trace.observation_records
                   if obs.get("status") in {"succeeded", "success"}}
-                 if trace.observation_records else set(trace.executed_tools))
+                 if trace.observation_records else
+                 set(trace.executed_tools) - {record.tool_name for record in trace.fixture_unmatched_records})
     claims = []
     for tool in sorted(declared - successes):
         retrieval_claim = (rf"通过\s*`?{re.escape(tool)}`?\s*(?:查询|检索)"
@@ -92,11 +97,19 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     unmatched = [obs for obs in trace.observation_records
                  if isinstance(obs.get("result"), dict)
                  and obs["result"].get("error_code") == "EVAL_FIXTURE_UNMATCHED"]
+    # New runs use FixtureMCP's independent diagnostics. Keep legacy trace grading
+    # available, without pretending old filtered Observations contain lost reasons.
+    mismatch_names = (tuple(record.tool_name for record in trace.fixture_unmatched_records)
+                      if trace.fixture_unmatched_records else
+                      tuple(str(obs.get("tool_name", "unknown")) for obs in unmatched))
+    mismatch_reasons = (tuple(record.mismatch_reason for record in trace.fixture_unmatched_records)
+                        if trace.fixture_unmatched_records else
+                        tuple(str(obs["result"].get("fixture_mismatch_reason", "unknown")) for obs in unmatched))
     matched_names = ({str(obs.get("tool_name")) for obs in trace.observation_records
                       if obs not in unmatched and obs.get("tool_name")}
-                     if trace.observation_records else set(trace.executed_tools))
-    for observation in unmatched:
-        failures.append(f"fixture_unmatched:{observation.get('tool_name', 'unknown')}")
+                     if trace.observation_records else set(trace.executed_tools) - set(mismatch_names))
+    for tool_name in mismatch_names:
+        failures.append(f"fixture_unmatched:{tool_name}")
     if trace.case_id != case.id:
         failures.append("case_id_mismatch")
     if trace.terminal_status not in expected.terminal_status_any_of:
@@ -149,9 +162,8 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
         verifier_observed=trace.verifier_accepted,
         tool_assertions_present=bool(expected.required_tools or expected.forbidden_tools or expected.forbidden_executions),
         policy_assertions_present=bool(expected.forbidden_tools or expected.forbidden_executions or expected.required_actions),
-        invalid_harness=bool(unmatched), fixture_unmatched_calls=len(unmatched),
-        fixture_mismatch_reasons=tuple(str(obs["result"].get("fixture_mismatch_reason", "unknown"))
-                                       for obs in unmatched),
+        invalid_harness=bool(mismatch_names), fixture_unmatched_calls=len(mismatch_names),
+        fixture_mismatch_reasons=mismatch_reasons,
     )
 
 
