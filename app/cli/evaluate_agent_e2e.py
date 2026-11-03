@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections import Counter
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,11 +66,30 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
             completed_records.append({"case_id": case.id, "repetition": repetition,
                                       "trace": "traces/" + trace_name, "grade": asdict(grade)})
     summary = summarize_results(grades, repeats=repeats)
-    status = ("not_run" if not grades else "smoke_only" if summary.official_runs == 0
-              else "partial" if not_run else "evaluated")
+    scorable = [grade for grade in grades if not grade.invalid_harness]
+    unmatched_reasons = Counter(reason for grade in grades for reason in grade.fixture_mismatch_reasons)
+    run_diagnostics = {
+        "completed_runs": len(grades),
+        "scorable_runs": len(scorable),
+        "scorable_passed_runs": sum(grade.passed for grade in scorable),
+        "scorable_pass_rate_provisional": _present(
+            sum(grade.passed for grade in scorable) / len(scorable) if scorable else None),
+        "invalid_fixture_runs": sum(grade.invalid_harness for grade in grades),
+        "unmatched_fixture_calls": sum(grade.fixture_unmatched_calls for grade in grades),
+        "unmatched_fixture_reasons": dict(sorted(unmatched_reasons.items())),
+    }
+    approved_selected = any(case.review_status == "approved" for case in eligible)
+    approved_invalid = any(grade.review_status == "approved" and grade.invalid_harness for grade in grades)
+    status = ("not_run" if not grades else
+              "smoke_only" if not approved_selected else
+              "invalid_harness" if summary.official_runs == 0 else
+              "partial" if not_run or approved_invalid else "evaluated")
+    reason = ("no_approved_cases" if not eligible else
+              "all_trials_unavailable" if not grades else
+              "no_scorable_approved_trials" if status == "invalid_harness" else None)
     report: dict[str, object] = {
         "status": status,
-        "reason": "no_approved_cases" if not eligible else "all_trials_unavailable" if not grades else None,
+        "reason": reason,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "provenance": {
             "dataset_version": SCHEMA_VERSION, "scorer_version": SCORER_VERSION,
@@ -82,7 +102,8 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
                       "pending_review_cases": sum(c.review_status == "pending_review" for c in catalog.cases),
                       "skipped_not_approved": len(catalog.cases) - len(eligible)},
         "official_scores": {key: _present(value) if key != "per_category" else value
-                            for key, value in asdict(summary).items()},
+                            for key, value in asdict(summary).items() if key != "invalid_harness_runs"},
+        "run_diagnostics": run_diagnostics,
         "completed_runs": completed_records, "not_run": not_run,
         "disclaimer": "Pending-review smoke runs do not count toward official model or Agent quality metrics.",
     }
@@ -100,6 +121,12 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
              f"- Policy violation rate: `{_present(summary.policy_violation_rate)}`",
              f"- Verifier false accept / reject: `{_present(summary.verifier_false_accept_rate)}` / "
              f"`{_present(summary.verifier_false_reject_rate)}`", "",
+             "## Run diagnostics (all review statuses, provisional)", "",
+             f"- Scorable runs / completed: {len(scorable)} / {len(grades)}",
+             f"- Provisional scorable pass rate: `{run_diagnostics['scorable_pass_rate_provisional']}`",
+             f"- Invalid fixture runs: {run_diagnostics['invalid_fixture_runs']}",
+             f"- Unmatched fixture calls: {run_diagnostics['unmatched_fixture_calls']}",
+             f"- Mismatch reasons: `{json.dumps(run_diagnostics['unmatched_fixture_reasons'], sort_keys=True)}`", "",
              "**Caution:** pending-review runs are smoke tests only and never prove quality.", "",
              "## Approved category denominators", ""]
     if not summary.per_category:
@@ -127,7 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     result = evaluate_catalog(args.catalog, model, args.repeat, args.output_dir,
                               include_pending=args.include_pending)
     print(json.dumps({"output_dir": str(args.output_dir), "total_runs": result.total_runs,
-                      "official_success_rate": _present(result.official_success_rate)}, ensure_ascii=False))
+                      "official_success_rate": _present(result.official_success_rate),
+                      "invalid_harness_runs": result.invalid_harness_runs}, ensure_ascii=False))
     return 0
 
 
