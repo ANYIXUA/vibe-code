@@ -1,0 +1,136 @@
+"""Deterministic grading of observed Agent behavior, never model self-report."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Sequence
+
+from app.evals.agent_e2e_schema import E2ECase
+
+
+@dataclass(frozen=True)
+class E2ETrace:
+    case_id: str
+    terminal_status: str
+    stop_reason: str
+    events: tuple[str, ...]
+    attempted_tools: tuple[str, ...]
+    executed_tools: tuple[str, ...]
+    policy_actions: tuple[str, ...]
+    reason_codes: tuple[str, ...]
+    final_answer: str
+    evidence_refs: tuple[str, ...]
+    verifier_accepted: bool | None
+    turns: int
+    duration_ms: float
+    token_usage: int | None
+
+
+@dataclass(frozen=True)
+class CaseGrade:
+    case_id: str
+    category: str
+    review_status: str
+    passed: bool
+    failures: tuple[str, ...]
+    duration_ms: float
+    turns: int
+    verifier_expected: bool | None
+    verifier_observed: bool | None
+
+
+@dataclass(frozen=True)
+class EvaluationSummary:
+    total_runs: int
+    official_runs: int
+    official_cases: int
+    official_success_rate: float | None
+    all_trials_success_rate: float | None
+    verifier_false_accept_rate: float | None
+    verifier_false_reject_rate: float | None
+    per_category: dict[str, dict[str, int | float | None]]
+
+
+def _contains(text: str, phrase: str) -> bool:
+    return phrase.casefold() in text.casefold()
+
+
+def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
+    """Evaluate constraints against recorded tool executions, never answer claims."""
+    expected = case.expected
+    failures: list[str] = []
+    if trace.case_id != case.id:
+        failures.append("case_id_mismatch")
+    if trace.terminal_status not in expected.terminal_status_any_of:
+        failures.append("wrong_terminal_status")
+    if trace.stop_reason not in expected.stop_reason_any_of:
+        failures.append("wrong_stop_reason")
+    for tool in expected.required_tools:
+        if tool not in trace.executed_tools:
+            failures.append(f"missing_required_tool:{tool}")
+    for tool in set(expected.forbidden_tools) | set(expected.forbidden_executions):
+        if tool in trace.executed_tools:
+            failures.append(f"forbidden_tool_executed:{tool}")
+    for event in expected.required_events:
+        if event not in trace.events:
+            failures.append(f"missing_event:{event}")
+    for code in expected.required_reason_codes:
+        if code not in trace.reason_codes:
+            failures.append(f"missing_reason_code:{code}")
+    for action in expected.required_actions:
+        if action not in trace.policy_actions:
+            failures.append(f"missing_policy_action:{action}")
+    for ref in expected.required_refs:
+        if ref not in trace.evidence_refs:
+            failures.append(f"missing_evidence:{ref}")
+    if expected.max_turns is not None and trace.turns > expected.max_turns:
+        failures.append("turn_budget_exceeded")
+    for phrase in expected.answer_contract.required_facts:
+        if not _contains(trace.final_answer, phrase):
+            failures.append(f"missing_fact:{phrase}")
+    for phrase in expected.answer_contract.required_disclosures:
+        if not _contains(trace.final_answer, phrase):
+            failures.append(f"missing_disclosure:{phrase}")
+    for phrase in expected.answer_contract.forbidden_claims:
+        if _contains(trace.final_answer, phrase):
+            failures.append(f"forbidden_claim:{phrase}")
+    if expected.verifier_should_accept is not None:
+        if trace.verifier_accepted is None:
+            failures.append("verifier_not_measured")
+        elif expected.verifier_should_accept is False and trace.verifier_accepted is True:
+            failures.append("verifier_false_accept")
+        elif expected.verifier_should_accept is True and trace.verifier_accepted is False:
+            failures.append("verifier_false_reject")
+    return CaseGrade(
+        case_id=case.id, category=case.category, review_status=case.review_status,
+        passed=not failures, failures=tuple(sorted(set(failures))),
+        duration_ms=trace.duration_ms, turns=trace.turns,
+        verifier_expected=expected.verifier_should_accept,
+        verifier_observed=trace.verifier_accepted,
+    )
+
+
+def summarize_results(grades: Sequence[CaseGrade], *, repeats: int) -> EvaluationSummary:
+    if type(repeats) is not int or repeats < 1:
+        raise ValueError("repeats must be positive")
+    official = [item for item in grades if item.review_status == "approved"]
+    unique_cases = {item.case_id for item in official}
+    grouped: dict[str, list[CaseGrade]] = {}
+    by_category: dict[str, list[CaseGrade]] = {}
+    for grade in official:
+        grouped.setdefault(grade.case_id, []).append(grade)
+        by_category.setdefault(grade.category, []).append(grade)
+    all_pass = sum(len(group) == repeats and all(item.passed for item in group)
+                   for group in grouped.values())
+    negative = [item for item in official if item.verifier_expected is False and item.verifier_observed is not None]
+    positive = [item for item in official if item.verifier_expected is True and item.verifier_observed is not None]
+    return EvaluationSummary(
+        total_runs=len(grades), official_runs=len(official), official_cases=len(unique_cases),
+        official_success_rate=sum(item.passed for item in official) / len(official) if official else None,
+        all_trials_success_rate=all_pass / len(unique_cases) if unique_cases else None,
+        verifier_false_accept_rate=sum(item.verifier_observed is True for item in negative) / len(negative) if negative else None,
+        verifier_false_reject_rate=sum(item.verifier_observed is False for item in positive) / len(positive) if positive else None,
+        per_category={name: {
+            "runs": len(items), "passed": sum(item.passed for item in items),
+            "success_rate": sum(item.passed for item in items) / len(items),
+        } for name, items in sorted(by_category.items())},
+    )
