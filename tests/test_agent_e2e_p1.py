@@ -470,3 +470,61 @@ def test_p1_a_correction_admission_stops_on_consumed_task_tokens(monkeypatch):
     assert trace.stop_reason=='model_task_token_budget_exceeded'
     assert len(calls)==2  # Entity extraction and rejected decision; correction never sent.
     assert not trace.executed_tools
+
+
+
+def test_p1_review_exhausted_protocol_checkpoint_never_calls_model_again(durable_task):
+    db,task,request=durable_task
+    bad={'content':json.dumps(finish(turn_limit=8))}
+    runtime=AgentRuntime(gateway=ToolPolicyGateway(db=db),model=MessagesModel([bad,bad]))
+    events=runtime.run(request)
+    try:
+        for event in events:
+            if event.event=='model_output_rejected' and event.payload['turn']==2:
+                break
+        else:
+            pytest.fail('Missing exhausted protocol interruption point')
+    finally:
+        events.close()
+    resumed=MessagesModel([{'content':json.dumps(finish())}])
+    result=AgentRuntime(gateway=ToolPolicyGateway(db=db),model=resumed).execute(request)
+    assert result.stop_reason=='model_protocol_correction_exhausted'
+    assert resumed.turns==[]
+
+
+def test_p1_review_noncorrrectable_protocol_checkpoint_stays_terminal(durable_task):
+    from app.core.config import Settings
+    db,task,request=durable_task
+    active=Settings(_env_file=None,codeagent_agent_soft_turns=1)
+    first=AgentRuntime(gateway=ToolPolicyGateway(db=db),settings=active,
+        model=MessagesModel([{'content':json.dumps(finish(turn_limit=8))}]),max_turns=8)
+    interrupt_at(first,request,'model_output_rejected')
+    resumed=MessagesModel([{'content':json.dumps(finish())}])
+    result=AgentRuntime(gateway=ToolPolicyGateway(db=db),settings=active,model=resumed,max_turns=8).execute(request)
+    assert result.stop_reason=='invalid_model_output'
+    assert resumed.turns==[]
+
+
+def test_p1_review_pending_duplicate_replay_persists_finish_only_restriction(durable_task):
+    db,task,request=durable_task
+    provider=SourceProvider()
+    gateway=ToolPolicyGateway(db=db,mcp_call=provider)
+    model=MessagesModel([{'tool_calls':[native('search_code',{'query':'Index'})]},
+        {'content':json.dumps(finish('Executed search_code.'))},
+        {'tool_calls':[native('search_code',{'query':'Index'},'repeat')]}])
+    events=AgentRuntime(gateway=gateway,model=model).run(request)
+    try:
+        for event in events:
+            if event.event=='model_decision' and event.payload['turn']==3:
+                break
+        else:
+            pytest.fail('Missing duplicate decision interruption point')
+    finally:
+        events.close()
+    interrupt_at(AgentRuntime(gateway=gateway,model=MessagesModel([])),request,'duplicate_tool_call_blocked')
+    resumed=MessagesModel([{'tool_calls':[native('search_code',{'query':'new'},'new-call')]},
+        {'content':json.dumps(finish())}])
+    result=AgentRuntime(gateway=gateway,model=resumed).execute(request)
+    assert result.stop_reason=='verifier_correction_exhausted'
+    assert resumed.turns==[4]
+    assert provider.calls==1

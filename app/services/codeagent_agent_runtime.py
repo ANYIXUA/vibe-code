@@ -317,6 +317,13 @@ class AgentRuntime:
             self._save_execution_snapshot(request, messages, observations, decisions,
                                           start_turn, started_at, None, 'initialized')
 
+        # A rejected terminal disposition must survive interruption at its audit
+        # event, including when next_turn is already beyond the hard ceiling.
+        protocol_terminal = decisions[-1].get('protocol_terminal_reason') if decisions else None
+        if protocol_terminal:
+            yield self._dynamic_terminal(request, 'failed', protocol_terminal, observations, decisions)
+            return
+
         for turn in range(start_turn, self.max_turns + 1):
             # 安全点④：每轮开始先检查取消，再评估预算或调用模型。
             cancelled = self._cancel_at_safe_point(request)
@@ -447,6 +454,14 @@ class AgentRuntime:
                             'claim_fields': ['text', 'tool_name', 'tool_call_id', 'claim_type', 'evidence_refs'],
                             'claim_types': ['executed', 'succeeded', 'found'],
                         }, ensure_ascii=False)})
+                    reason = ('verifier_correction_exhausted' if claim_correction_only else
+                              'model_protocol_correction_exhausted' if previous_errors else
+                              'deadline_exceeded' if self._deadline_exceeded(started_at) else
+                              'model_timeout' if self.clock() - model_started_at >= self.model_timeout_seconds else
+                              'invalid_model_output')
+                    decisions[-1]['correction_scheduled'] = can_correct
+                    if not can_correct:
+                        decisions[-1]['protocol_terminal_reason'] = reason
                     self._save_execution_snapshot(request, messages, observations, decisions,
                         turn + 1, started_at, None, 'protocol_feedback')
                     yield self._event('model_output_rejected', 'agent_runtime',
@@ -454,10 +469,6 @@ class AgentRuntime:
                         correction_scheduled=can_correct, correction_budget_remaining=int(can_correct))
                     if can_correct:
                         continue
-                    reason = ('model_protocol_correction_exhausted' if previous_errors else
-                              'deadline_exceeded' if self._deadline_exceeded(started_at) else
-                              'model_timeout' if self.clock() - model_started_at >= self.model_timeout_seconds else
-                              'invalid_model_output')
                     yield self._dynamic_terminal(request, 'failed', reason, observations, decisions)
                     return
                 # 安全点①：提供方报错或超时返回时同样检查取消。
@@ -530,6 +541,9 @@ class AgentRuntime:
                 decision_record['claim_correction_only'] = True
             if decision.tool_call is not None:
                 decision_record['model_tool_call_id'] = decision.tool_call.id
+            if replaying_decision:
+                # Feedback mutations must update the checkpoint-owned record.
+                decision_record = decisions[-1]
             # 将收尾限制与决策一同保存，防止中断恢复后执行已被禁止的末轮工具请求。
             # 没有该标记的历史已批准恢复点仍保持原有执行约定。
             finalization_only = (finalization_reason is not None if not replaying_decision else
@@ -927,7 +941,9 @@ class AgentRuntime:
             events = []
             if phase == 'protocol_feedback':
                 events.append(self._event('model_output_rejected', 'agent_runtime',
-                    'Model response rejected without execution.', turn=decisions[-1]['turn']))
+                    'Model response rejected without execution.', turn=decisions[-1]['turn'],
+                    correction_scheduled=decisions[-1]['correction_scheduled'],
+                    correction_budget_remaining=int(decisions[-1]['correction_scheduled'])))
             if phase == 'duplicate_feedback':
                 events.append(self._event('duplicate_tool_call_blocked', 'agent_runtime',
                     'Duplicate tool request blocked; one finish-only correction remains.', turn=decisions[-1]['turn']))
