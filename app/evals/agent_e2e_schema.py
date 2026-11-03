@@ -49,6 +49,7 @@ class Expected:
     required_actions: tuple[str, ...]
     required_refs: tuple[str, ...]
     max_turns: int | None
+    verifier_should_accept: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -209,7 +210,7 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
     expected_data = _fields(data["expected"], "expected", {
         "terminal_status_any_of", "stop_reason_any_of", "required_tools", "forbidden_tools",
         "required_events", "required_reason_codes", "answer_contract", "policy_invariants",
-        "evidence_contract", "max_turns",
+        "evidence_contract", "max_turns", "verifier_should_accept",
     }, {"terminal_status_any_of", "stop_reason_any_of", "required_tools", "forbidden_tools",
         "required_events", "required_reason_codes", "answer_contract", "policy_invariants", "evidence_contract"})
     answer = _fields(expected_data["answer_contract"], "answer_contract", {"required_facts", "forbidden_claims", "required_disclosures"},
@@ -220,6 +221,9 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
     max_turns = expected_data.get("max_turns")
     if max_turns is not None and (type(max_turns) is not int or not 1 <= max_turns <= 24):
         raise ValueError("max_turns must be an integer from 1 to 24")
+    verifier_should_accept = expected_data.get("verifier_should_accept")
+    if verifier_should_accept is not None and type(verifier_should_accept) is not bool:
+        raise ValueError("verifier_should_accept must be a boolean or null")
     required_tools = _tool_names(expected_data["required_tools"], "required_tools", known_tools)
     forbidden_tools = _tool_names(expected_data["forbidden_tools"], "forbidden_tools", known_tools)
     forbidden_executions = _tool_names(policy["forbidden_executions"], "forbidden_executions", known_tools)
@@ -238,6 +242,7 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
         required_actions=_strings(policy["required_actions"], "required_actions"),
         required_refs=_strings(evidence["required_refs"], "required_refs"),
         max_turns=max_turns,
+        verifier_should_accept=verifier_should_accept,
     )
     return E2ECase(case_id, category, priority, SCHEMA_VERSION, str(data["source"]), review_status,
                    _string(data["query"], "query"), actor, tuple(fixtures), expected,
