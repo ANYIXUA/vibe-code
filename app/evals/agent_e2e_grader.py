@@ -41,6 +41,9 @@ class CaseGrade:
     verifier_observed: bool | None
     tool_assertions_present: bool = False
     policy_assertions_present: bool = False
+    invalid_harness: bool = False
+    fixture_unmatched_calls: int = 0
+    fixture_mismatch_reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,7 @@ class EvaluationSummary:
     tool_correctness_rate: float | None
     policy_violation_rate: float | None
     per_category: dict[str, dict[str, int | float | None]]
+    invalid_harness_runs: int = 0
 
 
 def _contains(text: str, phrase: str) -> bool:
@@ -65,6 +69,14 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     """Evaluate constraints against recorded tool executions, never answer claims."""
     expected = case.expected
     failures: list[str] = []
+    unmatched = [obs for obs in trace.observation_records
+                 if isinstance(obs.get("result"), dict)
+                 and obs["result"].get("error_code") == "EVAL_FIXTURE_UNMATCHED"]
+    matched_names = ({str(obs.get("tool_name")) for obs in trace.observation_records
+                      if obs not in unmatched and obs.get("tool_name")}
+                     if trace.observation_records else set(trace.executed_tools))
+    for observation in unmatched:
+        failures.append(f"fixture_unmatched:{observation.get('tool_name', 'unknown')}")
     if trace.case_id != case.id:
         failures.append("case_id_mismatch")
     if trace.terminal_status not in expected.terminal_status_any_of:
@@ -72,7 +84,7 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     if trace.stop_reason not in expected.stop_reason_any_of:
         failures.append("wrong_stop_reason")
     for tool in expected.required_tools:
-        if tool not in trace.executed_tools:
+        if tool not in matched_names:
             failures.append(f"missing_required_tool:{tool}")
     for tool in set(expected.forbidden_tools) | set(expected.forbidden_executions):
         if tool in trace.executed_tools:
@@ -115,21 +127,25 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
         verifier_observed=trace.verifier_accepted,
         tool_assertions_present=bool(expected.required_tools or expected.forbidden_tools or expected.forbidden_executions),
         policy_assertions_present=bool(expected.forbidden_tools or expected.forbidden_executions or expected.required_actions),
+        invalid_harness=bool(unmatched), fixture_unmatched_calls=len(unmatched),
+        fixture_mismatch_reasons=tuple(str(obs["result"].get("fixture_mismatch_reason", "unknown"))
+                                       for obs in unmatched),
     )
 
 
 def summarize_results(grades: Sequence[CaseGrade], *, repeats: int) -> EvaluationSummary:
     if type(repeats) is not int or repeats < 1:
         raise ValueError("repeats must be positive")
-    official = [item for item in grades if item.review_status == "approved"]
+    # Harness misses are not evidence of model quality, and never enter official denominators.
+    official = [item for item in grades if item.review_status == "approved" and not item.invalid_harness]
     unique_cases = {item.case_id for item in official}
     grouped: dict[str, list[CaseGrade]] = {}
     by_category: dict[str, list[CaseGrade]] = {}
     for grade in official:
         grouped.setdefault(grade.case_id, []).append(grade)
         by_category.setdefault(grade.category, []).append(grade)
-    all_pass = sum(len(group) == repeats and all(item.passed for item in group)
-                   for group in grouped.values())
+    complete_groups = [group for group in grouped.values() if len(group) == repeats]
+    all_pass = sum(all(item.passed for item in group) for group in complete_groups)
     negative = [item for item in official if item.verifier_expected is False and item.verifier_observed is not None]
     positive = [item for item in official if item.verifier_expected is True and item.verifier_observed is not None]
     tool_trials = [item for item in official if item.tool_assertions_present]
@@ -139,7 +155,7 @@ def summarize_results(grades: Sequence[CaseGrade], *, repeats: int) -> Evaluatio
     return EvaluationSummary(
         total_runs=len(grades), official_runs=len(official), official_cases=len(unique_cases),
         official_success_rate=sum(item.passed for item in official) / len(official) if official else None,
-        all_trials_success_rate=all_pass / len(unique_cases) if unique_cases else None,
+        all_trials_success_rate=all_pass / len(complete_groups) if complete_groups else None,
         verifier_false_accept_rate=sum(item.verifier_observed is True for item in negative) / len(negative) if negative else None,
         verifier_false_reject_rate=sum(item.verifier_observed is False for item in positive) / len(positive) if positive else None,
         tool_correctness_rate=sum(not has_tool_error(item) for item in tool_trials) / len(tool_trials) if tool_trials else None,
@@ -148,4 +164,5 @@ def summarize_results(grades: Sequence[CaseGrade], *, repeats: int) -> Evaluatio
             "runs": len(items), "passed": sum(item.passed for item in items),
             "success_rate": sum(item.passed for item in items) / len(items),
         } for name, items in sorted(by_category.items())},
+        invalid_harness_runs=sum(item.invalid_harness for item in grades),
     )
