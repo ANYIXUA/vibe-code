@@ -63,6 +63,8 @@ def test_runs_real_agent_and_gateway_with_injected_mcp():
     assert trace.attempted_tools == ("error_code_query",)
     assert trace.executed_tools == ("error_code_query",)
     assert "tool_call_completed" in trace.events
+    assert any(record.get("event") == "tool_call_completed" for record in trace.event_records)
+    assert trace.ledger_records
 
 
 def test_invalid_tool_arguments_never_execute_mcp():
