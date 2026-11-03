@@ -5,6 +5,7 @@ from typing import Iterable, Mapping
 
 from app.services.codeagent_context import AgentContext
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
+from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims
 
 
 RAG_UNAVAILABLE_DISCLOSURE = (
@@ -59,6 +60,8 @@ def verify_completion(
     proposed_answer: str,
     *,
     semantic_judge: SemanticJudge | None = None,
+    tool_claims: tuple[ToolExecutionClaim, ...] = (),
+    tool_observations: Iterable[Mapping[str, object]] | None = None,
 ) -> VerificationResult:
     answer = proposed_answer.strip()
     answer_lower = answer.lower()
@@ -66,6 +69,15 @@ def verify_completion(
     missing: list[str] = []
     contradictions: list[str] = []
     actions: list[str] = []
+
+    claim_reasons, claim_missing, claim_actions = verify_tool_claims(
+        answer, tool_claims,
+        context.recent_observations if tool_observations is None else tool_observations,
+        trace_complete=tool_observations is not None or not context.compacted,
+    )
+    reasons.extend(claim_reasons)
+    missing.extend(claim_missing)
+    actions.extend(claim_actions)
 
     observations = list(context.recent_observations)
     successful_statuses = {"success", "succeeded"}

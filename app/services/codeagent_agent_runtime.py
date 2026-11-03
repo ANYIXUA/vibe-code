@@ -37,6 +37,7 @@ from app.services.codeagent_tool_gateway import (
 from app.services.model_gateway import (
     AgentDecision,
     ModelAgentResponse,
+    ModelGateway,
     ModelGatewayError,
     ModelToolCall,
 )
@@ -49,6 +50,7 @@ from app.services.codeagent_verifier import (
 )
 from app.services.persistence import update_codeagent_task_waiting_confirmation
 from app.services.codeagent_loop_budget import LoopPolicy, LoopProgress, assess_turn
+from app.services.codeagent_tool_claims import parse_tool_claims
 
 
 @dataclass(frozen=True)
@@ -336,12 +338,10 @@ class AgentRuntime:
                 model_started_at = self.clock()
                 replaying_decision = pending_decision is not None
                 if replaying_decision:
-                    raw = dict(pending_decision)
-                    if raw.get("tool_call"):
-                        raw["tool_call"] = ModelToolCall(**raw["tool_call"])
-                    raw["reason_codes"] = tuple(raw.get("reason_codes") or ())
-                    raw["evidence_refs"] = tuple(raw.get("evidence_refs") or ())
-                    decision = AgentDecision(**raw)
+                    # 内存快照的 tuple 和 JSON 存档的 list 走同一决策协议校验。
+                    decision = ModelGateway._parse_agent_decision({
+                        "content": json.dumps(pending_decision, allow_nan=False),
+                    })
                     pending_decision = None
                 else:
                     from app.services.model_governance import model_call_context
@@ -477,6 +477,7 @@ class AgentRuntime:
                 "action": decision.action,
                 "reason_codes": list(decision.reason_codes),
                 "evidence_refs": list(decision.evidence_refs),
+                "tool_claims": [asdict(claim) for claim in decision.tool_claims],
                 "decision_summary": decision.decision_summary,
                 "turn_limit": self._loop_status['turn_limit'],
             }
@@ -569,7 +570,11 @@ class AgentRuntime:
                                     {
                                         "verification_failed": verification_payload,
                                         "instruction": (
-                                            "Use the remaining budget to collect the required evidence."
+                                            "Correct unsupported claims or use the remaining budget to collect evidence. "
+                                            "For tool assertions, return a structured finish decision with tool_claims "
+                                            "binding the exact final_answer text, tool_name, tool_call_id, claim_type "
+                                            "(executed/succeeded/found) and evidence_refs to the actual Observation. "
+                                            "Do not rerun a tool merely to attach a missing claim binding."
                                         ),
                                     },
                                     ensure_ascii=False,
@@ -1481,6 +1486,11 @@ class AgentRuntime:
             context,
             proposed_answer,
             semantic_judge=self.semantic_judge,  # type: ignore[arg-type]
+            tool_observations=observations,
+            tool_claims=parse_tool_claims([
+                {**claim, "evidence_refs": list(claim.get("evidence_refs") or [])}
+                for claim in (decisions[-1].get("tool_claims", []) if decisions else [])
+            ]),
         )
 
     # 整理验证器可使用的工具事实，限制不可信内容的证据作用。

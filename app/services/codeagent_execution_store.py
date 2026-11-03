@@ -150,6 +150,13 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
         if not parked and (observation.get("result") != (ledger.result_summary or {})
                            or observation.get("trust") != ledger.result_trust):
             raise ExecutionCheckpointError("invalid_checkpoint")
+        # 结果正文相同也不能把失败或拒绝改成执行成功；执行声明以账本为准。
+        observed_status = observation.get("status")
+        if not parked and (
+            (observed_status in {"success", "succeeded"} and ledger.status != "succeeded")
+            or (observed_status == "failed" and ledger.status != "failed")
+        ):
+            raise ExecutionCheckpointError("invalid_checkpoint")
     return state
 
 

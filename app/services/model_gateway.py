@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.core.codeagent_limits import MAX_AGENT_TURNS
 from app.core.network_policy import assert_network_allowed
 from app.services.model_errors import ModelGatewayError
+from app.services.codeagent_tool_claims import ToolExecutionClaim, parse_tool_claims
 from app.services.model_governance import ModelAccounting, current_model_context, model_call_context, redact_payload, price_for
 
 
@@ -37,6 +38,7 @@ class ModelAgentDecision:
     decision_summary: str
     tool_call: ModelToolCall | None
     final_answer: str | None
+    tool_claims: tuple[ToolExecutionClaim, ...] = ()
 
 
 AgentDecision = ModelAgentDecision
@@ -229,6 +231,7 @@ class ModelGateway:
             "decision_summary",
             "tool_call",
             "final_answer",
+            "tool_claims",
         }
         unknown = set(raw_decision) - allowed
         if unknown:
@@ -265,6 +268,9 @@ class ModelGateway:
             raise ModelGatewayError("Only call_tool decisions may include tool_call.")
         if action == "finish" and not str(final_answer or "").strip():
             raise ModelGatewayError("finish decision requires final_answer.")
+        tool_claims = parse_tool_claims(raw_decision.get("tool_claims", []))
+        if tool_claims and action != "finish":
+            raise ModelGatewayError("Only finish decisions may include tool_claims.")
         return ModelAgentDecision(
             action=action,  # type: ignore[arg-type]
             reason_codes=reason_codes,
@@ -272,6 +278,7 @@ class ModelGateway:
             decision_summary=summary,
             tool_call=tool_call,
             final_answer=final_answer,
+            tool_claims=tool_claims,
         )
 
     # 兼容 JSON 文本与字典参数，拒绝其他类型以保持工具参数对象边界。
