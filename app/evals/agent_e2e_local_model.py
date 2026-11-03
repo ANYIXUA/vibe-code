@@ -64,7 +64,6 @@ class LocalToolCallingModel:
         }
         if tools:
             payload["tools"] = [ModelGateway._openai_tool(tool) for tool in tools]
-            payload["tool_choice"] = "auto"
         raw = self._request(payload)
         choices = raw.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
@@ -79,6 +78,7 @@ class LocalToolCallingModel:
                   max_output_tokens: int | None = None) -> dict[str, object]:
         payload: dict[str, object] = {
             "model": model or self.model_id, "messages": messages, "temperature": 0.0,
+            "response_format": {"type": "json_object"},
         }
         if max_output_tokens is not None:
             payload["max_tokens"] = max_output_tokens
