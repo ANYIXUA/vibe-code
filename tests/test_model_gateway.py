@@ -94,6 +94,21 @@ def test_model_gateway_chat_uses_openai_compatible_endpoint(monkeypatch: pytest.
     }
 
 
+def test_structured_extraction_output_limit_is_enforced_before_provider_dispatch(monkeypatch):
+    sent = []
+
+    def transport(request, timeout):
+        sent.append(json.loads(request.data))
+        return _FakeHttpResponse({"choices": [{"message": {"content": '{"entities": []}'}}]})
+
+    monkeypatch.setattr("urllib.request.urlopen", transport)
+    gateway = ModelGateway(Settings(_env_file=None, model_api_key="test", model_max_output_tokens=1024))
+    assert gateway.chat_json(messages=[{"role": "user", "content": "客户名称"}], max_output_tokens=512) == {"entities": []}
+    assert sent[0]["max_tokens"] == 512
+    gateway.chat_json(messages=[{"role": "user", "content": "客户名称"}], max_output_tokens=4096)
+    assert sent[1]["max_tokens"] == 1024
+
+
 def test_model_gateway_embeddings_are_reserved_for_later_vllm_service(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = []
 

@@ -188,6 +188,28 @@ def _bind_root_codeagent_task_sandbox(_mapper, _connection, task: CodeAgentTask)
         task.sandbox_binding_id = task.id
 
 
+class CodeAgentUserEntityMemory(Base):
+    __tablename__ = "codeagent_user_entity_memories"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "requested_by", "entity_type", "normalized_name",
+                         "permission_scope_key", name="uq_codeagent_entity_memory_scope_name"),
+        Index("ix_codeagent_entity_memory_owner_seen", "tenant_id", "requested_by", "last_seen_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(100))
+    requested_by: Mapped[str] = mapped_column(String(100))
+    entity_type: Mapped[str] = mapped_column(String(16))
+    entity_name: Mapped[str] = mapped_column(String(80))
+    normalized_name: Mapped[str] = mapped_column(String(80))
+    permission_tags: Mapped[list[str]] = mapped_column(json_column_type())
+    permission_scope_key: Mapped[str] = mapped_column(String(64))
+    source_task_id: Mapped[str] = mapped_column(ForeignKey("codeagent_tasks.id", ondelete="CASCADE"))
+    source_session_id: Mapped[str] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class CodeAgentTaskEvent(Base):
     # 任务事件时间线；运行时公开事件按 sequence 顺序持久化，供回放与实时推送使用。
     __tablename__ = "codeagent_task_events"

@@ -97,6 +97,15 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
                    ("messages", "dynamic_observations", "dynamic_decisions"))
             or not isinstance(state.get("pending_decision"), (dict, type(None)))):
         raise ExecutionCheckpointError("invalid_checkpoint")
+    if "entity_memories" in state:
+        from pydantic import TypeAdapter, ValidationError
+        from app.services.codeagent_entity_memory import EntityMemoryEntry
+        try:
+            state["entity_memories"] = TypeAdapter(list[EntityMemoryEntry]).validate_python(state["entity_memories"])
+            if len(state["entity_memories"]) > 5 or type(state.get("entity_memory_initialized")) is not bool:
+                raise ValueError("Invalid entity memory snapshot")
+        except (ValidationError, ValueError):
+            raise ExecutionCheckpointError("invalid_checkpoint") from None
     policy = state.get('loop_policy')
     if policy is not None:
         from app.services.codeagent_loop_budget import LoopPolicy

@@ -953,7 +953,9 @@ def test_dynamic_loop_bounds_context_and_large_observations() -> None:
 
     class BudgetCheckingModel(FakeModel):
         def chat_with_tools(self, *, messages, tools, model=None):
-            assert sum(len(str(item.get("content") or "")) for item in messages) <= 1024
+            import json
+            assert len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) <= 8000
+            assert messages[1]["content"] == "x" * 5000
             return super().chat_with_tools(messages=messages, tools=tools, model=model)
 
     request = AgentRunRequest(**{**REQUEST.__dict__, "query": "x" * 5000})
@@ -967,7 +969,7 @@ def test_dynamic_loop_bounds_context_and_large_observations() -> None:
         model=model,
         gateway=LargeGateway(),
         settings=Settings(
-            codeagent_agent_context_budget_tokens=256,
+            codeagent_agent_context_budget_tokens=8000,
             codeagent_max_observation_bytes=1024,
         ),
     ).execute(request)

@@ -85,12 +85,15 @@ class ModelGateway:
         messages: list[dict[str, str]],
         model: str | None = None,
         temperature: float | None = None,
+        max_output_tokens: int | None = None,
     ) -> ModelChatResult:
         payload = {
             "model": model or self.settings.active_model_chat_model,
             "messages": messages,
             "temperature": self.settings.active_model_temperature if temperature is None else temperature,
         }
+        if max_output_tokens is not None:
+            payload["max_tokens"] = max_output_tokens
         raw = self._post_json(self.settings.model_chat_path, payload)
         content = str((raw.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()
         if not content:
@@ -98,8 +101,10 @@ class ModelGateway:
         return ModelChatResult(content=content, model=str(raw.get("model") or payload["model"]), raw=raw)
 
     # 以零温度调用对话接口，并将模型文本解析为 JSON。
-    def chat_json(self, *, messages: list[dict[str, str]], model: str | None = None) -> dict[str, Any]:
-        result = self.chat(messages=messages, model=model, temperature=0.0)
+    def chat_json(self, *, messages: list[dict[str, str]], model: str | None = None,
+                  max_output_tokens: int | None = None) -> dict[str, Any]:
+        result = self.chat(messages=messages, model=model, temperature=0.0,
+                           max_output_tokens=max_output_tokens)
         return json.loads(result.content)
 
     # 发送原生工具定义，并将响应规范为单轮 Agent 决策。
@@ -346,7 +351,8 @@ class ModelGateway:
         interface = "embeddings" if path == self.settings.model_embeddings_path else "rerank" if path == self.settings.model_rerank_path else "chat"
         payload = redact_payload(dict(payload), self.settings.model_prompt_redaction.strip().lower())
         if interface == "chat":
-            payload["max_tokens"] = self.settings.model_max_output_tokens
+            payload["max_tokens"] = min(payload.get("max_tokens", self.settings.model_max_output_tokens),
+                                         self.settings.model_max_output_tokens)
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {
             "Authorization": f"Bearer {self.settings.active_model_api_key}",

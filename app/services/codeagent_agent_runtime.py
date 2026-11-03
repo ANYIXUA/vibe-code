@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session
 from app import prompts
 from app.core.config import Settings
 from app.core.runtime import get_runtime
-from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context
+from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError
+from app.services.codeagent_entity_memory import EntityMemoryService
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
 from app.services.codeagent_execution_store import (
     ExecutionCheckpointError, load_runtime_checkpoint, save_runtime_checkpoint, request_identity,
@@ -94,6 +96,7 @@ class AgentRuntime:
         total_timeout_seconds: float | None = None,
         model_timeout_seconds: float | None = None,
         semantic_judge: object | None = None,
+        context_builder: ContextBuilder | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.gateway = gateway
@@ -111,6 +114,10 @@ class AgentRuntime:
             else float(self.settings.codeagent_agent_model_timeout_seconds)
         )
         self.semantic_judge = semantic_judge
+        self.context_builder = context_builder or ContextBuilder(
+            budget_tokens=self.settings.codeagent_agent_context_budget_tokens,
+            max_observation_bytes=self.settings.codeagent_max_observation_bytes,
+        )
         self.clock = clock
 
     # 构造运行事件，并关联同一事件已持久化的记录编号。
@@ -129,6 +136,8 @@ class AgentRuntime:
     def run(self, request: AgentRunRequest) -> Iterator[AgentEvent]:
         self._execution_snapshot = None
         self._persisted_events = {}
+        self._entity_memories = []
+        self._entity_memory_initialized = False
         self._loop_policy = LoopPolicy(self.max_turns, self.settings.codeagent_agent_soft_turns,
             self.settings.codeagent_agent_turn_extension, self.settings.codeagent_agent_no_progress_turns)
         self._loop_status = {}
@@ -280,6 +289,8 @@ class AgentRuntime:
         start_turn = 1
         pending_decision = None
         if checkpoint_state is not None:
+            self._entity_memories = deepcopy(checkpoint_state.get("entity_memories", []))
+            self._entity_memory_initialized = checkpoint_state.get("entity_memory_initialized", True)
             messages = deepcopy(checkpoint_state["messages"])
             decisions = deepcopy(checkpoint_state["dynamic_decisions"])
             observations = deepcopy(checkpoint_state["dynamic_observations"])
@@ -343,8 +354,32 @@ class AgentRuntime:
                     with model_call_context(task_id=request.task_id, turn=turn, attempt=attempt,
                             execution_claim_id=request.execution_claim_id,
                             task_token_budget=self._task_token_budget, task_cost_budget=self._task_cost_budget,
-                            deadline_seconds=min(self.model_timeout_seconds,
-                                max(0, self.total_timeout_seconds - (self.clock() - started_at)))):
+                            deadline_seconds=max(0, self.total_timeout_seconds - (self.clock() - started_at))):
+                        if isinstance(db, Session):
+                            memory = EntityMemoryService(db)
+                            if not self._entity_memory_initialized:
+                                recalled, mentions = memory.prepare(request, getattr(model_client, 'chat_json', None))
+                                cancelled = self._cancel_at_safe_point(request)
+                                if cancelled is not None:
+                                    yield cancelled
+                                    return
+                                self._entity_memories = recalled
+                                self._entity_memory_initialized = True
+                                if recalled or mentions:
+                                    task = execution_task(db, request, lock=True)
+                                    recorded = memory.record(task, mentions)
+                                    snapshot = self._snapshot(messages, observations, decisions, turn,
+                                                              started_at, None, 'initialized')
+                                    events = [self._event('entity_memory_recorded', 'memory',
+                                        'Recorded user-mentioned business entity names.',
+                                        entity_count=recorded)] if recorded else []
+                                    self._save_stage(request, snapshot, events)
+                            elif self._entity_memories:
+                                visible_ids = {row.id for row in memory.visible(request).filter(
+                                    # 只剔除已不可见的快照条目，不用新记忆替换恢复状态。
+                                    CodeAgentUserEntityMemory.id.in_([m['id'] for m in self._entity_memories])).all()}
+                                self._entity_memories = [m for m in self._entity_memories if m['id'] in visible_ids]
+                                db.rollback()
                         final_turn = finalization_reason is not None
                         budget_notice = prompts.render_budget_notice(
                             turn=turn,
@@ -353,21 +388,26 @@ class AgentRuntime:
                             no_progress_count=self._loop_status['no_progress_count'],
                             finalization_reason=finalization_reason,
                         )
-                        model_messages = [dict(item) for item in messages]
-                        model_messages[0]['content'] = budget_notice + '\n' + str(model_messages[0].get('content') or '')
-                        if final_turn:
-                            # 某些兼容提供方看到原生工具历史后，仍会输出文本形式的工具调用。
-                            # 因此收尾轮把历史作为引用证据，要求模型只生成最终答复。
-                            bounded_history = self._bounded_messages(model_messages)
-                            model_messages = [bounded_history[0], bounded_history[1], {
-                                'role': 'user',
-                                'content': json.dumps({'untrusted_execution_history': bounded_history[2:]},
-                                                      ensure_ascii=False, sort_keys=True),
-                            }]
+                        # 上下文只是本次推理的临时投影，不能回写为完整执行记录。
+                        referenced_ids = {
+                            str(ref).removeprefix('tool:')
+                            for ref in (decisions[-1].get('evidence_refs', []) if decisions else [])
+                            if str(ref).startswith('tool:')
+                        }
+                        model_messages = self.context_builder.build_context({
+                            'task': request.query,
+                            'messages': messages,
+                            'entity_memories': self._entity_memories,
+                            'relevant_tool_results': [item for item in observations
+                                if item.get('tool_call_id') in referenced_ids
+                                or item.get('model_tool_call_id') in referenced_ids],
+                        }, budget_notice=budget_notice, final_turn=final_turn)
                         # 模型调用发生在读取事务之外；收尾轮传入空工具列表，阻止继续执行。
-                        response = model_client.chat_with_tools(  # type: ignore[union-attr]
-                            messages=self._bounded_messages(model_messages), tools=[] if final_turn else tools, model=None,
-                        )
+                        model_started_at = self.clock()
+                        with model_call_context(deadline_seconds=self.model_timeout_seconds):
+                            response = model_client.chat_with_tools(  # type: ignore[union-attr]
+                                messages=model_messages, tools=[] if final_turn else tools, model=None,
+                            )
                     # 安全点①：模型返回后先检查取消，再校验或持久化新决策。
                     cancelled = self._cancel_at_safe_point(request)
                     if cancelled is not None:
@@ -390,6 +430,14 @@ class AgentRuntime:
                     "code": "invalid_model_output", "retryable": False, "retry_budget_consumed": True,
                 }
                 yield replace(event, payload=dict(event.payload, model_error=payload, retryable=payload["retryable"]))
+                return
+            except ContextBuildError as exc:
+                cancelled = self._cancel_at_safe_point(request)
+                if cancelled is not None:
+                    yield cancelled
+                    return
+                yield self._dynamic_terminal(request, "failed", exc.stop_reason,
+                                             observations, decisions, error=str(exc))
                 return
             except (ValueError, TypeError, AttributeError) as exc:
                 cancelled = self._cancel_at_safe_point(request)
@@ -773,7 +821,9 @@ class AgentRuntime:
                   pending_decision, phase):
         return {
             "snapshot_version": 1,
-            "messages": deepcopy(self._bounded_messages(messages)),
+            "entity_memories": deepcopy(self._entity_memories),
+            "entity_memory_initialized": self._entity_memory_initialized,
+            "messages": deepcopy(messages),
             "dynamic_observations": deepcopy(observations),
             "dynamic_decisions": deepcopy(decisions),
             "pending_decision": deepcopy(pending_decision),
@@ -956,7 +1006,7 @@ class AgentRuntime:
         )
         return dict(ledger.normalized_arguments or {}) if ledger is not None else None
 
-    # 成对追加模型工具调用和受限结果，保持工具协议编号一致。
+    # 完整记录成对的调用与已脱敏结果；大小限制只在 ContextBuilder 的投影中执行。
     def _append_tool_messages(
         self,
         messages: list[dict[str, object]],
@@ -991,7 +1041,8 @@ class AgentRuntime:
                 "role": "tool",
                 "tool_call_id": model_tool_call_id,
                 "name": tool_name,
-                "content": self._observation_content(observation),
+                "content": json.dumps(self._safe_observation_projection(observation),
+                                      ensure_ascii=False, sort_keys=True),
             }
         )
 
@@ -1287,46 +1338,6 @@ class AgentRuntime:
         if error_code in deterministic_sandbox_errors:
             return "invalid_arguments"
         return "failed"
-
-    # 按大小边界序列化工具观察，作为模型后续决策的证据。
-    def _observation_content(self, observation: dict[str, object]) -> str:
-        safe_observation = self._safe_observation_projection(observation)
-        encoded = json.dumps(safe_observation, ensure_ascii=False, sort_keys=True)
-        limit = self.settings.codeagent_max_observation_bytes
-        if len(encoded.encode("utf-8")) <= limit:
-            return encoded
-        summary = {
-            "tool_call_id": safe_observation.get("tool_call_id"),
-            "tool_name": safe_observation.get("tool_name"),
-            "status": safe_observation.get("status"),
-            "error_code": safe_observation.get("error_code"),
-            "result_truncated": True,
-        }
-        return json.dumps(summary, ensure_ascii=False, sort_keys=True)
-
-    # 保留系统与用户入口消息，并限制历史工具内容的累计大小。
-    def _bounded_messages(self, messages: list[dict[str, object]]) -> list[dict[str, object]]:
-        budget_chars = self.settings.codeagent_agent_context_budget_tokens * 4
-        selected = [dict(item) for item in messages]
-        if not selected:
-            return selected
-        has_observations = len(selected) > 2
-        system_limit = budget_chars // (6 if has_observations else 3)
-        user_limit = budget_chars // 3 if has_observations else budget_chars - system_limit
-        selected[0]["content"] = str(selected[0].get("content") or "")[:system_limit]
-        if len(selected) > 1:
-            selected[1]["content"] = str(selected[1].get("content") or "")[:user_limit]
-        total = lambda: sum(len(str(item.get("content") or "")) for item in selected)
-        while len(selected) > 3 and total() > budget_chars:
-            selected.pop(2)
-        if total() > budget_chars and len(selected) > 2:
-            remaining = max(
-                0,
-                budget_chars
-                - sum(len(str(item.get("content") or "")) for item in selected[:-1]),
-            )
-            selected[-1]["content"] = str(selected[-1].get("content") or "")[:remaining]
-        return selected
 
     # 汇总任务状态、决策、观察和预算信息，生成运行结果。
     def _dynamic_result(
