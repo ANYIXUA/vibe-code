@@ -210,6 +210,10 @@ def extract_fingerprints(observation: Mapping[str, object], contract: EvidenceCo
     if not isinstance(result, dict):
         record_evidence_outcome(tool_name, 'invalid_shape')
         return set()
+    # A completed empty lookup cannot become evidence, even with contradictory hits.
+    if result.get("status") == "not_found":
+        record_evidence_outcome(tool_name, 'empty')
+        return set()
     try:
         _validate_json(result)
         fingerprints: set[str] = set()

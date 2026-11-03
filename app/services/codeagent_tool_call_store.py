@@ -70,6 +70,8 @@ _TRANSITION_FIELDS = {
     "confirmation_token_hash",
     "confirmation_expires_at",
     "result_summary",
+    "observation_status",
+    "observation_error_code",
     "result_trust",
     "error_message",
     "execution_claim_id",

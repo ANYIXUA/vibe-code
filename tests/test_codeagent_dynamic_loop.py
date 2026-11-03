@@ -644,7 +644,8 @@ def test_dynamic_loop_enforces_single_model_timeout() -> None:
 @pytest.mark.parametrize(
     ("responses", "expected_reason"),
     [
-        ([tool_call("call-1", "", {})], "invalid_model_output"),
+        ([tool_call("call-1", "", {}), tool_call("call-2", "", {})],
+         "model_protocol_correction_exhausted"),
         (
             [
                 tool_call("call-1", "grep_search_pattern", {"pattern": "x"}),

@@ -320,17 +320,17 @@ def test_p1_c_fixture_status_survives_gateway_and_replay(durable_task,fixture_st
     from app.evals.agent_e2e_schema import MCPFixture
     from app.services.codeagent_tool_gateway import ToolCallRequest,ToolCallContext
     db,task,request=durable_task
-    fixture=FixtureMCP((MCPFixture('error_code_query',{'error_code':'403'},fixture_status,
-        {'items':[],'summary':'No business result'}),))
+    fixture=FixtureMCP((MCPFixture('search_knowledge_base',{'query':'missing'},fixture_status,
+        {'hits':[],'summary':'No business result'}),))
     gateway=ToolPolicyGateway(db=db,mcp_call=fixture)
     call=ToolCallRequest('status-call',ToolCallContext(task.id,task.session_id,task.tenant_id,
         tuple(task.permission_tags),'alice','developer','general',execution_claim_id='claim-a'),
-        'error_code_query',{'error_code':'403'})
+        'search_knowledge_base',{'query':'missing'})
     first=gateway.execute(call)
     replay=gateway.execute(call)
     assert first.status == replay.status == expected_status
     assert first.result.get('status') == replay.result.get('status') == fixture_status
-    assert fixture.invoked_tools == ['error_code_query']
+    assert fixture.invoked_tools == ['search_knowledge_base']
 
 
 def test_p1_c_not_found_cannot_support_found_claim():

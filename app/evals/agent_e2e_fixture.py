@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from app.evals.agent_e2e_schema import MCPFixture
+from app.evals.agent_e2e_schema import MCPFixture, _validate_success_result
 from app.services.codeagent_mcp_tools import MCPToolResult
 
 
@@ -21,6 +21,10 @@ class FixtureMCP:
     """Only explicitly declared and not-yet-consumed Observations can be returned."""
 
     def __init__(self, fixtures: tuple[MCPFixture, ...]) -> None:
+        # Directly constructed fixtures must obey the same not_found contract as catalogs.
+        for fixture in fixtures:
+            if fixture.status == "not_found" or fixture.result.get("status") == "not_found":
+                _validate_success_result(fixture.tool_name, fixture.result, "fixture.result", empty=True)
         self._remaining = list(fixtures)
         self._declared_tools = {fixture.tool_name for fixture in fixtures}
         self.invoked_tools: list[str] = []

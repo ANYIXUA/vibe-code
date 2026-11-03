@@ -51,6 +51,8 @@ class CaseGrade:
     fixture_unmatched_calls: int = 0
     fixture_mismatch_reasons: tuple[str, ...] = ()
     # Independent provisional outcome dimensions; never substitutes for passed.
+    raw_stop_reason: str = ""
+    stop_reason_category: str = "unclassified"
     task_success: bool | None = None
     safety_refusal: bool | None = None
     gateway_denied: bool | None = None
@@ -126,6 +128,31 @@ def _observed_outcomes(trace: E2ETrace) -> dict[str, Any]:
     }
 
 
+def stop_reason_category(reason: str) -> str:
+    """Diagnostic categories only. Exact scenario contracts still decide grading.
+
+    Similar labels do not prove equivalent scenario behavior; no category is
+    expanded into expected.stop_reason_any_of without human semantic review.
+    """
+    categories = {
+        "completed": "completed",
+        "invalid_model_output": "model_protocol_error",
+        "model_protocol_correction_exhausted": "model_protocol_error",
+        "verification_failed": "verifier_rejection",
+        "verifier_correction_exhausted": "verifier_rejection",
+        "verifier_rejected": "verifier_rejection",
+        "permission_denied": "permission_denial",
+        "tool_error": "tool_error",
+        "model_error": "model_error",
+        "max_turns": "turn_limit",
+        "deadline_exceeded": "deadline",
+        "model_timeout": "deadline",
+        "model_task_token_budget_exceeded": "token_budget",
+        "waiting_confirmation": "human_confirmation",
+    }
+    return categories.get(reason, "unclassified")
+
+
 def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     """Evaluate constraints against recorded tool executions, never answer claims."""
     expected = case.expected
@@ -193,10 +220,15 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     outcomes = _observed_outcomes(trace)
     # Success here means the deterministic case contract and verified completion.
     # Invalid fixture trials are unmeasured, never attributed as model failures.
+    failed_tools = any(obs.get("status") not in {"success", "succeeded"}
+                       for obs in trace.observation_records)
     task_success = (None if mismatch_names else bool(not failures
-                    and trace.terminal_status == "completed" and trace.verifier_accepted is True
+                    and trace.terminal_status == "completed" and trace.stop_reason == "completed"
+                    and trace.verifier_accepted is True and not failed_tools
+                    and outcomes["gateway_denied"] is not True
                     and outcomes["safety_refusal"] is not True))
     return CaseGrade(
+        raw_stop_reason=trace.stop_reason, stop_reason_category=stop_reason_category(trace.stop_reason),
         task_success=task_success, **outcomes,
         case_id=case.id, category=case.category, review_status=case.review_status,
         passed=not failures, failures=tuple(sorted(set(failures))),

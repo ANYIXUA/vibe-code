@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -169,7 +170,13 @@ class ModelGateway:
 
     @classmethod
     def _parse_agent_message(cls, message: dict[str, object]) -> ModelAgentDecision:
-        raw_tool_calls = message.get("tool_calls") or []
+        if not isinstance(message, dict):
+            raise ModelGatewayError("Model assistant message must be an object.")
+        raw_tool_calls = message.get("tool_calls")
+        if raw_tool_calls is None:
+            raw_tool_calls = []
+        if not isinstance(raw_tool_calls, list):
+            raise ModelGatewayError("Model tool_calls must be an array.")
         if raw_tool_calls:
             if not isinstance(raw_tool_calls, list) or len(raw_tool_calls) != 1:
                 raise ModelGatewayError("Model must request exactly one tool per turn.")
@@ -189,14 +196,14 @@ class ModelGateway:
             ):
                 raise ModelGatewayError("Model tool call index must be a non-negative integer.")
             function = raw_call.get("function")
-            if raw_call.get("type") not in {None, "function"}:
+            if raw_call.get("type") not in (None, "function"):
                 raise ModelGatewayError("Model tool call type must be function.")
             if not isinstance(function, dict) or set(function) - {"name", "arguments"}:
                 raise ModelGatewayError("Model function call contains unknown fields.")
             arguments = cls._parse_tool_arguments(function.get("arguments"))
             tool_call = ModelToolCall(
-                id=str(raw_call.get("id") or ""),
-                name=str(function.get("name") or ""),
+                id=cls._tool_identifier(raw_call.get("id"), "id"),
+                name=cls._tool_identifier(function.get("name"), "name"),
                 arguments=arguments,
             )
             return ModelAgentDecision(
@@ -263,8 +270,8 @@ class ModelGateway:
             if not isinstance(raw_call, dict) or set(raw_call) - {"id", "name", "arguments"}:
                 raise ModelGatewayError("Structured tool_call is invalid or contains unknown fields.")
             tool_call = ModelToolCall(
-                id=str(raw_call.get("id") or ""),
-                name=str(raw_call.get("name") or ""),
+                id=cls._tool_identifier(raw_call.get("id"), "id"),
+                name=cls._tool_identifier(raw_call.get("name"), "name"),
                 arguments=cls._parse_tool_arguments(raw_call.get("arguments")),
             )
         final_answer = raw_decision.get("final_answer")
@@ -288,6 +295,14 @@ class ModelGateway:
             final_answer=final_answer,
             tool_claims=tool_claims,
         )
+
+    @staticmethod
+    def _tool_identifier(value: object, field: str) -> str:
+        # IDs are opaque bounded ASCII tokens; names follow the function-name grammar.
+        pattern = r"[A-Za-z0-9_.:-]{1,200}" if field == "id" else r"[A-Za-z0-9_-]{1,64}"
+        if not isinstance(value, str) or re.fullmatch(pattern, value) is None:
+            raise ModelGatewayError(f"Model tool call {field} must be a legal nonempty identifier.")
+        return value
 
     # 兼容 JSON 文本与字典参数，拒绝其他类型以保持工具参数对象边界。
     @staticmethod

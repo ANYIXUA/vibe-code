@@ -877,6 +877,8 @@ class ToolPolicyGateway:
             expected_status=result_expected_status,
             expected_claim_id=execution_claim_id,
             next_status=final_status,
+            observation_status=observation_status,
+            observation_error_code=error_code,
             result_summary=result,
             result_trust=persisted_result_trust,
             error_message=None if final_status == "succeeded" else str(result.get("summary") or "failed"),
@@ -1276,33 +1278,21 @@ class ToolPolicyGateway:
         if ledger.status == "outcome_unknown":
             return self._observation(request, decision, status="manual_review",
                 result=dict(ledger.result_summary or {}), error_code="SIDE_EFFECT_OUTCOME_UNKNOWN")
-        if ledger.status == "succeeded":
+        if ledger.status in {"succeeded", "failed"}:
+            # Trusted columns are written atomically with the terminal ledger state.
+            # Legacy/reconciled rows lack them: use only ledger state and policy trust,
+            # never an untrusted business status/error_code to reconstruct execution.
+            status = ledger.observation_status
+            error_code = ledger.observation_error_code
+            if status is None:
+                status = ledger.status
+                error_code = "MCP_EXECUTION_FAILED" if status == "failed" else None
+                if ledger.result_trust == "blocked":
+                    status, error_code = "blocked", "TOOL_RESULT_BLOCKED"
             return self._observation(
-                request,
-                decision,
-                status="succeeded",
+                request, decision, status=status,
                 result=dict(ledger.result_summary or {}),
-                trust=ledger.result_trust,
-            )
-        if ledger.status == "failed":
-            result = dict(ledger.result_summary or {})
-            stored_error_code = str(result.get("error_code") or "").strip()
-            return self._observation(
-                request,
-                decision,
-                status=(
-                    "blocked" if result.get("status") == "blocked" else
-                    "invalid_arguments"
-                    if stored_error_code == "MCP_INVALID_ARGUMENTS"
-                    else "failed"
-                ),
-                result=result,
-                error_code=(
-                    (stored_error_code or "MCP_RESULT_BLOCKED") if result.get("status") == "blocked" else
-                    stored_error_code
-                    if stored_error_code == "MCP_INVALID_ARGUMENTS"
-                    else "MCP_EXECUTION_FAILED"
-                ),
+                error_code=error_code, trust=ledger.result_trust,
             )
         if ledger.status == "denied":
             result = dict(ledger.result_summary or {})

@@ -1206,10 +1206,12 @@ class AgentRuntime:
     @staticmethod
     def _validated_dynamic_decision(response: object) -> AgentDecision:
         if not isinstance(response, ModelAgentResponse):
-            raise TypeError("chat_with_tools must return ModelAgentResponse.")
-        return ModelGateway._parse_agent_decision({
-            'content': json.dumps(asdict(response.decision), ensure_ascii=False, allow_nan=False),
-        })
+            raise ModelProtocolError("chat_with_tools must return ModelAgentResponse.")
+        try:
+            content = json.dumps(asdict(response.decision), ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ModelProtocolError("Model decision must be a serializable decision structure.") from exc
+        return ModelGateway._parse_agent_decision({'content': content})
 
     # 用单调时钟判断已记录的执行时间是否达到总时限。
     def _deadline_exceeded(self, started_at: float) -> bool:

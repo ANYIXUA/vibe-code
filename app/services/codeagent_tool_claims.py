@@ -229,7 +229,9 @@ def verify_tool_claims(
                 definition = get_mcp_tool_definition(claim.tool_name)
                 contract = definition.evidence_contract if definition else None
                 has_result = extract_fingerprints({**observed, "status": "succeeded"}, contract)
-                if not has_result or observed.get("trust") == "blocked":
+                result = observed.get("result")
+                not_found = isinstance(result, Mapping) and result.get("status") == "not_found"
+                if not has_result or not_found or observed.get("trust") == "blocked":
                     reject("TOOL_CLAIM_RESULT_NOT_VERIFIED", f"nonempty contracted result required: {claim.tool_call_id}")
     actions = ["correct_tool_claims_or_collect_evidence"] if reasons else []
     return reasons, missing, actions

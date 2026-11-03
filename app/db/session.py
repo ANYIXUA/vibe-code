@@ -82,6 +82,10 @@ def _ensure_local_sqlite_schema(connection: Connection) -> None:
             )
         )
     if "codeagent_tool_calls" in table_names:
+        if "observation_status" not in tool_call_columns:
+            connection.execute(text("ALTER TABLE codeagent_tool_calls ADD COLUMN observation_status VARCHAR(32) NULL"))
+        if "observation_error_code" not in tool_call_columns:
+            connection.execute(text("ALTER TABLE codeagent_tool_calls ADD COLUMN observation_error_code TEXT NULL"))
         if "side_effect_key" not in tool_call_columns:
             connection.execute(text("ALTER TABLE codeagent_tool_calls ADD COLUMN side_effect_key VARCHAR(255) NULL"))
         if "task_execution_claim_id" not in tool_call_columns:
