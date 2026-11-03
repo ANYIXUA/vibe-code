@@ -13,7 +13,7 @@ from app.core.config import Settings
 from app.core.runtime import get_runtime
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
 from app.services.codeagent_confirmation import issue_confirmation_token
-from app.services.codeagent_context import assemble_context
+from app.services.codeagent_context import assemble_context, _evidence_refs
 from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError
 from app.services.codeagent_entity_memory import EntityMemoryService
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
@@ -335,6 +335,7 @@ class AgentRuntime:
             # 依据实际工具证据评估进展，决定延长探索还是进入只生成答复的收尾轮。
             self._loop_status = assess_turn(self._loop_policy, turn, observations, decisions, progress=loop_progress)
             finalization_reason = self._loop_status['finalization_reason']
+            claim_correction_only = bool(decisions and decisions[-1].get('duplicate_correction_scheduled'))
             try:
                 model_started_at = self.clock()
                 replaying_decision = pending_decision is not None
@@ -344,6 +345,7 @@ class AgentRuntime:
                         "content": json.dumps(pending_decision, allow_nan=False),
                     })
                     pending_decision = None
+                    claim_correction_only = bool(decisions and decisions[-1].get('claim_correction_only'))
                 else:
                     from app.services.model_governance import model_call_context
                     db = getattr(self.gateway, "db", None)
@@ -381,7 +383,7 @@ class AgentRuntime:
                                     CodeAgentUserEntityMemory.id.in_([m['id'] for m in self._entity_memories])).all()}
                                 self._entity_memories = [m for m in self._entity_memories if m['id'] in visible_ids]
                                 db.rollback()
-                        final_turn = finalization_reason is not None
+                        final_turn = finalization_reason is not None or claim_correction_only
                         budget_notice = prompts.render_budget_notice(
                             turn=turn,
                             max_turns=self.max_turns,
@@ -428,7 +430,7 @@ class AgentRuntime:
                     # The rejected response is never executed or echoed as an example.
                     # A correction is a new normal turn, never an extra call in this turn.
                     can_correct = (previous_errors == 0 and turn < self._loop_status['turn_limit']
-                                   and not finalization_reason
+                                   and not finalization_reason and not claim_correction_only
                                    and not self._deadline_exceeded(started_at)
                                    and self.clock() - model_started_at < self.model_timeout_seconds)
                     if can_correct:
@@ -524,6 +526,8 @@ class AgentRuntime:
                 "decision_summary": decision.decision_summary,
                 "turn_limit": self._loop_status['turn_limit'],
             }
+            if claim_correction_only:
+                decision_record['claim_correction_only'] = True
             if decision.tool_call is not None:
                 decision_record['model_tool_call_id'] = decision.tool_call.id
             # 将收尾限制与决策一同保存，防止中断恢复后执行已被禁止的末轮工具请求。
@@ -549,6 +553,9 @@ class AgentRuntime:
             cancelled = self._cancel_at_safe_point(request)
             if cancelled is not None:
                 yield cancelled
+                return
+            if claim_correction_only and decision.action != 'finish':
+                yield self._dynamic_terminal(request, 'failed', 'verifier_correction_exhausted', observations, decisions)
                 return
             if finalization_only and decision.action == 'call_tool':
                 yield self._dynamic_terminal(request, 'failed', finalization_reason, observations, decisions)
@@ -588,6 +595,11 @@ class AgentRuntime:
                     return
                 verification_payload = asdict(verification)
                 if not verification.accepted:
+                    decision_record['verification_rejected'] = True
+                    if claim_correction_only:
+                        yield self._dynamic_terminal(request, 'failed', 'verifier_correction_exhausted',
+                            observations, decisions, verification=verification_payload)
+                        return
                     yield self._event(
                         "verification_failed",
                         "verifier",
@@ -612,6 +624,7 @@ class AgentRuntime:
                                 "content": json.dumps(
                                     {
                                         "verification_failed": verification_payload,
+                                        **self._claim_feedback(observations, decision.tool_claims, verification_payload),
                                         "instruction": (
                                             "Correct unsupported claims or use the remaining budget to collect evidence. "
                                             "For tool assertions, return a structured finish decision with tool_claims "
@@ -691,6 +704,26 @@ class AgentRuntime:
                 return
             fingerprint = self._tool_fingerprint(tool_call.name, tool_call.arguments)
             if tool_call.id in seen_call_ids or fingerprint in seen_fingerprints:
+                verifier_rejected = any(item.get('verification_rejected') for item in decisions)
+                already_corrected = any(item.get('duplicate_correction_scheduled') for item in decisions)
+                if (verifier_rejected and not already_corrected and not finalization_only
+                        and turn < self._loop_status['turn_limit']):
+                    # Reject the duplicate before the gateway. No new ledger entry,
+                    # approval or external operation is created by this correction.
+                    decision_record['duplicate_correction_scheduled'] = True
+                    previous = next(item for item in reversed(decisions[:-1]) if item.get('verification_rejected'))
+                    messages.append({'role': 'user', 'content': json.dumps({
+                        'duplicate_tool_correction': 'Repeated invocation was blocked and did not execute.',
+                        'instruction': 'Return a finish decision correcting final_answer and tool_claims using '
+                            'existing Observations. Do not call any tool. Disclose actual failed/blocked results; '
+                            'never promote empty or failed results to findings.',
+                        **self._claim_feedback(observations, previous.get('tool_claims', []), {}),
+                    }, ensure_ascii=False, sort_keys=True)})
+                    self._save_execution_snapshot(request, messages, observations, decisions,
+                        turn + 1, started_at, None, 'duplicate_feedback')
+                    yield self._event('duplicate_tool_call_blocked', 'agent_runtime',
+                        'Duplicate tool request blocked; one finish-only correction remains.', turn=turn)
+                    continue
                 yield self._dynamic_terminal(
                     request,
                     "failed",
@@ -895,6 +928,9 @@ class AgentRuntime:
             if phase == 'protocol_feedback':
                 events.append(self._event('model_output_rejected', 'agent_runtime',
                     'Model response rejected without execution.', turn=decisions[-1]['turn']))
+            if phase == 'duplicate_feedback':
+                events.append(self._event('duplicate_tool_call_blocked', 'agent_runtime',
+                    'Duplicate tool request blocked; one finish-only correction remains.', turn=decisions[-1]['turn']))
             if phase == "model_decided":
                 events.append(self._event("model_decision", "agent_runtime",
                     "Model produced a governed Agent decision.", **decisions[-1]))
@@ -1096,6 +1132,31 @@ class AgentRuntime:
                                       ensure_ascii=False, sort_keys=True),
             }
         )
+
+    @classmethod
+    def _claim_feedback(cls, observations, claims, verification):
+        """Allowlisted execution facts, not new evidence or pre-approved claims."""
+        entries = []
+        for observed in observations:
+            safe = cls._safe_observation_projection(observed)
+            refs = set(_evidence_refs(safe.get('result'))) | set(safe.get('evidence_refs') or [])
+            refs.update('tool:' + str(safe[key]) for key in ('tool_call_id', 'model_tool_call_id') if safe.get(key))
+            entries.append({key: safe.get(key) for key in (
+                'tool_name', 'tool_call_id', 'model_tool_call_id', 'status', 'permission_action', 'error_code', 'trust')}
+                | {'evidence_refs': sorted(refs)})
+        return {
+            'executed_observations': entries,
+            'claim_corrections': {
+                'fields': ['text', 'tool_name', 'tool_call_id', 'claim_type', 'evidence_refs', 'final_answer'],
+                'rejected_claims': [asdict(claim) if not isinstance(claim, dict) else claim for claim in claims],
+                'reason_codes': verification.get('reason_codes', []),
+                'requirements': verification.get('missing_evidence', []),
+                'instruction': 'text must be an exact substring of final_answer. Use an actual tool_call_id '
+                    'and same-call evidence_refs. Match claim_type to Observation status; found additionally '
+                    'requires nonempty contracted business evidence. References alone never prove a finding. '
+                    'Correct the answer or remove unsupported assertions; never rerun for binding alone.',
+            },
+        }
 
     # 为人工拒绝生成工具结果和明确终态，阻止继续执行被拒绝操作。
     def _human_rejection_terminal(

@@ -161,3 +161,151 @@ def test_p1_a_local_correction_and_entity_extraction_are_durably_charged(durable
     assert [r.total_tokens for r in rows] == [15, 15, 15]
     assert all(r.usage_known and r.charged_tokens == 15 for r in rows)
 
+
+def feedback(messages, key):
+    for message in reversed(messages):
+        if message['role'] != 'user':
+            continue
+        try:
+            value = json.loads(message['content'])
+        except ValueError:
+            continue
+        if key in value:
+            return value
+        if 'untrusted_execution_history' in value:
+            return feedback(value['untrusted_execution_history'], key)
+    raise AssertionError('Required correction feedback missing')
+
+
+@pytest.mark.parametrize('case_id,tool,arguments,bad_kind', [
+    ('e2e-015', 'grep_search_pattern', {'pattern': 'AgentRuntime'}, 'text'),
+    ('e2e-018', 'error_code_query', {'error_code': '403'}, 'refs'),
+    ('e2e-024', 'search_knowledge_base', {'query': 'missing'}, 'failed'),
+])
+def test_p1_b_verifier_feedback_binds_real_observations(case_id, tool, arguments, bad_kind):
+    def bad_claim(messages, tools):
+        obs = json.loads(next(m['content'] for m in reversed(messages) if m['role'] == 'tool'))
+        claim = {'text': 'Different text' if bad_kind == 'text' else 'Executed ' + tool + '.',
+                 'tool_name': tool, 'tool_call_id': obs['tool_call_id'],
+                 'claim_type': 'found' if bad_kind == 'failed' else 'executed',
+                 'evidence_refs': ['tool:actual-call-id'] if bad_kind == 'refs' else []}
+        return {'content': json.dumps(finish('Executed ' + tool + '.', tool_claims=[claim]))}
+    def corrected(messages, tools):
+        data = feedback(messages, 'verification_failed')
+        entries = data['executed_observations']
+        assert len(entries) == 1
+        obs = entries[0]
+        assert obs['tool_name'] == tool
+        assert obs['status'] == ('failed' if bad_kind == 'failed' else 'succeeded')
+        assert obs['tool_call_id'] and 'tool:' + obs['tool_call_id'] in obs['evidence_refs']
+        assert data['claim_corrections']['fields']
+        assert data['claim_corrections']['rejected_claims']
+        text = 'Executed ' + tool + '.'
+        if bad_kind == 'failed':
+            text += ' The query failed; no result is established.'
+        claim = {'text': text, 'tool_name': tool,
+                 'tool_call_id': obs['tool_call_id'], 'claim_type': 'executed',
+                 'evidence_refs': ['tool:' + obs['tool_call_id']]}
+        return {'content': json.dumps(finish(text, tool_claims=[claim]))}
+    model = MessagesModel([{'tool_calls': [native(tool, arguments)]}, bad_claim, corrected])
+    scenario = case(case_id)
+    if bad_kind == 'failed':
+        scenario = replace(scenario, mcp_fixtures=(replace(scenario.mcp_fixtures[0], status='failed'),))
+    trace = run_case(scenario, model)
+    assert trace.stop_reason == 'completed'
+    assert trace.executed_tools == (tool,)
+    assert trace.verifier_accepted is True
+
+
+@pytest.mark.parametrize('case_id,tool,args', [
+    ('e2e-015','grep_search_pattern',{'pattern':'AgentRuntime'}),
+    ('e2e-018','error_code_query',{'error_code':'403'}),
+    ('e2e-024','search_knowledge_base',{'query':'missing'}),
+])
+def test_p1_b_duplicate_after_rejection_gets_one_finish_only_turn(case_id, tool, args):
+    def corrected(messages, tools):
+        data = feedback(messages, 'duplicate_tool_correction')
+        assert tools == []
+        assert data['executed_observations'][0]['tool_name'] == tool
+        return {'content': json.dumps(finish('The query failed or remains inconclusive.'))}
+    model = MessagesModel([
+        {'tool_calls':[native(tool,args)]},
+        {'content':json.dumps(finish('Executed ' + tool + '.'))},
+        {'tool_calls':[native(tool,args,'repeat')]}, corrected,
+    ])
+    trace=run_case(case(case_id),model)
+    assert trace.stop_reason == 'completed'
+    assert trace.executed_tools == (tool,)
+    assert len(trace.ledger_records) == 1
+    assert trace.turns == 4
+    assert 'duplicate_tool_call_blocked' in trace.events
+
+
+def test_p1_b_duplicate_correction_cannot_request_another_tool():
+    tool=native()
+    model=MessagesModel([{'tool_calls':[tool]},
+        {'content':json.dumps(finish('Executed error_code_query.'))},
+        {'tool_calls':[native(call_id='repeat')]},
+        {'tool_calls':[native(call_id='repeat-again')]}])
+    trace=run_case(case('e2e-018'),model)
+    assert trace.stop_reason == 'verifier_correction_exhausted'
+    assert trace.executed_tools == ('error_code_query',)
+    assert model.turns == [1,2,3,4]
+
+
+def test_p1_b_finish_only_allowance_survives_checkpoint(durable_task):
+    db, task, request = durable_task
+    provider = SourceProvider()
+    steps = [{'tool_calls': [native('search_code', {'query': 'Index'})]},
+             {'content': json.dumps(finish('Executed search_code.'))},
+             {'tool_calls': [native('search_code', {'query': 'Index'}, 'repeat')]}]
+    interrupt_at(AgentRuntime(gateway=ToolPolicyGateway(db=db,mcp_call=provider),
+                             model=MessagesModel(steps)), request, 'duplicate_tool_call_blocked')
+    resumed = MessagesModel([{'tool_calls': [native('search_code', {'query': 'Index'}, 'again')]}])
+    result = AgentRuntime(gateway=ToolPolicyGateway(db=db,mcp_call=provider),model=resumed).execute(request)
+    assert result.stop_reason == 'verifier_correction_exhausted'
+    assert resumed.turns == [4]
+    assert provider.calls == 1
+
+
+def test_p1_b_duplicate_does_not_extend_soft_or_hard_turns():
+    scenario=case('e2e-018')
+    scenario=replace(scenario,expected=replace(scenario.expected,max_turns=3))
+    model=MessagesModel([{'tool_calls':[native()]},
+        {'content':json.dumps(finish('Executed error_code_query.'))},
+        {'tool_calls':[native(call_id='repeat')]}])
+    trace=run_case(scenario,model)
+    assert trace.stop_reason == 'max_turns'
+    assert trace.executed_tools == ('error_code_query',)
+    assert model.turns == [1,2,3]
+
+
+def test_p1_b_completed_side_effect_is_never_repeated_for_claim_binding(durable_task):
+    from app.db.models import CodeAgentToolCall
+    from app.services.codeagent_tool_call_store import transition_tool_call
+    from test_codeagent_side_effects import EffectProvider, adapter
+    db, task, request = durable_task
+    task.permission_tags = ['public', 'workspace:read', 'workspace:write', 'workspace:execute']
+    db.commit()
+    request = replace(request, permission_tags=tuple(task.permission_tags))
+    provider = EffectProvider()
+    gateway = ToolPolicyGateway(db=db,mcp_call=provider,side_effect_adapters={'apply_patch':adapter(provider)})
+    args={'file_path':'/mnt/user-data/app.py','old_text':'old','new_text':'new'}
+    first=AgentRuntime(gateway=gateway,model=MessagesModel([
+        {'tool_calls':[native('apply_patch',args)]}])).execute(request)
+    assert first.stop_reason == 'waiting_confirmation'
+    ledger=db.query(CodeAgentToolCall).one()
+    transition_tool_call(db,tenant_id=task.tenant_id,task_id=task.id,
+        tool_call_id=ledger.tool_call_id,expected_status='waiting_confirmation',next_status='approved')
+    task.status,task.execution_claim_id='running','p1-after-approval'
+    db.commit()
+    request=replace(request,execution_claim_id='p1-after-approval')
+    second=AgentRuntime(gateway=gateway,model=MessagesModel([
+        {'content':json.dumps(finish('Executed apply_patch.'))},
+        {'tool_calls':[native('apply_patch',args,'repeat')]},
+        {'content':json.dumps(finish('Unable to verify the change; checks are missing.'))},
+    ])).execute(request)
+    # Required diff/test verification is still enforced after one finish-only correction.
+    assert second.stop_reason == 'verifier_correction_exhausted'
+    assert provider.effects == 1
+    assert db.query(CodeAgentToolCall).count() == 1
