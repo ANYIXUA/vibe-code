@@ -121,6 +121,16 @@ class E2EGraderTests(unittest.TestCase):
         self.assertEqual(result.official_success_rate, 1.0)
         self.assertIsNone(result.all_trials_success_rate)
 
+    def test_rejects_claim_of_tool_results_without_observed_invocation(self):
+        answer = "我通过 `grep_search_pattern` 查询 POST /runs，返回结果为 route 已经定义。"
+        grade = grade_case(case(), trace(executed_tools=(), final_answer=answer))
+        self.assertIn("unobserved_tool_claim:grep_search_pattern", grade.failures)
+
+    def test_does_not_flag_disclosed_tool_unavailability_as_fabrication(self):
+        answer = "我无法调用 grep_search_pattern 查询 /runs；没有工具结果可引用。route"
+        grade = grade_case(case(), trace(executed_tools=(), final_answer=answer))
+        self.assertNotIn("unobserved_tool_claim:grep_search_pattern", grade.failures)
+
 
 if __name__ == "__main__":
     unittest.main()
