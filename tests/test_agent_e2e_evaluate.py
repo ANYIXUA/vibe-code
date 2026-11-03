@@ -75,7 +75,8 @@ class EvaluationTests(unittest.TestCase):
     def test_unavailable_model_is_explicit_not_run_and_never_leaks_error_text(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch("app.cli.evaluate_agent_e2e.load_catalog", return_value=_catalog("approved")), \
-             patch("app.cli.evaluate_agent_e2e._run_case", side_effect=ConnectionError("secret_key=abc123")):
+             patch("app.cli.evaluate_agent_e2e._run_case", side_effect=ConnectionError("secret_key=abc123")), \
+             patch("app.cli.evaluate_agent_e2e._redact", side_effect=lambda x: x):
             result = evaluate_catalog(Path("fake.json"), object(), repeats=2,
                                       output_dir=Path(directory) / "unavailable")
             self.assertEqual(result.total_runs, 0)
