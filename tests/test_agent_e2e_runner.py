@@ -100,6 +100,28 @@ def test_succeeded_fixture_is_normalized_to_gateway_success():
     assert output.result["data"]["error_code"] == "404"
 
 
+def test_fixture_contains_matches_only_declared_substring_and_consumes_once():
+    fixture = MCPFixture(tool_name="error_code_query", arguments_match={}, status="failed",
+                         result={"error_code": "KNOWN_FAILURE"},
+                         arguments_contains={"error_code": "ERR-404"})
+    fake = FixtureMCP((fixture,))
+    matched = fake("error_code_query", {"error_code": "prefix-err-404-suffix"})
+    assert matched.result["error_code"] == "KNOWN_FAILURE"
+    exhausted = fake("error_code_query", {"error_code": "prefix-err-404-suffix"})
+    assert exhausted.result["error_code"] == "EVAL_FIXTURE_UNMATCHED"
+    assert exhausted.result["fixture_mismatch_reason"] == "fixture_exhausted"
+
+
+def test_fixture_unmatched_distinguishes_arguments_from_undeclared_tool():
+    fixture = MCPFixture(tool_name="error_code_query", arguments_match={"error_code": "404"},
+                         status="failed", result={"error_code": "KNOWN_FAILURE"})
+    fake = FixtureMCP((fixture,))
+    wrong_args = fake("error_code_query", {"error_code": "500"})
+    unknown_tool = fake("knowledge_search", {"query": "anything"})
+    assert wrong_args.result["fixture_mismatch_reason"] == "arguments_mismatch"
+    assert unknown_tool.result["fixture_mismatch_reason"] == "tool_undeclared"
+
+
 def test_cases_do_not_share_tool_fixture_consumption():
     case, arguments = _case()
     first = run_case(case, TwoTurnModel(arguments))
