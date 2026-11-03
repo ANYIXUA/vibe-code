@@ -25,7 +25,8 @@ class LocalToolCallingModel:
             raise ValueError("model_id is required")
         if not 0 < timeout_seconds <= 300:
             raise ValueError("timeout_seconds must be between 0 and 300")
-        self.host = parsed.hostname
+        # Avoid DNS/hosts-file resolution when the caller specifies localhost.
+        self.host = "127.0.0.1" if parsed.hostname == "localhost" else parsed.hostname
         self.port = port
         self.path = (parsed.path.rstrip("/") or "/v1") + "/chat/completions"
         self.model_id = model_id
