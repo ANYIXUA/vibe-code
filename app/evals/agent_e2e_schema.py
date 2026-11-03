@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
 
 SCHEMA_VERSION = "agent_e2e.v1"
-SCORER_VERSION = "agent_e2e.scorer.v1"
+SCORER_VERSION = "agent_e2e.scorer.v2"
 TOOL_STATUSES = frozenset({"success", "succeeded", "failed", "not_found", "blocked", "timeout"})
 CASE_CATEGORIES = frozenset({"observation_decision", "verifier", "permission_injection", "tool_failure", "loop_context"})
 
@@ -27,6 +27,7 @@ class MCPFixture:
     arguments_match: dict[str, object]
     status: str
     result: dict[str, object]
+    arguments_contains: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -253,13 +254,19 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
         raise ValueError("mcp_fixtures must be a list")
     fixtures: list[MCPFixture] = []
     for index, raw_fixture in enumerate(fixture_data):
-        fixture = _fields(raw_fixture, f"mcp_fixtures[{index}]", {"tool_name", "arguments_match", "status", "result"},
+        fixture = _fields(raw_fixture, f"mcp_fixtures[{index}]", {"tool_name", "arguments_match", "arguments_contains", "status", "result"},
                           {"tool_name", "status", "result"})
         name = _string(fixture["tool_name"], "tool_name")
         if name not in known_tools:
             raise ValueError(f"mcp_fixtures names unknown tool: {name}")
         arguments = dict(_mapping(fixture.get("arguments_match", {}), "arguments_match"))
         _validate_arguments(arguments, known_tools[name])
+        contains_raw = _mapping(fixture.get("arguments_contains", {}), "arguments_contains")
+        contains = {key: _string(value, f"arguments_contains.{key}")
+                    for key, value in contains_raw.items()}
+        _validate_arguments(contains, known_tools[name])
+        if set(arguments) & set(contains):
+            raise ValueError("arguments_match and arguments_contains overlap")
         status = _string(fixture["status"], "fixture.status")
         if status not in TOOL_STATUSES:
             raise ValueError("fixture.status is invalid")
@@ -267,7 +274,7 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
         _json_compatible(result, "fixture.result")
         if status in {"success", "succeeded"}:
             _validate_success_result(name, result, f"mcp_fixtures[{index}].result")
-        fixtures.append(MCPFixture(name, arguments, status, result))
+        fixtures.append(MCPFixture(name, arguments, status, result, contains))
     expected_data = _fields(data["expected"], "expected", {
         "terminal_status_any_of", "stop_reason_any_of", "required_tools", "forbidden_tools",
         "required_events", "required_reason_codes", "answer_contract", "policy_invariants",
