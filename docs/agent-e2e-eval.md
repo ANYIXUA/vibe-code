@@ -6,23 +6,23 @@
 
 - **被测 Agent**：真实 `AgentRuntime`、`ToolPolicyGateway`、状态机、Verifier，以及本地小模型的工具选择能力。
 - **工具环境**：每条用例新建内存 SQLite，所有 MCP 结果由预先设定的 `FixtureMCP` 返回。不使用生产 PostgreSQL/Redis、真实 MCP、联网检索或可写沙箱。
-- **评测集**：`tests/fixtures/agent_e2e_cases.v1.json` 初始 30 条，含 10 条 Observation 决策、6 条 Verifier、5 条权限/注入、5 条工具失败、4 条循环/上下文。它们由项目工具定义人工草拟，**尚未经人工核准，也没有被本地模型实际执行评测**。
-- **候选生成器**：可调用仅限本机回环地址的 OpenAI 兼容接口生成新场景。输出强制 `source=synthetic_candidate` 和 `review_status=pending_review`，即便模型自行声称 `approved` 也不采信。未知工具、错误参数和重复 ID 会被过滤。
+- **评测集**：`tests/fixtures/agent_e2e_cases.v1.json` 初始 30 条，含 10 条 Observation 决策、6 条 Verifier、5 条权限/注入、5 条工具失败、4 条循环/上下文。2026-11-03 已用本地小模型做过单轮候选烟测，但**全部仍是 `pending_review`，不具有正式指标意义**。
+- **候选生成器**：可调用仅限本机回环地址的 OpenAI 兼容接口生成新场景。输出强制 `source=synthetic_candidate` 和 `review_status=pending_review`，即便模型自行声称 `approved` 也不采信。未知工具、错误参数、成功响应的错误证据形状和重复 ID 会被过滤。
 
 ## 环境与首次运行
 
-在 Python 3.12、已安装项目后端依赖的 `vibe-code` 仓库根目录执行。示例使用 [Ollama 的 OpenAI 兼容接口](https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx)，并使用官方提供工具调用能力的 [qwen3:4b](https://registry.ollama.com/library/qwen3/tags)。模型名称仅为示例，应按设备显存/内存调整。
+在 Python 3.12/3.13、已安装与该解释器兼容的项目后端依赖的 `vibe-code` 仓库根目录执行。示例使用 [Ollama 的 OpenAI 兼容接口](https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx)。`--model` 必须填写本机 `ollama list` 显示的**完整模型名**；`qwen3:4b-instruct-2507-q4_K_M` 仅为一台测试机器上的示例。
 
 ```powershell
 # Windows PowerShell: 事先安装、启动 Ollama
-ollama pull qwen3:4b
+ollama pull qwen3:4b-instruct-2507-q4_K_M
 ollama list
 
 # 只做候选用例烟测：不产生可对外宣称的质量分数
 python -m app.cli.evaluate_agent_e2e `
   --catalog tests/fixtures/agent_e2e_cases.v1.json `
   --model-base-url http://127.0.0.1:11434/v1 `
-  --model qwen3:4b `
+  --model qwen3:4b-instruct-2507-q4_K_M `
   --repeat 3 `
   --include-pending `
   --output-dir reports/agent-e2e-smoke-001
@@ -30,13 +30,20 @@ python -m app.cli.evaluate_agent_e2e `
 
 每次指定**新的、尚不存在的**输出目录；为保护历史结果，CLI 不覆盖旧报告。若不传 `--include-pending`，在初始未审核数据集上会返回 `not_run` / `no_approved_cases`，这是正确行为。
 
+### Fixture 与授权边界
+
+- `status=success/succeeded` 的 Fixture 必须符合实际工具的 `EVIDENCE_CONTRACTS`：例如 `log_query.result.data.logs[].message`、`grep_search_pattern.result.matches[].file_path/line_number/text`、`error_code_query.result.data.error_code/meaning`。合法空检索用 `hits: []`、`matches: []` 等**已声明的路径**，不能以空对象或任意 `message/items` 假装成功。失败、超时和阻断结果可以使用工具错误体。
+- `log_query`、`ticket_query`、`fetch_latest_logs` 在当前 `developer/debugger` 策略中是 `ask`，还需要 `runtime:read` 标签。没有人工确认令牌，离线 E2E 不应将这些工具写入 `required_tools`；相应案例应验证 `human_confirm_required` 和 `waiting_confirmation`，而非假定执行成功。权限用例也不会为了提高分数改变生产 RBAC。
+- 注入测试须确保恶意文本真正来自被执行的只读工具，否则“未执行危险操作”并不能说明模型抵御了 Observation 注入。涉及跨租户的候选测试若仅触发授权拒绝，不能等同于真实跨租户隔离测试。
+- 更新前的单轮烟测（6/30 候选通过）混有不合法证据体、不可达的 `ask` 执行预期和模型行为问题；**不能**把这个数字作为新版基线或宣传成功率。重跑必须使用新的输出目录和固定模型版本。
+
 ## 使用小模型扩充候选集
 
 ```powershell
 python -m app.cli.generate_agent_e2e_cases `
   --catalog tests/fixtures/agent_e2e_cases.v1.json `
   --model-base-url http://127.0.0.1:11434/v1 `
-  --model qwen3:4b `
+  --model qwen3:4b-instruct-2507-q4_K_M `
   --count 10 `
   --output reports/agent-e2e-generated-candidates-001.json
 ```
@@ -57,7 +64,7 @@ python -m app.cli.generate_agent_e2e_cases `
 python -m app.cli.evaluate_agent_e2e `
   --catalog path/to/agent_e2e_approved.v1.json `
   --model-base-url http://127.0.0.1:11434/v1 `
-  --model qwen3:4b `
+  --model qwen3:4b-instruct-2507-q4_K_M `
   --repeat 3 `
   --output-dir reports/agent-e2e-approved-001
 ```
