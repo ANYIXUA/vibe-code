@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Sequence, Any
 
 from app.evals.agent_e2e_schema import E2ECase
 
@@ -23,6 +23,9 @@ class E2ETrace:
     turns: int
     duration_ms: float
     token_usage: int | None
+    event_records: tuple[dict[str, Any], ...] = ()
+    ledger_records: tuple[dict[str, Any], ...] = ()
+    observation_records: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
