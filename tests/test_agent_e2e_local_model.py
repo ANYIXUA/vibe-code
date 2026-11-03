@@ -55,12 +55,14 @@ class LocalModelTests(unittest.TestCase):
                 messages=[{"role": "user", "content": "404?"}],
                 tools=[{"name": "error_code_query", "description": "Error code lookup",
                         "input_schema": {"type": "object", "properties": {"error_code": {"type": "string"}}}}],
+                model="do-not-switch-the-evaluation-model",
             )
         self.assertEqual(result.decision.action, "call_tool")
         self.assertEqual(result.decision.tool_call.arguments, {"error_code": "404"})
         self.assertEqual(captured["path"], "/v1/chat/completions")
         self.assertEqual(captured["method"], "POST")
         self.assertEqual(captured["body"]["temperature"], 0.0)
+        self.assertEqual(captured["body"]["model"], "local-qwen")
         self.assertEqual(captured["body"]["tools"][0]["function"]["name"], "error_code_query")
         self.assertNotIn("tool_choice", captured["body"])
 
