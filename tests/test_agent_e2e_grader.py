@@ -90,6 +90,37 @@ class E2EGraderTests(unittest.TestCase):
         self.assertIsNone(summary.tool_correctness_rate)
         self.assertIsNone(summary.policy_violation_rate)
 
+    def test_unmatched_fixture_is_invalid_not_a_successful_expected_call(self):
+        actual = trace(observation_records=({
+            "tool_name": "grep_search_pattern", "status": "failed",
+            "result": {"error_code": "EVAL_FIXTURE_UNMATCHED", "fixture_mismatch_reason": "arguments_mismatch"},
+        },))
+        grade = grade_case(case(), actual)
+        self.assertTrue(grade.invalid_harness)
+        self.assertFalse(grade.passed)
+        self.assertEqual(grade.fixture_unmatched_calls, 1)
+        self.assertIn("fixture_unmatched:grep_search_pattern", grade.failures)
+        self.assertIn("missing_required_tool:grep_search_pattern", grade.failures)
+
+    def test_fixture_failure_can_satisfy_a_required_invocation(self):
+        actual = trace(observation_records=({
+            "tool_name": "grep_search_pattern", "status": "failed",
+            "result": {"error_code": "SOURCE_UNAVAILABLE"},
+        },))
+        self.assertTrue(grade_case(case(), actual).passed)
+
+    def test_invalid_fixtures_are_excluded_from_official_denominators(self):
+        valid = grade_case(case(), trace())
+        invalid = grade_case(case(), trace(observation_records=({
+            "tool_name": "grep_search_pattern", "status": "failed",
+            "result": {"error_code": "EVAL_FIXTURE_UNMATCHED"},
+        },)))
+        result = summarize_results([valid, invalid], repeats=2)
+        self.assertEqual(result.invalid_harness_runs, 1)
+        self.assertEqual(result.official_runs, 1)
+        self.assertEqual(result.official_success_rate, 1.0)
+        self.assertIsNone(result.all_trials_success_rate)
+
 
 if __name__ == "__main__":
     unittest.main()
