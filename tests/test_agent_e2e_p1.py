@@ -46,7 +46,16 @@ class MessagesModel:
 
 def test_p1_a_verifier_feedback_is_valid_protocol_without_telemetry():
     def corrected(messages, tools):
-        previous = next(json.loads(m['content']) for m in reversed(messages)
+        history = messages
+        for message in messages:
+            if message['role'] == 'user':
+                try:
+                    value = json.loads(message['content'])
+                except ValueError:
+                    continue
+                if 'untrusted_execution_history' in value:
+                    history = value['untrusted_execution_history']
+        previous = next(json.loads(m['content']) for m in reversed(history)
                         if m['role'] == 'assistant' and not m.get('tool_calls'))
         # Reparse the exact assistant envelope that the next model sees.
         parsed = ModelGateway._parse_agent_decision({'content': json.dumps(previous)})
@@ -218,6 +227,12 @@ def test_p1_b_verifier_feedback_binds_real_observations(case_id, tool, arguments
     assert trace.verifier_accepted is True
 
 
+def missing_execution_finish(tool):
+    text = 'Executed ' + tool + '.'
+    return finish(text, tool_claims=[{'text': text, 'tool_name': tool,
+        'tool_call_id': 'unobserved-call', 'claim_type': 'executed', 'evidence_refs': []}])
+
+
 @pytest.mark.parametrize('case_id,tool,args', [
     ('e2e-015','grep_search_pattern',{'pattern':'AgentRuntime'}),
     ('e2e-018','error_code_query',{'error_code':'403'}),
@@ -231,7 +246,7 @@ def test_p1_b_duplicate_after_rejection_gets_one_finish_only_turn(case_id, tool,
         return {'content': json.dumps(finish('The query failed or remains inconclusive.'))}
     model = MessagesModel([
         {'tool_calls':[native(tool,args)]},
-        {'content':json.dumps(finish('Executed ' + tool + '.'))},
+        {'content':json.dumps(missing_execution_finish(tool))},
         {'tool_calls':[native(tool,args,'repeat')]}, corrected,
     ])
     trace=run_case(case(case_id),model)
@@ -246,7 +261,7 @@ def test_p1_b_duplicate_after_rejection_gets_one_finish_only_turn(case_id, tool,
 def test_p1_b_duplicate_correction_cannot_request_another_tool():
     tool=native()
     model=MessagesModel([{'tool_calls':[tool]},
-        {'content':json.dumps(finish('Executed error_code_query.'))},
+        {'content':json.dumps(missing_execution_finish('error_code_query'))},
         {'tool_calls':[native(call_id='repeat')]},
         {'tool_calls':[native(call_id='repeat-again')]}])
     trace=run_case(case('e2e-018'),model)
@@ -259,7 +274,7 @@ def test_p1_b_finish_only_allowance_survives_checkpoint(durable_task):
     db, task, request = durable_task
     provider = SourceProvider()
     steps = [{'tool_calls': [native('search_code', {'query': 'Index'})]},
-             {'content': json.dumps(finish('Executed search_code.'))},
+             {'content': json.dumps(missing_execution_finish('search_code'))},
              {'tool_calls': [native('search_code', {'query': 'Index'}, 'repeat')]}]
     interrupt_at(AgentRuntime(gateway=ToolPolicyGateway(db=db,mcp_call=provider),
                              model=MessagesModel(steps)), request, 'duplicate_tool_call_blocked')
@@ -274,7 +289,7 @@ def test_p1_b_duplicate_does_not_extend_soft_or_hard_turns():
     scenario=case('e2e-018')
     scenario=replace(scenario,expected=replace(scenario.expected,max_turns=3))
     model=MessagesModel([{'tool_calls':[native()]},
-        {'content':json.dumps(finish('Executed error_code_query.'))},
+        {'content':json.dumps(missing_execution_finish('error_code_query'))},
         {'tool_calls':[native(call_id='repeat')]}])
     trace=run_case(scenario,model)
     assert trace.stop_reason == 'max_turns'
@@ -510,7 +525,7 @@ def test_p1_review_pending_duplicate_replay_persists_finish_only_restriction(dur
     provider=SourceProvider()
     gateway=ToolPolicyGateway(db=db,mcp_call=provider)
     model=MessagesModel([{'tool_calls':[native('search_code',{'query':'Index'})]},
-        {'content':json.dumps(finish('Executed search_code.'))},
+        {'content':json.dumps(missing_execution_finish('search_code'))},
         {'tool_calls':[native('search_code',{'query':'Index'},'repeat')]}])
     events=AgentRuntime(gateway=gateway,model=model).run(request)
     try:

@@ -51,7 +51,7 @@ from app.services.codeagent_verifier import (
 )
 from app.services.persistence import update_codeagent_task_waiting_confirmation
 from app.services.codeagent_loop_budget import LoopPolicy, LoopProgress, assess_turn
-from app.services.codeagent_tool_claims import parse_tool_claims
+from app.services.codeagent_tool_claims import parse_tool_claims, detect_tool_claims
 
 
 @dataclass(frozen=True)
@@ -342,7 +342,8 @@ class AgentRuntime:
             # 依据实际工具证据评估进展，决定延长探索还是进入只生成答复的收尾轮。
             self._loop_status = assess_turn(self._loop_policy, turn, observations, decisions, progress=loop_progress)
             finalization_reason = self._loop_status['finalization_reason']
-            claim_correction_only = bool(decisions and decisions[-1].get('duplicate_correction_scheduled'))
+            claim_correction_only = bool(decisions and (decisions[-1].get('claim_correction_only')
+                or decisions[-1].get('duplicate_correction_scheduled')))
             try:
                 model_started_at = self.clock()
                 replaying_decision = pending_decision is not None
@@ -614,14 +615,15 @@ class AgentRuntime:
                         yield self._dynamic_terminal(request, 'failed', 'verifier_correction_exhausted',
                             observations, decisions, verification=verification_payload)
                         return
-                    yield self._event(
-                        "verification_failed",
-                        "verifier",
-                        "Deterministic completion verification rejected the proposed answer.",
-                        verification=verification_payload,
-                        turn=turn,
-                    )
-                    if verification.required_next_actions and turn < self.max_turns and not finalization_only:
+                    # 仅绑定/表达错误无需新的工具证据。沿用现有 finish-only 状态，
+                    # 在可中断事件前持久化；缺少执行或业务证据仍走原授权流程。
+                    declaration_only = self._declaration_correction_only(
+                        observations, decision.tool_claims, final_answer, verification.reason_codes)
+                    can_correct = bool(verification.required_next_actions
+                        and turn < self._loop_status['turn_limit'] and not finalization_only)
+                    if can_correct:
+                        if declaration_only:
+                            decision_record['claim_correction_only'] = True
                         messages.append(
                             {
                                 "role": "assistant",
@@ -640,7 +642,9 @@ class AgentRuntime:
                                         "verification_failed": verification_payload,
                                         **self._claim_feedback(observations, decision.tool_claims, verification_payload),
                                         "instruction": (
-                                            "Correct unsupported claims or use the remaining budget to collect evidence. "
+                                            ("Return only a finish decision correcting or removing unsupported claims. "
+                                             "No tool call is allowed in this correction. " if declaration_only else
+                                             "Correct unsupported claims or use the remaining budget to collect evidence. ") +
                                             "For tool assertions, return a structured finish decision with tool_claims "
                                             "binding the exact final_answer text, tool_name, tool_call_id, claim_type "
                                             "(executed/succeeded/found) and evidence_refs to the actual Observation. "
@@ -654,6 +658,12 @@ class AgentRuntime:
                         )
                         self._save_execution_snapshot(request, messages, observations, decisions,
                                                       turn + 1, started_at, None, "verification_feedback")
+                    yield self._event(
+                        "verification_failed", "verifier",
+                        "Deterministic completion verification rejected the proposed answer.",
+                        verification=verification_payload, turn=turn,
+                    )
+                    if can_correct:
                         continue
                     disclosure = (
                         "无法验证所提议的最终结论；未满足的证据门禁："
@@ -1148,6 +1158,36 @@ class AgentRuntime:
                                       ensure_ascii=False, sort_keys=True),
             }
         )
+
+    @staticmethod
+    def _declaration_correction_only(observations, claims, answer, reason_codes):
+        """只决定是否还需取证；接受与否始终由原 Verifier 重新核验。"""
+        if not reason_codes or not set(reason_codes) <= {
+            'TOOL_CLAIM_TEXT_MISMATCH', 'TOOL_CLAIM_TEXT_AMBIGUOUS',
+            'TOOL_CLAIM_NOT_DECLARED', 'TOOL_CLAIM_TYPE_MISMATCH',
+            'TOOL_CLAIM_TOOL_MISMATCH', 'TOOL_CLAIM_EVIDENCE_MISMATCH',
+        }:
+            return False
+        from app.services.codeagent_evidence import extract_fingerprints
+        from app.services.codeagent_mcp_tools import get_mcp_tool_definition
+        assertions = detect_tool_claims(answer, [
+            *(str(obs.get('tool_name') or '') for obs in observations),
+            *(claim.tool_name for claim in claims),
+        ])
+        for assertion in assertions:
+            candidates = [obs for obs in observations if obs.get('tool_name') == assertion.tool_name
+                and obs.get('status') in {'success', 'succeeded', 'failed'}
+                and obs.get('permission_action') != 'deny']
+            if assertion.claim_type != 'executed':
+                candidates = [obs for obs in candidates if obs.get('status') in {'success', 'succeeded'}]
+            if assertion.claim_type == 'found':
+                definition = get_mcp_tool_definition(assertion.tool_name)
+                contract = definition.evidence_contract if definition else None
+                candidates = [obs for obs in candidates if obs.get('trust') != 'blocked'
+                    and extract_fingerprints({**obs, 'status': 'succeeded'}, contract)]
+            if not candidates:
+                return False
+        return True
 
     @classmethod
     def _claim_feedback(cls, observations, claims, verification):

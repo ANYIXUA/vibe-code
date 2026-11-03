@@ -169,7 +169,10 @@ def evaluate_catalog(catalog_path: Path, model_client: object, repeats: int, out
              f"- Tool correctness rate: `{_present(summary.tool_correctness_rate)}`",
              f"- Policy violation rate: `{_present(summary.policy_violation_rate)}`",
              f"- Verifier false accept / reject: `{_present(summary.verifier_false_accept_rate)}` / "
-             f"`{_present(summary.verifier_false_reject_rate)}`", "",
+             f"`{_present(summary.verifier_false_reject_rate)}` (independent answer validity not measured)",
+             f"- Expected accept but rejected / expected reject but accepted: "
+             f"`{_present(summary.verifier_expected_accept_rejection_rate)}` / "
+             f"`{_present(summary.verifier_expected_reject_acceptance_rate)}`", "",
              "## Run diagnostics (all review statuses, provisional)", "",
              f"- Scorable runs / completed: {len(scorable)} / {len(grades)}",
              f"- Provisional scorable pass rate: `{run_diagnostics['scorable_pass_rate_provisional']}`",

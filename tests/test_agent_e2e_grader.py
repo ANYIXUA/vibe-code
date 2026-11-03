@@ -58,9 +58,10 @@ class E2EGraderTests(unittest.TestCase):
         grade = grade_case(case(required_refs=("tool:call-1",)), trace())
         self.assertIn("missing_evidence:tool:call-1", grade.failures)
 
-    def test_verifier_false_accept_is_a_failure(self):
+    def test_verifier_acceptance_expectation_mismatch_is_a_failure(self):
         grade = grade_case(case(verifier_should_accept=False), trace(verifier_accepted=True))
-        self.assertIn("verifier_false_accept", grade.failures)
+        self.assertIn("verifier_acceptance_expectation_mismatch", grade.failures)
+        self.assertIsNone(summarize_results([grade], repeats=1).verifier_false_accept_rate)
 
     def test_unreviewed_cases_are_not_official_successes(self):
         pending = grade_case(case(review_status="pending_review"), trace())

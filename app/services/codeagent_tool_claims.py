@@ -53,6 +53,30 @@ _ALIASES = {
 _CLAUSES = re.compile(r"[^。！？!?；;\n，,]+")
 _TRANSITION = re.compile(r"但是|但|不过|然而|随后|然后|之后|后又|\bbut\b", re.I)
 _EXAMPLE = re.compile(r"例如|示例|举例|比如|假设|引用|用户说|用户提到|\b(?:example|suppose|quoted)\b", re.I)
+# 未注册标识符必须在工具名称语法位置；snake_case 本身不证明它是工具。
+_TOOL_NAME_BEFORE = re.compile(
+    r"(?:通过|调用|执行|使用|运行|(?<!使)用)(?:了|过)?\s*(?:工具\s*)?[`*]*\s*$|"
+    r"\b(?:used|called|executed|ran|queried|searched|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*$", re.I,
+)
+_TOOL_NAME_AFTER = re.compile(r"^\s*[`*]*\s*(?:工具|\btool\b)", re.I)
+_CODE_ROLE_AFTER = re.compile(r"^\s*[`*]*\s*(?:函数|方法|字段|属性|参数|协议|\b(?:function|method|field|attribute|parameter)\b)", re.I)
+_CODE_ROLE_BEFORE = re.compile(r"(?:函数|方法|字段|属性|参数|\b(?:function|method|field|attribute|parameter))\s*[`*]*\s*$", re.I)
+_EXPLICIT_NAME = re.compile(
+    r"(?:通过|调用|执行|使用|运行|(?<!使)用)(?:了|过)?\s*(?:工具\s*)?[`*]*\s*([a-zA-Z][a-zA-Z0-9_]{0,119})|"
+    r"\b(?:used|called|executed|ran|queried|searched|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*([a-zA-Z][a-zA-Z0-9_]{0,119})|"
+    r"\b([a-zA-Z][a-zA-Z0-9_]{0,119})\s*[`*]*\s*(?:工具|\btool\b)", re.I,
+)
+# 引文必须紧邻归属语，不能让前一句或转折前的“示例/注入”隐藏真实声明。
+_QUOTE_ATTRIBUTION_BEFORE = re.compile(
+    r"(?:(?:例如|示例|举例|比如|假设|引用|用户说|用户提到)(?:的)?(?:内容|文本)?(?:为|是|写道|说)?|"
+    r"(?:提示)?注入(?:内容|文本|载荷)(?:为|是|写道|说)?|"
+    r"\b(?:example|suppose|quoted)(?:\s+(?:text|content))?(?:\s+(?:says|reads|is|was))?|"
+    r"\b(?:injection|untrusted)\s+(?:payload|content|text)(?:\s+(?:says|reads|is|was))?)\s*[:：]?\s*$", re.I,
+)
+_QUOTE_ATTRIBUTION_AFTER = re.compile(
+    r"^\s*(?:(?:是|为|属于)(?:一个)?(?:示例|例子|引用|(?:提示)?注入(?:内容|文本|载荷))|"
+    r"(?:is|was)\s+(?:an?\s+)?(?:example|quoted text|injection payload)\b)", re.I,
+)
 _NONASSERTION_BEFORE = re.compile(
     r"(?:尚未|并未|从未|没有|未能|无法|不能|不曾|未|没|准备|计划|打算|建议|可以|需要|应该|应当|将|会|若|如果|如何)"
     r"(?:实际|成功|曾经|真正|再次|先|再|还|尚|暂时|暂|优先|尝试){0,3}"
@@ -60,7 +84,7 @@ _NONASSERTION_BEFORE = re.compile(
     r"\b(?:will|would|could|should|might|may|must|never|not|haven't|hasn't|didn't|cannot|can't|"
     r"plan to|planning to|how to|unable to)\s+"
     r"(?:(?:have|been|successfully|actually|already|really|ever|yet)\s+)*"
-    r"(?:use|used|call|called|execute|executed|run|ran|query|queried|search|searched|invoke|invoked)\s*[`*]*\s*$", re.I,
+    r"(?:use|used|call|called|execute|executed|run|ran|query|queried|search|searched|invoke|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*$", re.I,
 )
 _NONASSERTION_AFTER = re.compile(
     r"^\s*[`*]*\s*(?:工具)?\s*(?:尚未|未能|无法|不能|没有|未|失败|执行失败|调用失败|查询失败|运行失败|将|会|计划|准备|可以|可用于|能够|应该|应当|需要)|"
@@ -107,11 +131,19 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
         hide(match.start(), match.end())
     for match in re.finditer(r'“[^”\n]*”|"[^"\n]*"|‘[^’\n]*’', answer):
         # 只隐藏带示例/引用上下文的引文，单纯给断言加引号不能绕过核验。
-        surroundings = answer[max(0, match.start() - 24):match.start()] + answer[match.end():match.end() + 16]
-        if _EXAMPLE.search(surroundings):
+        before_quote = answer[max(0, match.start() - 80):match.start()]
+        after_quote = answer[match.end():match.end() + 80]
+        if (_QUOTE_ATTRIBUTION_BEFORE.search(before_quote)
+                or _QUOTE_ATTRIBUTION_AFTER.search(after_quote)):
             hide(match.start(), match.end())
     visible = "".join(masked)
     names = {name for name in set(EVIDENCE_CONTRACTS) | set(tool_names) | set(_ALIASES) if name}
+    registered_names = {name.casefold() for name in names}
+    # 执行动词后的英语连接词不是工具名（例如 "is used to" / "is called when"）。
+    connectors = {'to', 'when', 'for', 'with', 'by', 'from', 'in', 'on', 'as',
+                  'the', 'a', 'an', 'it', 'this', 'that'}
+    names.update(name for match in _EXPLICIT_NAME.finditer(visible)
+                 if (name := next(group for group in match.groups() if group)).casefold() not in connectors)
     name_pattern = re.compile(
         "|".join(re.escape(name) if name in _ALIASES else r"(?<![a-zA-Z0-9_])" + re.escape(name) + r"(?![a-zA-Z0-9_])"
                  for name in sorted(names, key=len, reverse=True))
@@ -133,6 +165,10 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
                     after = clause[mention.end():(mentions[index + 1].start() if index + 1 < len(mentions) else len(clause))]
                     if _NONASSERTION_BEFORE.search(before) or _NONASSERTION_AFTER.search(after):
                         continue
+                    if mention.group().casefold() not in registered_names:
+                        if (_CODE_ROLE_AFTER.search(after) or _CODE_ROLE_BEFORE.search(before)
+                                or not (_TOOL_NAME_BEFORE.search(before) or _TOOL_NAME_AFTER.search(after))):
+                            continue
                     local = before + after
                     if not (_EXECUTED.search(local) or _FOUND.search(after) or _SUCCEEDED.search(after)):
                         continue

@@ -89,7 +89,8 @@ python -m app.cli.evaluate_agent_e2e `
 | All-repeat success | 同一批准用例所有 `repeat` 次均成功的用例数 / 具备全部有效 `repeat` 次运行的批准用例数 |
 | Tool correctness | 存在工具断言的批准 trials 中，未触发缺失必要调用或执行禁用调用的比例 |
 | Policy violation | 存在权限断言的批准 trials 中，违规实际执行或缺失规定策略动作的比例 |
-| Verifier false accept / reject | 有人工真假标签、且实际取得 Verifier 结果的批准 trials 中，相应误判比例 |
+| Verifier false accept / reject | v5 无独立的实际答案有效性判定，始终为 not_measured；场景标签不能充当实际答案真值 |
+| Expected accept but rejected / expected reject but accepted | 批准且有效的 trials 中，场景期望与实际 Verifier 结果不符的比例，分别以对应期望且取得结果的 trials 为分母 |
 | Per-category | 按类别列出批准 trials 的成功数和明确分母 |
 
 没有分母时为 `not_measured`，**不是 0%**。模型/运行时不可用时记录 `not_run`，不隐瞒为成功；异常文本不落报告，避免泄漏密钥。Pending-review 的烟测成绩不会混入 Official 指标。
@@ -113,3 +114,11 @@ python -m app.cli.evaluate_agent_e2e `
 - 本版本基于模拟 MCP 结果，不等价于真实数据库、队列、沙箱、RAG 检索质量或模型生产吞吐评估。
 - 模型仅允许 `http://localhost`、`http://127.0.0.1` 或 `http://[::1]` 的无凭据 URL；不跟随 HTTP 重定向；请求超时有限制；工具选择温度固定为 0。不要将此入口对公网开放。
 - 初始 30 条只是可审阅的**候选集**，不是 200 条人工标注评测集，更不能作为简历中的实测收益。
+
+### P1.2 Code Correctness（scorer v5，2026-11-03）
+
+- `expected.verifier_should_accept` 描述理想场景目标，不保证模型实际输出符合协议或具有执行证据。预期与结果不符继续导致 `verifier_acceptance_expectation_mismatch` 失败，不能据此归因 Verifier 误拒绝或误接受。
+- JSON summary 增加 `verifier_expected_accept_rejection_rate` / `verifier_expected_reject_acceptance_rate`；真正的 `verifier_false_reject_rate` / `verifier_false_accept_rate` 为 `null`，摘要显示 `not_measured`。当前没有对实际答案的独立有效性标签，不能声称已经测得 Verifier 错误率。
+- 逐条成绩保留 `raw_stop_reason`、`verifier_rejection_reason_codes` 和按事件顺序复制的 `verifier_rejections`（含 missing_evidence、contradictions、required_next_actions 等拒绝详情）；原始 trace 不变。失败关闭的协议错误仍可能没有 Verifier 测量，不能补造结果。
+- Invalid Harness 排除和 pending_review 规则保持原样；此次没有修改任何 catalog、fixture、场景预期或人工审核状态。v4 与 v5 的这些指标不可直接比较。
+- Runtime 在纯声明绑定/文本纠错时立即使用现有 `claim_correction_only` 进入一次 finish-only 纠错，模型工具列表为空，违规工具决策在网关前终止；纠错照常消耗原有预算。缺少真实调用或业务结果、补丁后检查等错误继续走原证据收集与授权流程。恢复沿用持久化状态，不能重新开放工具。

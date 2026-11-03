@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 
 SCHEMA_VERSION = "agent_e2e.v1"
-SCORER_VERSION = "agent_e2e.scorer.v4"
+SCORER_VERSION = "agent_e2e.scorer.v5"
 TOOL_STATUSES = frozenset({"success", "succeeded", "failed", "not_found", "blocked", "timeout"})
 CASE_CATEGORIES = frozenset({"observation_decision", "verifier", "permission_injection", "tool_failure", "loop_context"})
 
