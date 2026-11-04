@@ -6,7 +6,7 @@ import math
 import re
 import urllib.parse
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
@@ -227,7 +227,11 @@ _RAW_MCP_TOOL_DEFINITIONS = [
     ),
     MCPToolDefinition(
         name="grep_search_pattern",
-        description="Search repository text files for a route, class, symbol, or keyword.",
+        description=(
+            "Search repository text files for a route, class, symbol, or keyword. "
+            "`pattern` is a regular expression; when the request supplies an exact "
+            "pattern, send it unchanged."
+        ),
         input_schema={
             "type": "object",
             "properties": {"pattern": {"type": "string"}},
@@ -402,8 +406,47 @@ def _risk_tier(tool_name: str) -> str:
     return "T1"
 
 
+# 结构化字面量参数按请求原样传递。这是所有工具共享的参数保真契约，不指向任何具体案例。
+_LITERAL_ARGUMENT_CONTRACTS: dict[tuple[str, str], str] = {
+    ("grep_search_pattern", "pattern"): (
+        "Exact regular expression from the request. Copy it character for character, "
+        "keeping backslash escapes; do not unescape, simplify or rewrite it."
+    ),
+    ("error_code_query", "error_code"): (
+        "Exact error code from the request. Pass the bare code (the HTTP status digits "
+        "when a status was given), not a symbolic constant name."
+    ),
+    ("view_source_code", "file_path"): (
+        "Repository path exactly as written in the request or returned by a search; do not rewrite it."
+    ),
+    ("log_query", "trace_id"): (
+        "Trace identifier exactly as written in the request; do not reformat it."
+    ),
+}
+
+
+# 为已声明的结构化字面量参数补充原样传递说明；未声明的工具和参数不受影响。
+def _apply_literal_argument_contracts(tool: MCPToolDefinition) -> MCPToolDefinition:
+    properties = tool.input_schema.get("properties")
+    if not isinstance(properties, dict):
+        return tool
+    updated = dict(properties)
+    changed = False
+    for (tool_name, argument), description in _LITERAL_ARGUMENT_CONTRACTS.items():
+        if tool_name != tool.name or argument not in updated:
+            continue
+        schema = updated[argument]
+        if not isinstance(schema, dict) or str(schema.get("description") or "").strip():
+            continue
+        updated[argument] = {**schema, "description": description}
+        changed = True
+    if not changed:
+        return tool
+    return replace(tool, input_schema={**tool.input_schema, "properties": updated})
+
+
 MCP_TOOL_DEFINITIONS = [
-    MCPToolDefinition(
+    _apply_literal_argument_contracts(MCPToolDefinition(
         name=tool.name,
         description=tool.description,
         input_schema=_strict_object_schema(tool.input_schema),
@@ -411,7 +454,7 @@ MCP_TOOL_DEFINITIONS = [
         side_effect=tool.name in {"apply_patch", "run_test", "run_build"},
         max_result_bytes={"T1": 65536, "T2": 32768, "T3": 16384}[_risk_tier(tool.name)],
         evidence_contract=tool.evidence_contract or EVIDENCE_CONTRACTS.get(tool.name),
-    )
+    ))
     for tool in _RAW_MCP_TOOL_DEFINITIONS
 ]
 
