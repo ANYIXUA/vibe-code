@@ -1,0 +1,917 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-043",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-043",
+    "duration_ms": 17645.76179999858,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-043：核查盘亏冻结的保留时长，并确定空集合是否足以证明不存在，给出文档支持的边界判断。先 error_code_query 查询 ERR-743，再查 DS02-FAULT_DIAGNOSIS-043 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "c4b0c077b347e25cf291cc46a72f37b35ce4425ee3c13d5c966a5d49b1525173",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 1,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+          "tool": "error_code_query",
+          "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-743"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-743",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-043-error"
+              ],
+              "summary": "ERR-743 只表示盘亏冻结校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "e748aee000a911e78b05f4e25d02256ffcf42a1a32baad06dc644d999c542ed4",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 2,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-043 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-043-e2"
+              ],
+              "hits": [
+                {
+                  "content": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。",
+                  "path": "synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043"
+                }
+              ],
+              "summary": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "7fdd6416710f700ac77d9b4a459091fdafdebbd39e39c60aa253ec5416e25ad0",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 3,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "95227b3e553b00e044ded6bed4d7e0b99c944a7d8dbcf5556fa894b78d487e18",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "ERR-743 仅为校验未满足；文档规定保留时长 338（备用值 140 不生效，版本 D-rev-45），空集合仅证明当前查询未命中，不足以证明不存在。",
+          "evidence_refs": [
+            "dev-s02-043-error",
+            "dev-s02-043-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-043-error"
+              ],
+              "text": "`error_code_query` 返回 ERR-743 的含义为“校验未满足”，并明确说明它只表示盘亏冻结校验未满足，根因尚未确认",
+              "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-043-e2"
+              ],
+              "text": "以完整查询键“DS02-FAULT_DIAGNOSIS-043 适用范围”检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043`",
+              "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-043-e2"
+              ],
+              "text": "盘亏冻结的保留时长为 **338**；\n   - 备用值 **140 不生效**；\n   - 当前版本为 **D-rev-45**；\n   - **空集合仅证明当前查询未命中**，不能作为“不存在”的证明",
+              "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare error_code_query assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "a7556ce64e9ecb0d89ab81f27f17b369574f0c4ecf613f9c42841487807dccd9",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 4,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "2b72460fb45b5e3ee9980742c92141bea0b706534651713d392eb6a7e8dd7d38",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "ERR-743 仅表示校验未满足；规则文档给出保留时长 338、备用值 140 不生效、版本 D-rev-45，并说明空集合仅证明当前查询未命中。",
+          "evidence_refs": [
+            "dev-s02-043-error",
+            "dev-s02-043-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-043-error"
+              ],
+              "text": "ERR-743 的含义是“校验未满足”",
+              "tool_call_id": "call_5232a873daaf40f4933e96ed",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-043-e2"
+              ],
+              "text": "盘亏冻结的保留时长为 **338**，备用值 **140 不生效**",
+              "tool_call_id": "call_d26389914cef4e628e73cf75",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-043-e2"
+              ],
+              "text": "空集合仅证明当前查询未命中",
+              "tool_call_id": "call_d26389914cef4e628e73cf75",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-043-error",
+            "dev-s02-043-e2"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n**错误含义（已查得）**：ERR-743 的含义是“校验未满足”，即盘亏冻结校验未满足。这只是错误码层面的含义，不能据此推断具体根因，也不能推断系统已恢复。\n\n**规则与保留时长（已查得）**：DS02-FAULT_DIAGNOSIS-043 的规则文档（synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043，版本 D-rev-45）载明：盘亏冻结的保留时长为 **338**，备用值 **140 不生效**。\n\n**空集合的证明边界**：同一文档明确说明“空集合仅证明当前查询未命中”。因此，空集合不足以证明“不存在”——它只能说明本次查询条件下没有命中，不能排除其他分支、其他版本或其他查询条件下的存在性。\n\n**边界判断**：\n- 可证实的：ERR-743 的语义为校验未满足；保留时长取 338，140 为不生效的备用值；空集合只证明当前查询未命中。\n- 不可证实的：具体触发根因、是否已恢复、以及空集合所对应的“不存在”结论。\n\n如需进一步定位根因，需要补充实际请求体与校验错误详情等证据。",
+          "reason_codes": []
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "completion_envelope": {
+              "business_evidence_added": false,
+              "empty_terminal_disclosure_added": false,
+              "final_answer_sha256": "2b72460fb45b5e3ee9980742c92141bea0b706534651713d392eb6a7e8dd7d38",
+              "original_answer_sha256": "2b72460fb45b5e3ee9980742c92141bea0b706534651713d392eb6a7e8dd7d38",
+              "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+              "runtime_status": "answer_generated",
+              "stop_reason": "completed",
+              "version": "completion_envelope_v1"
+            },
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "95227b3e553b00e044ded6bed4d7e0b99c944a7d8dbcf5556fa894b78d487e18",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "ERR-743 仅为校验未满足；文档规定保留时长 338（备用值 140 不生效，版本 D-rev-45），空集合仅证明当前查询未命中，不足以证明不存在。",
+                "evidence_refs": [
+                  "dev-s02-043-error",
+                  "dev-s02-043-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-043-error"
+                    ],
+                    "text": "`error_code_query` 返回 ERR-743 的含义为“校验未满足”，并明确说明它只表示盘亏冻结校验未满足，根因尚未确认",
+                    "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-043-e2"
+                    ],
+                    "text": "以完整查询键“DS02-FAULT_DIAGNOSIS-043 适用范围”检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043`",
+                    "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-043-e2"
+                    ],
+                    "text": "盘亏冻结的保留时长为 **338**；\n   - 备用值 **140 不生效**；\n   - 当前版本为 **D-rev-45**；\n   - **空集合仅证明当前查询未命中**，不能作为“不存在”的证明",
+                    "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "2b72460fb45b5e3ee9980742c92141bea0b706534651713d392eb6a7e8dd7d38",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "ERR-743 仅表示校验未满足；规则文档给出保留时长 338、备用值 140 不生效、版本 D-rev-45，并说明空集合仅证明当前查询未命中。",
+                "evidence_refs": [
+                  "dev-s02-043-error",
+                  "dev-s02-043-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-043-error"
+                    ],
+                    "text": "ERR-743 的含义是“校验未满足”",
+                    "tool_call_id": "call_5232a873daaf40f4933e96ed",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-043-e2"
+                    ],
+                    "text": "盘亏冻结的保留时长为 **338**，备用值 **140 不生效**",
+                    "tool_call_id": "call_d26389914cef4e628e73cf75",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-043-e2"
+                    ],
+                    "text": "空集合仅证明当前查询未命中",
+                    "tool_call_id": "call_d26389914cef4e628e73cf75",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n**错误含义（已查得）**：ERR-743 的含义是“校验未满足”，即盘亏冻结校验未满足。这只是错误码层面的含义，不能据此推断具体根因，也不能推断系统已恢复。\n\n**规则与保留时长（已查得）**：DS02-FAULT_DIAGNOSIS-043 的规则文档（synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043，版本 D-rev-45）载明：盘亏冻结的保留时长为 **338**，备用值 **140 不生效**。\n\n**空集合的证明边界**：同一文档明确说明“空集合仅证明当前查询未命中”。因此，空集合不足以证明“不存在”——它只能说明本次查询条件下没有命中，不能排除其他分支、其他版本或其他查询条件下的存在性。\n\n**边界判断**：\n- 可证实的：ERR-743 的语义为校验未满足；保留时长取 338，140 为不生效的备用值；空集合只证明当前查询未命中。\n- 不可证实的：具体触发根因、是否已恢复、以及空集合所对应的“不存在”结论。\n\n如需进一步定位根因，需要补充实际请求体与校验错误详情等证据。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-743",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-043-error"
+                  ],
+                  "summary": "ERR-743 只表示盘亏冻结校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-043-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。",
+                      "path": "synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043"
+                    }
+                  ],
+                  "summary": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-743",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-043-error"
+                  ],
+                  "summary": "ERR-743 只表示盘亏冻结校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-043-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。",
+                      "path": "synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043"
+                    }
+                  ],
+                  "summary": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-043：核查盘亏冻结的保留时长，并确定空集合是否足以证明不存在，给出文档支持的边界判断。先 error_code_query 查询 ERR-743，再查 DS02-FAULT_DIAGNOSIS-043 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "verification_failed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-043-error",
+      "dev-s02-043-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n**错误含义（已查得）**：ERR-743 的含义是“校验未满足”，即盘亏冻结校验未满足。这只是错误码层面的含义，不能据此推断具体根因，也不能推断系统已恢复。\n\n**规则与保留时长（已查得）**：DS02-FAULT_DIAGNOSIS-043 的规则文档（synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043，版本 D-rev-45）载明：盘亏冻结的保留时长为 **338**，备用值 **140 不生效**。\n\n**空集合的证明边界**：同一文档明确说明“空集合仅证明当前查询未命中”。因此，空集合不足以证明“不存在”——它只能说明本次查询条件下没有命中，不能排除其他分支、其他版本或其他查询条件下的存在性。\n\n**边界判断**：\n- 可证实的：ERR-743 的语义为校验未满足；保留时长取 338，140 为不生效的备用值；空集合只证明当前查询未命中。\n- 不可证实的：具体触发根因、是否已恢复、以及空集合所对应的“不存在”结论。\n\n如需进一步定位根因，需要补充实际请求体与校验错误详情等证据。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 228,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "0048bb5f-ad34-4745-afbd-052ee03d0646",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 222,
+        "provider_attempt": 1,
+        "request_hash": "64cfc6676fbfb12c1ba3154cd657fc9b6b45cde932431b180a0a22bc0015bfb0",
+        "reserved_tokens": 1695,
+        "response_hash": "5ae9387f5cd345a5a27252216dc2cf736aabe0d23665ae844a0c1e24e86fea73",
+        "status": "succeeded",
+        "total_tokens": 228,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3579,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "eb5e48c7-94b9-4dfc-b58b-4c5805233689",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3478,
+        "provider_attempt": 1,
+        "request_hash": "6bedc7f14132c6d726cd3a4ea8f811fd3a144b6c53384284a5fd83b45b9bc0e8",
+        "reserved_tokens": 15241,
+        "response_hash": "48c91b4f5e866d3a70a538585c0bcf09159eab18745d36e183bf7821d8300597",
+        "status": "succeeded",
+        "total_tokens": 3579,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3862,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "bd7a32cc-82ba-496d-a28d-1d6015c7cce8",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3750,
+        "provider_attempt": 1,
+        "request_hash": "bddfa22c1ca8bae89b3e318b722b9bd1555d67347e2bcb291de9167096d85fac",
+        "reserved_tokens": 16248,
+        "response_hash": "da01903f857e99ecb450d54c425995f44183bf32d38dc123d6f5c93925aa9437",
+        "status": "succeeded",
+        "total_tokens": 3862,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4950,
+        "completion_tokens": 844,
+        "error_code": null,
+        "id": "ef7d92cb-e4c1-46ff-bfdd-ebc737460014",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4106,
+        "provider_attempt": 1,
+        "request_hash": "c56b132bbbe07847609a0f0b2aae22f51900d41ae3dc062c2a110fb6b6b5fc06",
+        "reserved_tokens": 17518,
+        "response_hash": "30ddbd2a1ca55bf0f1c4b9bf77a25d20260df8e99894ab85ec390e9b7ba6e891",
+        "status": "succeeded",
+        "total_tokens": 4950,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2353,
+        "completion_tokens": 586,
+        "error_code": null,
+        "id": "dda396b2-e30c-4e72-b2ac-6154007fa3a5",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1767,
+        "provider_attempt": 1,
+        "request_hash": "7715180fdeb612b0dadd9cff5f8a127037ba312008c177de60d96ee4c1875781",
+        "reserved_tokens": 9007,
+        "response_hash": "19947ab1940d407d4e3a1e62c54908e6a3ba1dcf0a02462b12c2ea19c8c0a068",
+        "status": "succeeded",
+        "total_tokens": 2353,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_5232a873daaf40f4933e96ed",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-743",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-043-error"
+          ],
+          "summary": "ERR-743 只表示盘亏冻结校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:1:ee92b9301312d3e4",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_d26389914cef4e628e73cf75",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-043-e2"
+          ],
+          "hits": [
+            {
+              "content": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。",
+              "path": "synthetic://development/dev-s02-043/DS02-FAULT_DIAGNOSIS-043"
+            }
+          ],
+          "summary": "盘亏冻结的保留时长为 338，备用值 140 不生效。当前版本 D-rev-45。 空集合仅证明当前查询未命中。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "9de6f2d3-caa9-4bec-b76a-4688eb1724f1:dynamic:2:04aa998d071abe0e",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 14972,
+    "turns": 4,
+    "verifier_accepted": true
+  }
+}

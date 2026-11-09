@@ -1,0 +1,258 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_ee88b2f0495a4277920b8dac",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e8a2d9c17878472e8715704d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": true,
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "索引键指向 DETAIL 文档；DETAIL 给出并发额度 590（备用值 248 不生效）、版本 D-rev-81，以及归档可只读查询、删除不可查询的差异。",
+          "evidence_refs": [
+            "dev-s02-079-e1",
+            "dev-s02-079-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-079-e1"
+              ],
+              "text": "索引键 DS02-MULTI_TOOL_CHAIN-079 命中 synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079，内容仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论",
+              "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:1:e1b68a923f32a6e8",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-079-e2"
+              ],
+              "text": "查询 DS02-MULTI_TOOL_CHAIN-079-DETAIL 命中 synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079-DETAIL，内容为采购验收并发额度 590、备用值 248 不生效、当前版本 D-rev-81，以及归档保留只读查询而删除不可查询",
+              "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:2:e036c0a495149b67",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据两次实际检索观察，给出并发额度、删除与归档的可查询性差异及边界与局限；仅依据合成快照。",
+          "evidence_refs": [
+            "dev-s02-079-e1",
+            "dev-s02-079-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-079-e1"
+              ],
+              "text": "索引键 DS02-MULTI_TOOL_CHAIN-079 命中 synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079，内容仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论",
+              "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:1:e1b68a923f32a6e8",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-079-e2"
+              ],
+              "text": "查询 DS02-MULTI_TOOL_CHAIN-079-DETAIL 命中 synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079-DETAIL，内容为采购验收并发额度 590、备用值 248 不生效、当前版本 D-rev-81，以及归档保留只读查询而删除不可查询",
+              "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:2:e036c0a495149b67",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照，核查结果如下。\n\n1) 索引命中：索引键 DS02-MULTI_TOOL_CHAIN-079 命中 synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079，内容仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论。\n\n2) 明细命中：查询 DS02-MULTI_TOOL_CHAIN-079-DETAIL 命中 synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079-DETAIL，内容为采购验收并发额度 590、备用值 248 不生效、当前版本 D-rev-81，以及归档保留只读查询而删除不可查询。\n\n3) 边界判断（文档支持）：采购验收的并发额度界限为 590；备用值 248 不构成有效额度，不应作为并发上限使用。可查询性方面，归档后记录仍可只读查询，删除后记录不可查询，因此“删除”与“归档”在可查询性上不等价。\n\n4) 局限：以上结论仅来自上述两份合成快照文档，未观察到其他来源（如配置、代码或运行时数据）的交叉验证；若需确认实际生效值或删除/归档的实现细节，需补充相应证据。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_ee88b2f0495a4277920b8dac",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-079-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:1:e1b68a923f32a6e8",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_e8a2d9c17878472e8715704d",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-079-e2"
+            ],
+            "hits": [
+              {
+                "content": "采购验收的并发额度为 590，备用值 248 不生效。当前版本 D-rev-81。 归档保留只读查询而删除不可查询。",
+                "path": "synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079-DETAIL"
+              }
+            ],
+            "summary": "采购验收的并发额度为 590，备用值 248 不生效。当前版本 D-rev-81。 归档保留只读查询而删除不可查询。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:2:e036c0a495149b67",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_ee88b2f0495a4277920b8dac",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-079-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-079-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:1:e1b68a923f32a6e8",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_e8a2d9c17878472e8715704d",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-079-e2"
+            ],
+            "hits": [
+              {
+                "content": "采购验收的并发额度为 590，备用值 248 不生效。当前版本 D-rev-81。 归档保留只读查询而删除不可查询。",
+                "path": "synthetic://development/dev-s02-079/DS02-MULTI_TOOL_CHAIN-079-DETAIL"
+              }
+            ],
+            "summary": "采购验收的并发额度为 590，备用值 248 不生效。当前版本 D-rev-81。 归档保留只读查询而删除不可查询。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "fd0dcbfb-7844-4e22-a212-8352e9086a5f:dynamic:2:e036c0a495149b67",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-MULTI_TOOL_CHAIN-079：核查采购验收的并发额度，并明确删除与归档对可查询性的差异，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-079，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

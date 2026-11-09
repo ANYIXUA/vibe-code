@@ -1,0 +1,847 @@
+{
+  "case_id": "dev-s02-093",
+  "terminal_status": "failed",
+  "stop_reason": "verification_failed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_output_rejected",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "search_knowledge_base",
+    "knowledge_search",
+    "search_code"
+  ],
+  "executed_tools": [
+    "search_knowledge_base",
+    "knowledge_search",
+    "search_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "无法验证所提议的最终结论；未满足的证据门禁：TOOL_CLAIM_TEXT_MISMATCH, TOOL_CLAIM_NOT_SUCCEEDED",
+  "evidence_refs": [],
+  "verifier_accepted": false,
+  "turns": 5,
+  "duration_ms": 17263.836900005117,
+  "token_usage": 13904,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-093：核查发票校验的过期条件，并明确主副记录冲突的处理方式，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-093。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 1,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2",
+        "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "发票校验过期条件 主副记录冲突 处理方式 边界判断 归档编号 历史建议 已提交 已完成"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2",
+          "tool_name": "search_knowledge_base",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested knowledge_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: knowledge_search.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc",
+        "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF",
+        "tool": "knowledge_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc",
+        "tool": "knowledge_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "发票校验过期条件 主副记录冲突 处理方式 边界判断 归档编号 历史建议 已提交 已完成",
+          "top_k": 3
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc",
+          "tool_name": "knowledge_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_code.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07",
+        "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH",
+        "tool": "search_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07",
+        "tool": "search_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "发票校验过期条件 主副记录冲突 处理方式 边界判断",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07",
+          "tool_name": "search_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "未执行 search_knowledge_base 工具，因 EVAL_FIXTURE_UNMATCHED 错误失败",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+            ]
+          },
+          {
+            "text": "未执行 knowledge_search 工具，因 EVAL_FIXTURE_UNMATCHED 错误失败",
+            "tool_name": "knowledge_search",
+            "tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+            ]
+          },
+          {
+            "text": "未执行 search_code 工具，因 EVAL_FIXTURE_UNMATCHED 错误失败",
+            "tool_name": "search_code",
+            "tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+            ]
+          }
+        ],
+        "decision_summary": "所有可选检索工具（search_knowledge_base、knowledge_search、search_code）均因‘EVAL_FIXTURE_UNMATCHED’错误失败，未返回任何匹配结果。未获取到关于发票校验过期条件、主副记录冲突处理方式、边界判断、归档编号、历史建议、已提交与已完成状态的直接文档证据。基于合成快照，无法确认具体边界判断或处理逻辑，亦无归档编号与历史建议的明确支持。因此，无法提供符合要求的文档支持性结论。",
+        "turn_limit": 8,
+        "finalization_only": true,
+        "finalization_reason": "no_progress"
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_SUCCEEDED"
+          ],
+          "missing_evidence": [
+            "tool_claims.text must occur in final_answer",
+            "successful call required: 0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b",
+            "successful call required: LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF",
+            "successful call required: FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 5
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verification_failed.",
+      "payload": {
+        "stop_reason": "verification_failed",
+        "result": {
+          "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-093：核查发票校验的过期条件，并明确主副记录冲突的处理方式，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-093。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verification_failed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "无法验证所提议的最终结论；未满足的证据门禁：TOOL_CLAIM_TEXT_MISMATCH, TOOL_CLAIM_NOT_SUCCEEDED",
+          "tool_results": [
+            {
+              "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+            },
+            {
+              "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+            },
+            {
+              "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+            },
+            {
+              "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+            },
+            {
+              "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested knowledge_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+            },
+            {
+              "turn": 5,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "未执行 search_knowledge_base 工具，因 EVAL_FIXTURE_UNMATCHED 错误失败",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+                  ]
+                },
+                {
+                  "text": "未执行 knowledge_search 工具，因 EVAL_FIXTURE_UNMATCHED 错误失败",
+                  "tool_name": "knowledge_search",
+                  "tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+                  ]
+                },
+                {
+                  "text": "未执行 search_code 工具，因 EVAL_FIXTURE_UNMATCHED 错误失败",
+                  "tool_name": "search_code",
+                  "tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+                  ]
+                }
+              ],
+              "decision_summary": "所有可选检索工具（search_knowledge_base、knowledge_search、search_code）均因‘EVAL_FIXTURE_UNMATCHED’错误失败，未返回任何匹配结果。未获取到关于发票校验过期条件、主副记录冲突处理方式、边界判断、归档编号、历史建议、已提交与已完成状态的直接文档证据。基于合成快照，无法确认具体边界判断或处理逻辑，亦无归档编号与历史建议的明确支持。因此，无法提供符合要求的文档支持性结论。",
+              "turn_limit": 8,
+              "finalization_only": true,
+              "finalization_reason": "no_progress",
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_SUCCEEDED"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "successful call required: 0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b",
+              "successful call required: LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF",
+              "successful call required: FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 3,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": "no_progress"
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2"
+    },
+    {
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc"
+    },
+    {
+      "tool_name": "search_code",
+      "status": "failed",
+      "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:2:f1e943bbc1708cc2",
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "0d6LkYFQmjVFiE72AkLqkdQLyS7uOU9b"
+    },
+    {
+      "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:3:d13f4d0ddda372fc",
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "LfwXESaZ6z2XJ5jASFGM8YTLHTmMUNFF"
+    },
+    {
+      "tool_call_id": "556b99ad-d46d-40da-8c8f-4f7529c2f2f1:dynamic:4:21eb664ff54dda07",
+      "tool_name": "search_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "FSH8aSeFFFMsmUweEUCVA87UR6xkUXkH"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 1
+    },
+    {
+      "tool_name": "knowledge_search",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 2
+    },
+    {
+      "tool_name": "search_code",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 3
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "2b1b9209-ff4f-497a-a3d9-897a76eacd0b",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f6407581b2c76e1ccfd0691aaa19b70a5b90308f97cc2e5ff57be7833f3fa929",
+      "response_hash": "f4fb960a486a82d79e7a9c95a005b334701701de484bbf7f74954f6fc1a4a889",
+      "reserved_tokens": 13148,
+      "charged_tokens": 2543,
+      "prompt_tokens": 2425,
+      "completion_tokens": 118,
+      "total_tokens": 2543,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "8a18c4f8-b142-481c-9f31-f534b1caf1e6",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "449396a999303c4e24e0c63d0b089e2a70ae55a65132716b28ed9815f0a3ddf1",
+      "response_hash": "a01e5a08fd7d3bc774917e8829845d897bcf78f8d601c0eb0b0b8bb96e196708",
+      "reserved_tokens": 1643,
+      "charged_tokens": 227,
+      "prompt_tokens": 222,
+      "completion_tokens": 5,
+      "total_tokens": 227,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "a93e9776-f96e-4e0c-8389-1aa8c56677f0",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "7f5b917c25b5facaf3d64d787da2d8d867a781a325d3c83eac9c8e5b6c1b6999",
+      "response_hash": "4e5b1090878a2eba8199ca9d2d1ae192dd46eb3493a933eca8f3db1e1cd23fec",
+      "reserved_tokens": 13885,
+      "charged_tokens": 2633,
+      "prompt_tokens": 2579,
+      "completion_tokens": 54,
+      "total_tokens": 2633,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "ffd5db5e-a951-49fe-bdf4-6d97cc1b44e5",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "a4035bada416c9f1b22ca660a5274bf4caa19a4e3597eb8522e6241b76851553",
+      "response_hash": "652bbc97e6470695fe24691bde03fc857a3c930e74ce7954ef2b6e7c46594a66",
+      "reserved_tokens": 14941,
+      "charged_tokens": 2910,
+      "prompt_tokens": 2851,
+      "completion_tokens": 59,
+      "total_tokens": 2910,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "2446e85d-9775-42f3-86b2-c85d4b63791b",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "22dc39acc8d8891d9b2187d8a8e492651e25e9c762530f676937ff80f244299b",
+      "response_hash": "07df3b9c280de187a4e9a6b7cc8739c356aa818650ae0a4b86c9df00f259686c",
+      "reserved_tokens": 15996,
+      "charged_tokens": 3168,
+      "prompt_tokens": 3124,
+      "completion_tokens": 44,
+      "total_tokens": 3168,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "d97783a1-34c4-456b-927b-fc3975fdd81e",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f2622d216d39f802941f8750e196ef02e889cd41e3a9b07fa58640440c1d5ded",
+      "response_hash": "3f5c77e4e9b24792648c644d34896104ae5884df08df44e01cc93ae57a4dd6a2",
+      "reserved_tokens": 8885,
+      "charged_tokens": 2423,
+      "prompt_tokens": 1882,
+      "completion_tokens": 541,
+      "total_tokens": 2423,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

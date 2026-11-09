@@ -1,0 +1,15 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "tool:68005586-2fe2-4a35-9721-cc0ac37e457d:dynamic:1:4094a3ee9438d9b9",
+      "tool:68005586-2fe2-4a35-9721-cc0ac37e457d:dynamic:2:dabd5adbacff3647"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误码含义（error_code_query，ERR-748）：ERR-748 的含义为“校验未满足”，该工具摘要说明它只表示地址脱敏校验未满足，根因尚未确认。这是错误含义层面的结论，不能据此推断具体根因，也不能推断问题已恢复。\n\n2) 规则文档（search_knowledge_base，查询键 DS02-FAULT_DIAGNOSIS-048）：命中 synthetic://development/dev-s02-048/DS02-FAULT_DIAGNOSIS-048，文档内容为：地址脱敏数量上限 373；备用值 155 不生效；当前版本 D-rev-50；撤销立即使旧链接失效。\n\n3) 边界判断（文档支持）：\n- 数量上限：脱敏地址数量以 373 为上限，超出该上限即不满足校验；备用值 155 在该规则下不生效，不能作为放宽上限的依据。\n- 撤销后旧链接：按文档，撤销操作立即使旧链接失效，因此撤销后的旧链接不应再被视为有效。\n\n4) 结论边界：以上仅为合成快照中的错误码含义与规则文档陈述；ERR-748 的实际触发根因（例如是否确因数量超限或撤销时序导致）尚未确认，需以实际请求体与校验错误详情进一步核实，不能推断已恢复。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ]
+  },
+  "stage": "answer"
+}

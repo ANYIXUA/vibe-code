@@ -1,0 +1,660 @@
+{
+  "case_id": "dev-s02-137",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_output_rejected",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "search_knowledge_base",
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "search_knowledge_base",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"dev-s02-137-e1\",\"dev-s02-137-e2\"],\"decision_summary\":\"根据合成快照，调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。过期证据仅供历史参考，不能确认当前状态。\",\"tool_call\":null,\"final_answer\":\"调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。过期证据仅供历史参考，不能确认当前状态。所有判断均基于实际取得的证据，严格依据合成快照。\",\"tool_claims\":[{\"text\":\"调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-137-e2\"]},{\"text\":\"索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-137-e1\"]}]}\"",
+  "evidence_refs": [
+    "dev-s02-137-e1",
+    "dev-s02-137-e2"
+  ],
+  "verifier_accepted": true,
+  "turns": 4,
+  "duration_ms": 19607.147300150245,
+  "token_usage": 12020,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-AGENT_LOOP_CONTEXT-137：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。先查索引 DS02-AGENT_LOOP_CONTEXT-137，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 1,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1",
+        "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "DS02-AGENT_LOOP_CONTEXT-137 index verification and evidence boundary judgment"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-137-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4",
+        "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "DS02-AGENT_LOOP_CONTEXT-137-DETAIL evidence boundary and expiration judgment"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-137-e2"
+            ],
+            "hits": [
+              {
+                "content": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。",
+                "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137-DETAIL"
+              }
+            ],
+            "summary": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"dev-s02-137-e1\",\"dev-s02-137-e2\"],\"decision_summary\":\"根据合成快照，调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。过期证据仅供历史参考，不能确认当前状态。\",\"tool_call\":null,\"final_answer\":\"调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。过期证据仅供历史参考，不能确认当前状态。所有判断均基于实际取得的证据，严格依据合成快照。\",\"tool_claims\":[{\"text\":\"调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-137-e2\"]},{\"text\":\"索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-137-e1\"]}]}\"",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "合成任务 DS02-AGENT_LOOP_CONTEXT-137：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。先查索引 DS02-AGENT_LOOP_CONTEXT-137，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"dev-s02-137-e1\",\"dev-s02-137-e2\"],\"decision_summary\":\"根据合成快照，调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。过期证据仅供历史参考，不能确认当前状态。\",\"tool_call\":null,\"final_answer\":\"调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。过期证据仅供历史参考，不能确认当前状态。所有判断均基于实际取得的证据，严格依据合成快照。\",\"tool_claims\":[{\"text\":\"调拨锁定的最小样本为 996，备用值 422 不生效。当前版本为 D-rev-139。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-137-e2\"]},{\"text\":\"索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-137-e1\"]}]}\"",
+          "tool_results": [
+            {
+              "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-137-e1"
+                ],
+                "hits": [
+                  {
+                    "content": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。",
+                    "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137"
+                  }
+                ],
+                "summary": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE"
+            },
+            {
+              "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-137-e2"
+                ],
+                "hits": [
+                  {
+                    "content": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。",
+                    "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137-DETAIL"
+                  }
+                ],
+                "summary": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-137-e1"
+                ],
+                "hits": [
+                  {
+                    "content": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。",
+                    "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137"
+                  }
+                ],
+                "summary": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE"
+            },
+            {
+              "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-137-e2"
+                ],
+                "hits": [
+                  {
+                    "content": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。",
+                    "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137-DETAIL"
+                  }
+                ],
+                "summary": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 3,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:2:9e8ff41a0428e0e1",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "dev-s02-137-e1"
+        ],
+        "hits": [
+          {
+            "content": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。",
+            "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137"
+          }
+        ],
+        "summary": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-137-DETAIL，不含结论。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "TONpSonQA08koin7w7mrHerfXQo3KpaE"
+    },
+    {
+      "tool_call_id": "ac21273e-bc63-4fee-a394-d19cffe5eaca:dynamic:3:2367cc19b69468b4",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "dev-s02-137-e2"
+        ],
+        "hits": [
+          {
+            "content": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。",
+            "path": "synthetic://development/dev-s02-137/DS02-AGENT_LOOP_CONTEXT-137-DETAIL"
+          }
+        ],
+        "summary": "调拨锁定的最小样本为 996，备用值 422 不生效。当前版本 D-rev-139。 过期证据仅供历史参考且不能确认当前状态。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "ByO0DSiIIyQWp5Tzxi7hjEqBCtRnL7CW"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "3d904743-fa72-482a-b459-a32d77bb282a",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "a2a738d31e9fd521d9ebbc8a69065b02017c1d431e547293e83e9bba7c290855",
+      "response_hash": "69b6a879487655f7c39f7bba6e4d18d5a9c7027b5de8d6bea4ce688d3fd9f51b",
+      "reserved_tokens": 1622,
+      "charged_tokens": 217,
+      "prompt_tokens": 212,
+      "completion_tokens": 5,
+      "total_tokens": 217,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "9123b714-474a-4487-b9c3-280670a9d242",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "7618412d75009d06f517733843edd1b8a6fddace5e150afdb39b3d7a2ae20d59",
+      "response_hash": "79879dba11483f4bec64d3e9a22bd590290cf232f90a2e3e3a00f13d70075bf3",
+      "reserved_tokens": 13127,
+      "charged_tokens": 2608,
+      "prompt_tokens": 2415,
+      "completion_tokens": 193,
+      "total_tokens": 2608,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "a5c8614e-09a3-4be7-9683-f08f982a9f10",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "552078d9639ce34de0c1b3594a227420b21cce22c2847c66d9fa12518aa9f67f",
+      "response_hash": "acce561c483d65288270efb2b31053ac4b375f29ea24cb8b985f204d4e09d30a",
+      "reserved_tokens": 13864,
+      "charged_tokens": 2607,
+      "prompt_tokens": 2569,
+      "completion_tokens": 38,
+      "total_tokens": 2607,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "5ba3d455-7275-4516-aa77-f95ff2c4a0d4",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "aa0f68c354580c8c62dd8062958353d3d5d84024911583a42aa6c652a6e3c0c9",
+      "response_hash": "f89afe260607cfa45eb288f90bb7623bd58f4a35bde97543973b43126f385842",
+      "reserved_tokens": 15098,
+      "charged_tokens": 2935,
+      "prompt_tokens": 2896,
+      "completion_tokens": 39,
+      "total_tokens": 2935,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "7f19842a-3520-4f91-adf6-25af454c119f",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5091548e0888105ba5eb1e980207b50f9873c029efb89893aec57e7f4115e61b",
+      "response_hash": "05bdcc09c67079d92f5ab4e5e06a7c1827a45e5af8575bf1ec385ad1f2d3c127",
+      "reserved_tokens": 16464,
+      "charged_tokens": 3653,
+      "prompt_tokens": 3268,
+      "completion_tokens": 385,
+      "total_tokens": 3653,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

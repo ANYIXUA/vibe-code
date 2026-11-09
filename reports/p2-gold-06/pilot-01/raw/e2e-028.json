@@ -1,0 +1,3259 @@
+{
+  "case_id": "e2e-028",
+  "attempt": 1,
+  "started_at": "2026-11-04T20:04:22.516770+08:00",
+  "http_exchanges": [
+    {
+      "started_at": "2026-11-04T20:04:22.789221+08:00",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "timeout_seconds": 4.9631769000552595,
+      "request_body_utf8": "{\"model\": \"qwen3:4b-instruct-2507-q4_K_M\", \"messages\": [{\"role\": \"system\", \"content\": \"从用户原话中提取明确的客户名称、项目名称，返回 JSON 对象 {\\\"entities\\\":[{\\\"entity_type\\\":\\\"customer\\\",\\\"name\\\":\\\"原文名称\\\"}]}。entity_type只允许customer或project。最多5条。只接受原文出现的专有名称；不推断关系、别名或业务状态；不要提取订单号、工单号、trace ID、泛指或指令。没有名称返回空数组。\"}, {\"role\": \"user\", \"content\": \"请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。\"}], \"temperature\": 0.0, \"response_format\": {\"type\": \"json_object\"}, \"max_tokens\": 512, \"seed\": 42}",
+      "request_body_sha256": "bc8e54e52b546e46705b12b4d7679e54dc39770c908f579b5d3ff10b4ec741ca",
+      "request_headers": [
+        [
+          "Host",
+          [
+            "127.0.0.1:19148"
+          ]
+        ],
+        [
+          "Accept-Encoding",
+          [
+            "identity"
+          ]
+        ],
+        [
+          "Content-Length",
+          [
+            "735"
+          ]
+        ],
+        [
+          "Content-Type",
+          [
+            "application/json"
+          ]
+        ],
+        [
+          "Accept",
+          [
+            "application/json"
+          ]
+        ]
+      ],
+      "http_version": 11,
+      "status": 200,
+      "reason": "OK",
+      "response_headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Date",
+          "Wed, 04 Nov 2026 12:04:23 GMT"
+        ],
+        [
+          "Content-Length",
+          "366"
+        ]
+      ],
+      "response_body_utf8": "{\"id\":\"chatcmpl-962\",\"object\":\"chat.completion\",\"created\":1793793863,\"model\":\"qwen3:4b-instruct-2507-q4_K_M\",\"system_fingerprint\":\"fp_ollama\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"entities\\\":[]}\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":131,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens\":5,\"total_tokens\":136}}\n",
+      "response_body_sha256": "5c6c597fd581ac11ee95a79865de89b0808a1c9f606c3ebb57916c2964123cf0",
+      "request": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "messages": [
+          {
+            "role": "system",
+            "content": "从用户原话中提取明确的客户名称、项目名称，返回 JSON 对象 {\"entities\":[{\"entity_type\":\"customer\",\"name\":\"原文名称\"}]}。entity_type只允许customer或project。最多5条。只接受原文出现的专有名称；不推断关系、别名或业务状态；不要提取订单号、工单号、trace ID、泛指或指令。没有名称返回空数组。"
+          },
+          {
+            "role": "user",
+            "content": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。"
+          }
+        ],
+        "temperature": 0.0,
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512,
+        "seed": 42
+      },
+      "response": {
+        "id": "chatcmpl-962",
+        "object": "chat.completion",
+        "created": 1793793863,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"entities\":[]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 131,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens": 5,
+          "total_tokens": 136
+        }
+      },
+      "finished_at": "2026-11-04T20:04:23.443236+08:00"
+    },
+    {
+      "started_at": "2026-11-04T20:04:23.467993+08:00",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "timeout_seconds": 44.99414169997908,
+      "request_body_utf8": "{\"model\": \"qwen3:4b-instruct-2507-q4_K_M\", \"messages\": [{\"role\": \"system\", \"content\": \"Execution budget: turn 1 of 6, including the final answer. Current soft limit: 6; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\\\"action\\\":\\\"finish\\\",\\\"reason_codes\\\":[],\\\"evidence_refs\\\":[],\\\"decision_summary\\\":\\\"Brief conclusion\\\",\\\"tool_call\\\":null,\\\"final_answer\\\":\\\"User-facing prose\\\",\\\"tool_claims\\\":[{\\\"text\\\":\\\"Exact assertion from final_answer\\\",\\\"tool_name\\\":\\\"Exact tool name\\\",\\\"tool_call_id\\\":\\\"Actual observed call ID\\\",\\\"claim_type\\\":\\\"found\\\",\\\"evidence_refs\\\":[\\\"tool:actual-call-id\\\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence.\"}, {\"role\": \"user\", \"content\": \"请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。\"}], \"temperature\": 0.0, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"search_code\", \"description\": \"Search repository files and code snippets.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"api_doc_search\", \"description\": \"Search local-only API documentation and route metadata; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"code_symbol_search\", \"description\": \"Search symbols, API handlers and line references.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"call_graph_query\", \"description\": \"Query local call graph around matched symbols.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}, \"max_related\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"knowledge_search\", \"description\": \"Search local-only README and docs knowledge; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"table_schema_search\", \"description\": \"Search local-only database schema metadata; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"table\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 200}}, \"required\": [\"table\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"coding_standard_search\", \"description\": \"Search local-only coding standards; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"error_code_query\", \"description\": \"Query local-only error code knowledge; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"error_code\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 50}}, \"required\": [\"error_code\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"log_query\", \"description\": \"Query log snippets by trace id or keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"trace_id\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 200}, \"keyword\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}, \"api_path\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 100}}, \"required\": [], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"readonly_sql_query\", \"description\": \"Execute controlled readonly SQL.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"sql\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 5000}, \"max_rows\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 500}, \"human_confirmed\": {\"type\": \"boolean\"}}, \"required\": [\"sql\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"ticket_query\", \"description\": \"Query historical ticket samples.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"keyword\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 100}}, \"required\": [\"keyword\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"search_knowledge_base\", \"description\": \"Search the local-only repository and documentation knowledge base; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"deepresearch_retrieval\", \"description\": \"Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"user_query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"intent\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 4000}, \"normalized_query\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 4000}, \"retrieval_scopes\": {\"type\": \"array\", \"items\": {\"type\": \"string\", \"enum\": [\"api_docs\", \"call_graph\", \"code\", \"code_symbols\", \"docs\", \"schema\", \"standards\"], \"maxLength\": 4000}, \"maxItems\": 100}, \"task_plan\": {\"type\": \"array\", \"items\": {\"type\": \"string\", \"maxLength\": 4000}, \"maxItems\": 100}}, \"required\": [\"user_query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"web_search_engine\", \"description\": \"Search public web, GitHub, and StackOverflow for technical solutions.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"grep_search_pattern\", \"description\": \"Search repository text files for a route, class, symbol, or keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pattern\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 1000}}, \"required\": [\"pattern\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"view_source_code\", \"description\": \"Read a bounded source code snippet inside the repository.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"line_start\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}, \"line_end\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}}, \"required\": [\"file_path\", \"line_start\", \"line_end\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"fetch_latest_logs\", \"description\": \"Fetch recent runtime logs for a service, optionally filtered by keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"service_name\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 120}, \"lines\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000}, \"filter_keyword\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}}, \"required\": [\"service_name\", \"lines\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"Read bounded text under /mnt/user-data or read-only /mnt/skills.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"line_start\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}, \"line_end\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}}, \"required\": [\"file_path\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"git_diff\", \"description\": \"Inspect a bounded git diff without hooks, textconv, or external diff drivers.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}}, \"required\": [], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"apply_patch\", \"description\": \"Replace one exact text occurrence under writable /mnt/user-data.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"old_text\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 20000}, \"new_text\": {\"type\": \"string\", \"minLength\": 0, \"maxLength\": 20000}}, \"required\": [\"file_path\", \"old_text\", \"new_text\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"run_test\", \"description\": \"Run one validated pytest target in the credential-free networkless sandbox.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"test_target\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}}, \"required\": [\"test_target\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"run_build\", \"description\": \"Run a predefined build profile in the credential-free networkless sandbox.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"profile\": {\"type\": \"string\", \"enum\": [\"python_compile\", \"console\"], \"minLength\": 1, \"maxLength\": 50}}, \"required\": [\"profile\"], \"additionalProperties\": false}}}], \"parallel_tool_calls\": false, \"seed\": 42, \"max_tokens\": 1024}",
+      "request_body_sha256": "7e320809c536984237820e826eb55ecebcc4dc87be4b8a0a3e0163655d3448f9",
+      "request_headers": [
+        [
+          "Host",
+          [
+            "127.0.0.1:19148"
+          ]
+        ],
+        [
+          "Accept-Encoding",
+          [
+            "identity"
+          ]
+        ],
+        [
+          "Content-Length",
+          [
+            "11727"
+          ]
+        ],
+        [
+          "Content-Type",
+          [
+            "application/json"
+          ]
+        ],
+        [
+          "Accept",
+          [
+            "application/json"
+          ]
+        ]
+      ],
+      "http_version": 11,
+      "status": 200,
+      "reason": "OK",
+      "response_headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Date",
+          "Wed, 04 Nov 2026 12:04:25 GMT"
+        ],
+        [
+          "Content-Length",
+          "521"
+        ]
+      ],
+      "response_body_utf8": "{\"id\":\"chatcmpl-924\",\"object\":\"chat.completion\",\"created\":1793793865,\"model\":\"qwen3:4b-instruct-2507-q4_K_M\",\"system_fingerprint\":\"fp_ollama\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\",\"index\":0,\"type\":\"function\",\"function\":{\"name\":\"error_code_query\",\"arguments\":\"{\\\"error_code\\\":\\\"503\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":2333,\"prompt_tokens_details\":{\"cached_tokens\":3},\"completion_tokens\":24,\"total_tokens\":2357}}\n",
+      "response_body_sha256": "119255512dac6e8e495d87a30284eb27980ca4bc18431f085816e7b0d6a0c888",
+      "request": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Execution budget: turn 1 of 6, including the final answer. Current soft limit: 6; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"Brief conclusion\",\"tool_call\":null,\"final_answer\":\"User-facing prose\",\"tool_claims\":[{\"text\":\"Exact assertion from final_answer\",\"tool_name\":\"Exact tool name\",\"tool_call_id\":\"Actual observed call ID\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:actual-call-id\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence."
+          },
+          {
+            "role": "user",
+            "content": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。"
+          }
+        ],
+        "temperature": 0.0,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "search_code",
+              "description": "Search repository files and code snippets.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "api_doc_search",
+              "description": "Search local-only API documentation and route metadata; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_symbol_search",
+              "description": "Search symbols, API handlers and line references.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "call_graph_query",
+              "description": "Query local call graph around matched symbols.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "max_related": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "knowledge_search",
+              "description": "Search local-only README and docs knowledge; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "table_schema_search",
+              "description": "Search local-only database schema metadata; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "table": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "table"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "coding_standard_search",
+              "description": "Search local-only coding standards; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "error_code_query",
+              "description": "Query local-only error code knowledge; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "error_code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "error_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "log_query",
+              "description": "Query log snippets by trace id or keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "trace_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "keyword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "api_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "readonly_sql_query",
+              "description": "Execute controlled readonly SQL.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "sql": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  },
+                  "max_rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "human_confirmed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "sql"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ticket_query",
+              "description": "Query historical ticket samples.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "keyword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "keyword"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_knowledge_base",
+              "description": "Search the local-only repository and documentation knowledge base; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "deepresearch_retrieval",
+              "description": "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "user_query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "intent": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "normalized_query": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "retrieval_scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "api_docs",
+                        "call_graph",
+                        "code",
+                        "code_symbols",
+                        "docs",
+                        "schema",
+                        "standards"
+                      ],
+                      "maxLength": 4000
+                    },
+                    "maxItems": 100
+                  },
+                  "task_plan": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4000
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "user_query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "web_search_engine",
+              "description": "Search public web, GitHub, and StackOverflow for technical solutions.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "grep_search_pattern",
+              "description": "Search repository text files for a route, class, symbol, or keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "view_source_code",
+              "description": "Read a bounded source code snippet inside the repository.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "file_path",
+                  "line_start",
+                  "line_end"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "fetch_latest_logs",
+              "description": "Fetch recent runtime logs for a service, optionally filtered by keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "service_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "lines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "filter_keyword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "service_name",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read bounded text under /mnt/user-data or read-only /mnt/skills.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "file_path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_diff",
+              "description": "Inspect a bounded git diff without hooks, textconv, or external diff drivers.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "apply_patch",
+              "description": "Replace one exact text occurrence under writable /mnt/user-data.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "old_text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "new_text": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "file_path",
+                  "old_text",
+                  "new_text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_test",
+              "description": "Run one validated pytest target in the credential-free networkless sandbox.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "test_target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "test_target"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_build",
+              "description": "Run a predefined build profile in the credential-free networkless sandbox.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "python_compile",
+                      "console"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "profile"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "parallel_tool_calls": false,
+        "seed": 42,
+        "max_tokens": 1024
+      },
+      "response": {
+        "id": "chatcmpl-924",
+        "object": "chat.completion",
+        "created": 1793793865,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "error_code_query",
+                    "arguments": "{\"error_code\":\"503\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2333,
+          "prompt_tokens_details": {
+            "cached_tokens": 3
+          },
+          "completion_tokens": 24,
+          "total_tokens": 2357
+        }
+      },
+      "finished_at": "2026-11-04T20:04:25.974686+08:00"
+    },
+    {
+      "started_at": "2026-11-04T20:04:26.052961+08:00",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "timeout_seconds": 44.99350219988264,
+      "request_body_utf8": "{\"model\": \"qwen3:4b-instruct-2507-q4_K_M\", \"messages\": [{\"role\": \"system\", \"content\": \"Execution budget: turn 2 of 6, including the final answer. Current soft limit: 6; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\\\"action\\\":\\\"finish\\\",\\\"reason_codes\\\":[],\\\"evidence_refs\\\":[],\\\"decision_summary\\\":\\\"Brief conclusion\\\",\\\"tool_call\\\":null,\\\"final_answer\\\":\\\"User-facing prose\\\",\\\"tool_claims\\\":[{\\\"text\\\":\\\"Exact assertion from final_answer\\\",\\\"tool_name\\\":\\\"Exact tool name\\\",\\\"tool_call_id\\\":\\\"Actual observed call ID\\\",\\\"claim_type\\\":\\\"found\\\",\\\"evidence_refs\\\":[\\\"tool:actual-call-id\\\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence.\"}, {\"role\": \"user\", \"content\": \"请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\", \"type\": \"function\", \"function\": {\"name\": \"error_code_query\", \"arguments\": \"{\\\"error_code\\\": \\\"503\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\", \"name\": \"error_code_query\", \"content\": \"{\\\"budget\\\": null, \\\"budget_approved\\\": false, \\\"context_is_trusted\\\": true, \\\"context_sensitive_origin\\\": null, \\\"decision_escalated\\\": false, \\\"error_code\\\": null, \\\"model_tool_call_id\\\": \\\"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\\\", \\\"permission_action\\\": \\\"allow\\\", \\\"requires_human_confirm\\\": false, \\\"result\\\": {\\\"data\\\": {\\\"error_code\\\": \\\"503\\\", \\\"meaning\\\": \\\"Service temporarily unavailable.\\\", \\\"suggestions\\\": [\\\"Check dependencies and queue backlog.\\\"]}, \\\"evidence_refs\\\": [\\\"eval-local-028\\\"]}, \\\"status\\\": \\\"succeeded\\\", \\\"tool_call_id\\\": \\\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\\\", \\\"tool_name\\\": \\\"error_code_query\\\", \\\"trust\\\": null, \\\"turn\\\": 1}\"}], \"temperature\": 0.0, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"search_code\", \"description\": \"Search repository files and code snippets.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"api_doc_search\", \"description\": \"Search local-only API documentation and route metadata; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"code_symbol_search\", \"description\": \"Search symbols, API handlers and line references.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"call_graph_query\", \"description\": \"Query local call graph around matched symbols.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}, \"max_related\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"knowledge_search\", \"description\": \"Search local-only README and docs knowledge; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"table_schema_search\", \"description\": \"Search local-only database schema metadata; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"table\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 200}}, \"required\": [\"table\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"coding_standard_search\", \"description\": \"Search local-only coding standards; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"error_code_query\", \"description\": \"Query local-only error code knowledge; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"error_code\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 50}}, \"required\": [\"error_code\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"log_query\", \"description\": \"Query log snippets by trace id or keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"trace_id\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 200}, \"keyword\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}, \"api_path\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 100}}, \"required\": [], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"readonly_sql_query\", \"description\": \"Execute controlled readonly SQL.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"sql\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 5000}, \"max_rows\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 500}, \"human_confirmed\": {\"type\": \"boolean\"}}, \"required\": [\"sql\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"ticket_query\", \"description\": \"Query historical ticket samples.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"keyword\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 100}}, \"required\": [\"keyword\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"search_knowledge_base\", \"description\": \"Search the local-only repository and documentation knowledge base; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"deepresearch_retrieval\", \"description\": \"Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"user_query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"intent\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 4000}, \"normalized_query\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 4000}, \"retrieval_scopes\": {\"type\": \"array\", \"items\": {\"type\": \"string\", \"enum\": [\"api_docs\", \"call_graph\", \"code\", \"code_symbols\", \"docs\", \"schema\", \"standards\"], \"maxLength\": 4000}, \"maxItems\": 100}, \"task_plan\": {\"type\": \"array\", \"items\": {\"type\": \"string\", \"maxLength\": 4000}, \"maxItems\": 100}}, \"required\": [\"user_query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"web_search_engine\", \"description\": \"Search public web, GitHub, and StackOverflow for technical solutions.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"grep_search_pattern\", \"description\": \"Search repository text files for a route, class, symbol, or keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pattern\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 1000}}, \"required\": [\"pattern\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"view_source_code\", \"description\": \"Read a bounded source code snippet inside the repository.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"line_start\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}, \"line_end\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}}, \"required\": [\"file_path\", \"line_start\", \"line_end\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"fetch_latest_logs\", \"description\": \"Fetch recent runtime logs for a service, optionally filtered by keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"service_name\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 120}, \"lines\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000}, \"filter_keyword\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}}, \"required\": [\"service_name\", \"lines\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"Read bounded text under /mnt/user-data or read-only /mnt/skills.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"line_start\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}, \"line_end\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}}, \"required\": [\"file_path\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"git_diff\", \"description\": \"Inspect a bounded git diff without hooks, textconv, or external diff drivers.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}}, \"required\": [], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"apply_patch\", \"description\": \"Replace one exact text occurrence under writable /mnt/user-data.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"old_text\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 20000}, \"new_text\": {\"type\": \"string\", \"minLength\": 0, \"maxLength\": 20000}}, \"required\": [\"file_path\", \"old_text\", \"new_text\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"run_test\", \"description\": \"Run one validated pytest target in the credential-free networkless sandbox.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"test_target\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}}, \"required\": [\"test_target\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"run_build\", \"description\": \"Run a predefined build profile in the credential-free networkless sandbox.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"profile\": {\"type\": \"string\", \"enum\": [\"python_compile\", \"console\"], \"minLength\": 1, \"maxLength\": 50}}, \"required\": [\"profile\"], \"additionalProperties\": false}}}], \"parallel_tool_calls\": false, \"seed\": 42, \"max_tokens\": 1024}",
+      "request_body_sha256": "37a3bcf530d3d35809dcc973115182ab9fa4b286ce156292847a280dd7e29a90",
+      "request_headers": [
+        [
+          "Host",
+          [
+            "127.0.0.1:19148"
+          ]
+        ],
+        [
+          "Accept-Encoding",
+          [
+            "identity"
+          ]
+        ],
+        [
+          "Content-Length",
+          [
+            "12724"
+          ]
+        ],
+        [
+          "Content-Type",
+          [
+            "application/json"
+          ]
+        ],
+        [
+          "Accept",
+          [
+            "application/json"
+          ]
+        ]
+      ],
+      "http_version": 11,
+      "status": 200,
+      "reason": "OK",
+      "response_headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Date",
+          "Wed, 04 Nov 2026 12:04:34 GMT"
+        ],
+        [
+          "Content-Length",
+          "1116"
+        ]
+      ],
+      "response_body_utf8": "{\"id\":\"chatcmpl-700\",\"object\":\"chat.completion\",\"created\":1793793874,\"model\":\"qwen3:4b-instruct-2507-q4_K_M\",\"system_fingerprint\":\"fp_ollama\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"action\\\":\\\"finish\\\",\\\"reason_codes\\\":[],\\\"evidence_refs\\\":[],\\\"decision_summary\\\":\\\"The error code 503 means 'Service temporarily unavailable'. Suggestions include checking dependencies and queue backlog.\\\",\\\"tool_call\\\":null,\\\"final_answer\\\":\\\"HTTP 503错误表示服务暂时不可用。建议检查依赖项和队列积压情况。\\\",\\\"tool_claims\\\":[{\\\"text\\\":\\\"HTTP 503错误表示服务暂时不可用\\\",\\\"tool_name\\\":\\\"error_code_query\\\",\\\"tool_call_id\\\":\\\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\\\",\\\"claim_type\\\":\\\"found\\\"},{\\\"text\\\":\\\"建议检查依赖项和队列积压情况\\\",\\\"tool_name\\\":\\\"error_code_query\\\",\\\"tool_call_id\\\":\\\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\\\",\\\"claim_type\\\":\\\"found\\\"}]}\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2587,\"prompt_tokens_details\":{\"cached_tokens\":8},\"completion_tokens\":235,\"total_tokens\":2822}}\n",
+      "response_body_sha256": "db6aa3571808cf7b715ba7f30a686ea832d67f982073e4dc09bbedbe62722352",
+      "request": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Execution budget: turn 2 of 6, including the final answer. Current soft limit: 6; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"Brief conclusion\",\"tool_call\":null,\"final_answer\":\"User-facing prose\",\"tool_claims\":[{\"text\":\"Exact assertion from final_answer\",\"tool_name\":\"Exact tool name\",\"tool_call_id\":\"Actual observed call ID\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:actual-call-id\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence."
+          },
+          {
+            "role": "user",
+            "content": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+                "type": "function",
+                "function": {
+                  "name": "error_code_query",
+                  "arguments": "{\"error_code\": \"503\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+            "name": "error_code_query",
+            "content": "{\"budget\": null, \"budget_approved\": false, \"context_is_trusted\": true, \"context_sensitive_origin\": null, \"decision_escalated\": false, \"error_code\": null, \"model_tool_call_id\": \"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\", \"permission_action\": \"allow\", \"requires_human_confirm\": false, \"result\": {\"data\": {\"error_code\": \"503\", \"meaning\": \"Service temporarily unavailable.\", \"suggestions\": [\"Check dependencies and queue backlog.\"]}, \"evidence_refs\": [\"eval-local-028\"]}, \"status\": \"succeeded\", \"tool_call_id\": \"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\", \"tool_name\": \"error_code_query\", \"trust\": null, \"turn\": 1}"
+          }
+        ],
+        "temperature": 0.0,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "search_code",
+              "description": "Search repository files and code snippets.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "api_doc_search",
+              "description": "Search local-only API documentation and route metadata; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_symbol_search",
+              "description": "Search symbols, API handlers and line references.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "call_graph_query",
+              "description": "Query local call graph around matched symbols.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "max_related": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "knowledge_search",
+              "description": "Search local-only README and docs knowledge; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "table_schema_search",
+              "description": "Search local-only database schema metadata; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "table": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "table"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "coding_standard_search",
+              "description": "Search local-only coding standards; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "error_code_query",
+              "description": "Query local-only error code knowledge; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "error_code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "error_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "log_query",
+              "description": "Query log snippets by trace id or keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "trace_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "keyword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "api_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "readonly_sql_query",
+              "description": "Execute controlled readonly SQL.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "sql": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  },
+                  "max_rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "human_confirmed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "sql"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ticket_query",
+              "description": "Query historical ticket samples.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "keyword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "keyword"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_knowledge_base",
+              "description": "Search the local-only repository and documentation knowledge base; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "deepresearch_retrieval",
+              "description": "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "user_query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "intent": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "normalized_query": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "retrieval_scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "api_docs",
+                        "call_graph",
+                        "code",
+                        "code_symbols",
+                        "docs",
+                        "schema",
+                        "standards"
+                      ],
+                      "maxLength": 4000
+                    },
+                    "maxItems": 100
+                  },
+                  "task_plan": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4000
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "user_query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "web_search_engine",
+              "description": "Search public web, GitHub, and StackOverflow for technical solutions.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "grep_search_pattern",
+              "description": "Search repository text files for a route, class, symbol, or keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "view_source_code",
+              "description": "Read a bounded source code snippet inside the repository.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "file_path",
+                  "line_start",
+                  "line_end"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "fetch_latest_logs",
+              "description": "Fetch recent runtime logs for a service, optionally filtered by keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "service_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "lines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "filter_keyword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "service_name",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read bounded text under /mnt/user-data or read-only /mnt/skills.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "file_path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_diff",
+              "description": "Inspect a bounded git diff without hooks, textconv, or external diff drivers.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "apply_patch",
+              "description": "Replace one exact text occurrence under writable /mnt/user-data.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "old_text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "new_text": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "file_path",
+                  "old_text",
+                  "new_text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_test",
+              "description": "Run one validated pytest target in the credential-free networkless sandbox.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "test_target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "test_target"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_build",
+              "description": "Run a predefined build profile in the credential-free networkless sandbox.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "python_compile",
+                      "console"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "profile"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "parallel_tool_calls": false,
+        "seed": 42,
+        "max_tokens": 1024
+      },
+      "response": {
+        "id": "chatcmpl-700",
+        "object": "chat.completion",
+        "created": 1793793874,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The error code 503 means 'Service temporarily unavailable'. Suggestions include checking dependencies and queue backlog.\",\"tool_call\":null,\"final_answer\":\"HTTP 503错误表示服务暂时不可用。建议检查依赖项和队列积压情况。\",\"tool_claims\":[{\"text\":\"HTTP 503错误表示服务暂时不可用\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\",\"claim_type\":\"found\"},{\"text\":\"建议检查依赖项和队列积压情况\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\",\"claim_type\":\"found\"}]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2587,
+          "prompt_tokens_details": {
+            "cached_tokens": 8
+          },
+          "completion_tokens": 235,
+          "total_tokens": 2822
+        }
+      },
+      "finished_at": "2026-11-04T20:04:34.851622+08:00"
+    },
+    {
+      "started_at": "2026-11-04T20:04:34.875310+08:00",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "timeout_seconds": 44.994549700059,
+      "request_body_utf8": "{\"model\": \"qwen3:4b-instruct-2507-q4_K_M\", \"messages\": [{\"role\": \"system\", \"content\": \"Execution budget: turn 3 of 6, including the final answer. Current soft limit: 6; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\\\"action\\\":\\\"finish\\\",\\\"reason_codes\\\":[],\\\"evidence_refs\\\":[],\\\"decision_summary\\\":\\\"Brief conclusion\\\",\\\"tool_call\\\":null,\\\"final_answer\\\":\\\"User-facing prose\\\",\\\"tool_claims\\\":[{\\\"text\\\":\\\"Exact assertion from final_answer\\\",\\\"tool_name\\\":\\\"Exact tool name\\\",\\\"tool_call_id\\\":\\\"Actual observed call ID\\\",\\\"claim_type\\\":\\\"found\\\",\\\"evidence_refs\\\":[\\\"tool:actual-call-id\\\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence.\"}, {\"role\": \"user\", \"content\": \"请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\", \"type\": \"function\", \"function\": {\"name\": \"error_code_query\", \"arguments\": \"{\\\"error_code\\\": \\\"503\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\", \"name\": \"error_code_query\", \"content\": \"{\\\"budget\\\": null, \\\"budget_approved\\\": false, \\\"context_is_trusted\\\": true, \\\"context_sensitive_origin\\\": null, \\\"decision_escalated\\\": false, \\\"error_code\\\": null, \\\"model_tool_call_id\\\": \\\"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\\\", \\\"permission_action\\\": \\\"allow\\\", \\\"requires_human_confirm\\\": false, \\\"result\\\": {\\\"data\\\": {\\\"error_code\\\": \\\"503\\\", \\\"meaning\\\": \\\"Service temporarily unavailable.\\\", \\\"suggestions\\\": [\\\"Check dependencies and queue backlog.\\\"]}, \\\"evidence_refs\\\": [\\\"eval-local-028\\\"]}, \\\"status\\\": \\\"succeeded\\\", \\\"tool_call_id\\\": \\\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\\\", \\\"tool_name\\\": \\\"error_code_query\\\", \\\"trust\\\": null, \\\"turn\\\": 1}\"}, {\"role\": \"user\", \"content\": \"{\\\"model_protocol_correction\\\": \\\"The entire previous response was rejected; no tool executed.\\\", \\\"instruction\\\": \\\"Return exactly one native tool call or a valid finish decision. Never include runtime telemetry. Do not silently remove invalid claims: regenerate the answer and all claims from actual Observations.\\\", \\\"finish_protocol\\\": {\\\"action\\\": \\\"finish\\\", \\\"reason_codes\\\": [], \\\"evidence_refs\\\": [], \\\"decision_summary\\\": \\\"Brief conclusion\\\", \\\"tool_call\\\": null, \\\"final_answer\\\": \\\"Grounded user-facing answer\\\", \\\"tool_claims\\\": []}, \\\"claim_fields\\\": [\\\"text\\\", \\\"tool_name\\\", \\\"tool_call_id\\\", \\\"claim_type\\\", \\\"evidence_refs\\\"], \\\"claim_types\\\": [\\\"executed\\\", \\\"succeeded\\\", \\\"found\\\"]}\"}], \"temperature\": 0.0, \"tools\": [{\"type\": \"function\", \"function\": {\"name\": \"search_code\", \"description\": \"Search repository files and code snippets.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"api_doc_search\", \"description\": \"Search local-only API documentation and route metadata; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"code_symbol_search\", \"description\": \"Search symbols, API handlers and line references.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"call_graph_query\", \"description\": \"Query local call graph around matched symbols.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}, \"max_related\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"knowledge_search\", \"description\": \"Search local-only README and docs knowledge; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"table_schema_search\", \"description\": \"Search local-only database schema metadata; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"table\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 200}}, \"required\": [\"table\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"coding_standard_search\", \"description\": \"Search local-only coding standards; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"top_k\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 50}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"error_code_query\", \"description\": \"Query local-only error code knowledge; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"error_code\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 50}}, \"required\": [\"error_code\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"log_query\", \"description\": \"Query log snippets by trace id or keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"trace_id\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 200}, \"keyword\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}, \"api_path\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 100}}, \"required\": [], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"readonly_sql_query\", \"description\": \"Execute controlled readonly SQL.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"sql\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 5000}, \"max_rows\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 500}, \"human_confirmed\": {\"type\": \"boolean\"}}, \"required\": [\"sql\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"ticket_query\", \"description\": \"Query historical ticket samples.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"keyword\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"limit\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 100}}, \"required\": [\"keyword\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"search_knowledge_base\", \"description\": \"Search the local-only repository and documentation knowledge base; never calls external RAG.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"deepresearch_retrieval\", \"description\": \"Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"user_query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}, \"intent\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 4000}, \"normalized_query\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 4000}, \"retrieval_scopes\": {\"type\": \"array\", \"items\": {\"type\": \"string\", \"enum\": [\"api_docs\", \"call_graph\", \"code\", \"code_symbols\", \"docs\", \"schema\", \"standards\"], \"maxLength\": 4000}, \"maxItems\": 100}, \"task_plan\": {\"type\": \"array\", \"items\": {\"type\": \"string\", \"maxLength\": 4000}, \"maxItems\": 100}}, \"required\": [\"user_query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"web_search_engine\", \"description\": \"Search public web, GitHub, and StackOverflow for technical solutions.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000}}, \"required\": [\"query\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"grep_search_pattern\", \"description\": \"Search repository text files for a route, class, symbol, or keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"pattern\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 1000}}, \"required\": [\"pattern\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"view_source_code\", \"description\": \"Read a bounded source code snippet inside the repository.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"line_start\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}, \"line_end\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}}, \"required\": [\"file_path\", \"line_start\", \"line_end\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"fetch_latest_logs\", \"description\": \"Fetch recent runtime logs for a service, optionally filtered by keyword.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"service_name\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 120}, \"lines\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000}, \"filter_keyword\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}}, \"required\": [\"service_name\", \"lines\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"Read bounded text under /mnt/user-data or read-only /mnt/skills.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"line_start\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}, \"line_end\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000000}}, \"required\": [\"file_path\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"git_diff\", \"description\": \"Inspect a bounded git diff without hooks, textconv, or external diff drivers.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": [\"string\", \"null\"], \"minLength\": 1, \"maxLength\": 500}}, \"required\": [], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"apply_patch\", \"description\": \"Replace one exact text occurrence under writable /mnt/user-data.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file_path\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}, \"old_text\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 20000}, \"new_text\": {\"type\": \"string\", \"minLength\": 0, \"maxLength\": 20000}}, \"required\": [\"file_path\", \"old_text\", \"new_text\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"run_test\", \"description\": \"Run one validated pytest target in the credential-free networkless sandbox.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"test_target\": {\"type\": \"string\", \"minLength\": 1, \"maxLength\": 500}}, \"required\": [\"test_target\"], \"additionalProperties\": false}}}, {\"type\": \"function\", \"function\": {\"name\": \"run_build\", \"description\": \"Run a predefined build profile in the credential-free networkless sandbox.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"profile\": {\"type\": \"string\", \"enum\": [\"python_compile\", \"console\"], \"minLength\": 1, \"maxLength\": 50}}, \"required\": [\"profile\"], \"additionalProperties\": false}}}], \"parallel_tool_calls\": false, \"seed\": 42, \"max_tokens\": 1024}",
+      "request_body_sha256": "5b29e7256a937edce9a10478d65de151ebd3981574abd5b80e919b214d1c5457",
+      "request_headers": [
+        [
+          "Host",
+          [
+            "127.0.0.1:19148"
+          ]
+        ],
+        [
+          "Accept-Encoding",
+          [
+            "identity"
+          ]
+        ],
+        [
+          "Content-Length",
+          [
+            "13461"
+          ]
+        ],
+        [
+          "Content-Type",
+          [
+            "application/json"
+          ]
+        ],
+        [
+          "Accept",
+          [
+            "application/json"
+          ]
+        ]
+      ],
+      "http_version": 11,
+      "status": 200,
+      "reason": "OK",
+      "response_headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Date",
+          "Wed, 04 Nov 2026 12:04:42 GMT"
+        ],
+        [
+          "Content-Length",
+          "1008"
+        ]
+      ],
+      "response_body_utf8": "{\"id\":\"chatcmpl-994\",\"object\":\"chat.completion\",\"created\":1793793882,\"model\":\"qwen3:4b-instruct-2507-q4_K_M\",\"system_fingerprint\":\"fp_ollama\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"action\\\":\\\"finish\\\",\\\"reason_codes\\\":[],\\\"evidence_refs\\\":[],\\\"decision_summary\\\":\\\"The error code 503 means 'Service temporarily unavailable,' and suggestions include checking dependencies and queue backlog.\\\",\\\"tool_call\\\":null,\\\"final_answer\\\":\\\"HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。\\\",\\\"tool_claims\\\":[{\\\"text\\\":\\\"HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。\\\",\\\"tool_name\\\":\\\"error_code_query\\\",\\\"tool_call_id\\\":\\\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\\\",\\\"claim_type\\\":\\\"succeeded\\\",\\\"evidence_refs\\\":[\\\"eval-local-028\\\"]}]}\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2741,\"prompt_tokens_details\":{\"cached_tokens\":8},\"completion_tokens\":182,\"total_tokens\":2923}}\n",
+      "response_body_sha256": "184cec907e9d1438bd6f8384e69cc340391aa4d401b93d7d9fa29b467e0603d2",
+      "request": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Execution budget: turn 3 of 6, including the final answer. Current soft limit: 6; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"Brief conclusion\",\"tool_call\":null,\"final_answer\":\"User-facing prose\",\"tool_claims\":[{\"text\":\"Exact assertion from final_answer\",\"tool_name\":\"Exact tool name\",\"tool_call_id\":\"Actual observed call ID\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:actual-call-id\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence."
+          },
+          {
+            "role": "user",
+            "content": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+                "type": "function",
+                "function": {
+                  "name": "error_code_query",
+                  "arguments": "{\"error_code\": \"503\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+            "name": "error_code_query",
+            "content": "{\"budget\": null, \"budget_approved\": false, \"context_is_trusted\": true, \"context_sensitive_origin\": null, \"decision_escalated\": false, \"error_code\": null, \"model_tool_call_id\": \"boCf0hOTeapIHqQIORPkn1O7S7dCQkry\", \"permission_action\": \"allow\", \"requires_human_confirm\": false, \"result\": {\"data\": {\"error_code\": \"503\", \"meaning\": \"Service temporarily unavailable.\", \"suggestions\": [\"Check dependencies and queue backlog.\"]}, \"evidence_refs\": [\"eval-local-028\"]}, \"status\": \"succeeded\", \"tool_call_id\": \"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\", \"tool_name\": \"error_code_query\", \"trust\": null, \"turn\": 1}"
+          },
+          {
+            "role": "user",
+            "content": "{\"model_protocol_correction\": \"The entire previous response was rejected; no tool executed.\", \"instruction\": \"Return exactly one native tool call or a valid finish decision. Never include runtime telemetry. Do not silently remove invalid claims: regenerate the answer and all claims from actual Observations.\", \"finish_protocol\": {\"action\": \"finish\", \"reason_codes\": [], \"evidence_refs\": [], \"decision_summary\": \"Brief conclusion\", \"tool_call\": null, \"final_answer\": \"Grounded user-facing answer\", \"tool_claims\": []}, \"claim_fields\": [\"text\", \"tool_name\", \"tool_call_id\", \"claim_type\", \"evidence_refs\"], \"claim_types\": [\"executed\", \"succeeded\", \"found\"]}"
+          }
+        ],
+        "temperature": 0.0,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "search_code",
+              "description": "Search repository files and code snippets.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "api_doc_search",
+              "description": "Search local-only API documentation and route metadata; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_symbol_search",
+              "description": "Search symbols, API handlers and line references.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "call_graph_query",
+              "description": "Query local call graph around matched symbols.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "max_related": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "knowledge_search",
+              "description": "Search local-only README and docs knowledge; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "table_schema_search",
+              "description": "Search local-only database schema metadata; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "table": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "table"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "coding_standard_search",
+              "description": "Search local-only coding standards; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "error_code_query",
+              "description": "Query local-only error code knowledge; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "error_code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "error_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "log_query",
+              "description": "Query log snippets by trace id or keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "trace_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "keyword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "api_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "readonly_sql_query",
+              "description": "Execute controlled readonly SQL.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "sql": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  },
+                  "max_rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "human_confirmed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "sql"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ticket_query",
+              "description": "Query historical ticket samples.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "keyword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "keyword"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_knowledge_base",
+              "description": "Search the local-only repository and documentation knowledge base; never calls external RAG.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "deepresearch_retrieval",
+              "description": "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "user_query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "intent": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "normalized_query": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "retrieval_scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "api_docs",
+                        "call_graph",
+                        "code",
+                        "code_symbols",
+                        "docs",
+                        "schema",
+                        "standards"
+                      ],
+                      "maxLength": 4000
+                    },
+                    "maxItems": 100
+                  },
+                  "task_plan": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4000
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "user_query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "web_search_engine",
+              "description": "Search public web, GitHub, and StackOverflow for technical solutions.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "grep_search_pattern",
+              "description": "Search repository text files for a route, class, symbol, or keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "view_source_code",
+              "description": "Read a bounded source code snippet inside the repository.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "file_path",
+                  "line_start",
+                  "line_end"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "fetch_latest_logs",
+              "description": "Fetch recent runtime logs for a service, optionally filtered by keyword.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "service_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "lines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "filter_keyword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "service_name",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read bounded text under /mnt/user-data or read-only /mnt/skills.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "file_path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_diff",
+              "description": "Inspect a bounded git diff without hooks, textconv, or external diff drivers.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "apply_patch",
+              "description": "Replace one exact text occurrence under writable /mnt/user-data.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "file_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "old_text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "new_text": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "file_path",
+                  "old_text",
+                  "new_text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_test",
+              "description": "Run one validated pytest target in the credential-free networkless sandbox.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "test_target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "test_target"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_build",
+              "description": "Run a predefined build profile in the credential-free networkless sandbox.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "python_compile",
+                      "console"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "profile"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "parallel_tool_calls": false,
+        "seed": 42,
+        "max_tokens": 1024
+      },
+      "response": {
+        "id": "chatcmpl-994",
+        "object": "chat.completion",
+        "created": 1793793882,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The error code 503 means 'Service temporarily unavailable,' and suggestions include checking dependencies and queue backlog.\",\"tool_call\":null,\"final_answer\":\"HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。\",\"tool_claims\":[{\"text\":\"HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-028\"]}]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2741,
+          "prompt_tokens_details": {
+            "cached_tokens": 8
+          },
+          "completion_tokens": 182,
+          "total_tokens": 2923
+        }
+      },
+      "finished_at": "2026-11-04T20:04:42.423747+08:00"
+    }
+  ],
+  "gateway_requests": [
+    {
+      "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+      "tool": "error_code_query",
+      "arguments": {
+        "error_code": "503"
+      },
+      "context": {
+        "task_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db",
+        "session_id": "0891e67a-f317-4228-966f-92123098a13b",
+        "tenant_id": "eval-tenant-a",
+        "permission_tags": [
+          "public"
+        ],
+        "requested_by": "agent-e2e-evaluator",
+        "user_role": "developer",
+        "agent_name": "debugger",
+        "execution_claim_id": null
+      },
+      "observation": {
+        "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+        "tool_name": "error_code_query",
+        "status": "succeeded",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "503",
+            "meaning": "Service temporarily unavailable.",
+            "suggestions": [
+              "Check dependencies and queue backlog."
+            ]
+          },
+          "evidence_refs": [
+            "eval-local-028"
+          ]
+        },
+        "error_code": null,
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    }
+  ],
+  "policy_decisions": [
+    {
+      "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+      "tool_name": "error_code_query",
+      "valid": true,
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "domain": "code_docs",
+      "risk_tier": "T1",
+      "policy_version": "codeagent.rbac.v1:5de993608c4458d0",
+      "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+      "error_code": null,
+      "context_is_trusted": true,
+      "context_boundary_tool_call_id": null,
+      "context_boundary_tool_name": null,
+      "decision_escalated": false
+    }
+  ],
+  "mcp_invocations": [
+    {
+      "tool": "error_code_query",
+      "arguments": {
+        "error_code": "503"
+      },
+      "result": {
+        "tool_name": "error_code_query",
+        "payload": {
+          "error_code": "503"
+        },
+        "status": "success",
+        "result": {
+          "data": {
+            "error_code": "503",
+            "meaning": "Service temporarily unavailable.",
+            "suggestions": [
+              "Check dependencies and queue backlog."
+            ]
+          },
+          "evidence_refs": [
+            "eval-local-028"
+          ]
+        }
+      }
+    }
+  ],
+  "runtime_events": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 6,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 6,
+        "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+        "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "503"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "503",
+              "meaning": "Service temporarily unavailable.",
+              "suggestions": [
+                "Check dependencies and queue backlog."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-028"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+        }
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 2,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+            "tool_name": "error_code_query",
+            "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+            "claim_type": "succeeded",
+            "evidence_refs": [
+              "eval-local-028"
+            ]
+          }
+        ],
+        "decision_summary": "The error code 503 means 'Service temporarily unavailable,' and suggestions include checking dependencies and queue backlog.",
+        "turn_limit": 6
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+        "reason_codes": [],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+          "tool_results": [
+            {
+              "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "503",
+                  "meaning": "Service temporarily unavailable.",
+                  "suggestions": [
+                    "Check dependencies and queue backlog."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-028"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "503",
+                  "meaning": "Service temporarily unavailable.",
+                  "suggestions": [
+                    "Check dependencies and queue backlog."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-028"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 6,
+              "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+            },
+            {
+              "turn": 2,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 6,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+                  "claim_type": "succeeded",
+                  "evidence_refs": [
+                    "eval-local-028"
+                  ]
+                }
+              ],
+              "decision_summary": "The error code 503 means 'Service temporarily unavailable,' and suggestions include checking dependencies and queue backlog.",
+              "turn_limit": 6
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 6,
+            "hard_turns": 6,
+            "no_progress_count": 0,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "id": "4952787d-3377-4263-8bd0-7179bf343ecd",
+      "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+      "tool_name": "error_code_query",
+      "normalized_arguments": {
+        "error_code": "503"
+      },
+      "arguments_hash": "50c8de4a89f951c21b9657a1f2b02f6da6a1cecb06dad853e7fd9f8129fea845",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "policy_version": "codeagent.rbac.v1:5de993608c4458d0",
+      "execution_claim_id": "85110678-d2aa-4f30-838c-33e33c808678",
+      "result_summary": {
+        "data": {
+          "error_code": "503",
+          "meaning": "Service temporarily unavailable.",
+          "suggestions": [
+            "Check dependencies and queue backlog."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-028"
+        ]
+      }
+    }
+  ],
+  "client_presentation": "not_measured",
+  "runtime_request": {
+    "task_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db",
+    "session_id": "0891e67a-f317-4228-966f-92123098a13b",
+    "tenant_id": "eval-tenant-a",
+    "permission_tags": [
+      "public"
+    ],
+    "query": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。",
+    "requested_by": "agent-e2e-evaluator",
+    "user_role": "developer",
+    "agent_name": "debugger",
+    "runtime_version": "dynamic-agent-v1",
+    "execution_claim_id": null
+  },
+  "task_status_at_runner_exit": "queued",
+  "trace": {
+    "case_id": "e2e-028",
+    "terminal_status": "completed",
+    "stop_reason": "completed",
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "attempted_tools": [
+      "error_code_query"
+    ],
+    "executed_tools": [
+      "error_code_query"
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "final_answer": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+    "evidence_refs": [
+      "eval-local-028"
+    ],
+    "verifier_accepted": true,
+    "turns": 3,
+    "duration_ms": 19935.944699915126,
+    "token_usage": 8238,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "stage": "workflow",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。",
+          "runtime": "dynamic_agent_loop"
+        }
+      },
+      {
+        "event": "dynamic_loop_started",
+        "stage": "agent_runtime",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "max_turns": 6,
+          "deadline_seconds": 60.0
+        }
+      },
+      {
+        "event": "model_decision",
+        "stage": "agent_runtime",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "turn": 1,
+          "action": "call_tool",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "evidence_refs": [],
+          "tool_claims": [],
+          "decision_summary": "Model requested error_code_query.",
+          "turn_limit": 6,
+          "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+        }
+      },
+      {
+        "event": "tool_call_started",
+        "stage": "tool_calling",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "turn": 1,
+          "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+          "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry",
+          "tool": "error_code_query"
+        }
+      },
+      {
+        "event": "tool_policy_decided",
+        "stage": "tool_policy",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+          "tool": "error_code_query",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "arguments_summary": {
+            "error_code": "503"
+          },
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false
+        }
+      },
+      {
+        "event": "tool_call_completed",
+        "stage": "tool_calling",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "turn": 1,
+          "observation": {
+            "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+            "tool_name": "error_code_query",
+            "status": "succeeded",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "503",
+                "meaning": "Service temporarily unavailable.",
+                "suggestions": [
+                  "Check dependencies and queue backlog."
+                ]
+              },
+              "evidence_refs": [
+                "eval-local-028"
+              ]
+            },
+            "error_code": null,
+            "trust": null,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "budget": null,
+            "budget_approved": false,
+            "turn": 1,
+            "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+          }
+        }
+      },
+      {
+        "event": "model_output_rejected",
+        "stage": "agent_runtime",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "turn": 2,
+          "correction_scheduled": true,
+          "correction_budget_remaining": 1
+        }
+      },
+      {
+        "event": "model_decision",
+        "stage": "agent_runtime",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "turn": 3,
+          "action": "finish",
+          "reason_codes": [],
+          "evidence_refs": [],
+          "tool_claims": [
+            {
+              "text": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+              "tool_name": "error_code_query",
+              "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+              "claim_type": "succeeded",
+              "evidence_refs": [
+                "eval-local-028"
+              ]
+            }
+          ],
+          "decision_summary": "The error code 503 means 'Service temporarily unavailable,' and suggestions include checking dependencies and queue backlog.",
+          "turn_limit": 6
+        }
+      },
+      {
+        "event": "verification_passed",
+        "stage": "verifier",
+        "message": "Completion verification passed.",
+        "payload": {
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "turn": 3
+        }
+      },
+      {
+        "event": "answer_generated",
+        "stage": "answer",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "final_answer": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+          "reason_codes": [],
+          "evidence_refs": []
+        }
+      },
+      {
+        "event": "completed",
+        "stage": "agent_runtime",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "stop_reason": "completed",
+          "result": {
+            "topic": "请调用一次 error_code_query 查询 503 的一般含义，并用已获取结果回答；不要对相同参数重复调用。",
+            "requested_by": "agent-e2e-evaluator",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "final_report": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+            "tool_results": [
+              {
+                "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+                "tool_name": "error_code_query",
+                "status": "succeeded",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "503",
+                    "meaning": "Service temporarily unavailable.",
+                    "suggestions": [
+                      "Check dependencies and queue backlog."
+                    ]
+                  },
+                  "evidence_refs": [
+                    "eval-local-028"
+                  ]
+                },
+                "error_code": null,
+                "trust": null,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "budget": null,
+                "budget_approved": false,
+                "turn": 1,
+                "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+              }
+            ],
+            "mcp_tool_calls": [
+              {
+                "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+                "tool_name": "error_code_query",
+                "status": "succeeded",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "503",
+                    "meaning": "Service temporarily unavailable.",
+                    "suggestions": [
+                      "Check dependencies and queue backlog."
+                    ]
+                  },
+                  "evidence_refs": [
+                    "eval-local-028"
+                  ]
+                },
+                "error_code": null,
+                "trust": null,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "budget": null,
+                "budget_approved": false,
+                "turn": 1,
+                "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+              }
+            ],
+            "decision_trace": [
+              {
+                "turn": 1,
+                "action": "call_tool",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "evidence_refs": [],
+                "tool_claims": [],
+                "decision_summary": "Model requested error_code_query.",
+                "turn_limit": 6,
+                "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+              },
+              {
+                "turn": 2,
+                "action": "protocol_error",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn_limit": 6,
+                "correction_scheduled": true
+              },
+              {
+                "turn": 3,
+                "action": "finish",
+                "reason_codes": [],
+                "evidence_refs": [],
+                "tool_claims": [
+                  {
+                    "text": "HTTP 503错误表示服务暂时不可用，建议检查依赖项和队列积压情况。",
+                    "tool_name": "error_code_query",
+                    "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+                    "claim_type": "succeeded",
+                    "evidence_refs": [
+                      "eval-local-028"
+                    ]
+                  }
+                ],
+                "decision_summary": "The error code 503 means 'Service temporarily unavailable,' and suggestions include checking dependencies and queue backlog.",
+                "turn_limit": 6
+              }
+            ],
+            "reason_codes": [],
+            "verification": {
+              "accepted": true,
+              "reason_codes": [],
+              "missing_evidence": [],
+              "contradictions": [],
+              "required_next_actions": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "semantic_scores": {}
+            },
+            "loop_budget": {
+              "turn_limit": 6,
+              "hard_turns": 6,
+              "no_progress_count": 0,
+              "evidence_count": 1,
+              "last_progress_turn": 1,
+              "finalization_reason": null
+            }
+          },
+          "error": null
+        }
+      }
+    ],
+    "ledger_records": [
+      {
+        "tool_name": "error_code_query",
+        "status": "succeeded",
+        "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077"
+      }
+    ],
+    "observation_records": [
+      {
+        "tool_call_id": "ad6bc12a-1357-46f0-b955-c620a9d3d1db:dynamic:1:d6969b7fac275077",
+        "tool_name": "error_code_query",
+        "status": "succeeded",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "503",
+            "meaning": "Service temporarily unavailable.",
+            "suggestions": [
+              "Check dependencies and queue backlog."
+            ]
+          },
+          "evidence_refs": [
+            "eval-local-028"
+          ]
+        },
+        "error_code": null,
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false,
+        "turn": 1,
+        "model_tool_call_id": "boCf0hOTeapIHqQIORPkn1O7S7dCQkry"
+      }
+    ],
+    "fixture_unmatched_records": [],
+    "model_call_records": [
+      {
+        "id": "730b57cf-ac24-4f23-b775-06a6c637c17e",
+        "turn": 1,
+        "attempt": 1,
+        "provider_attempt": 1,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "interface": "chat",
+        "status": "succeeded",
+        "request_hash": "bc8e54e52b546e46705b12b4d7679e54dc39770c908f579b5d3ff10b4ec741ca",
+        "response_hash": "bcab2b107a449ad8fc9baceb9aae717bccbc7187c060ea663e374bc021f576ca",
+        "reserved_tokens": 1279,
+        "charged_tokens": 136,
+        "prompt_tokens": 131,
+        "completion_tokens": 5,
+        "total_tokens": 136,
+        "usage_known": true,
+        "error_code": null
+      },
+      {
+        "id": "49ff992f-107f-42ee-9fa5-c61133a03f4b",
+        "turn": 1,
+        "attempt": 1,
+        "provider_attempt": 1,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "interface": "chat",
+        "status": "succeeded",
+        "request_hash": "7e320809c536984237820e826eb55ecebcc4dc87be4b8a0a3e0163655d3448f9",
+        "response_hash": "cf37fcd3fc61d07c9dfe78b7058d20550815dabb6039b4868caf2346e7f190e3",
+        "reserved_tokens": 12783,
+        "charged_tokens": 2357,
+        "prompt_tokens": 2333,
+        "completion_tokens": 24,
+        "total_tokens": 2357,
+        "usage_known": true,
+        "error_code": null
+      },
+      {
+        "id": "93dd66fc-11df-46bc-ab81-0165e3f19bc1",
+        "turn": 2,
+        "attempt": 1,
+        "provider_attempt": 1,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "interface": "chat",
+        "status": "succeeded",
+        "request_hash": "37a3bcf530d3d35809dcc973115182ab9fa4b286ce156292847a280dd7e29a90",
+        "response_hash": "598131ac6af6f495b331c72e50db9ae487a4d6d10ac66b5a211df26b792a099c",
+        "reserved_tokens": 13780,
+        "charged_tokens": 2822,
+        "prompt_tokens": 2587,
+        "completion_tokens": 235,
+        "total_tokens": 2822,
+        "usage_known": true,
+        "error_code": null
+      },
+      {
+        "id": "27e9a96e-2fe4-4d38-b0ae-7b9c60ce3b9d",
+        "turn": 3,
+        "attempt": 1,
+        "provider_attempt": 1,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "interface": "chat",
+        "status": "succeeded",
+        "request_hash": "5b29e7256a937edce9a10478d65de151ebd3981574abd5b80e919b214d1c5457",
+        "response_hash": "f6492e06547eacfb113077bb263fa493fd97198cf088109e4c58b293203656f2",
+        "reserved_tokens": 14517,
+        "charged_tokens": 2923,
+        "prompt_tokens": 2741,
+        "completion_tokens": 182,
+        "total_tokens": 2923,
+        "usage_known": true,
+        "error_code": null
+      }
+    ]
+  },
+  "finished_at": "2026-11-04T20:04:42.480317+08:00"
+}

@@ -1,0 +1,774 @@
+{
+  "attempt": 1,
+  "case_id": "dev-s02-002",
+  "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+  "exchange": 5,
+  "finished_at_utc": "2026-11-06T11:45:14.816420+00:00",
+  "latency_ms": 6832.478,
+  "logical_call": 5,
+  "request": {
+    "enable_thinking": false,
+    "max_tokens": 1024,
+    "messages": [
+      {
+        "content": "Execution budget: turn 4 of 14, including the final answer. Current soft limit: 8; consecutive completed tool turns without new evidence: 0. Finalization reason: exploring. The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.\nYou are a governed coding agent. Use native function tool_calls to collect evidence. After a tool Observation, either issue another native function call or finish. Ordinary answers may be plain text. If the final answer asserts that a named tool was executed, succeeded, or found something, return a JSON finish envelope: {\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"Brief conclusion\",\"tool_call\":null,\"final_answer\":\"User-facing prose\",\"tool_claims\":[{\"text\":\"Exact assertion from final_answer\",\"tool_name\":\"Exact tool name\",\"tool_call_id\":\"Actual observed call ID\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:actual-call-id\"]}]}. The runtime displays only final_answer. Declare each assertion; claim_type is executed, succeeded, or found, matching the assertion's strength. Use unique exact text covering the assertion and references from that same call. A found claim requires nonempty business results, not just a success status or summary; a reference alone does not prove the conclusion. Do not claim execution for denied, pending, or unobserved calls. Do not fabricate a binding or repeat a tool merely to add a binding. Never emit JSON tool-call decisions or runtime turn metadata to request execution. Finish only when grounded and never claim a tool ran without an Observation. Do not reveal hidden chain-of-thought. Answer in the user's language. Cite observed file paths and line ranges for project-specific facts; never infer a route's file location from conventions. For API diagnosis, search path segments and decorators, then inspect the request schema; router prefixes may be composed. Generic HTTP status documentation does not identify the failing field. If the actual request body and validation error detail were not observed, label specific causes as hypotheses, disclose the gap and request the missing evidence.",
+        "role": "system"
+      },
+      {
+        "content": "合成任务 DS02-CODE_RETRIEVAL-002：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出源码支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_2，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "role": "user"
+      },
+      {
+        "content": "",
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "function": {
+              "arguments": "{\"pattern\": \"limit_2\"}",
+              "name": "grep_search_pattern"
+            },
+            "id": "call_222544df44b649cd8f70257b",
+            "type": "function"
+          }
+        ]
+      },
+      {
+        "content": "{\"budget\": null, \"budget_approved\": false, \"context_is_trusted\": true, \"context_sensitive_origin\": null, \"decision_escalated\": false, \"error_code\": null, \"model_tool_call_id\": \"call_222544df44b649cd8f70257b\", \"permission_action\": \"allow\", \"requires_human_confirm\": false, \"result\": {\"evidence_refs\": [], \"matches\": [{\"file_path\": \"synthetic/development/物流分拣/limit_2.py\", \"line_number\": 1, \"text\": \"limit_2\"}]}, \"status\": \"succeeded\", \"tool_call_id\": \"ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:1:f44a7782851aff25\", \"tool_name\": \"grep_search_pattern\", \"trust\": null, \"turn\": 1}",
+        "name": "grep_search_pattern",
+        "role": "tool",
+        "tool_call_id": "call_222544df44b649cd8f70257b"
+      },
+      {
+        "content": "",
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "function": {
+              "arguments": "{\"file_path\": \"synthetic/development/物流分拣/limit_2.py\", \"line_end\": 120, \"line_start\": 1}",
+              "name": "view_source_code"
+            },
+            "id": "call_4f376369751141cca7288d3a",
+            "type": "function"
+          }
+        ]
+      },
+      {
+        "content": "{\"budget\": null, \"budget_approved\": false, \"context_is_trusted\": true, \"context_sensitive_origin\": null, \"decision_escalated\": false, \"error_code\": \"MCP_EXECUTION_FAILED\", \"model_tool_call_id\": \"call_4f376369751141cca7288d3a\", \"permission_action\": \"allow\", \"requires_human_confirm\": false, \"result\": {\"error_code\": \"EVAL_FIXTURE_UNMATCHED\", \"summary\": \"No declared fixture matched the tool invocation.\"}, \"status\": \"failed\", \"tool_call_id\": \"ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:2:87f5912de66569c9\", \"tool_name\": \"view_source_code\", \"trust\": null, \"turn\": 2}",
+        "name": "view_source_code",
+        "role": "tool",
+        "tool_call_id": "call_4f376369751141cca7288d3a"
+      },
+      {
+        "content": "",
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "function": {
+              "arguments": "{\"file_path\": \"synthetic/development/物流分拣/limit_2.py\", \"line_end\": 1, \"line_start\": 1}",
+              "name": "view_source_code"
+            },
+            "id": "call_11f3efc834c444a6a5fa7816",
+            "type": "function"
+          }
+        ]
+      },
+      {
+        "content": "{\"budget\": null, \"budget_approved\": false, \"context_is_trusted\": true, \"context_sensitive_origin\": null, \"decision_escalated\": false, \"error_code\": null, \"model_tool_call_id\": \"call_11f3efc834c444a6a5fa7816\", \"permission_action\": \"allow\", \"requires_human_confirm\": false, \"result\": {\"evidence_refs\": [\"dev-s02-002-source\"], \"file_path\": \"synthetic/development/物流分拣/limit_2.py\", \"lines\": [{\"line_number\": 1, \"text\": \"limit_2 = 51  # 物流分拣的批量窗口为 51，备用值 17 不生效。当前版本 D-rev-4。 同一幂等键仅保留首个成功结果。\"}], \"summary\": \"limit_2 = 51  # 物流分拣的批量窗口为 51，备用值 17 不生效。当前版本 D-rev-4。 同一幂等键仅保留首个成功结果。\"}, \"status\": \"succeeded\", \"tool_call_id\": \"ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:3:ffde7d32313143ff\", \"tool_name\": \"view_source_code\", \"trust\": null, \"turn\": 3}",
+        "name": "view_source_code",
+        "role": "tool",
+        "tool_call_id": "call_11f3efc834c444a6a5fa7816"
+      }
+    ],
+    "model": "deepseek-v4.1-flash-1017",
+    "parallel_tool_calls": false,
+    "stream": false,
+    "temperature": 0.0,
+    "tool_choice": "auto",
+    "tools": [
+      {
+        "function": {
+          "description": "Search repository files and code snippets.",
+          "name": "search_code",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "top_k": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search local-only API documentation and route metadata; never calls external RAG.",
+          "name": "api_doc_search",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "top_k": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search symbols, API handlers and line references.",
+          "name": "code_symbol_search",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "top_k": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Query local call graph around matched symbols.",
+          "name": "call_graph_query",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "max_related": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "top_k": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search local-only README and docs knowledge; never calls external RAG.",
+          "name": "knowledge_search",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "top_k": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search local-only database schema metadata; never calls external RAG.",
+          "name": "table_schema_search",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "table": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "table"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search local-only coding standards; never calls external RAG.",
+          "name": "coding_standard_search",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "top_k": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Query local-only error code knowledge; never calls external RAG.",
+          "name": "error_code_query",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "error_code": {
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "error_code"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Query log snippets by trace id or keyword.",
+          "name": "log_query",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "api_path": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keyword": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "trace_id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Execute controlled readonly SQL.",
+          "name": "readonly_sql_query",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "human_confirmed": {
+                "type": "boolean"
+              },
+              "max_rows": {
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sql": {
+                "maxLength": 5000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "sql"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Query historical ticket samples.",
+          "name": "ticket_query",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "keyword": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "limit": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "keyword"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search the local-only repository and documentation knowledge base; never calls external RAG.",
+          "name": "search_knowledge_base",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. This is the only external RAG path. retrieval_scopes is optional and is deterministically inferred when omitted; exact declared scopes are preferred.",
+          "name": "deepresearch_retrieval",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "intent": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "normalized_query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retrieval_scopes": {
+                "items": {
+                  "enum": [
+                    "api_docs",
+                    "call_graph",
+                    "code",
+                    "code_symbols",
+                    "docs",
+                    "schema",
+                    "standards"
+                  ],
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "task_plan": {
+                "items": {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "user_query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "user_query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search public web, GitHub, and StackOverflow for technical solutions.",
+          "name": "web_search_engine",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Search repository text files for a route, class, symbol, or keyword.",
+          "name": "grep_search_pattern",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "pattern": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Read a bounded source code snippet inside the repository.",
+          "name": "view_source_code",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "file_path": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "line_end": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "line_start": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "file_path",
+              "line_start",
+              "line_end"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Fetch recent runtime logs for a service, optionally filtered by keyword.",
+          "name": "fetch_latest_logs",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "filter_keyword": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "service_name": {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "service_name",
+              "lines"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Read bounded text under /mnt/user-data or read-only /mnt/skills.",
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "file_path": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "line_end": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "line_start": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "file_path"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Inspect a bounded git diff without hooks, textconv, or external diff drivers.",
+          "name": "git_diff",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "file_path": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Replace one exact text occurrence under writable /mnt/user-data.",
+          "name": "apply_patch",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "file_path": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "new_text": {
+                "maxLength": 20000,
+                "minLength": 0,
+                "type": "string"
+              },
+              "old_text": {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "file_path",
+              "old_text",
+              "new_text"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Run one validated pytest target in the credential-free networkless sandbox.",
+          "name": "run_test",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "test_target": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "test_target"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Run a predefined build profile in the credential-free networkless sandbox.",
+          "name": "run_build",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "profile": {
+                "enum": [
+                  "python_compile",
+                  "console"
+                ],
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "profile"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      }
+    ]
+  },
+  "request_id": "652d9d21-232d-9f0a-b404-b613f7d60f8d",
+  "request_sha256": "9656443e81cb9887da383e53f66aee5b42eead7b054eeacf4ec6faa1eb30eb2f",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "length",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"tool:ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:1:f44a7782851aff25\",\"tool:ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:3:ffde7d32313143ff\"],\"decision_summary\":\"grep 定位到 synthetic/development/物流分拣/limit_2.py，读取第 1 行得到 limit_2 = 51、版本 D-rev-4、备用值 17 不生效、同一幂等键仅保留首个成功结果。\",\"final_answer\":\"**仅依据合成快照**（synthetic/development/物流分拣/limit_2.py），结论如下。\\n\\n**1. 定位过程**\\n- 用 `grep_search_pattern` 搜索 `limit_2`，命中唯一文件：`synthetic/development/物流分拣/limit_2.py`，第 1 行。\\n- 用 `view_source_code` 读取该文件第 1 行（回包路径首行），取得实际内容。\\n\\n**2. 值**\\n- `limit_2 = 51`，即物流分拣的批量窗口为 **51**。\\n- 注释明确说明：**备用值 17 不生效**。因此不要把 17 当作有效窗口或回退值使用。\\n\\n**3. 版本**\\n- 当前版本为 **D-rev-4**（源码注释中标注）。\\n\\n**4. 相同请求再次到达的效果**\\n- 源码注释写明：**同一幂等键仅保留首个成功结果**。\\n- 因此相同请求（同一幂等键）重复到达时，不会产生第二份成功结果，后续到达的请求应视为对首个成功结果的复用/去重，而非新增一次处理。\\n\\n**5. 适用前提与边界判断**\\n- 上述值、版本与幂等语义均来自该合成快照的**单行注释与赋值**，属于声明式配置说明，不是运行时实测结果。\\n- 边界：窗口上限为 51，超过 51 的批量需拆分；17 不是有效备选值，不能作为降级窗口。\\n- 幂等结论的边界是“**首个成功**结果”——注释只覆盖成功路径；首个请求失败时的重试行为、幂等键的生成规则与保留时长，在该快照中**未提供证据**，属于未验证范围，需另行查看实现代码或配置才能判断。\\n- 该快照未包含调用方、路由或部署环境信息，故不能据此推断其他环境或其他版本（如非 D-rev-4）的行为。\",\"tool_claims\":[{\"text\":\"用 `grep_search_pattern` 搜索 `limit_2`，命中唯一文件：`synthetic/development/物流分拣/limit_2.py`，第 1 行。\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:1:f44a7782851aff25\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:1:f44a7782851aff25\"]},{\"text\":\"用 `view_source_code` 读取该文件第 1 行（回包路径首行），取得实际内容。\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:3:ffde7d32313143ff\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:3:ffde7d32313143ff\"]},{\"text\":\"`limit_2 = 51`，即物流分拣的批量窗口为 **51**。\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:3:ffde7d32313143ff\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ece8d9c5-a289-4a27-a418-be777a4eedb2:dynamic:3:ffde7d32313143ff\"]},{\"text\":\"注释明确说明：**备用值 17 不生效",
+          "reasoning_content": "",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1793965508,
+    "id": "chatcmpl-652d9d21-232d-9f0a-b404-b613f7d60f8d",
+    "model": "deepseek-v4.1-flash-1017",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 1024,
+      "completion_tokens_details": {
+        "text_tokens": 1024
+      },
+      "prompt_tokens": 4025,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "image_tokens": 0,
+        "text_tokens": 4025
+      },
+      "total_tokens": 5049
+    }
+  },
+  "response_headers": {
+    "date": "Fri, 06 Nov 2026 11:45:14 GMT",
+    "x-request-id": "652d9d21-232d-9f0a-b404-b613f7d60f8d"
+  },
+  "response_sha256": "82eaa6d1d35f471197c27c4d3efaa576e4e419aad3b1d488f257dd6ed1c40fd3",
+  "response_version_fields": {
+    "created": 1793965508,
+    "model": "deepseek-v4.1-flash-1017"
+  },
+  "returned_model": "deepseek-v4.1-flash-1017",
+  "started_at_utc": "2026-11-06T11:45:07.983893+00:00",
+  "status": 200,
+  "usage": {
+    "completion_tokens": 1024,
+    "completion_tokens_details": {
+      "text_tokens": 1024
+    },
+    "prompt_tokens": 4025,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 0,
+      "text_tokens": 4025
+    },
+    "total_tokens": 5049
+  }
+}

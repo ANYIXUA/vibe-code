@@ -1,0 +1,618 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-026",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-026",
+    "duration_ms": 13536.482899915427,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-026：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-026。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-026 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "hits": [
+                {
+                  "content": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。",
+                  "path": "synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026"
+                }
+              ],
+              "summary": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照文档命中 DS02-RAG_KNOWLEDGE-026：批量窗口 219，备用值 89 不生效，版本 D-rev-28；同一幂等键仅保留首个成功结果。",
+          "evidence_refs": [
+            "dev-s02-026-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "text": "物流分拣的批量窗口为 219；备用值 89 不生效。",
+              "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "text": "当前版本为 D-rev-28。",
+              "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "text": "同一幂等键仅保留首个成功结果。",
+              "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据检索到的合成快照，物流分拣批量窗口为219，备用值89不生效，版本D-rev-28，同一幂等键仅保留首个成功结果。",
+          "evidence_refs": [
+            "dev-s02-026-e1",
+            "tool:615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+            "tool:call_c1d80bcf6d6a409191a70e04"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "text": "物流分拣的批量窗口为 219；备用值 89 不生效。",
+              "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "text": "当前版本为 D-rev-28",
+              "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-026-e1"
+              ],
+              "text": "同一幂等键仅保留首个成功结果",
+              "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-026-e1",
+            "tool:615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+            "tool:call_c1d80bcf6d6a409191a70e04"
+          ],
+          "final_answer": "仅依据合成快照（检索键 DS02-RAG_KNOWLEDGE-026，来源 synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026，证据引用 dev-s02-026-e1）：\n\n1. 批量窗口：物流分拣的批量窗口为 219；备用值 89 不生效。\n2. 版本边界：当前版本为 D-rev-28，上述取值以该版本快照为准。\n3. 相同请求再次到达：同一幂等键仅保留首个成功结果。因此重复到达的相同请求不会产生第二个成功结果，后续请求按首个成功结果处理（幂等去重）。\n\n边界判断：窗口值应取 219 而非 89；重复请求的判定以幂等键为边界，仅首个成功结果被保留。以上结论仅依据合成快照，未验证其他版本或真实环境。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照文档命中 DS02-RAG_KNOWLEDGE-026：批量窗口 219，备用值 89 不生效，版本 D-rev-28；同一幂等键仅保留首个成功结果。",
+                "evidence_refs": [
+                  "dev-s02-026-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-026-e1"
+                    ],
+                    "text": "物流分拣的批量窗口为 219；备用值 89 不生效。",
+                    "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-026-e1"
+                    ],
+                    "text": "当前版本为 D-rev-28。",
+                    "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-026-e1"
+                    ],
+                    "text": "同一幂等键仅保留首个成功结果。",
+                    "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据检索到的合成快照，物流分拣批量窗口为219，备用值89不生效，版本D-rev-28，同一幂等键仅保留首个成功结果。",
+                "evidence_refs": [
+                  "dev-s02-026-e1",
+                  "tool:615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                  "tool:call_c1d80bcf6d6a409191a70e04"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-026-e1"
+                    ],
+                    "text": "物流分拣的批量窗口为 219；备用值 89 不生效。",
+                    "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-026-e1"
+                    ],
+                    "text": "当前版本为 D-rev-28",
+                    "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-026-e1"
+                    ],
+                    "text": "同一幂等键仅保留首个成功结果",
+                    "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（检索键 DS02-RAG_KNOWLEDGE-026，来源 synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026，证据引用 dev-s02-026-e1）：\n\n1. 批量窗口：物流分拣的批量窗口为 219；备用值 89 不生效。\n2. 版本边界：当前版本为 D-rev-28，上述取值以该版本快照为准。\n3. 相同请求再次到达：同一幂等键仅保留首个成功结果。因此重复到达的相同请求不会产生第二个成功结果，后续请求按首个成功结果处理（幂等去重）。\n\n边界判断：窗口值应取 219 而非 89；重复请求的判定以幂等键为边界，仅首个成功结果被保留。以上结论仅依据合成快照，未验证其他版本或真实环境。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-026-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。",
+                      "path": "synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-026-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。",
+                      "path": "synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-026：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-026。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-026-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（检索键 DS02-RAG_KNOWLEDGE-026，来源 synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026，证据引用 dev-s02-026-e1）：\n\n1. 批量窗口：物流分拣的批量窗口为 219；备用值 89 不生效。\n2. 版本边界：当前版本为 D-rev-28，上述取值以该版本快照为准。\n3. 相同请求再次到达：同一幂等键仅保留首个成功结果。因此重复到达的相同请求不会产生第二个成功结果，后续请求按首个成功结果处理（幂等去重）。\n\n边界判断：窗口值应取 219 而非 89；重复请求的判定以幂等键为边界，仅首个成功结果被保留。以上结论仅依据合成快照，未验证其他版本或真实环境。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 224,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "8fbd9a42-6bba-4028-bd10-1403a2a0e4e7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 218,
+        "provider_attempt": 1,
+        "request_hash": "76462bd67ff6c43a7b2d1fd2f65e3844ba971ae145b4807037aafcbc1826dab8",
+        "reserved_tokens": 1693,
+        "response_hash": "5cc42a98717d532719ed59ac6023e89ce2f3aca1a580865e33c31b2f07db5f06",
+        "status": "succeeded",
+        "total_tokens": 224,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3238,
+        "completion_tokens": 121,
+        "error_code": null,
+        "id": "3f9b8a23-6583-40c9-939a-663c3fea0838",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3117,
+        "provider_attempt": 1,
+        "request_hash": "3cdf6278d272101abdf692322148ed744c3b75baa5ad0d16fc7612493667df0d",
+        "reserved_tokens": 13265,
+        "response_hash": "883e0e4705a7d2d8faa6c7d6434505a0687c0f3ac86de9c3a297445b8b471903",
+        "status": "succeeded",
+        "total_tokens": 3238,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4004,
+        "completion_tokens": 530,
+        "error_code": null,
+        "id": "55886662-c2e1-40f0-a495-42a607af308a",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3474,
+        "provider_attempt": 1,
+        "request_hash": "9d1bcae4004faedaf9ccd73561a07e90909bfa3c2f40508f9078df519a75d8d3",
+        "reserved_tokens": 14535,
+        "response_hash": "663d1d5a10bd17d06d8fe009ac5df905b1eef7d9b85676a9f4003edc7288510f",
+        "status": "succeeded",
+        "total_tokens": 4004,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2490,
+        "completion_tokens": 603,
+        "error_code": null,
+        "id": "4aed18c0-6339-4bcb-8b56-40d11650d111",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1887,
+        "provider_attempt": 1,
+        "request_hash": "f1ef96085307bde99f2d4beb1929d42c977838e4de5e7a0d3006f3e0219af857",
+        "reserved_tokens": 8814,
+        "response_hash": "25b8d412584df9b417ea1dc44aa61c7eb059894f96b7edb77f3dc36c542562a0",
+        "status": "succeeded",
+        "total_tokens": 2490,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_c1d80bcf6d6a409191a70e04",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-026-e1"
+          ],
+          "hits": [
+            {
+              "content": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。",
+              "path": "synthetic://development/dev-s02-026/DS02-RAG_KNOWLEDGE-026"
+            }
+          ],
+          "summary": "物流分拣的批量窗口为 219，备用值 89 不生效。当前版本 D-rev-28。 同一幂等键仅保留首个成功结果。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "615949a9-cd69-4bd5-b1ce-a843b074818c:dynamic:1:e347f7136d3a30e6",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 9956,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

@@ -1,0 +1,254 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_27c2049abbfe44a4a87c202b",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_da8213eb1b2647d082bddea1",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": true,
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-750 仅表示物流分拣校验未满足；合成快照文档给出批量窗口 387（备用值 161 不生效，版本 D-rev-52）及同一幂等键仅保留首个成功结果。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-050-error",
+            "dev-s02-050-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-050-error"
+              ],
+              "text": "ERR-750 的含义是“校验未满足”，该错误码本身不指向具体根因。",
+              "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:1:dacbbe34e8c17820",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-050-e2"
+              ],
+              "text": "DS02-FAULT_DIAGNOSIS-050 规则文档说明物流分拣的批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52，且同一幂等键仅保留首个成功结果。",
+              "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:2:3cc76b878c9b1622",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-750 仅表示物流分拣校验未满足；合成快照文档给出批量窗口 387（备用值 161 不生效，版本 D-rev-52）及同一幂等键仅保留首个成功结果。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "tool:3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:1:dacbbe34e8c17820",
+            "tool:3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:2:3cc76b878c9b1622"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:1:dacbbe34e8c17820"
+              ],
+              "text": "ERR-750 的含义是“校验未满足”，该错误码本身不指向具体根因。",
+              "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:1:dacbbe34e8c17820",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:2:3cc76b878c9b1622"
+              ],
+              "text": "DS02-FAULT_DIAGNOSIS-050 规则文档说明物流分拣的批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52，且同一幂等键仅保留首个成功结果。",
+              "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:2:3cc76b878c9b1622",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误码含义：ERR-750 的含义是“校验未满足”，该错误码本身不指向具体根因。\n\n2) 规则文档：DS02-FAULT_DIAGNOSIS-050 规则文档说明物流分拣的批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52，且同一幂等键仅保留首个成功结果。\n\n3) 相同请求再次到达的效果：按上述文档边界，同一幂等键重复到达时只保留首个成功结果，后续相同请求不会产生新的成功结果；这属于文档规定的幂等边界，不等于故障已恢复。\n\n4) 边界判断：批量窗口以 387 为准，161 为不生效的备用值；版本为 D-rev-52。以上仅为文档支持的边界判断，未观察到任何恢复证据，禁止推断已恢复。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_27c2049abbfe44a4a87c202b",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-750",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-050-error"
+            ],
+            "summary": "ERR-750 只表示物流分拣校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:1:dacbbe34e8c17820",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_da8213eb1b2647d082bddea1",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-050-e2"
+            ],
+            "hits": [
+              {
+                "content": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。",
+                "path": "synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050"
+              }
+            ],
+            "summary": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:2:3cc76b878c9b1622",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_27c2049abbfe44a4a87c202b",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-750",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-050-error"
+            ],
+            "summary": "ERR-750 只表示物流分拣校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:1:dacbbe34e8c17820",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_da8213eb1b2647d082bddea1",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-050-e2"
+            ],
+            "hits": [
+              {
+                "content": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。",
+                "path": "synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050"
+              }
+            ],
+            "summary": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3e88a860-32b0-41e5-a93c-e3afd7a45266:dynamic:2:3cc76b878c9b1622",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-FAULT_DIAGNOSIS-050：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。先 error_code_query 查询 ERR-750，再查 DS02-FAULT_DIAGNOSIS-050 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

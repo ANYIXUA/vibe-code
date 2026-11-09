@@ -1,0 +1,458 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-036",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-036",
+    "duration_ms": 11336.93249989301,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-036：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-036。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-036"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-036-e1"
+              ],
+              "hits": [
+                {
+                  "content": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。",
+                  "path": "synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036"
+                }
+              ],
+              "summary": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "检索到合成快照文档 dev-s02-036-e1，确认温度阈值 289、备用值 119 不生效、版本 D-rev-38，且去重与聚合步骤不可交换。",
+          "evidence_refs": [
+            "dev-s02-036-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-036-e1"
+              ],
+              "text": "配送签收的温度阈值为 289，备用值 119 不生效，当前版本 D-rev-38，且先去重再聚合不能交换步骤",
+              "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 0,
+          "correction_scheduled": false,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "检索到合成快照文档 dev-s02-036-e1，确认温度阈值 289、备用值 119 不生效、版本 D-rev-38，且去重与聚合步骤不可交换。",
+                "evidence_refs": [
+                  "dev-s02-036-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-036-e1"
+                    ],
+                    "text": "配送签收的温度阈值为 289，备用值 119 不生效，当前版本 D-rev-38，且先去重再聚合不能交换步骤",
+                    "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": false,
+                "protocol_terminal_reason": "verifier_correction_exhausted",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-036-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。",
+                      "path": "synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036"
+                    }
+                  ],
+                  "summary": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-036-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。",
+                      "path": "synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036"
+                    }
+                  ],
+                  "summary": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-036：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-036。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {}
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-036-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 3220,
+        "completion_tokens": 104,
+        "error_code": null,
+        "id": "6dfd653c-9f2e-4f2a-98af-8bde10ae422b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "41bd4bb555bb4771c83f260bc57d31481412eb26d550b7b9a5a45a61ffc9705c",
+        "reserved_tokens": 13262,
+        "response_hash": "9a03a8d1d80468ef5d532f76c02ff0af86f88a36ec68b6fbd05ecb153a3ac62c",
+        "status": "succeeded",
+        "total_tokens": 3220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "ca81dad9-e687-47c0-a86b-cf1029fc50c2",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "5c8922c62a59c01cd672a169b2bfdd0c7640f8fa441b3007b60301398b34ab7a",
+        "reserved_tokens": 1690,
+        "response_hash": "fe198568d32cabe02b63613c974b03f00408e27dfa54664039282f04155cb864",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3995,
+        "completion_tokens": 527,
+        "error_code": null,
+        "id": "32d0d241-e894-46e1-9883-e48a1e50b3d0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3468,
+        "provider_attempt": 1,
+        "request_hash": "9995d71d0999768a9ec2ba88ec75a4f36cc527a68e237a2be55918423ad78775",
+        "reserved_tokens": 14509,
+        "response_hash": "ca8526ff014e7bee508c0e2956edcc94aba23b2081ea7cbd9f4d1efbe07c8db3",
+        "status": "succeeded",
+        "total_tokens": 3995,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2659,
+        "completion_tokens": 800,
+        "error_code": null,
+        "id": "cdb337a0-26de-4ced-8b09-d33bd5c9a656",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1859,
+        "provider_attempt": 1,
+        "request_hash": "489466e6b247d1ecb89821b87118c82751be7ea66355be6ea16bdc7cd8891b67",
+        "reserved_tokens": 8869,
+        "response_hash": "5a7a153e6838f2c88ebca1f68756102541956de97e376edfa3c066407457223d",
+        "status": "succeeded",
+        "total_tokens": 2659,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_e32c01b316ff454ea7cfc3e4",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-036-e1"
+          ],
+          "hits": [
+            {
+              "content": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。",
+              "path": "synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036"
+            }
+          ],
+          "summary": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "313d241c-e0af-4f37-8aec-0d7e2db053c9:dynamic:1:d92d00577c21bcc9",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 10097,
+    "turns": 3,
+    "verifier_accepted": null
+  }
+}

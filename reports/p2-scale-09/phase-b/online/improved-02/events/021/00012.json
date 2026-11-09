@@ -1,0 +1,180 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "completion_envelope": {
+        "business_evidence_added": false,
+        "empty_terminal_disclosure_added": false,
+        "final_answer_sha256": "08c8f99749b0808f2b1cb4e603610889f5b91d830f3159b48b989fb23fad9510",
+        "original_answer_sha256": "08c8f99749b0808f2b1cb4e603610889f5b91d830f3159b48b989fb23fad9510",
+        "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+        "runtime_status": "answer_generated",
+        "stop_reason": "completed",
+        "version": "completion_envelope_v1"
+      },
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_acb70485c3eb4ae9aaf1488d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "08c8f99749b0808f2b1cb4e603610889f5b91d830f3159b48b989fb23fad9510",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "合成快照文档确认温度阈值为 289，备用值 119 不生效，且去重与聚合步骤不可交换。",
+          "evidence_refs": [
+            "dev-s02-036-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-036-e1"
+              ],
+              "text": "仅依据合成快照（证据 dev-s02-036-e1，路径 synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036）",
+              "tool_call_id": "7cbf64de-de1d-4496-96a0-34aa047d52bd:dynamic:1:196954a307e0806b",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-036-e1"
+              ],
+              "text": "配送签收的温度阈值为 **289**；备用值 **119 不生效**",
+              "tool_call_id": "7cbf64de-de1d-4496-96a0-34aa047d52bd:dynamic:1:196954a307e0806b",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-036-e1"
+              ],
+              "text": "当前版本为 **D-rev-38**",
+              "tool_call_id": "7cbf64de-de1d-4496-96a0-34aa047d52bd:dynamic:1:196954a307e0806b",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-036-e1"
+              ],
+              "text": "文档明确“先去重再聚合不能交换步骤”，即顺序为“先去重、后聚合”，颠倒顺序会改变结果",
+              "tool_call_id": "7cbf64de-de1d-4496-96a0-34aa047d52bd:dynamic:1:196954a307e0806b",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照（证据 dev-s02-036-e1，路径 synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036）：\n\n- **温度阈值**：配送签收的温度阈值为 **289**；备用值 **119 不生效**。\n- **版本**：当前版本为 **D-rev-38**。\n- **执行顺序影响**：文档明确“先去重再聚合不能交换步骤”，即顺序为“先去重、后聚合”，颠倒顺序会改变结果，因此该边界判断不可交换。\n\n以上结论仅来自该合成快照条目，未做其他来源交叉验证。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_acb70485c3eb4ae9aaf1488d",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-036-e1"
+            ],
+            "hits": [
+              {
+                "content": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。",
+                "path": "synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036"
+              }
+            ],
+            "summary": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "7cbf64de-de1d-4496-96a0-34aa047d52bd:dynamic:1:196954a307e0806b",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_acb70485c3eb4ae9aaf1488d",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-036-e1"
+            ],
+            "hits": [
+              {
+                "content": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。",
+                "path": "synthetic://development/dev-s02-036/DS02-RAG_KNOWLEDGE-036"
+              }
+            ],
+            "summary": "配送签收的温度阈值为 289，备用值 119 不生效。当前版本 D-rev-38。 先去重再聚合不能交换步骤。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "7cbf64de-de1d-4496-96a0-34aa047d52bd:dynamic:1:196954a307e0806b",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "topic": "合成任务 DS02-RAG_KNOWLEDGE-036：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-036。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

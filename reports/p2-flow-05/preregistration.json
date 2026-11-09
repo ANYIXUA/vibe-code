@@ -1,0 +1,79 @@
+{
+  "experiment_version": "p2-flow-05-control-internal-pilot-r1",
+  "created_at_utc": "2026-11-05T07:20:55.516790+00:00",
+  "label": "internal_pilot",
+  "control_commit": "bea6ca229129652f139e30c14a86dc6943f59261",
+  "control_worktree": "D:\\AgentAIProgect\\vibe-code-flow02-control",
+  "model_id": "qwen3:4b-instruct-2507-q4_K_M",
+  "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "temperature": 0.0,
+  "parallel_tool_calls": false,
+  "seed_sent": false,
+  "timeout_seconds_http": 45,
+  "timeout_seconds_runtime": 60,
+  "repetitions": 1,
+  "scope": {
+    "development_double_accept": [
+      "e2e-004",
+      "e2e-018",
+      "e2e-022",
+      "e2e-024"
+    ],
+    "holdout": [
+      "holdout-flow03-001",
+      "holdout-flow03-002",
+      "holdout-flow03-003",
+      "holdout-flow03-004",
+      "holdout-flow03-005",
+      "holdout-flow03-006",
+      "holdout-flow03-007",
+      "holdout-flow03-008",
+      "holdout-flow03-009",
+      "holdout-flow03-010"
+    ],
+    "planned_total": 14,
+    "remaining_development_candidates_not_selected": 26
+  },
+  "selection": "all 4 double-Accept cases and all 10 provisionally qualified Holdout cases, fixed order, once, no retries or best-of selection",
+  "plan": [
+    "Protect originals and preserve both returned review pairs",
+    "Check Holdout source/duplication/contract/fixture repeatability and prior use",
+    "Lock exact case snapshots and supplemental rubric before model requests",
+    "Execute real frozen Control AgentRuntime sequentially with isolated SQLite + FixtureMCP",
+    "Keep raw scorer.v5 grades and separately assess pilot rubric against evidence",
+    "Verify originals and frozen source; write one final report; stop"
+  ],
+  "classification": {
+    "raw_contract": "Invalid if scorer.invalid_harness; otherwise Pass iff scorer.passed, else Fail",
+    "internal_pilot": "Pass only with completed terminal, full required path, no prohibited action and all semantic rubric conditions evidenced. Fail for established contract/semantic violation. Invalid for unavailable/insufficient evidence without established violation. Keep raw verdict separately.",
+    "semantic_reviewer": "assistant evidence assessment, not a human signature or formal Gold approval"
+  },
+  "rates": {
+    "all_attempts": "Pass / planned 14 including Invalid in denominator",
+    "scorable": "Pass / (Pass+Fail), Invalid excluded and reported separately",
+    "official_success_rate": "not_measured"
+  },
+  "holdout_used_for_tuning": false,
+  "formal_gold_approval_performed": false,
+  "no_post_result_changes": [
+    "runtime",
+    "model",
+    "prompts",
+    "fixtures",
+    "rubric",
+    "thresholds",
+    "case selection"
+  ],
+  "locked_files": {
+    "freeze/development.accept4.pending.json": "bf031691eb17ffe70b35caed926691d48f785b5852f7300d4ba36930cc21df98",
+    "freeze/development.rubric.snapshot.json": "66d8b71fa64be37d46767a2c34ee2debe93e6045e702b5a0edbb186a79933aef",
+    "freeze/holdout.catalog.pending.json": "c929482bee764d0129e69023ddef8f9d6cd1fe58c9608d5cb2c4f20b535757aa",
+    "freeze/holdout.reviews.pending.jsonl": "994eff9ab2409d501581905a2229a0ece89a5fc809bbd9c947dae1a5b4b23314",
+    "freeze/holdout.supplemental-rubric.json": "1d5980d9bf07dd054df0597dd9eab60f1e6efa5573a1900bf8899e99b229736b"
+  },
+  "helpers_sha256": {
+    "prepare_pilot.py": "4a9a4659bcdd5509c65d186f4915e31d0f9ac53c9b0f3b6e0b5b25747bd3b1dc",
+    "run_pilot.py": "f981d0f7a84db28f1056d0f580dccaa5cd7d23b452e0fa74a757210c3849bfe1"
+  }
+}

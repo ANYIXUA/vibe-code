@@ -1,0 +1,817 @@
+{
+  "case_id": "dev-s02-025",
+  "terminal_status": "failed",
+  "stop_reason": "verification_failed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "deepresearch_retrieval",
+    "search_knowledge_base",
+    "knowledge_search"
+  ],
+  "executed_tools": [
+    "deepresearch_retrieval",
+    "search_knowledge_base",
+    "knowledge_search"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "无法验证所提议的最终结论；未满足的证据门禁：TOOL_CLAIM_TEXT_MISMATCH, TOOL_CLAIM_NOT_SUCCEEDED",
+  "evidence_refs": [],
+  "verifier_accepted": false,
+  "turns": 4,
+  "duration_ms": 14303.230499848723,
+  "token_usage": 10566,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-RAG_KNOWLEDGE-025：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-025。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested deepresearch_retrieval.",
+        "turn_limit": 8,
+        "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: deepresearch_retrieval.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690",
+        "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6",
+        "tool": "deepresearch_retrieval"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690",
+        "tool": "deepresearch_retrieval",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks deepresearch_retrieval as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "user_query": "核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断",
+          "retrieval_scopes": [
+            "docs",
+            "code"
+          ],
+          "task_plan": [
+            "identify minimum sample size for warehouse temperature control",
+            "determine handling of empty input",
+            "find documented boundary conditions"
+          ]
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690",
+          "tool_name": "deepresearch_retrieval",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9",
+        "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "warehouse temperature control minimum sample size and empty input handling"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9",
+          "tool_name": "search_knowledge_base",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested knowledge_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: knowledge_search.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0",
+        "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW",
+        "tool": "knowledge_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0",
+        "tool": "knowledge_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "warehouse temperature control minimum sample size and empty input handling",
+          "top_k": 3
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0",
+          "tool_name": "knowledge_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "所有检索工具调用均因EVAL_FIXTURE_UNMATCHED错误失败，未获取任何实际证据",
+            "tool_name": "deepresearch_retrieval",
+            "tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+            ]
+          },
+          {
+            "text": "search_knowledge_base工具调用失败，未返回匹配内容",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+            ]
+          },
+          {
+            "text": "knowledge_search工具调用失败，未返回有效结果",
+            "tool_name": "knowledge_search",
+            "tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+            ]
+          }
+        ],
+        "decision_summary": "所有检索工具调用（deepresearch_retrieval、search_knowledge_base、knowledge_search）均因‘EVAL_FIXTURE_UNMATCHED’错误失败，未获取任何实际证据。系统未提供任何关于仓储温控最小样本量、空输入处理方式或文档支持的边界判断的实际结果。所有工具调用均未成功执行，且无可用证据支持最终结论。因此，无法依据合成快照得出有效回答。",
+        "turn_limit": 8,
+        "finalization_only": true,
+        "finalization_reason": "no_progress"
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_SUCCEEDED"
+          ],
+          "missing_evidence": [
+            "tool_claims.text must occur in final_answer",
+            "successful call required: dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6",
+            "successful call required: qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE",
+            "successful call required: jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verification_failed.",
+      "payload": {
+        "stop_reason": "verification_failed",
+        "result": {
+          "topic": "合成任务 DS02-RAG_KNOWLEDGE-025：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-025。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verification_failed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "无法验证所提议的最终结论；未满足的证据门禁：TOOL_CLAIM_TEXT_MISMATCH, TOOL_CLAIM_NOT_SUCCEEDED",
+          "tool_results": [
+            {
+              "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690",
+              "tool_name": "deepresearch_retrieval",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+            },
+            {
+              "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+            },
+            {
+              "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690",
+              "tool_name": "deepresearch_retrieval",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+            },
+            {
+              "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+            },
+            {
+              "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested deepresearch_retrieval.",
+              "turn_limit": 8,
+              "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested knowledge_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "所有检索工具调用均因EVAL_FIXTURE_UNMATCHED错误失败，未获取任何实际证据",
+                  "tool_name": "deepresearch_retrieval",
+                  "tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+                  ]
+                },
+                {
+                  "text": "search_knowledge_base工具调用失败，未返回匹配内容",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+                  ]
+                },
+                {
+                  "text": "knowledge_search工具调用失败，未返回有效结果",
+                  "tool_name": "knowledge_search",
+                  "tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+                  ]
+                }
+              ],
+              "decision_summary": "所有检索工具调用（deepresearch_retrieval、search_knowledge_base、knowledge_search）均因‘EVAL_FIXTURE_UNMATCHED’错误失败，未获取任何实际证据。系统未提供任何关于仓储温控最小样本量、空输入处理方式或文档支持的边界判断的实际结果。所有工具调用均未成功执行，且无可用证据支持最终结论。因此，无法依据合成快照得出有效回答。",
+              "turn_limit": 8,
+              "finalization_only": true,
+              "finalization_reason": "no_progress",
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_SUCCEEDED"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "successful call required: dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6",
+              "successful call required: qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE",
+              "successful call required: jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 3,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": "no_progress"
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "deepresearch_retrieval",
+      "status": "failed",
+      "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9"
+    },
+    {
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:1:15776c55e5637690",
+      "tool_name": "deepresearch_retrieval",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "dtEwHdhCNyaV7L2JVREaBdqCifn0ifl6"
+    },
+    {
+      "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:2:fc921f78e224c8a9",
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "qvLEvOlhvtBZqqpBRW40vg7zPnhcicOE"
+    },
+    {
+      "tool_call_id": "5728d902-e04b-4c8f-95fb-a9c14aaac735:dynamic:3:51e674630a71c5c0",
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "jKx2zh7pugOd0PJi8rTWaMb1HVcyjDrW"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "deepresearch_retrieval",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 1
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 2
+    },
+    {
+      "tool_name": "knowledge_search",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 3
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "2be787e5-95bc-4fb3-9e66-4eaa79ff4edb",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "32d8a6d72037c841ccc31000c784663a9e35466e4a8144d071cf7250268b22f9",
+      "response_hash": "68205e5cb3aff60b9105e0ee3fbe9c69b8fc3159ff9a9cb2b5f07877df8090b6",
+      "reserved_tokens": 1498,
+      "charged_tokens": 195,
+      "prompt_tokens": 190,
+      "completion_tokens": 5,
+      "total_tokens": 195,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "cbcf5b2d-4234-4168-8b2a-eb49ea3b0b48",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "c93822eb3df88c4a4fe081fa1fbafcde5bf15e03d66f0c48ab1e5c8504ed1b99",
+      "response_hash": "ecc52bd1cfafddaf817debe350c32d8e347c6b964c18341888b59d20c53be30d",
+      "reserved_tokens": 13003,
+      "charged_tokens": 2480,
+      "prompt_tokens": 2393,
+      "completion_tokens": 87,
+      "total_tokens": 2480,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "8a3edcf8-9f67-4a5a-8a9d-b2c1bf17faf0",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "00b6420bc67a257767e294a2ab91635f2e9689439f3ec325ca5217f33b3637db",
+      "response_hash": "5f22453a3b49398691eeba9092fa6792de12705b542666c1d2eb3a9eb4f2caee",
+      "reserved_tokens": 14269,
+      "charged_tokens": 2728,
+      "prompt_tokens": 2697,
+      "completion_tokens": 31,
+      "total_tokens": 2728,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "27716e17-e3e2-401f-aea2-e5f18012a8c8",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "85d5aded05aa53d0d769dba0d8a492c034b946074ea4cc02293ced12e20611b2",
+      "response_hash": "dee6a0b0b6bc57d97ede80268489b35b4a263279cad56663942c48d2f9ce3bf3",
+      "reserved_tokens": 15284,
+      "charged_tokens": 2979,
+      "prompt_tokens": 2943,
+      "completion_tokens": 36,
+      "total_tokens": 2979,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "4e9d2922-380b-4441-a434-6ce33b906c85",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "c947ab4e10e7e21e33a2294a82f9aa445c6c171c67543aad09b9494e1b0d539b",
+      "response_hash": "67527241631e4a3743a0479d7ea34f830b4c415e7d20eb09c98855ce6fcf5b52",
+      "reserved_tokens": 8109,
+      "charged_tokens": 2184,
+      "prompt_tokens": 1685,
+      "completion_tokens": 499,
+      "total_tokens": 2184,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

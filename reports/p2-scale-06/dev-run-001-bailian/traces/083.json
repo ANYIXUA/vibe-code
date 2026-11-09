@@ -1,0 +1,353 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-MULTI_TOOL_CHAIN-071",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-071",
+    "duration_ms": 27091.75039990805,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-MULTI_TOOL_CHAIN-071：核查商户结算的并发额度，并说明跨日批次按哪天归属，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-071，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-MULTI_TOOL_CHAIN-071"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-071-e1"
+              ],
+              "hits": [
+                {
+                  "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。",
+                  "path": "synthetic://development/dev-s02-071/DS02-MULTI_TOOL_CHAIN-071"
+                }
+              ],
+              "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: model_transport_error.",
+        "payload": {
+          "error": "Model provider transport failed.",
+          "model_error": {
+            "attempts": 1,
+            "code": "model_transport_error",
+            "retry_budget_consumed": true,
+            "retryable": true,
+            "status": null
+          },
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-071-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。",
+                      "path": "synthetic://development/dev-s02-071/DS02-MULTI_TOOL_CHAIN-071"
+                    }
+                  ],
+                  "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "model_transport_error",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-071-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。",
+                      "path": "synthetic://development/dev-s02-071/DS02-MULTI_TOOL_CHAIN-071"
+                    }
+                  ],
+                  "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-MULTI_TOOL_CHAIN-071：核查商户结算的并发额度，并说明跨日批次按哪天归属，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-071，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {}
+          },
+          "retryable": true,
+          "stop_reason": "model_transport_error"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-071-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 216,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "53f2437a-f0cc-49f9-ab53-ec5c7e1aab01",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 210,
+        "provider_attempt": 1,
+        "request_hash": "0b1d273b17268211b9a867d2402e68a7797b80e908ca8e98257b6efb71d5a353",
+        "reserved_tokens": 1676,
+        "response_hash": "b0b05b48748aa32dca670b4e6a20e5f7c16d19c3f34c576e1f4bcab77a44f378",
+        "status": "succeeded",
+        "total_tokens": 216,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3175,
+        "completion_tokens": 66,
+        "error_code": null,
+        "id": "7f39668e-df89-4a95-a8d8-ce5190857238",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3109,
+        "provider_attempt": 1,
+        "request_hash": "152474939b6ead1cd949004a8bf13a7ee8279559298463233e191b46b0b91033",
+        "reserved_tokens": 13248,
+        "response_hash": "1f39e5d342e49b1a9fdd2278bd0aecad52a30cc058453ab1fa6e0ab018162063",
+        "status": "succeeded",
+        "total_tokens": 3175,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 14415,
+        "completion_tokens": null,
+        "error_code": "model_transport_error",
+        "id": "d9df6f41-006b-4746-b2a6-dde1805f29a7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": null,
+        "provider_attempt": 1,
+        "request_hash": "6fc5b80733092f3d29e769efceabd3ee52e8bc7be2e16ccade411c59407db228",
+        "reserved_tokens": 14415,
+        "response_hash": null,
+        "status": "failed",
+        "total_tokens": null,
+        "turn": 2,
+        "usage_known": false
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_c2e48147eabb4a63a8ae9d83",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-071-e1"
+          ],
+          "hits": [
+            {
+              "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。",
+              "path": "synthetic://development/dev-s02-071/DS02-MULTI_TOOL_CHAIN-071"
+            }
+          ],
+          "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-071-DETAIL，不含结论。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "f30844eb-06ae-42be-a092-a8c5d39c78d5:dynamic:1:52bb64ba490edfaa",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "model_transport_error",
+    "terminal_status": "failed",
+    "token_usage": null,
+    "turns": 1,
+    "verifier_accepted": null
+  }
+}

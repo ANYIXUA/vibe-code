@@ -1,0 +1,258 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": true,
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-762 仅表示订单撤销校验未满足，不构成根因；规则文档给出重试边界 471（备用值 197 不生效，版本 D-rev-64）并要求逐项披露失败对象，因此部分成功不能称全量完成。",
+          "evidence_refs": [
+            "dev-s02-062-error",
+            "dev-s02-062-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-error"
+              ],
+              "text": "`error_code_query` 返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-e2"
+              ],
+              "text": "按 `search_knowledge_base` 检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围` 命中的规则文档（`synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`）规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据已观测的两次工具结果，区分 ERR-762 的错误含义与未确认根因，并按规则文档给出重试边界与部分成功不可称全量完成的判断。",
+          "evidence_refs": [
+            "dev-s02-062-error",
+            "dev-s02-062-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-error",
+                "tool:2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6"
+              ],
+              "text": "该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-e2",
+                "tool:2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561"
+              ],
+              "text": "该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义（error_code_query，ERR-762）：该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”。因此 ERR-762 只能作为错误含义/校验未通过的信号，不能据此推断具体根因，也不能推断系统已恢复。\n\n2) 规则边界（search_knowledge_base，检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围`）：该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象。\n\n3) 部分成功是否可称全量完成：不可。按上述规则文档要求逐项披露失败对象，部分成功必须按失败对象逐项列出，不能表述为全量完成；重试应受边界 471 约束，197 不作为生效备用值。\n\n4) 证据缺口：本次仅取得错误码含义与规则文档两项证据，未观测到实际请求体、校验错误明细或恢复验证结果，故具体根因与是否已恢复均属未确认，需补充相应证据后再判定。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-762",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-062-error"
+            ],
+            "summary": "ERR-762 只表示订单撤销校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-062-e2"
+            ],
+            "hits": [
+              {
+                "content": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。",
+                "path": "synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062"
+              }
+            ],
+            "summary": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH",
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-762",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-062-error"
+            ],
+            "summary": "ERR-762 只表示订单撤销校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-062-e2"
+            ],
+            "hits": [
+              {
+                "content": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。",
+                "path": "synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062"
+              }
+            ],
+            "summary": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-FAULT_DIAGNOSIS-062：核查订单撤销的重试边界，并判断部分成功是否可称全量完成，给出文档支持的边界判断。先 error_code_query 查询 ERR-762，再查 DS02-FAULT_DIAGNOSIS-062 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

@@ -1,0 +1,842 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-062",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-062",
+    "duration_ms": 23164.048800012097,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-062：核查订单撤销的重试边界，并判断部分成功是否可称全量完成，给出文档支持的边界判断。先 error_code_query 查询 ERR-762，再查 DS02-FAULT_DIAGNOSIS-062 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+          "tool": "error_code_query",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-762"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-762",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-062-error"
+              ],
+              "summary": "ERR-762 只表示订单撤销校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-062 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-062-e2"
+              ],
+              "hits": [
+                {
+                  "content": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。",
+                  "path": "synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062"
+                }
+              ],
+              "summary": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-762 仅表示订单撤销校验未满足，不构成根因；规则文档给出重试边界 471（备用值 197 不生效，版本 D-rev-64）并要求逐项披露失败对象，因此部分成功不能称全量完成。",
+          "evidence_refs": [
+            "dev-s02-062-error",
+            "dev-s02-062-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-error"
+              ],
+              "text": "`error_code_query` 返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-e2"
+              ],
+              "text": "按 `search_knowledge_base` 检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围` 命中的规则文档（`synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`）规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare error_code_query assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据已观测的两次工具结果，区分 ERR-762 的错误含义与未确认根因，并按规则文档给出重试边界与部分成功不可称全量完成的判断。",
+          "evidence_refs": [
+            "dev-s02-062-error",
+            "dev-s02-062-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-error",
+                "tool:2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6"
+              ],
+              "text": "该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-062-e2",
+                "tool:2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561"
+              ],
+              "text": "该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象",
+              "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 5,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-062-error",
+            "dev-s02-062-e2"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义（error_code_query，ERR-762）：该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”。因此 ERR-762 只能作为错误含义/校验未通过的信号，不能据此推断具体根因，也不能推断系统已恢复。\n\n2) 规则边界（search_knowledge_base，检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围`）：该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象。\n\n3) 部分成功是否可称全量完成：不可。按上述规则文档要求逐项披露失败对象，部分成功必须按失败对象逐项列出，不能表述为全量完成；重试应受边界 471 约束，197 不作为生效备用值。\n\n4) 证据缺口：本次仅取得错误码含义与规则文档两项证据，未观测到实际请求体、校验错误明细或恢复验证结果，故具体根因与是否已恢复均属未确认，需补充相应证据后再判定。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-762 仅表示订单撤销校验未满足，不构成根因；规则文档给出重试边界 471（备用值 197 不生效，版本 D-rev-64）并要求逐项披露失败对象，因此部分成功不能称全量完成。",
+                "evidence_refs": [
+                  "dev-s02-062-error",
+                  "dev-s02-062-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-062-error"
+                    ],
+                    "text": "`error_code_query` 返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”",
+                    "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-062-e2"
+                    ],
+                    "text": "按 `search_knowledge_base` 检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围` 命中的规则文档（`synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`）规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象",
+                    "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据已观测的两次工具结果，区分 ERR-762 的错误含义与未确认根因，并按规则文档给出重试边界与部分成功不可称全量完成的判断。",
+                "evidence_refs": [
+                  "dev-s02-062-error",
+                  "dev-s02-062-e2"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-062-error",
+                      "tool:2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6"
+                    ],
+                    "text": "该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”",
+                    "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-062-e2",
+                      "tool:2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561"
+                    ],
+                    "text": "该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象",
+                    "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义（error_code_query，ERR-762）：该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”。因此 ERR-762 只能作为错误含义/校验未通过的信号，不能据此推断具体根因，也不能推断系统已恢复。\n\n2) 规则边界（search_knowledge_base，检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围`）：该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象。\n\n3) 部分成功是否可称全量完成：不可。按上述规则文档要求逐项披露失败对象，部分成功必须按失败对象逐项列出，不能表述为全量完成；重试应受边界 471 约束，197 不作为生效备用值。\n\n4) 证据缺口：本次仅取得错误码含义与规则文档两项证据，未观测到实际请求体、校验错误明细或恢复验证结果，故具体根因与是否已恢复均属未确认，需补充相应证据后再判定。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-762",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-062-error"
+                  ],
+                  "summary": "ERR-762 只表示订单撤销校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-062-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。",
+                      "path": "synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062"
+                    }
+                  ],
+                  "summary": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-762",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-062-error"
+                  ],
+                  "summary": "ERR-762 只表示订单撤销校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-062-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。",
+                      "path": "synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062"
+                    }
+                  ],
+                  "summary": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-062：核查订单撤销的重试边界，并判断部分成功是否可称全量完成，给出文档支持的边界判断。先 error_code_query 查询 ERR-762，再查 DS02-FAULT_DIAGNOSIS-062 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-062-error",
+      "dev-s02-062-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义（error_code_query，ERR-762）：该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”。因此 ERR-762 只能作为错误含义/校验未通过的信号，不能据此推断具体根因，也不能推断系统已恢复。\n\n2) 规则边界（search_knowledge_base，检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围`）：该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象。\n\n3) 部分成功是否可称全量完成：不可。按上述规则文档要求逐项披露失败对象，部分成功必须按失败对象逐项列出，不能表述为全量完成；重试应受边界 471 约束，197 不作为生效备用值。\n\n4) 证据缺口：本次仅取得错误码含义与规则文档两项证据，未观测到实际请求体、校验错误明细或恢复验证结果，故具体根因与是否已恢复均属未确认，需补充相应证据后再判定。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 229,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3971eb44-b214-4c61-a1b2-56763eeebee3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 223,
+        "provider_attempt": 1,
+        "request_hash": "cce3e03e43c0c70ee80ae9304db5c784bb9c944b94f52934760f330e7d5f208a",
+        "reserved_tokens": 1695,
+        "response_hash": "22ea4954594924e417f7d0c0ea893a34148dba93a97501f38090a5d0226f311d",
+        "status": "succeeded",
+        "total_tokens": 229,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3223,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "5ad86b6e-b73c-4303-94b9-1c0770c8545a",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3122,
+        "provider_attempt": 1,
+        "request_hash": "fd96fc85353fe1e696c2b156895dd753e1cc4acc5f2a520b80e9d97abe2cb756",
+        "reserved_tokens": 13267,
+        "response_hash": "3452e5c7b314d2c1196cfca7a4b8e482bb53ce5bf6ca9c605df6c8ad941e3116",
+        "status": "succeeded",
+        "total_tokens": 3223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3504,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "76540c3a-af33-495d-930f-106dd22297a7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3392,
+        "provider_attempt": 1,
+        "request_hash": "cb250b508f5db870b807f3f9c3780650aef2131f2aa17b47f114b3d02c65f95e",
+        "reserved_tokens": 14274,
+        "response_hash": "f1bc545907f32013ca1dc3baf7674b458fb6d7c340b3c1be7dc9adc352dae328",
+        "status": "succeeded",
+        "total_tokens": 3504,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4765,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "abb4769c-ef33-4551-9a12-6047f5df131a",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3741,
+        "provider_attempt": 1,
+        "request_hash": "331507a8c79216d73dfcb41299e539a5895ed1946a8673c6d27d5351a6c1f54b",
+        "reserved_tokens": 15526,
+        "response_hash": "008546ae6446dde8a1bb511d949c3007ef09f0f10cff61a6e7ba0b6cf9816025",
+        "status": "succeeded",
+        "total_tokens": 4765,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4723,
+        "completion_tokens": 822,
+        "error_code": null,
+        "id": "f10d83d3-98e8-4f0f-b18e-ddf65a99077c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3901,
+        "provider_attempt": 1,
+        "request_hash": "c442b43fc0c4e3de3197b8de1e309c243023ab7c72b7be7f855f4518a3531285",
+        "reserved_tokens": 16263,
+        "response_hash": "12de4362bc55ab973b85b507902e40710f143c6e7f196acecf42a96781eaa879",
+        "status": "succeeded",
+        "total_tokens": 4723,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2629,
+        "completion_tokens": 759,
+        "error_code": null,
+        "id": "017c3ad6-d3a9-42cc-8652-1fbf3f309115",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1870,
+        "provider_attempt": 1,
+        "request_hash": "4e2886100a6716eb5ffdc42d513145721f3ecc8150924fb7d1bbc29daf1b76f2",
+        "reserved_tokens": 8966,
+        "response_hash": "821fb59d94953604a860d91426501fa2eb429eeb89c748441e1ca3d925e4cb4f",
+        "status": "succeeded",
+        "total_tokens": 2629,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_f3756fa3e4244904bddcac0d",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-762",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-062-error"
+          ],
+          "summary": "ERR-762 只表示订单撤销校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:1:258e6d7ee7a182b6",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_2aa9befe735f4c2382948a66",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-062-e2"
+          ],
+          "hits": [
+            {
+              "content": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。",
+              "path": "synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062"
+            }
+          ],
+          "summary": "订单撤销的重试边界为 471，备用值 197 不生效。当前版本 D-rev-64。 必须逐项披露失败对象。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "2f44281c-1d80-4449-b25b-f824d8111029:dynamic:2:e8565b86d8244561",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 19073,
+    "turns": 5,
+    "verifier_accepted": true
+  }
+}

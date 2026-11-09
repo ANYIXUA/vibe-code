@@ -1,0 +1,615 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-065",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-065",
+    "duration_ms": 19325.22129989229,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-065：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。先 error_code_query 查询 ERR-765，再查 DS02-FAULT_DIAGNOSIS-065 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+          "tool": "error_code_query",
+          "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-765"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-765",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-065-error"
+              ],
+              "summary": "ERR-765 只表示调拨锁定校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_323673e2146141969c4623bd",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_323673e2146141969c4623bd",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-065 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_323673e2146141969c4623bd",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-065-e2"
+              ],
+              "hits": [
+                {
+                  "content": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。",
+                  "path": "synthetic://development/dev-s02-065/DS02-FAULT_DIAGNOSIS-065"
+                }
+              ],
+              "summary": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 0,
+          "correction_scheduled": false,
+          "turn": 4
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: model_protocol_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_323673e2146141969c4623bd",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": false,
+                "protocol_terminal_reason": "model_protocol_correction_exhausted",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-765",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-065-error"
+                  ],
+                  "summary": "ERR-765 只表示调拨锁定校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_323673e2146141969c4623bd",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-065-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。",
+                      "path": "synthetic://development/dev-s02-065/DS02-FAULT_DIAGNOSIS-065"
+                    }
+                  ],
+                  "summary": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "model_protocol_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-765",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-065-error"
+                  ],
+                  "summary": "ERR-765 只表示调拨锁定校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_323673e2146141969c4623bd",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-065-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。",
+                      "path": "synthetic://development/dev-s02-065/DS02-FAULT_DIAGNOSIS-065"
+                    }
+                  ],
+                  "summary": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-065：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。先 error_code_query 查询 ERR-765，再查 DS02-FAULT_DIAGNOSIS-065 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {}
+          },
+          "stop_reason": "model_protocol_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-065-error",
+      "dev-s02-065-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "b31b528c-a9e2-4ff1-abe9-273e85eb0f2b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "97fc69bf3fc4b6c32c9c3a952f5bce17082838100e17af5af7abc20721fc5b18",
+        "reserved_tokens": 1686,
+        "response_hash": "44825457219d072b74b7790c9976ea1f17ad8f84952243b60f8a1276345f241e",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3221,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "cad25b27-9f17-4815-82c7-9fd3312bae51",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "87d9708235101510b2efcea50105535844dbce218e27838f1ed48a8f1f480ae0",
+        "reserved_tokens": 13258,
+        "response_hash": "937eca917afa900b036373734f687ae5cdff4d04fc2008ea8b31d8f67654521e",
+        "status": "succeeded",
+        "total_tokens": 3221,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3445,
+        "completion_tokens": 54,
+        "error_code": null,
+        "id": "e1d6ef6d-4027-4926-a79d-3aa5fbf3e864",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3391,
+        "provider_attempt": 1,
+        "request_hash": "b88806be27918fc832bb663f8fe75e8ae6274d122033de966822eab37496f0b3",
+        "reserved_tokens": 14265,
+        "response_hash": "f632f737d3dac3983b40d13ad6a83f06aed13868da7c8a456d62a9c598429aa7",
+        "status": "succeeded",
+        "total_tokens": 3445,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4771,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "0b2bb14a-8a03-47c2-907f-46c2df3b5880",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3747,
+        "provider_attempt": 1,
+        "request_hash": "c3300dae0a8d666b0edecff33d416f2e16b03020871c80a49ba92e0b4f03b122",
+        "reserved_tokens": 15571,
+        "response_hash": "6a1db986df685e9c6ae1d2e8af8cdf094c67282f1f0a24fa02ec84e296fa995f",
+        "status": "succeeded",
+        "total_tokens": 4771,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4931,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "893e0b73-658f-4d76-9bba-033942f05907",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3907,
+        "provider_attempt": 1,
+        "request_hash": "eff95d07fc2665b8ac014fce7fe8545ab01e2c9c4918c8a90d25c1833fbf10a4",
+        "reserved_tokens": 16308,
+        "response_hash": "73cbe1f18042b93bd5826841022438c09ff2f9f291129b6ef4aa023995662849",
+        "status": "succeeded",
+        "total_tokens": 4931,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_d0f7038f24fc4f7b9bb15c2e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-765",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-065-error"
+          ],
+          "summary": "ERR-765 只表示调拨锁定校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:1:e3737ff1db98aeca",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_323673e2146141969c4623bd",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-065-e2"
+          ],
+          "hits": [
+            {
+              "content": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。",
+              "path": "synthetic://development/dev-s02-065/DS02-FAULT_DIAGNOSIS-065"
+            }
+          ],
+          "summary": "调拨锁定的最小样本为 492，备用值 206 不生效。当前版本 D-rev-67。 过期证据仅供历史参考且不能确认当前状态。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "4695a36f-d234-4ec4-89f2-a729807ef80c:dynamic:2:2a16c851230324eb",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "model_protocol_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 16595,
+    "turns": 4,
+    "verifier_accepted": null
+  }
+}

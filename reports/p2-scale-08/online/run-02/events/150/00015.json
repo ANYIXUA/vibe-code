@@ -1,0 +1,15 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "dev-s02-138-e1",
+      "dev-s02-138-e2"
+    ],
+    "final_answer": "仅依据合成快照，核查结果如下。\n\n第一跳：查询 `DS02-AGENT_LOOP_CONTEXT-138` 命中索引文档（synthetic://development/dev-s02-138/DS02-AGENT_LOOP_CONTEXT-138，证据 dev-s02-138-e1）。该索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-138-DETAIL，不含结论，因此不能从索引本身推断批量窗口或权限行为。\n\n第二跳：严格按索引给出的键查询 `DS02-AGENT_LOOP_CONTEXT-138-DETAIL`，命中 DETAIL 文档（证据 dev-s02-138-e2）。其要点为：补货预测的批量窗口为 1003；备用值 425 不生效；当前版本为 D-rev-140；权限撤回后，已排队的工作必须重新授权才能继续。\n\n边界判断：批量窗口应取 1003，不应采用 425 作为回退值；版本判断以 D-rev-140 为准。权限撤回对已排队工作的效果是“需重新授权”，而非自动继续执行或自动作废。\n\n局限：以上仅为合成快照中索引与 DETAIL 两份文档的内容，未观察到实际系统配置、运行时行为或更细的生效条件；若需确认窗口在特定环境是否被覆盖、以及重新授权是否保留原排队顺序，需补充相应证据。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ]
+  },
+  "stage": "answer"
+}

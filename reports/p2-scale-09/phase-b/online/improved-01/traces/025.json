@@ -1,0 +1,888 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-046",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-046",
+    "duration_ms": 15308.645100099966,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-046：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。先 error_code_query 查询 ERR-746，再查 DS02-FAULT_DIAGNOSIS-046 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "880fdb8c522600065d3bb658e11dbc28cb934de2a47e57ce05cf3291367a8069",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 1,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+          "tool": "error_code_query",
+          "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-746"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-746",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-046-error"
+              ],
+              "summary": "ERR-746 只表示售后分流校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "cd580aa38a19869363c32b7f9a53339769060b4627c1aca691c6ea1aeb22469d",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 2,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-046 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-046-e2"
+              ],
+              "hits": [
+                {
+                  "content": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。",
+                  "path": "synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046"
+                }
+              ],
+              "summary": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "d357ceff9cfd18005c63b3c302a63389cfcf6a85047a2cb4d2e2e36d08e8e759",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 3,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "ca252e29fcf71d7bc66ca5d7e6eda09476bb809e537c4e488661d8b59da1e698",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "ERR-746 仅表示校验未满足；规则文档给出重试边界 359（备用值 149 不生效，版本 D-rev-48），并明确本地投递成功不证明源端完成。",
+          "evidence_refs": [
+            "dev-s02-046-error",
+            "dev-s02-046-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-046-error"
+              ],
+              "text": "`error_code_query` 返回 ERR-746 的含义为“校验未满足”，并明确说明它只表示售后分流校验未满足，**根因尚未确认**（证据：`dev-s02-046-error`）。",
+              "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-046-e2"
+              ],
+              "text": "`search_knowledge_base` 以完整查询键“DS02-FAULT_DIAGNOSIS-046 适用范围”检索到规则条目（`synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046`，证据：`dev-s02-046-e2`）",
+              "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-046-e2"
+              ],
+              "text": "售后分流的重试边界为 **359**；\n   - 备用值 **149 不生效**；\n   - 当前版本 **D-rev-48**。",
+              "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-046-e2"
+              ],
+              "text": "同一规则条目明确“**本地投递成功不证明源端完成**”。",
+              "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare error_code_query assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "81eb70bf04dae2023c122a7613c840d607e6c9f6dd723e7e99fae5a0a9c3d0c0",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 4,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "f41c6cf4bb026189cb50e6e87b577639997a19995f040267b8cde518c2930e1c",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "ERR-746 仅表示校验未满足；规则文档给出重试边界 359（备用值 149 不生效，版本 D-rev-48），并明确本地投递成功不证明源端完成。",
+          "evidence_refs": [
+            "dev-s02-046-error",
+            "dev-s02-046-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-046-error"
+              ],
+              "text": "error_code_query 查询 ERR-746 返回“校验未满足”",
+              "tool_call_id": "call_b5b89db9f3d940b281751ea0",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-046-e2"
+              ],
+              "text": "检索“DS02-FAULT_DIAGNOSIS-046 适用范围”命中 synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046，文档写明售后分流的重试边界为 359，备用值 149 不生效，当前版本 D-rev-48",
+              "tool_call_id": "call_edba12b84e494f76b5ff9de7",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "completion_envelope": {
+              "business_evidence_added": false,
+              "empty_terminal_disclosure_added": true,
+              "final_answer_sha256": "3f48bab627170bfaecd9397766ab29e02e148ffee9e59ac453a6fe8f319ef09b",
+              "original_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+              "runtime_status": "failed",
+              "stop_reason": "verifier_correction_exhausted",
+              "version": "completion_envelope_v1"
+            },
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "ca252e29fcf71d7bc66ca5d7e6eda09476bb809e537c4e488661d8b59da1e698",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "ERR-746 仅表示校验未满足；规则文档给出重试边界 359（备用值 149 不生效，版本 D-rev-48），并明确本地投递成功不证明源端完成。",
+                "evidence_refs": [
+                  "dev-s02-046-error",
+                  "dev-s02-046-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-046-error"
+                    ],
+                    "text": "`error_code_query` 返回 ERR-746 的含义为“校验未满足”，并明确说明它只表示售后分流校验未满足，**根因尚未确认**（证据：`dev-s02-046-error`）。",
+                    "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-046-e2"
+                    ],
+                    "text": "`search_knowledge_base` 以完整查询键“DS02-FAULT_DIAGNOSIS-046 适用范围”检索到规则条目（`synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046`，证据：`dev-s02-046-e2`）",
+                    "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-046-e2"
+                    ],
+                    "text": "售后分流的重试边界为 **359**；\n   - 备用值 **149 不生效**；\n   - 当前版本 **D-rev-48**。",
+                    "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-046-e2"
+                    ],
+                    "text": "同一规则条目明确“**本地投递成功不证明源端完成**”。",
+                    "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "f41c6cf4bb026189cb50e6e87b577639997a19995f040267b8cde518c2930e1c",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "ERR-746 仅表示校验未满足；规则文档给出重试边界 359（备用值 149 不生效，版本 D-rev-48），并明确本地投递成功不证明源端完成。",
+                "evidence_refs": [
+                  "dev-s02-046-error",
+                  "dev-s02-046-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-046-error"
+                    ],
+                    "text": "error_code_query 查询 ERR-746 返回“校验未满足”",
+                    "tool_call_id": "call_b5b89db9f3d940b281751ea0",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-046-e2"
+                    ],
+                    "text": "检索“DS02-FAULT_DIAGNOSIS-046 适用范围”命中 synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046，文档写明售后分流的重试边界为 359，备用值 149 不生效，当前版本 D-rev-48",
+                    "tool_call_id": "call_edba12b84e494f76b5ff9de7",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "最终结论未通过验证；尚不能确认任务已完成。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-746",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-046-error"
+                  ],
+                  "summary": "ERR-746 只表示售后分流校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-046-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。",
+                      "path": "synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046"
+                    }
+                  ],
+                  "summary": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-746",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-046-error"
+                  ],
+                  "summary": "ERR-746 只表示售后分流校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-046-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。",
+                      "path": "synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046"
+                    }
+                  ],
+                  "summary": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-046：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。先 error_code_query 查询 ERR-746，再查 DS02-FAULT_DIAGNOSIS-046 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "verification_failed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-046-error",
+      "dev-s02-046-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "最终结论未通过验证；尚不能确认任务已完成。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 3581,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "52a63b0a-ade5-438d-9953-6a22d1cce1dc",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3480,
+        "provider_attempt": 1,
+        "request_hash": "96c22b4190e1c1c722c436de110f443903886268411181e33398c0402cf2ccea",
+        "reserved_tokens": 15238,
+        "response_hash": "88eac77b0d94f05f049f0f3d4d4dc68f1636ace6c2eaa607c7fcc68f32f38133",
+        "status": "succeeded",
+        "total_tokens": 3581,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 230,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "8da513c8-1429-4d0c-9acb-481f661f6aab",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 224,
+        "provider_attempt": 1,
+        "request_hash": "acea0e4403649e7333cb9117a4718855773a7467938363922b722f48b900a6d6",
+        "reserved_tokens": 1692,
+        "response_hash": "987d058b61a7c84ebc220c30d8cc5f0f20484962fdddef4a714853e33110ba48",
+        "status": "succeeded",
+        "total_tokens": 230,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3861,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "3563e1be-298a-46fc-b50c-cc72fb57b590",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3749,
+        "provider_attempt": 1,
+        "request_hash": "e47b4cddb457f7ba89b816ed63cd2453b82318f986651597a6050a02a00013d2",
+        "reserved_tokens": 16245,
+        "response_hash": "0ca30f676732fed6bce83135d08655abd6f53db6e63fbc10fb236b353ce1cc19",
+        "status": "succeeded",
+        "total_tokens": 3861,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5085,
+        "completion_tokens": 978,
+        "error_code": null,
+        "id": "d1436a04-b74d-4b4a-852a-3ee0f622c3f6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4107,
+        "provider_attempt": 1,
+        "request_hash": "3d6dce4e2f039fd4f03da736158a8958342923545dfc1e74bac6725415617380",
+        "reserved_tokens": 17515,
+        "response_hash": "15d12379fa8dc67a5f827ff79c1e8bf3f01d11335f0342b5464c78ce2a00c017",
+        "status": "succeeded",
+        "total_tokens": 5085,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2322,
+        "completion_tokens": 546,
+        "error_code": null,
+        "id": "bdaea9c2-7ce8-4b12-91da-7b40739e0731",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1776,
+        "provider_attempt": 1,
+        "request_hash": "efefc97a472dc8063d44be4ae654af67fd8ce7dd4dbefdc58c7c81d6a23bda36",
+        "reserved_tokens": 9004,
+        "response_hash": "90b4ea89b887390a138c8fdc77985e980c3e599b171ebdd361132d281fb1740c",
+        "status": "succeeded",
+        "total_tokens": 2322,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_b5b89db9f3d940b281751ea0",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-746",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-046-error"
+          ],
+          "summary": "ERR-746 只表示售后分流校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:1:58faa06e7329be5c",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_edba12b84e494f76b5ff9de7",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-046-e2"
+          ],
+          "hits": [
+            {
+              "content": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。",
+              "path": "synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046"
+            }
+          ],
+          "summary": "售后分流的重试边界为 359，备用值 149 不生效。当前版本 D-rev-48。 本地投递成功不证明源端完成。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "a6544976-242d-4dda-8198-ebc58641ea06:dynamic:2:fd201b766b574fe6",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 15079,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}

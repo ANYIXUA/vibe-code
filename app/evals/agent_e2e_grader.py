@@ -164,6 +164,12 @@ def grade_case(case: E2ECase, trace: E2ETrace) -> CaseGrade:
     """Evaluate constraints against recorded tool executions, never answer claims."""
     expected = case.expected
     failures: list[str] = []
+    # Delivery recovery is not success of the original Agent contract. Legacy
+    # traces without this field keep exactly their existing scoring semantics.
+    for event in trace.event_records:
+        delivery = event.get('payload', {}).get('result', {}).get('response_validation_status')
+        if delivery in {'safe_fallback_delivered', 'blocked'}:
+            failures.append(f'response_delivery_not_original:{delivery}')
     unmatched = [obs for obs in trace.observation_records
                  if isinstance(obs.get("result"), dict)
                  and obs["result"].get("error_code") == "EVAL_FIXTURE_UNMATCHED"]

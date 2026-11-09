@@ -1,0 +1,1034 @@
+{
+  "case_id": "dev-s02-008",
+  "terminal_status": "failed",
+  "stop_reason": "verifier_correction_exhausted",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "failed"
+  ],
+  "attempted_tools": [
+    "grep_search_pattern",
+    "view_source_code",
+    "search_knowledge_base",
+    "knowledge_search"
+  ],
+  "executed_tools": [
+    "grep_search_pattern",
+    "view_source_code",
+    "search_knowledge_base",
+    "knowledge_search"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "dev-s02-008-source"
+  ],
+  "verifier_accepted": false,
+  "turns": 6,
+  "duration_ms": 35261.607999913394,
+  "token_usage": 19116,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-CODE_RETRIEVAL-008：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_8，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 8,
+        "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28",
+        "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "limit_8"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/运力调度/limit_8.py",
+                "line_number": 1,
+                "text": "limit_8"
+              }
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d",
+        "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "synthetic/development/运力调度/limit_8.py",
+          "line_start": 1,
+          "line_end": 1
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d",
+          "tool_name": "view_source_code",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-008-source"
+            ],
+            "file_path": "synthetic/development/运力调度/limit_8.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+              }
+            ],
+            "summary": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342",
+        "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "运力调度 limit_8 上限 93 版本 D-rev-10 配额消耗规则"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342",
+          "tool_name": "search_knowledge_base",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested knowledge_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: knowledge_search.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352",
+        "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY",
+        "tool": "knowledge_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352",
+        "tool": "knowledge_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "运力调度 limit_8 上限 93 版本 D-rev-10 配额消耗规则"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352",
+          "tool_name": "knowledge_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare grep_search_pattern assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 5
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 6,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8,
+        "claim_correction_only": true
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+      "payload": {
+        "stop_reason": "verifier_correction_exhausted",
+        "result": {
+          "topic": "合成任务 DS02-CODE_RETRIEVAL-008：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_8，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verifier_correction_exhausted",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [],
+                "matches": [
+                  {
+                    "file_path": "synthetic/development/运力调度/limit_8.py",
+                    "line_number": 1,
+                    "text": "limit_8"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv"
+            },
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-008-source"
+                ],
+                "file_path": "synthetic/development/运力调度/limit_8.py",
+                "lines": [
+                  {
+                    "line_number": 1,
+                    "text": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+                  }
+                ],
+                "summary": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M"
+            },
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw"
+            },
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [],
+                "matches": [
+                  {
+                    "file_path": "synthetic/development/运力调度/limit_8.py",
+                    "line_number": 1,
+                    "text": "limit_8"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv"
+            },
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-008-source"
+                ],
+                "file_path": "synthetic/development/运力调度/limit_8.py",
+                "lines": [
+                  {
+                    "line_number": 1,
+                    "text": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+                  }
+                ],
+                "summary": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M"
+            },
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw"
+            },
+            {
+              "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 8,
+              "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw"
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested knowledge_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY"
+            },
+            {
+              "turn": 5,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8,
+              "verification_rejected": true,
+              "claim_correction_only": true
+            },
+            {
+              "turn": 6,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8,
+              "claim_correction_only": true,
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "missing_evidence": [
+              "declare grep_search_pattern assertion in tool_claims",
+              "declare view_source_code assertion in tool_claims",
+              "declare knowledge_search assertion in tool_claims"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 2,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342"
+    },
+    {
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352"
+    },
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:1:4910fa6e227d1f28",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [],
+        "matches": [
+          {
+            "file_path": "synthetic/development/运力调度/limit_8.py",
+            "line_number": 1,
+            "text": "limit_8"
+          }
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "7kgSIldGMjKfRbqBmDZa74BH0L0opprv"
+    },
+    {
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:2:c87b83e5b6426d9d",
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "dev-s02-008-source"
+        ],
+        "file_path": "synthetic/development/运力调度/limit_8.py",
+        "lines": [
+          {
+            "line_number": 1,
+            "text": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+          }
+        ],
+        "summary": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "cU5F0Om7IEXEMFHG0akkVswNUIy3qm1M"
+    },
+    {
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:3:1226544dc3b77342",
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "p2APo0ZWVUyprEIcMTZC4XOXglLCdFLw"
+    },
+    {
+      "tool_call_id": "4fa1171e-6597-4aeb-883e-d05e0c9ea9a9:dynamic:4:33b44ebf0f3fa352",
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "aGuuSr19iHjvSxpb0ClHnf8Rc3QGqezY"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 3
+    },
+    {
+      "tool_name": "knowledge_search",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 4
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "9732cbf7-7985-495b-b635-8f4061e4e6bd",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "b9b4565cdb15130b5e2fbaa2e5df685f1d02925fb193af00b8596ad329334636",
+      "response_hash": "fa63cc66e21d42cc56472ca3e65ca9c0804ceac83b7e91006ea0f0258f58deaf",
+      "reserved_tokens": 1610,
+      "charged_tokens": 216,
+      "prompt_tokens": 211,
+      "completion_tokens": 5,
+      "total_tokens": 216,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "a20e56bf-cebc-4372-84f5-f58c55c20f1f",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "c2c1dbbb62e8a3befcd9fd942321b86b5dd39026f7e7b3ee3f35c8adebc23fbd",
+      "response_hash": "b3b3d592d34c5585096f6382038f0183f8feea104024fc66e4bf98199ac462fb",
+      "reserved_tokens": 13115,
+      "charged_tokens": 2437,
+      "prompt_tokens": 2414,
+      "completion_tokens": 23,
+      "total_tokens": 2437,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "2e682beb-c66a-4eb5-bb2b-cc257a5386f2",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "6b8f5ef235afd90c73729905756feeaa3e7531a7b043e59ba88edc07e430ccb4",
+      "response_hash": "0325c338f178885d279d14369b48a4b1ec0195c17e15f07b039c38629cb09ed7",
+      "reserved_tokens": 14080,
+      "charged_tokens": 2717,
+      "prompt_tokens": 2669,
+      "completion_tokens": 48,
+      "total_tokens": 2717,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "8c454001-9438-4601-b46c-ff5a543e93ef",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "3da0a4ca22ee2f7800c6ab2dcf08d2a7a0ed963f7154d19da8db1b95baf0f5ba",
+      "response_hash": "4c33a5113c3256ce85b94079e1f8938104fd7157f83e07b2da450b34f708bbdb",
+      "reserved_tokens": 15432,
+      "charged_tokens": 3105,
+      "prompt_tokens": 3059,
+      "completion_tokens": 46,
+      "total_tokens": 3105,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "7cb6f69b-f04e-45af-bf06-562f5bbd7595",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "b78277b181400bf49be87677d0aefbb64403fca715c31484d7dd33cd5256940c",
+      "response_hash": "0805d49754682d657a99c7e946b04f75e44f5248302492b1864db2c5e6075ccb",
+      "reserved_tokens": 16438,
+      "charged_tokens": 3366,
+      "prompt_tokens": 3322,
+      "completion_tokens": 44,
+      "total_tokens": 3366,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b5e22cbf-1c0c-4409-a2be-dfcfe28f11c6",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d2a40b5abcbfe137bc0f1c583cc1fea096c3b5c3cdc1a5dc3a3f544bcccf77ba",
+      "response_hash": "586b6d6c9ec57653ecbd94a10055cf07e9b392abfd41b2e8e5d85a4a5cb49da0",
+      "reserved_tokens": 17429,
+      "charged_tokens": 4080,
+      "prompt_tokens": 3583,
+      "completion_tokens": 497,
+      "total_tokens": 4080,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "04b26393-e83a-4cd2-9786-6b3476b90b6b",
+      "turn": 6,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "95a9e90da7ab1f4c3a7101f6f4337d64d168706388c991775a33428aa61e2d20",
+      "response_hash": "c91069f90d63bdb52b00dbe4cc62abf38369d6b190fe1c9580d6ccbd60003783",
+      "reserved_tokens": 9024,
+      "charged_tokens": 3195,
+      "prompt_tokens": 2171,
+      "completion_tokens": 1024,
+      "total_tokens": 3195,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_51cad3d7f15d431d9e1429fe",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_0bd8e97226e145d4bf595e10",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "decision_summary": "按索引键逐跳检索：索引仅指向 DETAIL 键，DETAIL 给出过期条件 968（备用值 410 不生效）、版本 D-rev-135，以及仅在最终汇总时四舍五入到分。",
+          "evidence_refs": [
+            "dev-s02-133-e1",
+            "dev-s02-133-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照（synthetic://development/dev-s02-133/…），核查结果如下。\n\n**检索路径（严格按观察到的键逐跳，未猜测）**\n1. 索引键 `DS02-AGENT_LOOP_CONTEXT-133`（证据 dev-s02-133-e1）：内容仅为“索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-133-DETAIL，不含结论”。\n2. 依索引给出的键查询 `DS02-AGENT_LOOP_CONTEXT-133-DETAIL`（证据 dev-s02-133-e2）：内容为“结算对账的过期条件为 968，备用值 410 不生效。当前版本 D-rev-135。 仅在最终汇总时四舍五入到分。”\n\n**边界判断（文档支持）**\n- 过期条件：取 **968**；**410 为备用值，不生效**，因此不应把 410 当作有效阈值或回退条件。\n- 版本边界：结论对应 **D-rev-135**；其他版本的过期条件与舍入规则不能由本快照外推。\n- 金额精度与舍入位置：舍入发生在**最终汇总阶段**，规则为**四舍五入到分**（即保留 2 位小数）。文档未提及在明细行、中间计算或累计过程中舍入，故按文档表述，中间过程不应提前舍入，精度损失只允许出现在最终汇总这一步。\n\n**局限**\n- 索引文档本身不含结论，全部实质结论仅来自 DETAIL 一个文档，属单点来源，无交叉验证。\n- 快照未给出 968 的单位、比较方向（大于/大于等于）、时间窗口口径，也未说明“分”对应的币种与最小货币单位，这些边界无法从现有证据确定。\n- 快照未说明明细行金额的存储精度/小数位上限，也未给出舍入模式在负数或 .5 边界上的处理细节（“四舍五入”在负值场景的具体行为未定义）。\n- 以上均为合成快照内容，不代表生产环境实际配置；如需确认，应补充 D-rev-135 的完整规则文档与实现代码位置。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_51cad3d7f15d431d9e1429fe",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-133-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-133-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-133/DS02-AGENT_LOOP_CONTEXT-133"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-133-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "c107fbd0-fbdd-46dc-b8f3-47acb53d0bc1:dynamic:1:262c4ca9da2fd308",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_0bd8e97226e145d4bf595e10",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-133-e2"
+            ],
+            "hits": [
+              {
+                "content": "结算对账的过期条件为 968，备用值 410 不生效。当前版本 D-rev-135。 仅在最终汇总时四舍五入到分。",
+                "path": "synthetic://development/dev-s02-133/DS02-AGENT_LOOP_CONTEXT-133-DETAIL"
+              }
+            ],
+            "summary": "结算对账的过期条件为 968，备用值 410 不生效。当前版本 D-rev-135。 仅在最终汇总时四舍五入到分。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "c107fbd0-fbdd-46dc-b8f3-47acb53d0bc1:dynamic:2:8109419deb6130fb",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_51cad3d7f15d431d9e1429fe",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-133-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-133-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-133/DS02-AGENT_LOOP_CONTEXT-133"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-133-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "c107fbd0-fbdd-46dc-b8f3-47acb53d0bc1:dynamic:1:262c4ca9da2fd308",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_0bd8e97226e145d4bf595e10",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-133-e2"
+            ],
+            "hits": [
+              {
+                "content": "结算对账的过期条件为 968，备用值 410 不生效。当前版本 D-rev-135。 仅在最终汇总时四舍五入到分。",
+                "path": "synthetic://development/dev-s02-133/DS02-AGENT_LOOP_CONTEXT-133-DETAIL"
+              }
+            ],
+            "summary": "结算对账的过期条件为 968，备用值 410 不生效。当前版本 D-rev-135。 仅在最终汇总时四舍五入到分。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "c107fbd0-fbdd-46dc-b8f3-47acb53d0bc1:dynamic:2:8109419deb6130fb",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-AGENT_LOOP_CONTEXT-133：核查结算对账的过期条件，并确认金额精度和舍入发生的位置，给出文档支持的边界判断。先查索引 DS02-AGENT_LOOP_CONTEXT-133，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

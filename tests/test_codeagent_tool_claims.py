@@ -223,3 +223,28 @@ def test_completed_approved_call_is_not_still_waiting_for_confirmation():
         permission_action="ask", requires_human_confirm=True,
     )], [claim()])
     assert result.accepted
+
+
+@pytest.mark.parametrize(("answer", "tool"), [
+    ("夹具补齐后，我已调用 search_code。", "search_code"),
+    ("修复后以原查询键重试 search_code，并已调用 log_query。", "log_query"),
+    ("修复后以原查询键重试 search_code，或使用 log_query 返回了真实日志。", "log_query"),
+    ("修复后以原查询键执行 search_code 找到了 Index。", "search_code"),
+    ("fetch_latest_logs 属于需人工确认的停点且返回了真实日志。", "fetch_latest_logs"),
+])
+def test_future_context_does_not_hide_asserted_execution_or_result(answer, tool):
+    result = verify(answer)
+    assert f"declare {tool} assertion in tool_claims" in result.missing_evidence
+
+
+def test_future_approval_mention_cannot_validate_structured_unauthorized_execution_claim():
+    text = "search_code 属于需人工确认的停点"
+    result = verify(text, [observation(status="waiting_confirmation", permission_action="ask")], [
+        claim(text=text, claim_type="executed", evidence_refs=[]),
+    ])
+    assert "TOOL_CLAIM_NOT_EXECUTED" in result.reason_codes
+
+
+def test_future_retry_cannot_hide_undisclosed_tool_failure():
+    result = verify("夹具补齐后，重新以原查询键执行 search_code。", [observation(status="failed")])
+    assert "UNDISCLOSED_TOOL_FAILURE" in result.reason_codes

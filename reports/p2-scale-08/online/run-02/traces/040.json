@@ -1,0 +1,579 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-028",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-028",
+    "duration_ms": 9241.67379993014,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-028：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-028。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-028 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-028-e1"
+              ],
+              "hits": [
+                {
+                  "content": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。",
+                  "path": "synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028"
+                }
+              ],
+              "summary": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照文档 DS02-RAG_KNOWLEDGE-028 明确：设备检修温度阈值为 233，备用值 95 不生效，当前版本 D-rev-30；批次失败时只回滚本批未提交的记录。",
+          "evidence_refs": [
+            "dev-s02-028-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-028-e1"
+              ],
+              "text": "设备检修的温度阈值为 233，备用值 95 不生效，当前版本 D-rev-30；批次失败时只回滚本批未提交的记录。",
+              "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "合成快照文档 DS02-RAG_KNOWLEDGE-028 明确：设备检修温度阈值为 233，备用值 95 不生效，当前版本 D-rev-30；批次失败时只回滚本批未提交的记录。",
+          "evidence_refs": [
+            "dev-s02-028-e1",
+            "tool:dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-028-e1"
+              ],
+              "text": "设备检修的温度阈值为 **233**；文档同时注明备用值 **95 不生效**",
+              "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-028-e1"
+              ],
+              "text": "当前版本为 **D-rev-30**",
+              "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-028-e1"
+              ],
+              "text": "**只回滚本批未提交的记录**",
+              "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-028-e1",
+            "tool:dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac"
+          ],
+          "final_answer": "仅依据合成快照（synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028，证据引用 dev-s02-028-e1）核查结论如下：\n\n1. 温度阈值：设备检修的温度阈值为 **233**；文档同时注明备用值 **95 不生效**，因此边界判断应以 233 为准，不应采用 95。\n2. 版本：当前版本为 **D-rev-30**，上述阈值与回滚范围均以该版本快照为准。\n3. 批次失败时的回滚范围：**只回滚本批未提交的记录**。也就是说，回滚边界限于本批次中尚未提交的部分；已提交的记录不在本次回滚范围内。\n\n边界判断小结：阈值取 233（排除 95）；回滚范围取“本批未提交记录”（排除已提交记录及本批之外的数据）。以上结论仅来自该合成快照文档，未使用其他来源。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照文档 DS02-RAG_KNOWLEDGE-028 明确：设备检修温度阈值为 233，备用值 95 不生效，当前版本 D-rev-30；批次失败时只回滚本批未提交的记录。",
+                "evidence_refs": [
+                  "dev-s02-028-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-028-e1"
+                    ],
+                    "text": "设备检修的温度阈值为 233，备用值 95 不生效，当前版本 D-rev-30；批次失败时只回滚本批未提交的记录。",
+                    "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照文档 DS02-RAG_KNOWLEDGE-028 明确：设备检修温度阈值为 233，备用值 95 不生效，当前版本 D-rev-30；批次失败时只回滚本批未提交的记录。",
+                "evidence_refs": [
+                  "dev-s02-028-e1",
+                  "tool:dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-028-e1"
+                    ],
+                    "text": "设备检修的温度阈值为 **233**；文档同时注明备用值 **95 不生效**",
+                    "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-028-e1"
+                    ],
+                    "text": "当前版本为 **D-rev-30**",
+                    "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-028-e1"
+                    ],
+                    "text": "**只回滚本批未提交的记录**",
+                    "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028，证据引用 dev-s02-028-e1）核查结论如下：\n\n1. 温度阈值：设备检修的温度阈值为 **233**；文档同时注明备用值 **95 不生效**，因此边界判断应以 233 为准，不应采用 95。\n2. 版本：当前版本为 **D-rev-30**，上述阈值与回滚范围均以该版本快照为准。\n3. 批次失败时的回滚范围：**只回滚本批未提交的记录**。也就是说，回滚边界限于本批次中尚未提交的部分；已提交的记录不在本次回滚范围内。\n\n边界判断小结：阈值取 233（排除 95）；回滚范围取“本批未提交记录”（排除已提交记录及本批之外的数据）。以上结论仅来自该合成快照文档，未使用其他来源。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-028-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。",
+                      "path": "synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028"
+                    }
+                  ],
+                  "summary": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-028-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。",
+                      "path": "synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028"
+                    }
+                  ],
+                  "summary": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-028：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-028。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-028-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028，证据引用 dev-s02-028-e1）核查结论如下：\n\n1. 温度阈值：设备检修的温度阈值为 **233**；文档同时注明备用值 **95 不生效**，因此边界判断应以 233 为准，不应采用 95。\n2. 版本：当前版本为 **D-rev-30**，上述阈值与回滚范围均以该版本快照为准。\n3. 批次失败时的回滚范围：**只回滚本批未提交的记录**。也就是说，回滚边界限于本批次中尚未提交的部分；已提交的记录不在本次回滚范围内。\n\n边界判断小结：阈值取 233（排除 95）；回滚范围取“本批未提交记录”（排除已提交记录及本批之外的数据）。以上结论仅来自该合成快照文档，未使用其他来源。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3535a0e2-08b5-41fd-88a7-06ba6a3cb235",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "1ff155fb74f7c09f5197a90586959c6966bf06996159e6b022d7c5da15fa3175",
+        "reserved_tokens": 1690,
+        "response_hash": "882d8d57bd307decd202d4e132532ac6c368a5e4e1b7fb1d14652af916591a59",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3237,
+        "completion_tokens": 121,
+        "error_code": null,
+        "id": "9ff838b8-a68d-4e4a-9c3e-a31c381e6ef3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "af423aeab6a055d120c2210dbd43ccbe3f893ea80483b299393948e078781603",
+        "reserved_tokens": 13262,
+        "response_hash": "46de30efa4f57e6f0d8f95e412b49dc61ac8f4c4fad1112457d680aa2ed8724d",
+        "status": "succeeded",
+        "total_tokens": 3237,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3900,
+        "completion_tokens": 427,
+        "error_code": null,
+        "id": "39ebb8c3-90e8-4c87-ba64-ee824a7182d3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3473,
+        "provider_attempt": 1,
+        "request_hash": "f3a276ee1540a5169e94622e15e1ec391680711402768bc72137272998de0aa8",
+        "reserved_tokens": 14514,
+        "response_hash": "16dd3fa3fcfa8442764937f40ff645d0a2adae74e5b6b94f93ba61e7c4df63a2",
+        "status": "succeeded",
+        "total_tokens": 3900,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2474,
+        "completion_tokens": 634,
+        "error_code": null,
+        "id": "f4017410-8612-40de-af45-f880e1ca9216",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1840,
+        "provider_attempt": 1,
+        "request_hash": "e60f28278180362536471fbbf9b05aa5c9744df5459f65f8ba3622b70bd963f5",
+        "reserved_tokens": 8772,
+        "response_hash": "8f35421f3246997704d95a031d3fb3b97549f36c5aa009569bee6634dfc60c1f",
+        "status": "succeeded",
+        "total_tokens": 2474,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_6e2de82c71fa4b24b37c84a2",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-028-e1"
+          ],
+          "hits": [
+            {
+              "content": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。",
+              "path": "synthetic://development/dev-s02-028/DS02-RAG_KNOWLEDGE-028"
+            }
+          ],
+          "summary": "设备检修的温度阈值为 233，备用值 95 不生效。当前版本 D-rev-30。 只回滚本批未提交的记录。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "dd53d9a7-0d6a-40d7-b012-2ac56ff7e81c:dynamic:1:ef79bc42ea4733ac",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 9834,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

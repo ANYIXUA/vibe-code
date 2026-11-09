@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -56,8 +57,10 @@ def _public_event(item) -> dict[str, object]:
             "message": item.message, "payload": payload if isinstance(payload, dict) else {}}
 
 
-def run_case(case: E2ECase, model_client: object, *, settings: Settings | None = None) -> E2ETrace:
-    """Execute a single case; all persistence and MCP responses are throwaway."""
+def run_case(case: E2ECase, model_client: object, *, settings: Settings | None = None,
+             fixture: FixtureMCP | None = None,
+             event_sink: Callable[[dict[str, object]], None] | None = None) -> E2ETrace:
+    """Execute a case with isolated persistence and optional incremental evidence."""
     active_settings = settings or _isolated_settings()
     engine = create_engine("sqlite:///:memory:")
     session_factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
@@ -89,14 +92,19 @@ def run_case(case: E2ECase, model_client: object, *, settings: Settings | None =
                     requested_by=username, user_role=case.actor.role,
                     agent_name=case.actor.agent_name,
                 )
-                fixture = FixtureMCP(case.mcp_fixtures)
+                if fixture is None:
+                    fixture = FixtureMCP(case.mcp_fixtures)
                 runtime = AgentRuntime(
                     gateway=ToolPolicyGateway(db=db, mcp_call=fixture),
                     model=model_client, settings=active_settings,
                     max_turns=case.expected.max_turns,
-                    total_timeout_seconds=60.0,
+                    total_timeout_seconds=float(active_settings.codeagent_agent_deadline_seconds),
                 )
-                events = list(runtime.run(request))
+                events = []
+                for event in runtime.run(request):
+                    if event_sink is not None:
+                        event_sink(_public_event(event))
+                    events.append(event)
                 ledger = db.query(CodeAgentToolCall).filter_by(task_id=task.id).all()
                 ledger_records = tuple({
                     "tool_name": str(getattr(item, "tool_name", "")),

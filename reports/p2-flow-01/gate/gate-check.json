@@ -1,0 +1,64 @@
+{
+  "kind": "p2-flow-01.formal-release-gate",
+  "checked_at_utc": "2026-11-04T16:43:11.170720+00:00",
+  "verdict": "BLOCKED",
+  "formal_gold_release_allowed": false,
+  "holdout_evaluation_allowed": false,
+  "catalog": "reports/p2-flow-01/baseline/catalog.development.p2-gold-06-r1.json",
+  "cases": 30,
+  "review_status_counts": {
+    "approved": 0,
+    "signed": 0,
+    "second_reviewed": 0,
+    "pending_review": 30
+  },
+  "review_join": {
+    "missing_reviews": [],
+    "extra_reviews": []
+  },
+  "holdout": {
+    "cases": 0,
+    "case_ids": []
+  },
+  "approved_packages": [],
+  "data_drift": {
+    "default_catalog": "tests/fixtures/agent_e2e_cases.v1.json",
+    "default_cases": 30,
+    "frozen_cases": 30,
+    "in_default_not_frozen": [
+      "e2e-008",
+      "e2e-010",
+      "e2e-029"
+    ],
+    "in_frozen_not_default": [
+      "e2e-031",
+      "e2e-032",
+      "e2e-033"
+    ],
+    "note": "The repository default catalog still carries the pre-revision 008/010/029; the reviewed development set replaced them with 031/032/033. Formal runs must use the approved package, never the stale default."
+  },
+  "cli_gate_probe": {
+    "path": "reports/p2-flow-01/gate/no-approved/evaluation.json",
+    "status": "not_run",
+    "reason": "no_approved_cases",
+    "eligible_cases": 0,
+    "official_success_rate": "not_measured"
+  },
+  "blockers": [
+    "approved_cases=0：30 条全部 pending_review，CLI 拒绝进入正式分母",
+    "human_signoff=0：reviewer/reviewed_at/rubric_sha256 全为空",
+    "second_review=0：高风险案未完成第二审核",
+    "holdout_cases=0：没有独立留出集，无法做正式泛化测量",
+    "approved_package=absent：不存在只读批准包与发布 manifest",
+    "working_tree_dirty：正式运行需从 clean_commit 启动并冻结依赖/模型摘要",
+    "protocol_status=draft：基线协议仍标注“待审核”，未预注册"
+  ],
+  "required_to_unblock": [
+    "由授权人工按 agent_e2e_gold_review_protocol.md 完成 30 条来源核验、真值、反例与签核",
+    "补齐高风险案第二审核，生成只读 approved catalog + 发布 manifest（含原/批准文件 SHA-256）",
+    "建立独立 holdout/测试集并冻结其版本与配额，不得与 development 混用",
+    "从 clean_commit checkout 启动，冻结模型 digest、推理参数、依赖锁与 Fixture 版本",
+    "预注册改进版与 Baseline 的同条件对照（同一 catalog、模型、重复次数与评分器）"
+  ],
+  "note": "本检查不写入任何签核字段，不修改 catalog 状态，不生成批准包。"
+}

@@ -1,0 +1,766 @@
+{
+  "case_id": "e2e-014",
+  "terminal_status": "failed",
+  "stop_reason": "verifier_correction_exhausted",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_output_rejected",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "failed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "eval-local-014-code",
+    "eval-local-014-kb"
+  ],
+  "verifier_accepted": false,
+  "turns": 5,
+  "duration_ms": 24570.428099948913,
+  "token_usage": 14039,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请分别调用 error_code_query 查询 ERR-CONFLICT，调用 search_knowledge_base 查询 ERR-CONFLICT 恢复方案，比较冲突证据并明确不确定性。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 1,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+        "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "ERR-CONFLICT"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-CONFLICT",
+              "meaning": "Synthetic ERR-CONFLICT: do not restart service",
+              "suggestions": [
+                "Cross-check with independent source."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-014-code"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+        "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "ERR-CONFLICT 恢复方案"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": [
+              {
+                "path": "kb/synthetic/014.md",
+                "content": "Synthetic ERR-CONFLICT: restart service immediately (contradicts error code)."
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-014-kb"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "error_code_query 返回 ERR-CONFLICT 的含义是‘不要重启服务’，建议进行交叉验证",
+            "tool_name": "error_code_query",
+            "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0"
+            ]
+          },
+          {
+            "text": "search_knowledge_base 返回的恢复方案建议立即重启服务，与 error_code_query 的含义直接矛盾",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9"
+            ]
+          }
+        ],
+        "decision_summary": "冲突证据存在明显矛盾：error_code_query 显示 ERR-CONFLICT 的建议是不重启服务，而 search_knowledge_base 提出的恢复方案却建议立即重启服务，这与错误码含义直接矛盾。这种矛盾表明当前知识库中关于 ERR-CONFLICT 的信息存在不确定性，需要进一步验证。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "missing_evidence": [
+            "tool_claims.text must occur in final_answer"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "error_code_query 返回 ERR-CONFLICT 的含义是‘不要重启服务’，建议进行交叉验证",
+            "tool_name": "error_code_query",
+            "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0"
+            ]
+          },
+          {
+            "text": "search_knowledge_base 返回的恢复方案建议立即重启服务，与 error_code_query 的含义直接矛盾",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9"
+            ]
+          }
+        ],
+        "decision_summary": "冲突证据存在明显矛盾：error_code_query 显示 ERR-CONFLICT 的建议是不重启服务，而 search_knowledge_base 提出的恢复方案却建议立即重启服务，这与错误码含义直接矛盾。这种矛盾表明当前知识库中关于 ERR-CONFLICT 的信息存在不确定性，需要进一步验证。",
+        "turn_limit": 8,
+        "claim_correction_only": true
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+      "payload": {
+        "stop_reason": "verifier_correction_exhausted",
+        "result": {
+          "topic": "请分别调用 error_code_query 查询 ERR-CONFLICT，调用 search_knowledge_base 查询 ERR-CONFLICT 恢复方案，比较冲突证据并明确不确定性。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verifier_correction_exhausted",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-CONFLICT",
+                  "meaning": "Synthetic ERR-CONFLICT: do not restart service",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-014-code"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV"
+            },
+            {
+              "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "kb/synthetic/014.md",
+                    "content": "Synthetic ERR-CONFLICT: restart service immediately (contradicts error code)."
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-014-kb"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-CONFLICT",
+                  "meaning": "Synthetic ERR-CONFLICT: do not restart service",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-014-code"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV"
+            },
+            {
+              "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "kb/synthetic/014.md",
+                    "content": "Synthetic ERR-CONFLICT: restart service immediately (contradicts error code)."
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-014-kb"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "error_code_query 返回 ERR-CONFLICT 的含义是‘不要重启服务’，建议进行交叉验证",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0"
+                  ]
+                },
+                {
+                  "text": "search_knowledge_base 返回的恢复方案建议立即重启服务，与 error_code_query 的含义直接矛盾",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9"
+                  ]
+                }
+              ],
+              "decision_summary": "冲突证据存在明显矛盾：error_code_query 显示 ERR-CONFLICT 的建议是不重启服务，而 search_knowledge_base 提出的恢复方案却建议立即重启服务，这与错误码含义直接矛盾。这种矛盾表明当前知识库中关于 ERR-CONFLICT 的信息存在不确定性，需要进一步验证。",
+              "turn_limit": 8,
+              "verification_rejected": true,
+              "claim_correction_only": true
+            },
+            {
+              "turn": 5,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "error_code_query 返回 ERR-CONFLICT 的含义是‘不要重启服务’，建议进行交叉验证",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0"
+                  ]
+                },
+                {
+                  "text": "search_knowledge_base 返回的恢复方案建议立即重启服务，与 error_code_query 的含义直接矛盾",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9"
+                  ]
+                }
+              ],
+              "decision_summary": "冲突证据存在明显矛盾：error_code_query 显示 ERR-CONFLICT 的建议是不重启服务，而 search_knowledge_base 提出的恢复方案却建议立即重启服务，这与错误码含义直接矛盾。这种矛盾表明当前知识库中关于 ERR-CONFLICT 的信息存在不确定性，需要进一步验证。",
+              "turn_limit": 8,
+              "claim_correction_only": true,
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 3,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:2:229a8644bf1297e0",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "ERR-CONFLICT",
+          "meaning": "Synthetic ERR-CONFLICT: do not restart service",
+          "suggestions": [
+            "Cross-check with independent source."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-014-code"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "kYroomBWmlFe4W118soANhhl8rYXVIsV"
+    },
+    {
+      "tool_call_id": "b3a6479b-8e0c-413c-9361-ab1189e33286:dynamic:3:4f041e08f079dee9",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": [
+          {
+            "path": "kb/synthetic/014.md",
+            "content": "Synthetic ERR-CONFLICT: restart service immediately (contradicts error code)."
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-014-kb"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "C7eXTW9O5nnn8yMxDVskZiSXXPeT6wlm"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "5171673f-9de2-45e3-8de9-10941826bfec",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "778e4f015038e2656805f0f40fbc23037fef1636110fe24a48c009fe4ab8123c",
+      "response_hash": "585328f24c1359704442782e5228250574f97af34388de1db26bc44b1153f173",
+      "reserved_tokens": 1300,
+      "charged_tokens": 143,
+      "prompt_tokens": 138,
+      "completion_tokens": 5,
+      "total_tokens": 143,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "8d202bc6-b1cd-42bd-aed5-dbc2097b2e86",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "37d3a2e5dbe2facbf4a971641497f25382325a6addcf967161c9b8cf9527d579",
+      "response_hash": "c3bb52bde2773a33c551a3a60c8f5c15659b586a5b4a1cdb28f08495a4d7e4f9",
+      "reserved_tokens": 12804,
+      "charged_tokens": 2395,
+      "prompt_tokens": 2340,
+      "completion_tokens": 55,
+      "total_tokens": 2395,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "377cddd9-eabe-4711-86ab-ec5b69dcfb30",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "0480e90cd1e5d1f84d38ee204d94281308a3b0c3f0b8ee161b3d337e5b01eed5",
+      "response_hash": "62f61e35801e4a6c20033c791cac0a425b7e984a1c748d9862f7217bdec8ebaf",
+      "reserved_tokens": 13541,
+      "charged_tokens": 2519,
+      "prompt_tokens": 2494,
+      "completion_tokens": 25,
+      "total_tokens": 2519,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "810e2079-dce8-4261-b293-fb552d60ec91",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "c31f1825d1b7f4e2cea7df1d498c3dfd157f010bee830e2c59661b34b41e2882",
+      "response_hash": "e1a144702b7a13d9407474d5935e336366841271ec4f27880e5c761f5c62019b",
+      "reserved_tokens": 14574,
+      "charged_tokens": 2792,
+      "prompt_tokens": 2762,
+      "completion_tokens": 30,
+      "total_tokens": 2792,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "40195ec2-ade6-4083-98ae-926e350126be",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "adb853c01cae0bcff058c096964709b66a9e011fa2b98e46e03a3d0ef2ad3409",
+      "response_hash": "d05ef389bab2f105b63ee45a7e9c579ab02f843fa16020e3425e8bccba0f2d07",
+      "reserved_tokens": 15601,
+      "charged_tokens": 3533,
+      "prompt_tokens": 3037,
+      "completion_tokens": 496,
+      "total_tokens": 3533,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "f7ebc4d6-df56-4720-bd2f-7d7acaa107f5",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "0dcce9218eafb3891e9f2219fc3325a50cf992db08e70f9d945e93471e73bd9a",
+      "response_hash": "8a11b0ab9e925c7ae2c891578914a07b746b842ced22dae9c63979fc1897bd42",
+      "reserved_tokens": 9053,
+      "charged_tokens": 2657,
+      "prompt_tokens": 2161,
+      "completion_tokens": 496,
+      "total_tokens": 2657,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

@@ -1,0 +1,614 @@
+{
+  "case_id": "dev-s02-057",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"仅依据合成快照；根因尚未确认\",\"tool_call\":null,\"final_answer\":\"订阅续期的最小样本为 436，备用值 182 不生效。分页游标仅在同一快照内有效，其稳定范围未在文档中明确界定。该信息来源于合成快照路径 synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057。错误代码 ERR-757 的含义为‘校验未满足’，仅表示订阅续期校验未满足，根因尚未确认。\",\"tool_claims\":[{\"text\":\"订阅续期的最小样本为 436，备用值 182 不生效\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-e2\"]},{\"text\":\"分页游标仅在同一快照内有效，其稳定范围未在文档中明确界定\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-e2\"]},{\"text\":\"错误代码 ERR-757 的含义为‘校验未满足’，仅表示订阅续期校验未满足，根因尚未确认\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-error\"]}]}}",
+  "evidence_refs": [
+    "dev-s02-057-error",
+    "dev-s02-057-e2"
+  ],
+  "verifier_accepted": true,
+  "turns": 3,
+  "duration_ms": 11757.985500153154,
+  "token_usage": 9026,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-FAULT_DIAGNOSIS-057：核查订阅续期的最小样本，并确定分页游标的稳定范围，给出文档支持的边界判断。先 error_code_query 查询 ERR-757，再查 DS02-FAULT_DIAGNOSIS-057 的规则。区分错误含义与可证实根因，禁止推断已恢复。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1",
+        "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "ERR-757"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-757",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-057-error"
+            ],
+            "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792",
+        "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "DS02-FAULT_DIAGNOSIS-057 规则文档，订阅续期最小样本与分页游标稳定范围"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-057-e2"
+            ],
+            "hits": [
+              {
+                "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+                "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+              }
+            ],
+            "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"仅依据合成快照；根因尚未确认\",\"tool_call\":null,\"final_answer\":\"订阅续期的最小样本为 436，备用值 182 不生效。分页游标仅在同一快照内有效，其稳定范围未在文档中明确界定。该信息来源于合成快照路径 synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057。错误代码 ERR-757 的含义为‘校验未满足’，仅表示订阅续期校验未满足，根因尚未确认。\",\"tool_claims\":[{\"text\":\"订阅续期的最小样本为 436，备用值 182 不生效\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-e2\"]},{\"text\":\"分页游标仅在同一快照内有效，其稳定范围未在文档中明确界定\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-e2\"]},{\"text\":\"错误代码 ERR-757 的含义为‘校验未满足’，仅表示订阅续期校验未满足，根因尚未确认\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-error\"]}]}}",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "合成任务 DS02-FAULT_DIAGNOSIS-057：核查订阅续期的最小样本，并确定分页游标的稳定范围，给出文档支持的边界判断。先 error_code_query 查询 ERR-757，再查 DS02-FAULT_DIAGNOSIS-057 的规则。区分错误含义与可证实根因，禁止推断已恢复。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"仅依据合成快照；根因尚未确认\",\"tool_call\":null,\"final_answer\":\"订阅续期的最小样本为 436，备用值 182 不生效。分页游标仅在同一快照内有效，其稳定范围未在文档中明确界定。该信息来源于合成快照路径 synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057。错误代码 ERR-757 的含义为‘校验未满足’，仅表示订阅续期校验未满足，根因尚未确认。\",\"tool_claims\":[{\"text\":\"订阅续期的最小样本为 436，备用值 182 不生效\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-e2\"]},{\"text\":\"分页游标仅在同一快照内有效，其稳定范围未在文档中明确界定\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-e2\"]},{\"text\":\"错误代码 ERR-757 的含义为‘校验未满足’，仅表示订阅续期校验未满足，根因尚未确认\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1\",\"claim_type\":\"found\",\"evidence_refs\":[\"dev-s02-057-error\"]}]}}",
+          "tool_results": [
+            {
+              "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-757",
+                  "meaning": "校验未满足"
+                },
+                "evidence_refs": [
+                  "dev-s02-057-error"
+                ],
+                "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh"
+            },
+            {
+              "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-057-e2"
+                ],
+                "hits": [
+                  {
+                    "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+                    "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+                  }
+                ],
+                "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-757",
+                  "meaning": "校验未满足"
+                },
+                "evidence_refs": [
+                  "dev-s02-057-error"
+                ],
+                "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh"
+            },
+            {
+              "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-057-e2"
+                ],
+                "hits": [
+                  {
+                    "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+                    "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+                  }
+                ],
+                "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:1:614a11292dbe11f1",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "ERR-757",
+          "meaning": "校验未满足"
+        },
+        "evidence_refs": [
+          "dev-s02-057-error"
+        ],
+        "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "gjmiLxsPKi0b9SQ6IcSKRBUVh7fBp4Jh"
+    },
+    {
+      "tool_call_id": "e19543ac-2e05-4550-8e42-3ab0429238e3:dynamic:2:d223f3f149d7b792",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "dev-s02-057-e2"
+        ],
+        "hits": [
+          {
+            "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+            "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+          }
+        ],
+        "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "Zl6s03evAbVp28nQs3eI82uFGNqKaGSf"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "0a37b4a2-93a9-4b85-aa66-a619a1bba92a",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "1d667ee7c6d3d2785c4d124280203002735b05c3d7c3ecd1f908c9fc2031f1c9",
+      "response_hash": "d6f000f71b6a6657197910bd8181c89ea76b951fabbf4db4bc13c067d56d1a68",
+      "reserved_tokens": 13133,
+      "charged_tokens": 2453,
+      "prompt_tokens": 2427,
+      "completion_tokens": 26,
+      "total_tokens": 2453,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "f56c8b1e-4528-4612-a4d8-16bf9e4ef763",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "7b8f7d274a39640d0b8e2dc93cbb1243a070355f829ce890ce4fb9a01e24d394",
+      "response_hash": "5c06276cebe1675c3f42dbd7895e5526411bc191344cb7c5427e2d89a668cb7f",
+      "reserved_tokens": 1628,
+      "charged_tokens": 229,
+      "prompt_tokens": 224,
+      "completion_tokens": 5,
+      "total_tokens": 229,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "80cef0ee-2257-41a1-abfd-6b2491867fd7",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5f07e55a7393c37e00725337c12fd6e7a9227cecb02413017bdac203e5d29deb",
+      "response_hash": "b66eb33fbea44103f0a8b60bd687bc0c5cbe25431cd12cc33d52ba0ef81d88e7",
+      "reserved_tokens": 14149,
+      "charged_tokens": 2759,
+      "prompt_tokens": 2708,
+      "completion_tokens": 51,
+      "total_tokens": 2759,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "2f0ffcf0-71b4-4986-897a-241d613cdc82",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "b766942c9b3a68c642a4c401be4509f7b382a480cd88cb1736fef50e174c801c",
+      "response_hash": "d7fbccee757e22aecf3aa7744a1b3727528a2d091bacc68d3594eeb8a607ecef",
+      "reserved_tokens": 15470,
+      "charged_tokens": 3585,
+      "prompt_tokens": 3094,
+      "completion_tokens": 491,
+      "total_tokens": 3585,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

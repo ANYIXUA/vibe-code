@@ -1,0 +1,249 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_89d75dedabb54754b126d387",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_ad693f1dbcd14f0cbf1dfa22",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "按索引键逐跳检索：索引文档只给出下一跳键 DS02-MULTI_TOOL_CHAIN-081-DETAIL，该 DETAIL 文档给出最小样本 604、备用值 254 不生效、版本 D-rev-83、游标仅在同一快照内有效。",
+          "evidence_refs": [
+            "dev-s02-081-e1",
+            "dev-s02-081-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-081-e1"
+              ],
+              "text": "查询键 `DS02-MULTI_TOOL_CHAIN-081` 命中索引文档，内容仅为“索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。”",
+              "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:1:355ebb228ecdc35b",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-081-e2"
+              ],
+              "text": "查询键 `DS02-MULTI_TOOL_CHAIN-081-DETAIL 适用范围` 命中 DETAIL 文档，内容为“订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。”",
+              "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:2:a0735ceb2aa4de14",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据两次实际检索观察：索引键指向 DETAIL 文档；DETAIL 文档给出最小样本 604、备用值 254 不生效、版本 D-rev-83、游标仅在同一快照内有效。仅依据合成快照。",
+          "evidence_refs": [
+            "dev-s02-081-e1",
+            "dev-s02-081-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-081-e1"
+              ],
+              "text": "查询键 `DS02-MULTI_TOOL_CHAIN-081` 命中索引文档（synthetic://development/dev-s02-081/DS02-MULTI_TOOL_CHAIN-081），其内容仅为“索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。”",
+              "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:1:355ebb228ecdc35b",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-081-e2"
+              ],
+              "text": "查询键 `DS02-MULTI_TOOL_CHAIN-081-DETAIL 适用范围` 命中 DETAIL 文档，内容为“订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。”",
+              "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:2:a0735ceb2aa4de14",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照，核查结果如下。\n\n1) 索引查询：查询键 `DS02-MULTI_TOOL_CHAIN-081` 命中索引文档（synthetic://development/dev-s02-081/DS02-MULTI_TOOL_CHAIN-081），其内容仅为“索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。”因此索引本身不提供任何数值结论，只给出下一跳键。\n\n2) 按索引给出的键继续查询：查询键 `DS02-MULTI_TOOL_CHAIN-081-DETAIL 适用范围` 命中 DETAIL 文档，内容为“订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。”\n\n界限判断：\n- 订阅续期最小样本界限为 604；备用值 254 明确不生效，不能作为下限或替代阈值。\n- 分页游标的稳定范围受快照约束：游标仅在同一快照内有效，跨快照不保证稳定，因此稳定范围应表述为“单一快照内”，而非跨快照的全局范围。\n- 结论对应版本 D-rev-83，版本变化后需重新核查。\n\n局限：以上仅为合成快照中的两条文档证据，索引文档不含结论，DETAIL 文档未给出样本量计算口径、快照标识或游标失效的具体判定条件；因此无法据此推断跨快照行为或更细的边界数值。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_89d75dedabb54754b126d387",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-081-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-081/DS02-MULTI_TOOL_CHAIN-081"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:1:355ebb228ecdc35b",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_ad693f1dbcd14f0cbf1dfa22",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-081-e2"
+            ],
+            "hits": [
+              {
+                "content": "订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。",
+                "path": "synthetic://development/dev-s02-081/DS02-MULTI_TOOL_CHAIN-081-DETAIL"
+              }
+            ],
+            "summary": "订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:2:a0735ceb2aa4de14",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_89d75dedabb54754b126d387",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-081-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-081/DS02-MULTI_TOOL_CHAIN-081"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-081-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:1:355ebb228ecdc35b",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_ad693f1dbcd14f0cbf1dfa22",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-081-e2"
+            ],
+            "hits": [
+              {
+                "content": "订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。",
+                "path": "synthetic://development/dev-s02-081/DS02-MULTI_TOOL_CHAIN-081-DETAIL"
+              }
+            ],
+            "summary": "订阅续期的最小样本为 604，备用值 254 不生效。当前版本 D-rev-83。 游标仅在同一快照内有效。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "90906cf5-6678-4af6-a07e-9b91debf3c38:dynamic:2:a0735ceb2aa4de14",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-MULTI_TOOL_CHAIN-081：核查订阅续期的最小样本，并确定分页游标的稳定范围，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-081，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

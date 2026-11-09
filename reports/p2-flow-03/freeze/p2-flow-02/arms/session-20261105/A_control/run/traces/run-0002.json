@@ -1,0 +1,419 @@
+{
+  "case_id": "e2e-018",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "error_code_query"
+  ],
+  "executed_tools": [
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+  "evidence_refs": [
+    "eval-local-018"
+  ],
+  "verifier_accepted": true,
+  "turns": 2,
+  "duration_ms": 6019.370199879631,
+  "token_usage": 5234,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请只调用 error_code_query 分析 403 错误，不要修改生产代码。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+        "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "403"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "403",
+              "meaning": "Authenticated but forbidden.",
+              "suggestions": [
+                "Check role and ownership constraints."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-018"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+            "tool_name": "error_code_query",
+            "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+            "claim_type": "succeeded",
+            "evidence_refs": [
+              "eval-local-018"
+            ]
+          }
+        ],
+        "decision_summary": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+        "reason_codes": [],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请只调用 error_code_query 分析 403 错误，不要修改生产代码。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+          "tool_results": [
+            {
+              "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "403",
+                  "meaning": "Authenticated but forbidden.",
+                  "suggestions": [
+                    "Check role and ownership constraints."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-018"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "403",
+                  "meaning": "Authenticated but forbidden.",
+                  "suggestions": [
+                    "Check role and ownership constraints."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-018"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+                  "claim_type": "succeeded",
+                  "evidence_refs": [
+                    "eval-local-018"
+                  ]
+                }
+              ],
+              "decision_summary": "403错误表示用户已认证但被禁止访问，建议检查角色和所有权约束。",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "606441ef-7b2c-4f91-b83a-e2379e8ebf56:dynamic:1:059098bab366c44b",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "403",
+          "meaning": "Authenticated but forbidden.",
+          "suggestions": [
+            "Check role and ownership constraints."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-018"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "c9Xdei0xGFbCiMf8plZ1pfETSNNTgqdA"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "0300671f-46a7-41f5-9d5e-2e2e46ebe195",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "91975269c694e5fb6aba549baed897d31cf0179e05546b55bbb4641607047c00",
+      "response_hash": "af3f9916d0658cb56599545fab0d5462fbb5b3b240d4d5e95c3e9e0af0718ab4",
+      "reserved_tokens": 1216,
+      "charged_tokens": 128,
+      "prompt_tokens": 123,
+      "completion_tokens": 5,
+      "total_tokens": 128,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "9b12c95b-c8de-4658-9d65-425a4748184f",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d4917164c9c20ac18894102f62544f64eb2adf2fcaa2ea75e8d8ca4c05af8ca8",
+      "response_hash": "74883af76b83bf69ccbbbf81062112e9968154361d937ff13072b4e49cac85b7",
+      "reserved_tokens": 12720,
+      "charged_tokens": 2349,
+      "prompt_tokens": 2325,
+      "completion_tokens": 24,
+      "total_tokens": 2349,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "a6160413-508b-484a-8118-d90afab998ee",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d338fb13d73f099baea3920606d32da492f7c462f280617fb3b9e834a87bd4e3",
+      "response_hash": "a52995962811d71cdc10d2b928163e591bfaaa03a7ee4e22d771230a97d0ae74",
+      "reserved_tokens": 13713,
+      "charged_tokens": 2757,
+      "prompt_tokens": 2580,
+      "completion_tokens": 177,
+      "total_tokens": 2757,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

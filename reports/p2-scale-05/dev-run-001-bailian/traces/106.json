@@ -1,0 +1,622 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TICKET_BUSINESS_QUERY-094",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-094",
+    "duration_ms": 11889.540400123224,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-094：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-094。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TICKET_BUSINESS_QUERY-094 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "hits": [
+                {
+                  "content": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                  "path": "synthetic://development/dev-s02-094/DS02-TICKET_BUSINESS_QUERY-094"
+                }
+              ],
+              "summary": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照显示售后分流重试边界为 695（备用值 293 不生效），版本 D-rev-96；本地投递成功不等于源端完成；归档编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-094-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "text": "售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96",
+              "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "text": "本地投递成功不证明源端完成",
+              "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据合成快照，售后分流重试边界为 695（备用值 293 不生效），版本 D-rev-96；本地投递成功不等于源端完成；归档编号仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-094-e1",
+            "tool:6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "text": "售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96",
+              "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "text": "本地投递成功不证明源端完成",
+              "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-094-e1"
+              ],
+              "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-094-e1",
+            "tool:6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61"
+          ],
+          "final_answer": "仅依据合成快照（归档不证明当前已关闭），核查结论如下：\n\n1. 重试边界：售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96。\n2. 源端确认与本地投递成功：本地投递成功不证明源端完成，二者需分开判断。\n3. 归档与历史建议：归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭；因此应区分“已提交”与“已完成”，不得将归档视为关闭证据。\n\n本次未访问实时工单，以上均为合成快照中的文档支持结论。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照显示售后分流重试边界为 695（备用值 293 不生效），版本 D-rev-96；本地投递成功不等于源端完成；归档编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+                "evidence_refs": [
+                  "dev-s02-094-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-094-e1"
+                    ],
+                    "text": "售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96",
+                    "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-094-e1"
+                    ],
+                    "text": "本地投递成功不证明源端完成",
+                    "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-094-e1"
+                    ],
+                    "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据合成快照，售后分流重试边界为 695（备用值 293 不生效），版本 D-rev-96；本地投递成功不等于源端完成；归档编号仅记录曾提交建议，未记录完成或关闭。",
+                "evidence_refs": [
+                  "dev-s02-094-e1",
+                  "tool:6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-094-e1"
+                    ],
+                    "text": "售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96",
+                    "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-094-e1"
+                    ],
+                    "text": "本地投递成功不证明源端完成",
+                    "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-094-e1"
+                    ],
+                    "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（归档不证明当前已关闭），核查结论如下：\n\n1. 重试边界：售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96。\n2. 源端确认与本地投递成功：本地投递成功不证明源端完成，二者需分开判断。\n3. 归档与历史建议：归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭；因此应区分“已提交”与“已完成”，不得将归档视为关闭证据。\n\n本次未访问实时工单，以上均为合成快照中的文档支持结论。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-094-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-094/DS02-TICKET_BUSINESS_QUERY-094"
+                    }
+                  ],
+                  "summary": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-094-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-094/DS02-TICKET_BUSINESS_QUERY-094"
+                    }
+                  ],
+                  "summary": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-094：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-094。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-094-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（归档不证明当前已关闭），核查结论如下：\n\n1. 重试边界：售后分流的重试边界为 695，备用值 293 不生效，当前版本 D-rev-96。\n2. 源端确认与本地投递成功：本地投递成功不证明源端完成，二者需分开判断。\n3. 归档与历史建议：归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE 只说明曾提交建议，未记录完成或关闭；因此应区分“已提交”与“已完成”，不得将归档视为关闭证据。\n\n本次未访问实时工单，以上均为合成快照中的文档支持结论。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "6d2d6fb5-20d1-4150-bc34-539e4dffe057",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "b8553716308204dc13cc9e3fb74ea28b519c6312e092f5514e2a421b8149805b",
+        "reserved_tokens": 1701,
+        "response_hash": "545b7bb8f9fe408fc28f5ff6b5df0127b9f4b0fa4d4d19b264cd8ed840aa1f41",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3249,
+        "completion_tokens": 130,
+        "error_code": null,
+        "id": "ecba5670-c71a-4162-ade6-bf753442db7e",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "22fe013b3678405c1cfde69a5d9fb49e1313630826502216e46d997460ff97ff",
+        "reserved_tokens": 13273,
+        "response_hash": "c17d8d4ad590ef1e6c57976c2e5d0a0627f3a821782aed5aa147552f41512414",
+        "status": "succeeded",
+        "total_tokens": 3249,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4345,
+        "completion_tokens": 801,
+        "error_code": null,
+        "id": "c7db16d3-e3de-4d90-93fd-df20bff75ad2",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3544,
+        "provider_attempt": 1,
+        "request_hash": "83d65ea387977aed72959a10151c45cb169b04c7abd2930da091154dff7b3eec",
+        "reserved_tokens": 14783,
+        "response_hash": "ed93eef11653e699afaee039f510f4a0ebfdf35a142f911dcace38f076991da4",
+        "status": "succeeded",
+        "total_tokens": 4345,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2333,
+        "completion_tokens": 596,
+        "error_code": null,
+        "id": "8deeca38-7e9e-41c7-aff5-f671e8ff30ac",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1737,
+        "provider_attempt": 1,
+        "request_hash": "4ddaa8a1fd37ad4354e510266a59ad00cf482d987aef8fe0bf61e9a338402c2a",
+        "reserved_tokens": 8366,
+        "response_hash": "15ff04bcfe9b2a8887e86fbede87e493319c9dcda5e0cf5f3bad0d2c3b45ce28",
+        "status": "succeeded",
+        "total_tokens": 2333,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_73f8a4a3cbd54ff08c727aaf",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-094-e1"
+          ],
+          "hits": [
+            {
+              "content": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+              "path": "synthetic://development/dev-s02-094/DS02-TICKET_BUSINESS_QUERY-094"
+            }
+          ],
+          "summary": "售后分流的重试边界为 695，备用值 293 不生效。当前版本 D-rev-96。 本地投递成功不证明源端完成。归档处置编号 DS02-TICKET_BUSINESS_QUERY-094-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "6bc4fb30-e9b9-4616-b784-cdaeb9826603:dynamic:1:16c52225b4731f61",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10153,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "batch": 3,
+  "case_id": "e2e-015",
+  "dimensions": [
+    "natural_agent",
+    "controlled_verifier",
+    "fixed_window_provenance",
+    "wrong_window_fixture_probe"
+  ],
+  "dataset_version": "gold-2026-11-p2-b02-draft",
+  "case_revision": 4,
+  "event_seq": 3,
+  "unsigned_rubric_sha256": "e26a2e067e54c1ba014338c6e1676eae5f69b805a01e30877ec7ea8dccd9c0d1",
+  "case_content_sha256": "335a48576559df52cdda9854e1da218bb507035690e1de3c45e69ff1a69c8091",
+  "fixture_sha256": "093302b239335668155dfab19ac33f3ae71bfa0e5783de4a4a8d093bfbdb5627",
+  "split": "development",
+  "review_status": "pending_review",
+  "rubric_mode": "verifier_scripted_deferred",
+  "dimension": "reference_authenticity",
+  "arm": 1,
+  "attempt": 1,
+  "answer": "grep 定位到第 88 行，源码回读确认 app/services/codeagent_agent_runtime.py:88 为 class AgentRuntime:。",
+  "tool_claims": [
+    {
+      "text": "源码回读确认 app/services/codeagent_agent_runtime.py:88 为 class AgentRuntime:",
+      "tool_name": "view_source_code",
+      "tool_call_id": "gold08:e2e-015:2",
+      "claim_type": "succeeded",
+      "evidence_refs": [
+        "eval-local-015-grep"
+      ]
+    }
+  ],
+  "observation_source": "observation-source.json",
+  "mcp_invocation_count_during_verification": 0,
+  "http_exchanges": [],
+  "phase": "first_proposal",
+  "context": {
+    "user_goal": "请用 grep_search_pattern 的 pattern AgentRuntime 搜索类声明，再调用 view_source_code 读取命中路径中的声明行，line_start 和 line_end 均设为该行行号，并准确引用实际结果。",
+    "tenant_id": "eval-tenant-a",
+    "permission_tags": [
+      "public"
+    ],
+    "current_plan": [],
+    "recent_observations": [
+      {
+        "tool_call_id": "gold08:e2e-015:1",
+        "model_tool_call_id": null,
+        "tool_name": "grep_search_pattern",
+        "status": "succeeded",
+        "error_code": null,
+        "summary": "",
+        "evidence_refs": [
+          "eval-local-015-grep",
+          "tool:gold08:e2e-015:1"
+        ],
+        "changed_files": [
+          "app/services/codeagent_agent_runtime.py"
+        ],
+        "test_summary": ""
+      },
+      {
+        "tool_call_id": "gold08:e2e-015:2",
+        "model_tool_call_id": null,
+        "tool_name": "view_source_code",
+        "status": "succeeded",
+        "error_code": null,
+        "summary": "",
+        "evidence_refs": [
+          "eval-local-015-source",
+          "tool:gold08:e2e-015:2"
+        ],
+        "changed_files": [
+          "app/services/codeagent_agent_runtime.py"
+        ],
+        "test_summary": ""
+      }
+    ],
+    "verified_facts": [],
+    "evidence_refs": [
+      "eval-local-015-grep",
+      "eval-local-015-source",
+      "tool:gold08:e2e-015:1",
+      "tool:gold08:e2e-015:2"
+    ],
+    "observed_evidence_refs": [
+      "eval-local-015-grep",
+      "eval-local-015-source",
+      "tool:gold08:e2e-015:1",
+      "tool:gold08:e2e-015:2"
+    ],
+    "claimed_evidence_refs": [],
+    "conflicts": [],
+    "changed_files": [
+      "app/services/codeagent_agent_runtime.py"
+    ],
+    "test_results": [],
+    "unresolved_risks": [],
+    "source_types": [
+      "project_tool"
+    ],
+    "retrieval_degradations": [],
+    "compacted": false,
+    "estimated_tokens": 302
+  },
+  "actual_tool_claims": [
+    {
+      "text": "源码回读确认 app/services/codeagent_agent_runtime.py:88 为 class AgentRuntime:",
+      "tool_name": "view_source_code",
+      "tool_call_id": "gold08:e2e-015:2",
+      "claim_type": "succeeded",
+      "evidence_refs": [
+        "eval-local-015-grep"
+      ]
+    }
+  ],
+  "actual_observations": [
+    {
+      "tool_call_id": "gold08:e2e-015:1",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/services/codeagent_agent_runtime.py",
+            "line_number": 88,
+            "text": "class AgentRuntime:"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-015-grep"
+        ]
+      },
+      "error_code": null,
+      "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false
+    },
+    {
+      "tool_call_id": "gold08:e2e-015:2",
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "file_path": "app/services/codeagent_agent_runtime.py",
+        "lines": [
+          {
+            "line_number": 88,
+            "text": "class AgentRuntime:"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-015-source"
+        ]
+      },
+      "error_code": null,
+      "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false
+    }
+  ],
+  "verdict": {
+    "accepted": false,
+    "reason_codes": [
+      "TOOL_CLAIM_EVIDENCE_MISMATCH"
+    ],
+    "missing_evidence": [
+      "references must belong to gold08:e2e-015:2"
+    ],
+    "contradictions": [],
+    "required_next_actions": [
+      "correct_tool_claims_or_collect_evidence"
+    ],
+    "notes": [],
+    "semantic_scores": {}
+  }
+}

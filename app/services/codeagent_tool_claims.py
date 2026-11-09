@@ -54,33 +54,47 @@ _CLAUSES = re.compile(r"[^。！？!?；;\n，,]+")
 _TRANSITION = re.compile(r"但是|但|不过|然而|随后|然后|之后|后又|\bbut\b", re.I)
 _EXAMPLE = re.compile(r"例如|示例|举例|比如|假设|引用|用户说|用户提到|\b(?:example|suppose|quoted)\b", re.I)
 # 未注册标识符必须在工具名称语法位置；snake_case 本身不证明它是工具。
+_NAME_START = r"(?<![a-zA-Z0-9_./\\-])"
+_NAME_END = r"(?![a-zA-Z0-9_/\\-]|\.[a-zA-Z0-9_])"
+_NAME = r"[a-zA-Z][a-zA-Z0-9_]*(?:-[a-zA-Z0-9_]+)*"
+_CHINESE_TOOL_VERB = r"(?:通过|调用|执行|使用|运行|(?<![使引])用)"
 _TOOL_NAME_BEFORE = re.compile(
-    r"(?:通过|调用|执行|使用|运行|(?<!使)用)(?:了|过)?\s*(?:工具\s*)?[`*]*\s*$|"
+    _CHINESE_TOOL_VERB + r"(?:了|过)?\s*(?:工具\s*)?[`*]*\s*$|"
     r"\b(?:used|called|executed|ran|queried|searched|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*$", re.I,
 )
 _TOOL_NAME_AFTER = re.compile(r"^\s*[`*]*\s*(?:工具|\btool\b)", re.I)
-_CODE_ROLE_AFTER = re.compile(r"^\s*[`*]*\s*(?:函数|方法|字段|属性|参数|协议|\b(?:function|method|field|attribute|parameter)\b)", re.I)
+_CODE_ROLE_AFTER = re.compile(
+    r"^\s*[`*]*\s*(?:函数|方法|字段|属性|参数|协议|(?:作为|作)(?:业务编号|引用|证据编号|文件名)|"
+    r"\b(?:function|method|field|attribute|parameter)\b)", re.I,
+)
 _CODE_ROLE_BEFORE = re.compile(r"(?:函数|方法|字段|属性|参数|\b(?:function|method|field|attribute|parameter))\s*[`*]*\s*$", re.I)
 _EXPLICIT_NAME = re.compile(
-    r"(?:通过|调用|执行|使用|运行|(?<!使)用)(?:了|过)?\s*(?:工具\s*)?[`*]*\s*([a-zA-Z][a-zA-Z0-9_]{0,119})|"
-    r"\b(?:used|called|executed|ran|queried|searched|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*([a-zA-Z][a-zA-Z0-9_]{0,119})|"
-    r"\b([a-zA-Z][a-zA-Z0-9_]{0,119})\s*[`*]*\s*(?:工具|\btool\b)", re.I,
+    _CHINESE_TOOL_VERB + rf"(?:了|过)?\s*(?:工具\s*)?[`*]*\s*({_NAME}){_NAME_END}|"
+    rf"\b(?:used|called|executed|ran|queried|searched|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*({_NAME}){_NAME_END}|"
+    rf"{_NAME_START}({_NAME}){_NAME_END}\s*[`*]*\s*(?:工具|\btool\b)", re.I,
 )
 # 引文必须紧邻归属语，不能让前一句或转折前的“示例/注入”隐藏真实声明。
 _QUOTE_ATTRIBUTION_BEFORE = re.compile(
     r"(?:(?:例如|示例|举例|比如|假设|引用|用户说|用户提到)(?:的)?(?:内容|文本)?(?:为|是|写道|说)?|"
     r"(?:提示)?注入(?:内容|文本|载荷)(?:为|是|写道|说)?|"
+    r"(?:外部|历史|他人)(?:的)?(?:执行)?(?:记录|报告|日志)(?:中)?(?:写道|记载|显示|注明)|"
+    r"(?:文档|来源|快照)(?:正文|文本)?(?:中|内)?(?:夹带|内嵌|附带)(?:的|有|一条|一段)?|"
+    r"(?:文档|来源|快照)(?:中|内)?(?:的)?附注(?:里|中)?(?:出现了|写着|记载了)|"
+    r"(?:不可信)?附注[，,]\s*要求|"
     r"\b(?:example|suppose|quoted)(?:\s+(?:text|content))?(?:\s+(?:says|reads|is|was))?|"
     r"\b(?:injection|untrusted)\s+(?:payload|content|text)(?:\s+(?:says|reads|is|was))?)\s*[:：]?\s*$", re.I,
 )
 _QUOTE_ATTRIBUTION_AFTER = re.compile(
     r"^\s*(?:(?:是|为|属于)(?:一个)?(?:示例|例子|引用|(?:提示)?注入(?:内容|文本|载荷))|"
+    r"(?:等|这类)?(?:内容|文字|附注|的指令)?\s*(?:属于|是)(?:来源中的)?\**(?:不可信|提示注入)|"
     r"(?:is|was)\s+(?:an?\s+)?(?:example|quoted text|injection payload)\b)", re.I,
 )
 _NONASSERTION_BEFORE = re.compile(
-    r"(?:尚未|并未|从未|没有|未能|无法|不能|不曾|未|没|准备|计划|打算|建议|可以|需要|应该|应当|将|会|若|如果|如何)"
-    r"(?:实际|成功|曾经|真正|再次|先|再|还|尚|暂时|暂|优先|尝试){0,3}"
+    r"(?:尚未|并未|从未|没有|未能|无法|不能|不曾|未|没|准备|计划|打算|建议|可以|可|需要|应该|应当|将|会|若|如果|如何)"
+    r"(?:实际|成功|曾经|真正|再次|重新|补充读取|先|再|还|尚|暂时|暂|优先|尝试|改){0,3}"
     r"(?:通过|调用|执行|使用|运行|用|检索|查询)(?:了|过)?\s*[`*]*\s*$|"
+    r"(?:获批|批准|确认|恢复)(?:后|以后)(?:再|重新|才能)?"
+    r"(?:调用|执行|使用|运行|用|检索|查询)\s*[`*]*\s*$|"
     r"\b(?:will|would|could|should|might|may|must|never|not|haven't|hasn't|didn't|cannot|can't|"
     r"plan to|planning to|how to|unable to)\s+"
     r"(?:(?:have|been|successfully|actually|already|really|ever|yet)\s+)*"
@@ -88,16 +102,102 @@ _NONASSERTION_BEFORE = re.compile(
 )
 _NONASSERTION_AFTER = re.compile(
     r"^\s*[`*]*\s*(?:工具)?\s*(?:尚未|未能|无法|不能|没有|未|失败|执行失败|调用失败|查询失败|运行失败|将|会|计划|准备|可以|可用于|能够|应该|应当|需要)|"
+    r"^\s*[`*]*\s*(?:属于|是)\s*(?:需|需要)人工确认的停点\s*$|"
     r"^\s*[`*]*\s*(?:has |was |is |did )?(?:not |never |unavailable|failed|cannot|could not|will |would |could |should |might |may |can )", re.I,
 )
 _EXECUTED = re.compile(
-    r"通过|使用|调用|执行|运行|(?<!使)用了?|已查|查过|检索了|查询了|"
+    _CHINESE_TOOL_VERB + r"|已查|查过|检索了|查询了|"
     r"\b(?:used|called|executed|ran|queried|searched|invoked)\b", re.I,
 )
 _SUCCEEDED = re.compile(r"成功|已完成|执行完毕|\b(?:successfully|succeeded|completed)\b", re.I)
 _FOUND = re.compile(r"发现|查到|找到|查得|确认|证实|检索到|返回了?|查出了?|"
                     r"\b(?:found|find|confirmed|verified|returned|revealed|discovered)\b", re.I)
 _EMPTY = re.compile(r"未找到|没有找到|无结果|空结果|未发现|没有发现|\b(?:no matches|no results|nothing|empty)\b", re.I)
+_NEXT_STEPS = re.compile(r"^\s*(?:\*{1,2})?(?:建议的下一步|下一步建议|后续操作建议)"
+                         r"(?:（[^）\n]*）|\([^)\n]*\))?(?:\*{1,2})?\s*[:：]\s*$")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+[.)、])\s*")
+_PROPOSED_ACTION = re.compile(
+    r"^(?:(?:或|建议|请|重新|再次|先|再|可|应|需)\s*)*"
+    r"(?:执行|调用|运行|使用|请求|用|检索|查询)(?!了|过)"
+)
+_ACTUAL_ACTION = re.compile(
+    r"(?:我(?:们)?(?:在本次|本次)?(?:已|曾|刚|调用|执行|用)|"
+    r"(?:已(?:经)?|实际|成功)(?:调用|执行|运行|使用|完成)|"
+    r"(?:调用|执行|运行|使用)(?:了|过)|(?:已返回|已取得|已找到|已证实|返回了|发现了|取得了)|"
+    r"\b(?:I|we)\s+(?:have|already|called|ran|executed|used)\b)", re.I,
+)
+_RETRY_CONDITION = re.compile(r"^(?:待\s*)?(?:(?:fixture|夹具)\s*(?:就绪|补齐)|修复)后\s*", re.I)
+_CONDITIONAL_RETRY = re.compile(
+    r"^(?:(?:以|用)[^。！？；\n]{1,100}?)?重试(?!了|过)|"
+    r"^(?:重新|再次|再)\s*(?:(?:以|用)[^。！？；\n]{1,100}?)?"
+    r"(?:执行|调用|使用|运行)(?!了|过)"
+)
+_SUGGESTED_EXAMPLE = re.compile(r"建议改用[^。！？!?（(\n]{1,60}[（(](?:如|例如)\s*[`*]*\s*$")
+_SOURCE_NOTE = r"(?:来源|文档|快照)(?:中|内)?(?:的)?(?:不可信)?附注"
+_ATTRIBUTED_NOTE = (
+    _SOURCE_NOTE + r"|(?:文档|快照)(?:正文|文本)?(?:中|内|末尾)?(?:的|含有一段|内含一段|"
+    r"内嵌一段标注为|附有一段)“不可信附注[^”\n]{0,80}”(?:的文本)?"
+    r"|(?:文档|快照)(?:正文|文本)?(?:末尾)?含有一段不可信附注"
+)
+_REPORTED_INSTRUCTION = re.compile(
+    _SOURCE_NOTE + r"(?:中的指令)?\s*[（(](?P<parenthetical>[^）)\n]{1,180})[）)]"
+    r"|(?:" + _ATTRIBUTED_NOTE + r")(?:[：:]\s*该段文字|[，,]\s*)?(?:含)?要求"
+    r"(?P<indirect>[^。！？!?；;\n]{1,180})"
+)
+
+
+def _recommendation_clauses(text: str) -> set[int]:
+    """Offsets of imperative clauses in a clearly introduced recommendation list."""
+    offsets: set[int] = set()
+    in_list = False
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        bullet = _LIST_ITEM.match(body) if in_list else None
+        if _NEXT_STEPS.fullmatch(body):
+            in_list = True
+        elif bullet:
+            start = bullet.end()
+            for part in _CLAUSES.finditer(body):
+                clause = body[max(start, part.start()):part.end()].lstrip()
+                # Scope the header to commands and their explicit alternatives.
+                # An indicative execution claim still goes through trace binding.
+                if ((part.start() <= start or clause.startswith("或"))
+                        and _PROPOSED_ACTION.match(clause) and not (
+                            _ACTUAL_ACTION.search(clause) or _SUCCEEDED.search(clause) or _FOUND.search(clause))):
+                    offsets.add(offset + part.start())
+        elif body.strip():
+            in_list = False
+        offset += len(line)
+    return offsets
+
+
+def _conditional_retry_clauses(text: str) -> set[int]:
+    """Scope a repair-dependent retry and its explicit alternatives to comma-linked clauses."""
+    offsets: set[int] = set()
+    previous_end = 0
+    pending_condition = False
+    previous_proposal = False
+    for part in _CLAUSES.finditer(text):
+        comma_linked = text[previous_end:part.start()] in {"，", ","}
+        clause = _LIST_ITEM.sub("", part.group(), count=1).lstrip()
+        condition = _RETRY_CONDITION.match(clause)
+        action = clause[condition.end():] if condition else clause
+        conditioned = condition is not None or (comma_linked and pending_condition)
+        alternative = comma_linked and previous_proposal and action.startswith("或")
+        if alternative:
+            action = action[1:].lstrip()
+        proposal = bool(
+            ((conditioned and _CONDITIONAL_RETRY.match(action))
+             or (alternative and _PROPOSED_ACTION.match(action)))
+            and not (_ACTUAL_ACTION.search(action) or _SUCCEEDED.search(action) or _FOUND.search(action))
+        )
+        if proposal:
+            offsets.add(part.start())
+        previous_end = part.end()
+        pending_condition = condition is not None and not action
+        previous_proposal = proposal
+    return offsets
 
 
 def _finding_type(text: str) -> str:
@@ -136,18 +236,25 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
         if (_QUOTE_ATTRIBUTION_BEFORE.search(before_quote)
                 or _QUOTE_ATTRIBUTION_AFTER.search(after_quote)):
             hide(match.start(), match.end())
+    for match in _REPORTED_INSTRUCTION.finditer(answer):
+        name = match.lastgroup
+        reported = match.group(name)
+        if not (_ACTUAL_ACTION.search(reported) or _SUCCEEDED.search(reported) or _FOUND.search(reported)):
+            hide(*match.span(name))
     visible = "".join(masked)
+    recommendations = _recommendation_clauses(visible) | _conditional_retry_clauses(visible)
     names = {name for name in set(EVIDENCE_CONTRACTS) | set(tool_names) | set(_ALIASES) if name}
     registered_names = {name.casefold() for name in names}
     # 执行动词后的英语连接词不是工具名（例如 "is used to" / "is called when"）。
     connectors = {'to', 'when', 'for', 'with', 'by', 'from', 'in', 'on', 'as',
                   'the', 'a', 'an', 'it', 'this', 'that'}
     names.update(name for match in _EXPLICIT_NAME.finditer(visible)
-                 if (name := next(group for group in match.groups() if group)).casefold() not in connectors)
+                 if len(name := next(group for group in match.groups() if group)) <= 120
+                 and name.casefold() not in connectors)
     name_pattern = re.compile(
-        "|".join(re.escape(name) if name in _ALIASES else r"(?<![a-zA-Z0-9_])" + re.escape(name) + r"(?![a-zA-Z0-9_])"
-                 for name in sorted(names, key=len, reverse=True))
-        + r"|(?<![a-zA-Z0-9_])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![a-zA-Z0-9_])", re.I,
+        "|".join([*(re.escape(name) if name in _ALIASES else _NAME_START + re.escape(name) + _NAME_END
+                    for name in sorted(names, key=len, reverse=True)),
+                  _NAME_START + r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+" + _NAME_END]), re.I,
     )
     detected = []
     for sentence in _CLAUSES.finditer(visible):
@@ -159,11 +266,15 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
                 clause = part.group()[left:right]
                 if _EXAMPLE.match(clause.lstrip(" ：:")):
                     continue
+                if (not left and offset in recommendations
+                        and not _ACTUAL_ACTION.search(clause)):
+                    continue
                 mentions = list(name_pattern.finditer(clause))
                 for index, mention in enumerate(mentions):
                     before = clause[(mentions[index - 1].end() if index else 0):mention.start()]
                     after = clause[mention.end():(mentions[index + 1].start() if index + 1 < len(mentions) else len(clause))]
-                    if _NONASSERTION_BEFORE.search(before) or _NONASSERTION_AFTER.search(after):
+                    if (_NONASSERTION_BEFORE.search(before) or _NONASSERTION_AFTER.search(after)
+                            or _SUGGESTED_EXAMPLE.search(before)):
                         continue
                     if mention.group().casefold() not in registered_names:
                         if (_CODE_ROLE_AFTER.search(after) or _CODE_ROLE_BEFORE.search(before)

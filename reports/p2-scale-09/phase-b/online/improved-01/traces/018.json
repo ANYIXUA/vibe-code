@@ -1,0 +1,429 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-032",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-032",
+    "duration_ms": 7681.125900009647,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-032：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-032。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "da66fcb46a682519d1a1723971553608fa07e7079c29c413e46666a179301783",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 1,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_68021661a8e74102a44291b5",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_68021661a8e74102a44291b5",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-032 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_68021661a8e74102a44291b5",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-032-e1"
+              ],
+              "hits": [
+                {
+                  "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+                  "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+                }
+              ],
+              "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "43eb62a014eb38e0787fa72c126ee661dd1ae96ccd48d0d06780873e89d0e382",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 2,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d30743a4e2d24a71983a4619",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: duplicate_tool_call.",
+        "payload": {
+          "error": null,
+          "result": {
+            "completion_envelope": {
+              "business_evidence_added": false,
+              "empty_terminal_disclosure_added": true,
+              "final_answer_sha256": "c4c08d5b728ece8cd340e8a4d6cf56371afb4847b6d6d5e2aa99c76da75bac2d",
+              "original_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+              "runtime_status": "failed",
+              "stop_reason": "duplicate_tool_call",
+              "version": "completion_envelope_v1"
+            },
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_68021661a8e74102a44291b5",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_d30743a4e2d24a71983a4619",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "执行失败，尚未形成可验证的完整结论；已有结果可能不完整。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_68021661a8e74102a44291b5",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-032-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+                      "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+                    }
+                  ],
+                  "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "duplicate_tool_call",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_68021661a8e74102a44291b5",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-032-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+                      "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+                    }
+                  ],
+                  "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-032：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-032。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {}
+          },
+          "stop_reason": "duplicate_tool_call"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-032-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "执行失败，尚未形成可验证的完整结论；已有结果可能不完整。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "d2ee25ad-0706-4a1f-a40b-618b22767547",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "6968aae77e0acd2e7d7968827ecbb6c20ccc80359bf67b96294c5623e8a72d43",
+        "reserved_tokens": 1684,
+        "response_hash": "5dffd93f48abd2cfa9ffea58bd37981b191158d0bd5dc7c0381e43254a74e95a",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3594,
+        "completion_tokens": 121,
+        "error_code": null,
+        "id": "b8e9be44-2089-47f2-a708-8abe5e7f3a28",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3473,
+        "provider_attempt": 1,
+        "request_hash": "e85966d1d8392aaf8a822486561c4c1cf9f0ac65d7bda7c68f4f4cf27f1bc4a5",
+        "reserved_tokens": 15230,
+        "response_hash": "aa5a84589b62e3780dff33b62607735ffdf0728b0af1d9a6935c1dfd36be80d1",
+        "status": "succeeded",
+        "total_tokens": 3594,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4052,
+        "completion_tokens": 222,
+        "error_code": null,
+        "id": "9a6b981d-d20e-44e3-bce9-82c83a071037",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3830,
+        "provider_attempt": 1,
+        "request_hash": "aa12c266dae232c1474d4b52771195d69ab174e2134e56eecc253b542036b3ad",
+        "reserved_tokens": 16496,
+        "response_hash": "9039e0f1a3b7c4723b146073b6c5798033ed9b57f15e117ce6e4527636b7a73f",
+        "status": "succeeded",
+        "total_tokens": 4052,
+        "turn": 2,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_68021661a8e74102a44291b5",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-032-e1"
+          ],
+          "hits": [
+            {
+              "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+              "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+            }
+          ],
+          "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ea913c3d-5362-489c-85f3-e31a0c580c9c:dynamic:1:5bc5262dc4fa2bbf",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "duplicate_tool_call",
+    "terminal_status": "failed",
+    "token_usage": 7869,
+    "turns": 2,
+    "verifier_accepted": null
+  }
+}

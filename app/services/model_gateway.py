@@ -222,22 +222,6 @@ class ModelGateway:
         if (stripped.startswith(('<tool_call>', '<function_call>')) or
                 stripped.endswith(('</tool_call>', '</function_call>'))):
             raise ModelGatewayError('Model returned text tool-call markup instead of a final answer.')
-        try:
-            raw_decision = json.loads(content)
-        except json.JSONDecodeError:
-            # OpenAI 兼容的原生工具调用通过 ``tool_calls`` 表示动作，普通助手正文表示直接回答。
-            # 纯文本答案可解释为 ``finish``，因为它不会触发副作用，
-            # 且必须经过 Runtime 验证器才能成为最终结果。
-            return ModelAgentDecision(
-                action="finish",
-                reason_codes=("MODEL_DIRECT_ANSWER",),
-                evidence_refs=(),
-                decision_summary="Model returned a direct final answer.",
-                tool_call=None,
-                final_answer=content.strip(),
-            )
-        if not isinstance(raw_decision, dict):
-            raise ModelGatewayError("Model decision must be a JSON object.")
         allowed = {
             "turn",
             "action",
@@ -248,6 +232,23 @@ class ModelGateway:
             "final_answer",
             "tool_claims",
         }
+        try:
+            raw_decision = json.loads(content)
+        except json.JSONDecodeError as exc:
+            # 破损的结构化决策交给 Runtime 协议纠正，保留纯文本的直接回答路径。
+            first_field = re.match(r'^\{\s*"([a-z_]+)"\s*:', stripped)
+            if first_field and first_field.group(1) in allowed:
+                raise ModelGatewayError("Model returned a malformed structured Agent decision.") from exc
+            return ModelAgentDecision(
+                action="finish",
+                reason_codes=("MODEL_DIRECT_ANSWER",),
+                evidence_refs=(),
+                decision_summary="Model returned a direct final answer.",
+                tool_call=None,
+                final_answer=stripped,
+            )
+        if not isinstance(raw_decision, dict):
+            raise ModelGatewayError("Model decision must be a JSON object.")
         unknown = set(raw_decision) - allowed
         if unknown:
             raise ModelGatewayError(f"Model decision contains unknown fields: {sorted(unknown)}")
@@ -414,7 +415,7 @@ class ModelGateway:
             raw, error = None, None
             try:
                 request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
-                with urllib.request.urlopen(
+                with self._open_request(
                     request,
                     timeout=remaining,
                 ) as response:
@@ -444,6 +445,9 @@ class ModelGateway:
                 raise error
             time.sleep(delay)
         raise ModelGatewayError("Model retry budget exhausted.", code="model_unavailable")
+
+    def _open_request(self, request: urllib.request.Request, *, timeout: float):
+        return urllib.request.urlopen(request, timeout=timeout)
 
     # 兼容完整接口 URL 与相对路径，构造当前提供方的请求地址。
     def _endpoint(self, path: str) -> str:

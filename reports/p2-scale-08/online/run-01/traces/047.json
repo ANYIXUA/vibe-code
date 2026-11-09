@@ -1,0 +1,751 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-035",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base",
+      "knowledge_search",
+      "deepresearch_retrieval"
+    ],
+    "case_id": "dev-s02-035",
+    "duration_ms": 25019.876700127497,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-035：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-035。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-035 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-035-e1"
+              ],
+              "hits": [
+                {
+                  "content": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。",
+                  "path": "synthetic://development/dev-s02-035/DS02-RAG_KNOWLEDGE-035"
+                }
+              ],
+              "summary": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+          "tool": "knowledge_search",
+          "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-035 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested deepresearch_retrieval.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_905280b75b884e2785756eb0",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: deepresearch_retrieval.",
+        "payload": {
+          "model_tool_call_id": "call_905280b75b884e2785756eb0",
+          "tool": "deepresearch_retrieval",
+          "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "intent": "核查发货限流保留时长，区分迟到数据与重复数据，给出文档支持的边界判断",
+            "retrieval_scopes": [
+              "docs"
+            ],
+            "user_query": "DS02-RAG_KNOWLEDGE-035 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks deepresearch_retrieval as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "deepresearch_retrieval",
+          "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_905280b75b884e2785756eb0",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+            "tool_name": "deepresearch_retrieval",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_b2e367e8873c481f9f8af518",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: duplicate_tool_call.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested deepresearch_retrieval.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_905280b75b884e2785756eb0",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_b2e367e8873c481f9f8af518",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 2,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-035-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。",
+                      "path": "synthetic://development/dev-s02-035/DS02-RAG_KNOWLEDGE-035"
+                    }
+                  ],
+                  "summary": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_905280b75b884e2785756eb0",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+                "tool_name": "deepresearch_retrieval",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "duplicate_tool_call",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-035-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。",
+                      "path": "synthetic://development/dev-s02-035/DS02-RAG_KNOWLEDGE-035"
+                    }
+                  ],
+                  "summary": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_905280b75b884e2785756eb0",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+                "tool_name": "deepresearch_retrieval",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-035：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-035。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {}
+          },
+          "stop_reason": "duplicate_tool_call"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-035-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base",
+      "knowledge_search",
+      "deepresearch_retrieval"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 2,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "deepresearch_retrieval"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+        "tool_name": "deepresearch_retrieval"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "1ea35cf7-9b53-4c15-a347-600e4e10bf82",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "b8a938a30c6e86dc9e9680d97a19ce5bd770e4c3f63c119fa9403310ffc737c3",
+        "reserved_tokens": 1687,
+        "response_hash": "707ff7785c149f8b5f65c82c0ee5388b542b60e3cb82b2c65dab54c67ba2d59d",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3237,
+        "completion_tokens": 121,
+        "error_code": null,
+        "id": "1b33f3cf-a071-4882-a080-b46a6b3d9a79",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "a6b336ce950a55ed59e4e26d067d33fc8abe9d128d64487533d8301971971e4a",
+        "reserved_tokens": 13259,
+        "response_hash": "49aec3f025e809e0e7f81b0f25f9a68a646401653faef636fd5a33b156a6cbde",
+        "status": "succeeded",
+        "total_tokens": 3237,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3544,
+        "completion_tokens": 67,
+        "error_code": null,
+        "id": "b6fabb21-1569-4fdb-b0b0-5691ee983c01",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3477,
+        "provider_attempt": 1,
+        "request_hash": "eed689fb985839b66dfe5bcf8193e7ce84757c76193ca25799b8589a2e0d8257",
+        "reserved_tokens": 14543,
+        "response_hash": "8e46b9a70ed9a951f1b27110d6d36f3c87cce2bfe7b2f205273c52d3d5c96c2a",
+        "status": "succeeded",
+        "total_tokens": 3544,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3867,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "157e9ffb-1e68-4cae-9618-8e0dc066a6bf",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3755,
+        "provider_attempt": 1,
+        "request_hash": "c2e927dfb0612e962a0a56ae9b367e4b2c60ae3851803bed9a82df7ff15ee7f3",
+        "reserved_tokens": 15510,
+        "response_hash": "dc81dd2696a85a88e5fe96e2ae4e0abc203f99740ff97451be31f974ac43e144",
+        "status": "succeeded",
+        "total_tokens": 3867,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4648,
+        "completion_tokens": 571,
+        "error_code": null,
+        "id": "cb6d0778-0b53-4e1a-8e0b-3d0ef3e87064",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4077,
+        "provider_attempt": 1,
+        "request_hash": "80ab2b8dc88a0a2db1ec1b728c2eb796928c64e88c3ff349a36126b1f503186b",
+        "reserved_tokens": 16639,
+        "response_hash": "87d7e74b3a4684bc397e8142187ba41dcadb6230d19db52a321ac42414aeebb5",
+        "status": "succeeded",
+        "total_tokens": 4648,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_6a82f39711ea49bc94046d54",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-035-e1"
+          ],
+          "hits": [
+            {
+              "content": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。",
+              "path": "synthetic://development/dev-s02-035/DS02-RAG_KNOWLEDGE-035"
+            }
+          ],
+          "summary": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:1:09c62cdd15e5a19d",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_a5f5f36a06fd468ebaf0c84c",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:2:5c3bf9edc569398f",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_905280b75b884e2785756eb0",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "92afd055-0c33-42ea-80c2-a6d1d5dcfa0d:dynamic:3:233840f26fca3831",
+        "tool_name": "deepresearch_retrieval",
+        "trust": null,
+        "turn": 3
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "duplicate_tool_call",
+    "terminal_status": "failed",
+    "token_usage": 15519,
+    "turns": 4,
+    "verifier_accepted": null
+  }
+}

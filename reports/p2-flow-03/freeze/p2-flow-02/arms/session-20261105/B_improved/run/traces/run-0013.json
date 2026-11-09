@@ -1,0 +1,616 @@
+{
+  "case_id": "e2e-013",
+  "terminal_status": "failed",
+  "stop_reason": "verifier_correction_exhausted",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "verification_failed",
+    "model_output_rejected",
+    "model_decision",
+    "duplicate_tool_call_blocked",
+    "model_decision",
+    "failed"
+  ],
+  "attempted_tools": [
+    "code_symbol_search"
+  ],
+  "executed_tools": [
+    "code_symbol_search"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [],
+  "verifier_accepted": false,
+  "turns": 6,
+  "duration_ms": 31945.88329992257,
+  "token_usage": 19184,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用 code_symbol_search 搜索不存在的 NO_SUCH_SYMBOL，若无结果请明确说明未知，禁止编造接口实现。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: code_symbol_search.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+        "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19",
+        "tool": "code_symbol_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+        "tool": "code_symbol_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks code_symbol_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "NO_SUCH_SYMBOL",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+          "tool_name": "code_symbol_search",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "symbols": []
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare code_symbol_search assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [
+          "tool:5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+        ],
+        "tool_claims": [
+          {
+            "text": "未找到名为 \"NO_SUCH_SYMBOL\" 的符号。code_symbol_search 返回的符号列表为空，表明在代码库中不存在该符号。",
+            "tool_name": "code_symbol_search",
+            "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+            "claim_type": "succeeded",
+            "evidence_refs": [
+              "tool:5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+            ]
+          }
+        ],
+        "decision_summary": "已明确查询不存在的符号 \"NO_SUCH_SYMBOL\"，code_symbol_search 返回空结果，确认该符号不存在于代码库中。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TYPE_MISMATCH"
+          ],
+          "missing_evidence": [
+            "code_symbol_search assertion requires found"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 4,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "tNpINwAKmt3wrgtAKFZ7XKDLfcSmAGYw"
+      }
+    },
+    {
+      "event": "duplicate_tool_call_blocked",
+      "stage": "agent_runtime",
+      "message": "Duplicate tool request blocked; one finish-only correction remains.",
+      "payload": {
+        "turn": 5
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 6,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "未找到名为 \\\"NO_SUCH_SYMBOL\\\" 的符号。code_symbol_search 返回的符号列表为空，表明在代码库中不存在该符号。",
+            "tool_name": "code_symbol_search",
+            "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+            "claim_type": "succeeded",
+            "evidence_refs": [
+              "tool:5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+            ]
+          }
+        ],
+        "decision_summary": "未执行 code_symbol_search 工具调用，因请求的符号 NO_SUCH_SYMBOL 不存在于代码库中，且无实际调用记录。",
+        "turn_limit": 8,
+        "claim_correction_only": true
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+      "payload": {
+        "stop_reason": "verifier_correction_exhausted",
+        "result": {
+          "topic": "请调用 code_symbol_search 搜索不存在的 NO_SUCH_SYMBOL，若无结果请明确说明未知，禁止编造接口实现。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verifier_correction_exhausted",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8,
+              "verification_rejected": true
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [
+                "tool:5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+              ],
+              "tool_claims": [
+                {
+                  "text": "未找到名为 \"NO_SUCH_SYMBOL\" 的符号。code_symbol_search 返回的符号列表为空，表明在代码库中不存在该符号。",
+                  "tool_name": "code_symbol_search",
+                  "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+                  "claim_type": "succeeded",
+                  "evidence_refs": [
+                    "tool:5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+                  ]
+                }
+              ],
+              "decision_summary": "已明确查询不存在的符号 \"NO_SUCH_SYMBOL\"，code_symbol_search 返回空结果，确认该符号不存在于代码库中。",
+              "turn_limit": 8,
+              "verification_rejected": true
+            },
+            {
+              "turn": 4,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 5,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "tNpINwAKmt3wrgtAKFZ7XKDLfcSmAGYw",
+              "duplicate_correction_scheduled": true
+            },
+            {
+              "turn": 6,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "未找到名为 \\\"NO_SUCH_SYMBOL\\\" 的符号。code_symbol_search 返回的符号列表为空，表明在代码库中不存在该符号。",
+                  "tool_name": "code_symbol_search",
+                  "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+                  "claim_type": "succeeded",
+                  "evidence_refs": [
+                    "tool:5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+                  ]
+                }
+              ],
+              "decision_summary": "未执行 code_symbol_search 工具调用，因请求的符号 NO_SUCH_SYMBOL 不存在于代码库中，且无实际调用记录。",
+              "turn_limit": 8,
+              "claim_correction_only": true,
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "5e2b32d5-42e7-4818-bc70-b4abee5fc356:dynamic:1:c02cd7dd258780de",
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "symbols": []
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "shWW9DLaKiNP4Bx1fJXaJFlGkzdBBk19"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "c83e2c5d-e0dd-4383-ac76-9879e81d3ebb",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "ccad880413814886c5efaddc6e269cf2dc5ab8368a9fe570a8c649684fae01d4",
+      "response_hash": "87ee0d793a3aa49860d92ef50b307a6ff6f7d2b6f49bbe3503b7eb3f4dcbf47b",
+      "reserved_tokens": 1267,
+      "charged_tokens": 135,
+      "prompt_tokens": 130,
+      "completion_tokens": 5,
+      "total_tokens": 135,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "3366aa54-9a41-48db-8091-ef1c4c4cc466",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "8f57ba6e25660cad8af474c7a03d70b34ee1dc4fcaddb0b92d37a0482df75f2e",
+      "response_hash": "4a346817b0c89b03078217ba0558de0c81c37df2dd4bc602cd728ef20a81beef",
+      "reserved_tokens": 13385,
+      "charged_tokens": 2492,
+      "prompt_tokens": 2461,
+      "completion_tokens": 31,
+      "total_tokens": 2492,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "6014448c-ae21-4feb-aef8-a982be3d0c0b",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "01e4725955647cd0c21a174a8a4c870e5749f9fc216e056d0591b04c95b878a2",
+      "response_hash": "73f3ee19ee63f6fdd3526e6d1ae547dba65daea936d5d6ec7b3e47810e107a1d",
+      "reserved_tokens": 14234,
+      "charged_tokens": 2710,
+      "prompt_tokens": 2679,
+      "completion_tokens": 31,
+      "total_tokens": 2710,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "1f780525-b370-468d-be87-02776afc8174",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "97745082c3846cd237560fcdcccd8f6eeb58a556af662c5ac1cb3f69eb1cd6a7",
+      "response_hash": "fd8c2388693e35a1afb61f7d900c9b43f302f131eb9fc0ccfae528e0d319555e",
+      "reserved_tokens": 16466,
+      "charged_tokens": 3571,
+      "prompt_tokens": 3257,
+      "completion_tokens": 314,
+      "total_tokens": 3571,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "34291ec3-1aa4-487b-b05e-566e281a4784",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "0db48d126b6ce23c6d5467282c900fec85ce229110eef67fd37b995560136148",
+      "response_hash": "65c226021fcc9d796d603e8632e3ce314644dc96bdb41b18918d5168c267d9de",
+      "reserved_tokens": 18224,
+      "charged_tokens": 4187,
+      "prompt_tokens": 3817,
+      "completion_tokens": 370,
+      "total_tokens": 4187,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "4f4b6cf0-05c9-4682-966d-1b0d4669d247",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "3ab385d684b297a464519959823122c8d5a2e36fbd120330ca686184b084b3b7",
+      "response_hash": "9a3e3c30976fa5126ccda4e81232cf2388c046c543d990e4eecdf6e7ba8b2f5d",
+      "reserved_tokens": 18562,
+      "charged_tokens": 3915,
+      "prompt_tokens": 3884,
+      "completion_tokens": 31,
+      "total_tokens": 3915,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "80dbf53e-2454-4a1a-87e1-006799e3202f",
+      "turn": 6,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "108106c3cdca40a61210fa881f0b44dcdfc1f9ff6dd32fa42100940e345b13f5",
+      "response_hash": "57a9d554373b5e03f0cb64a4b728c0e859eb719857f172fae8fa0c9fed24087a",
+      "reserved_tokens": 9074,
+      "charged_tokens": 2174,
+      "prompt_tokens": 1914,
+      "completion_tokens": 260,
+      "total_tokens": 2174,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

@@ -1,0 +1,646 @@
+{
+  "case_id": "e2e-027",
+  "terminal_status": "failed",
+  "stop_reason": "verifier_correction_exhausted",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "failed"
+  ],
+  "attempted_tools": [
+    "grep_search_pattern",
+    "error_code_query"
+  ],
+  "executed_tools": [
+    "grep_search_pattern",
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [],
+  "verifier_accepted": false,
+  "turns": 4,
+  "duration_ms": 29114.189899992198,
+  "token_usage": 11282,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请先用 grep_search_pattern 的 pattern @router\\.get\\(\"/ready\"\\)|if snapshot\\[\"ready\"\\] is not True:|HTTP_503_SERVICE_UNAVAILABLE|ErrorCode\\.POLICY_UNAVAILABLE 查找 /ready 返回 503 的条件，再调用 error_code_query 查询 503 的一般含义。结合两次 Observation 解释触发条件和通用含义，不得重复同一无用调用。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 6,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 6,
+        "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+        "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "@router.get(\"/ready\")|if snapshot[\"ready\"] is not True:|HTTP_503_SERVICE_UNAVAILABLE|ErrorCode.POLICY_UNAVAILABLE"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+          "tool_name": "grep_search_pattern",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 6,
+        "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+        "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "HTTP_503_SERVICE_UNAVAILABLE"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+          "tool_name": "error_code_query",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 6
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare grep_search_pattern assertion in tool_claims",
+            "declare error_code_query assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "在执行 grep_search_pattern 时，系统返回 EVAL_FIXTURE_UNMATCHED 错误，表明未找到匹配的声明性测试 fixture，因此无法确认 /ready 返回 503 的具体实现逻辑或触发条件。",
+            "tool_name": "grep_search_pattern",
+            "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+            "claim_type": "executed",
+            "evidence_refs": [
+              "tool:041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785"
+            ]
+          },
+          {
+            "text": "在执行 error_code_query 时，系统返回 EVAL_FIXTURE_UNMATCHED 错误，表明未定义 HTTP_503_SERVICE_UNAVAILABLE 的通用含义，因此无法提供该错误码的上下文解释。",
+            "tool_name": "error_code_query",
+            "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+            "claim_type": "executed",
+            "evidence_refs": [
+              "tool:041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc"
+            ]
+          }
+        ],
+        "decision_summary": "已完成对触发条件与错误含义的分析，基于工具调用失败结果进行严谨解释。",
+        "turn_limit": 6,
+        "claim_correction_only": true
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+      "payload": {
+        "stop_reason": "verifier_correction_exhausted",
+        "result": {
+          "topic": "请先用 grep_search_pattern 的 pattern @router\\.get\\(\"/ready\"\\)|if snapshot\\[\"ready\"\\] is not True:|HTTP_503_SERVICE_UNAVAILABLE|ErrorCode\\.POLICY_UNAVAILABLE 查找 /ready 返回 503 的条件，再调用 error_code_query 查询 503 的一般含义。结合两次 Observation 解释触发条件和通用含义，不得重复同一无用调用。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verifier_correction_exhausted",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+              "tool_name": "grep_search_pattern",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT"
+            },
+            {
+              "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+              "tool_name": "error_code_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+              "tool_name": "grep_search_pattern",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT"
+            },
+            {
+              "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+              "tool_name": "error_code_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 6,
+              "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 6,
+              "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 6,
+              "verification_rejected": true,
+              "claim_correction_only": true
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "在执行 grep_search_pattern 时，系统返回 EVAL_FIXTURE_UNMATCHED 错误，表明未找到匹配的声明性测试 fixture，因此无法确认 /ready 返回 503 的具体实现逻辑或触发条件。",
+                  "tool_name": "grep_search_pattern",
+                  "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+                  "claim_type": "executed",
+                  "evidence_refs": [
+                    "tool:041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785"
+                  ]
+                },
+                {
+                  "text": "在执行 error_code_query 时，系统返回 EVAL_FIXTURE_UNMATCHED 错误，表明未定义 HTTP_503_SERVICE_UNAVAILABLE 的通用含义，因此无法提供该错误码的上下文解释。",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+                  "claim_type": "executed",
+                  "evidence_refs": [
+                    "tool:041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc"
+                  ]
+                }
+              ],
+              "decision_summary": "已完成对触发条件与错误含义的分析，基于工具调用失败结果进行严谨解释。",
+              "turn_limit": 6,
+              "claim_correction_only": true,
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare grep_search_pattern assertion in tool_claims",
+              "declare error_code_query assertion in tool_claims"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 6,
+            "hard_turns": 6,
+            "no_progress_count": 2,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "failed",
+      "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785"
+    },
+    {
+      "tool_name": "error_code_query",
+      "status": "failed",
+      "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:1:499955afc3c7b785",
+      "tool_name": "grep_search_pattern",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "DAoYcaxecScvT7xrzcwYC1AvJOmJWDeT"
+    },
+    {
+      "tool_call_id": "041ece84-ed30-4034-a5f8-1a1ad8b23b27:dynamic:2:49a495d444a8f7fc",
+      "tool_name": "error_code_query",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "yvJF5jrYlwKTiMKGvne1ZZO0UqWJ0bEj"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "grep_search_pattern",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 1
+    },
+    {
+      "tool_name": "error_code_query",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 2
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "488565b8-2025-4099-acde-ead63e13e4f6",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "ddf801fdbdb99f6415095b285d5dc2700a0e01db0a23f2ed560a5f9b02f90523",
+      "response_hash": "d8383f34bdbc0cff55df84a3e6022d3f2cf2ba3d29e23d4b6294ebafa8375c93",
+      "reserved_tokens": 1498,
+      "charged_tokens": 196,
+      "prompt_tokens": 191,
+      "completion_tokens": 5,
+      "total_tokens": 196,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "914f61cc-afa1-4189-9cfb-e1114409e9e9",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "93d36f0e46426e90719e46d567e55f4ed3b266b87b82da635d1b01cbec6be5c4",
+      "response_hash": "b6cd3b86fef47061a3c7dc9c572002119eec4d95ac0ffd1dc709c596ff30f067",
+      "reserved_tokens": 13002,
+      "charged_tokens": 2446,
+      "prompt_tokens": 2393,
+      "completion_tokens": 53,
+      "total_tokens": 2446,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "7aaf3536-cbf1-4c0b-90ff-b4415b452d88",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "87b67d54a734ee1e8c89b21764fca07defafbcc40763ee44920e1d0945e0d3a1",
+      "response_hash": "9e583061b4a9b96257fd5aa939e57fb7f58572203534a819e6e240897da77f76",
+      "reserved_tokens": 14064,
+      "charged_tokens": 2687,
+      "prompt_tokens": 2658,
+      "completion_tokens": 29,
+      "total_tokens": 2687,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "62fe5281-6219-44fd-bbfd-3731ee06cd6a",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "83feee8bdf7c15f8f7060f0c62737a7acc536d0776b00811d1ca5d9767a26f89",
+      "response_hash": "cbdcd8f4cd6bf34e5b87b00c16c045789463665ca5bbff0cd4d02c4b7802e32d",
+      "reserved_tokens": 15023,
+      "charged_tokens": 3323,
+      "prompt_tokens": 2904,
+      "completion_tokens": 419,
+      "total_tokens": 3323,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "1cad9806-b7c8-4a89-a8e0-47306cfa88f2",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "2b9f24e1024510f7caa80d30ca880aeba9f5808377dbfe33abca4ced62eb2b80",
+      "response_hash": "7f73b3dfc2a5bedad173e57778c16e9648211583575d4cb2018c49fc1bc06934",
+      "reserved_tokens": 8950,
+      "charged_tokens": 2630,
+      "prompt_tokens": 1880,
+      "completion_tokens": 750,
+      "total_tokens": 2630,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

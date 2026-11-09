@@ -1,0 +1,15 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "dev-s02-135-e1",
+      "dev-s02-135-e2"
+    ],
+    "final_answer": "仅依据合成快照，核查结果如下。\n\n第一跳：查询 DS02-AGENT_LOOP_CONTEXT-135 命中索引条目，内容仅为“索引仅说明下一文档键为 DS02-AGENT_LOOP_CONTEXT-135-DETAIL，不含结论”，因此严格按观察到的键继续查询，未做任何猜测跳转。\n\n第二跳：查询 DS02-AGENT_LOOP_CONTEXT-135-DETAIL 适用范围 命中详情文档：客服分派的并发额度为 982，备用值 416 不生效，当前版本 D-rev-137，热更新只影响更新后接收的请求。\n\n边界判断：并发额度以 982 为准，416 属于不生效的备用值，不应作为容量依据；配置热更新的生效边界是“更新后接收的请求”，更新前已接收（在途）的请求仍按旧配置处理。\n\n局限：以上结论仅来自合成快照中的索引条目与 DETAIL 文档两处证据，未观察到实际配置文件、运行时生效日志或请求级追踪，因此无法验证 982 在真实环境中的实际生效情况，也无法确认在途请求的具体判定时点（接收时刻的精确语义）。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ]
+  },
+  "stage": "answer"
+}

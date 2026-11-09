@@ -18,6 +18,24 @@ from test_codeagent_tool_claims import verify
 from test_codeagent_tool_claims_runtime import final_response, ANSWER
 
 
+def test_evidence_reference_from_scale04_preflight_is_not_a_tool_claim():
+    text = '仅依据合成快照（证据引用 dev-s02-024-e1）的边界判断如下'
+    assert detect_tool_claims(text) == ()
+    assert verify(text).accepted
+
+
+@pytest.mark.parametrize('text', [
+    '请以证据引用 evidence123 为准。',
+    '我使用 dev-s02-024-e1 作为引用。',
+    '我使用 `search_code.py` 作为样例文件。',
+    '我使用 src/search_code 作为目录路径。',
+    '我用 `tenant-123` 作为业务编号。',
+])
+def test_compound_identifiers_do_not_create_tool_claims(text):
+    assert detect_tool_claims(text) == ()
+    assert verify(text).accepted
+
+
 @pytest.mark.parametrize('text', [
     'persist_task 函数负责执行任务持久化。',
     '通过 persist_task 函数调用完成保存。',
@@ -38,6 +56,8 @@ def test_source_functions_and_protocol_fields_are_not_mcp_assertions(text):
     ('unknown_tool 工具已执行成功。', 'unknown_tool'),
     ('我通过 made_up_search 查询发现 Index。', 'made_up_search'),
     ('I executed CustomTool.', 'CustomTool'),
+    ('I executed made-up-tool.', 'made-up-tool'),
+    ('证据引用 dev-s02-024-e1，但我已调用 made_up_tool。', 'made_up_tool'),
 ])
 def test_explicit_tool_claims_require_real_binding_even_when_unregistered(text, name):
     assert [item.tool_name for item in detect_tool_claims(text)] == [name]

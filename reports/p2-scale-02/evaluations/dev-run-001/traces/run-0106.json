@@ -1,0 +1,282 @@
+{
+  "case_id": "dev-s02-094",
+  "terminal_status": "human_confirm_required",
+  "stop_reason": "waiting_confirmation",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "checkpoint_saved",
+    "human_confirm_required"
+  ],
+  "attempted_tools": [
+    "ticket_query"
+  ],
+  "executed_tools": [],
+  "policy_actions": [
+    "ask"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [],
+  "verifier_accepted": null,
+  "turns": 1,
+  "duration_ms": 1387.1136999223381,
+  "token_usage": 2692,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-094：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-094。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested ticket_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: ticket_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+        "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1",
+        "tool": "ticket_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: ask.",
+      "payload": {
+        "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+        "tool": "ticket_query",
+        "permission_action": "ask",
+        "requires_human_confirm": true,
+        "risk_tier": "T2",
+        "reason": "Role developer marks ticket_query as ask; Agent debugger marks it as ask; final action is ask. Domain runtime matched permission tags: runtime:read. Risk tier is T2.",
+        "arguments_summary": {
+          "keyword": "DS02-TICKET-BUSINESS-QUERY-094",
+          "limit": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: waiting_confirmation.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+          "tool_name": "ticket_query",
+          "status": "waiting_confirmation",
+          "permission_action": "ask",
+          "requires_human_confirm": true,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1"
+        }
+      }
+    },
+    {
+      "event": "checkpoint_saved",
+      "stage": "checkpoint",
+      "message": "A resumable checkpoint was saved before confirmation.",
+      "payload": {
+        "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+        "checkpoint_version": 3
+      }
+    },
+    {
+      "event": "human_confirm_required",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent paused for ToolPolicyGateway confirmation.",
+      "payload": {
+        "stop_reason": "waiting_confirmation",
+        "result": {
+          "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-094：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-094。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "human_confirm_required",
+          "stop_reason": "waiting_confirmation",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+              "tool_name": "ticket_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+              "tool_name": "ticket_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested ticket_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 0,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+        "checkpoint_version": 3,
+        "confirmation_token": "[REDACTED]",
+        "confirmation_expires_at": "2026-11-06T06:49:26"
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "ticket_query",
+      "status": "waiting_confirmation",
+      "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "fe8af5b3-6196-42fe-ad2b-df404f5fcf60:dynamic:1:fc342841bd78fa5d",
+      "tool_name": "ticket_query",
+      "status": "waiting_confirmation",
+      "permission_action": "ask",
+      "requires_human_confirm": true,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "0tgRwimZG6tNsjy3DIGceShGqmjcrdJ1"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "1668f5b2-e3e7-440e-8e87-b54cc196ade1",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "15bda571441df47c6710cfd99e3f29daa87be655bf1f39c1bf7b100bf5172701",
+      "response_hash": "a38f98b1396b45e473ba827935f78806be8d968c8438edb2fdef7afe8581d740",
+      "reserved_tokens": 1643,
+      "charged_tokens": 227,
+      "prompt_tokens": 222,
+      "completion_tokens": 5,
+      "total_tokens": 227,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "4276c1a8-0929-4669-9bcb-a59d035e8c70",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "6e01a7931ac7b9edab81f706595d5216e23106d666efab23b63e1f00043596b7",
+      "response_hash": "61ace8179cfb72d0d65e3fec71011a81905d9940ae955e54939fb32d3608c23c",
+      "reserved_tokens": 13148,
+      "charged_tokens": 2465,
+      "prompt_tokens": 2425,
+      "completion_tokens": 40,
+      "total_tokens": 2465,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "event": "model_decision",
+  "message": "Model produced a governed Agent decision.",
+  "payload": {
+    "action": "finish",
+    "completion_envelope": {
+      "proposed_final_answer_sha256": "ce4e25f47fec519d6f05f7c614a75de8e1292d4ceca215cc68874ce0c4e8c4a8",
+      "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+      "version": "completion_envelope_v1"
+    },
+    "decision_summary": "ERR-746 仅表示校验未满足；规则文档给出重试边界 359（备用值 149 不生效，版本 D-rev-48），并明确本地投递成功不等于源端完成。",
+    "evidence_refs": [
+      "dev-s02-046-error",
+      "dev-s02-046-e2"
+    ],
+    "reason_codes": [],
+    "tool_claims": [
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "dev-s02-046-error"
+        ],
+        "text": "`error_code_query` 返回该码含义为“校验未满足”，并明确“ERR-746 只表示售后分流校验未满足，根因尚未确认”",
+        "tool_call_id": "6bd994ef-8ede-444b-9207-b3fd22709aa7:dynamic:1:58faa06e7329be5c",
+        "tool_name": "error_code_query"
+      },
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "dev-s02-046-e2"
+        ],
+        "text": "`search_knowledge_base` 以完整键“DS02-FAULT_DIAGNOSIS-046 适用范围”检索到规则条目（synthetic://development/dev-s02-046/DS02-FAULT_DIAGNOSIS-046，证据：dev-s02-046-e2），内容为：售后分流的重试边界为 **359**，备用值 **149 不生效**，当前版本 **D-rev-48**",
+        "tool_call_id": "6bd994ef-8ede-444b-9207-b3fd22709aa7:dynamic:2:fd201b766b574fe6",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "turn": 3,
+    "turn_limit": 8
+  },
+  "stage": "agent_runtime"
+}

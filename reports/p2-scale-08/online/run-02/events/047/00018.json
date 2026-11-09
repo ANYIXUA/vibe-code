@@ -1,0 +1,248 @@
+{
+  "event": "failed",
+  "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d7cf8c87fae4492ab3472ff5",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_887ac9a8bff14502814f5e2c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested deepresearch_retrieval.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_50f6b4d3effe4fd9bd39f878",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "search_knowledge_base 命中合成快照条目 DS02-RAG_KNOWLEDGE-035，给出保留时长 282（备用值 116 不生效）、版本 D-rev-37，以及迟到数据进入补算、重复数据被丢弃的边界规则；knowledge_search 与 deepresearch_retrieval 均因 EVAL_FIXTURE_UNMATCHED 失败，未取得额外证据。",
+          "evidence_refs": [
+            "dev-s02-035-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-035-e1"
+              ],
+              "text": "`search_knowledge_base`（查询键 `DS02-RAG_KNOWLEDGE-035 适用范围`）成功命中上述快照条目，返回内容为：“发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。迟到数据进入补算而重复数据被丢弃。”",
+              "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:1:09c62cdd15e5a19d",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "executed",
+              "evidence_refs": [
+                "tool:51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:2:4200f34db7e78f91"
+              ],
+              "text": "`knowledge_search` 与 `deepresearch_retrieval`（retrieval_scopes=[\"docs\"]，同一查询键）均返回 `MCP_EXECUTION_FAILED / EVAL_FIXTURE_UNMATCHED`，未取得额外文档证据。",
+              "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:2:4200f34db7e78f91",
+              "tool_name": "knowledge_search"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": false,
+          "protocol_terminal_reason": "verifier_correction_exhausted",
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 2,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_d7cf8c87fae4492ab3472ff5",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-035-e1"
+            ],
+            "hits": [
+              {
+                "content": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。",
+                "path": "synthetic://development/dev-s02-035/DS02-RAG_KNOWLEDGE-035"
+              }
+            ],
+            "summary": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:1:09c62cdd15e5a19d",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_887ac9a8bff14502814f5e2c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "status": "failed",
+          "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:2:4200f34db7e78f91",
+          "tool_name": "knowledge_search",
+          "trust": null,
+          "turn": 2
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_50f6b4d3effe4fd9bd39f878",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "status": "failed",
+          "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:3:c0ab8ebdd93cf8d5",
+          "tool_name": "deepresearch_retrieval",
+          "trust": null,
+          "turn": 3
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "failed",
+      "stop_reason": "verifier_correction_exhausted",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_d7cf8c87fae4492ab3472ff5",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-035-e1"
+            ],
+            "hits": [
+              {
+                "content": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。",
+                "path": "synthetic://development/dev-s02-035/DS02-RAG_KNOWLEDGE-035"
+              }
+            ],
+            "summary": "发货限流的保留时长为 282，备用值 116 不生效。当前版本 D-rev-37。 迟到数据进入补算而重复数据被丢弃。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:1:09c62cdd15e5a19d",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_887ac9a8bff14502814f5e2c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "status": "failed",
+          "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:2:4200f34db7e78f91",
+          "tool_name": "knowledge_search",
+          "trust": null,
+          "turn": 2
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_50f6b4d3effe4fd9bd39f878",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "status": "failed",
+          "tool_call_id": "51dd5260-5c9f-42a5-8e0d-a222ede2dc3a:dynamic:3:c0ab8ebdd93cf8d5",
+          "tool_name": "deepresearch_retrieval",
+          "trust": null,
+          "turn": 3
+        }
+      ],
+      "topic": "合成任务 DS02-RAG_KNOWLEDGE-035：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-035。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {}
+    },
+    "stop_reason": "verifier_correction_exhausted"
+  },
+  "stage": "agent_runtime"
+}

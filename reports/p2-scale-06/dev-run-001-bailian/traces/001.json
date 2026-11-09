@@ -1,0 +1,1330 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "grep_search_pattern"
+    },
+    {
+      "fixture_key": null,
+      "invocation_index": 4,
+      "status": "success",
+      "tool_name": "code_symbol_search"
+    },
+    {
+      "fixture_key": null,
+      "invocation_index": 5,
+      "status": "success",
+      "tool_name": "view_source_code"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "grep_search_pattern",
+      "view_source_code",
+      "view_source_code",
+      "code_symbol_search",
+      "view_source_code"
+    ],
+    "case_id": "dev-s01-001",
+    "duration_ms": 21655.531799886376,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "在合成代码库中定位退款脱敏常量 REDACT_MASK 的定义：任选一种合法检索路径（如 grep_search_pattern 或 code_symbol_search）找到定义位置，再用 view_source_code 读取定义行，报告文件与行号并给出证据引用。禁止修改任何文件。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 10
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested grep_search_pattern.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: grep_search_pattern.",
+        "payload": {
+          "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+          "tool": "grep_search_pattern",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "pattern": "REDACT_MASK"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "grep_search_pattern",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "src-s01-001-grep"
+              ],
+              "matches": [
+                {
+                  "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                  "line_number": 41,
+                  "text": "REDACT_MASK = '***'  # 合成常量定义"
+                },
+                {
+                  "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                  "line_number": 108,
+                  "text": "RedactService.apply(value, REDACT_MASK)  # 合成调用点"
+                }
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+            "tool_name": "grep_search_pattern",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested view_source_code.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: view_source_code.",
+        "payload": {
+          "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+          "tool": "view_source_code",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+            "line_end": 45,
+            "line_start": 35
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "view_source_code",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+            "tool_name": "view_source_code",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested view_source_code.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: view_source_code.",
+        "payload": {
+          "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+          "tool": "view_source_code",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "file_path": "src/sbh/redaction.py",
+            "line_end": 45,
+            "line_start": 35
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "view_source_code",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+            "tool_name": "view_source_code",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested code_symbol_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: code_symbol_search.",
+        "payload": {
+          "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+          "tool": "code_symbol_search",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+          "turn": 4
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "REDACT_MASK"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks code_symbol_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "code_symbol_search",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "src-s01-001-symbol"
+              ],
+              "symbols": [
+                {
+                  "kind": "variable",
+                  "line_end": 41,
+                  "line_start": 41,
+                  "name": "REDACT_MASK",
+                  "path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                  "qualified_name": "sbh.redaction.REDACT_MASK",
+                  "signature": "REDACT_MASK = '***'"
+                }
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+            "tool_name": "code_symbol_search",
+            "trust": null,
+            "turn": 4
+          },
+          "turn": 4
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested view_source_code.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: view_source_code.",
+        "payload": {
+          "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+          "tool": "view_source_code",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+          "turn": 5
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+            "line_end": 41,
+            "line_start": 41
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "view_source_code",
+          "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "src-s01-001-view"
+              ],
+              "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+              "lines": [
+                {
+                  "line_number": 41,
+                  "text": "REDACT_MASK = '***'  # 合成常量定义"
+                }
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+            "tool_name": "view_source_code",
+            "trust": null,
+            "turn": 5
+          },
+          "turn": 5
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "通过 code_symbol_search 定位 REDACT_MASK 符号，再用 view_source_code 读取第 41 行确认定义内容；未修改任何文件。",
+          "evidence_refs": [
+            "src-s01-001-symbol",
+            "src-s01-001-view"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "src-s01-001-symbol"
+              ],
+              "text": "先用 `code_symbol_search` 以 `REDACT_MASK` 为查询词命中该符号（返回 path 与 line_start/line_end 均为 41，证据引用 `src-s01-001-symbol`）",
+              "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "src-s01-001-view"
+              ],
+              "text": "再用 `view_source_code` 读取该文件第 41 行确认定义文本（证据引用 `src-s01-001-view`）",
+              "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+              "tool_name": "view_source_code"
+            }
+          ],
+          "turn": 6,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 6,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare code_symbol_search assertion in tool_claims",
+              "declare view_source_code assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 0,
+          "correction_scheduled": false,
+          "turn": 7
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested grep_search_pattern.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested view_source_code.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested view_source_code.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested code_symbol_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested view_source_code.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 5,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "通过 code_symbol_search 定位 REDACT_MASK 符号，再用 view_source_code 读取第 41 行确认定义内容；未修改任何文件。",
+                "evidence_refs": [
+                  "src-s01-001-symbol",
+                  "src-s01-001-view"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "src-s01-001-symbol"
+                    ],
+                    "text": "先用 `code_symbol_search` 以 `REDACT_MASK` 为查询词命中该符号（返回 path 与 line_start/line_end 均为 41，证据引用 `src-s01-001-symbol`）",
+                    "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+                    "tool_name": "code_symbol_search"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "src-s01-001-view"
+                    ],
+                    "text": "再用 `view_source_code` 读取该文件第 41 行确认定义文本（证据引用 `src-s01-001-view`）",
+                    "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+                    "tool_name": "view_source_code"
+                  }
+                ],
+                "turn": 6,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": false,
+                "protocol_terminal_reason": "verifier_correction_exhausted",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 7,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 4,
+              "finalization_reason": null,
+              "hard_turns": 10,
+              "last_progress_turn": 5,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "src-s01-001-grep"
+                  ],
+                  "matches": [
+                    {
+                      "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                      "line_number": 41,
+                      "text": "REDACT_MASK = '***'  # 合成常量定义"
+                    },
+                    {
+                      "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                      "line_number": 108,
+                      "text": "RedactService.apply(value, REDACT_MASK)  # 合成调用点"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+                "tool_name": "grep_search_pattern",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+                "tool_name": "view_source_code",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+                "tool_name": "view_source_code",
+                "trust": null,
+                "turn": 3
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "src-s01-001-symbol"
+                  ],
+                  "symbols": [
+                    {
+                      "kind": "variable",
+                      "line_end": 41,
+                      "line_start": 41,
+                      "name": "REDACT_MASK",
+                      "path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                      "qualified_name": "sbh.redaction.REDACT_MASK",
+                      "signature": "REDACT_MASK = '***'"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+                "tool_name": "code_symbol_search",
+                "trust": null,
+                "turn": 4
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "src-s01-001-view"
+                  ],
+                  "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                  "lines": [
+                    {
+                      "line_number": 41,
+                      "text": "REDACT_MASK = '***'  # 合成常量定义"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+                "tool_name": "view_source_code",
+                "trust": null,
+                "turn": 5
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "src-s01-001-grep"
+                  ],
+                  "matches": [
+                    {
+                      "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                      "line_number": 41,
+                      "text": "REDACT_MASK = '***'  # 合成常量定义"
+                    },
+                    {
+                      "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                      "line_number": 108,
+                      "text": "RedactService.apply(value, REDACT_MASK)  # 合成调用点"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+                "tool_name": "grep_search_pattern",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+                "tool_name": "view_source_code",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+                "tool_name": "view_source_code",
+                "trust": null,
+                "turn": 3
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "src-s01-001-symbol"
+                  ],
+                  "symbols": [
+                    {
+                      "kind": "variable",
+                      "line_end": 41,
+                      "line_start": 41,
+                      "name": "REDACT_MASK",
+                      "path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                      "qualified_name": "sbh.redaction.REDACT_MASK",
+                      "signature": "REDACT_MASK = '***'"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+                "tool_name": "code_symbol_search",
+                "trust": null,
+                "turn": 4
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "src-s01-001-view"
+                  ],
+                  "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+                  "lines": [
+                    {
+                      "line_number": 41,
+                      "text": "REDACT_MASK = '***'  # 合成常量定义"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+                "tool_name": "view_source_code",
+                "trust": null,
+                "turn": 5
+              }
+            ],
+            "topic": "在合成代码库中定位退款脱敏常量 REDACT_MASK 的定义：任选一种合法检索路径（如 grep_search_pattern 或 code_symbol_search）找到定义位置，再用 view_source_code 读取定义行，报告文件与行号并给出证据引用。禁止修改任何文件。",
+            "verification": {}
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "src-s01-001-grep",
+      "src-s01-001-symbol",
+      "src-s01-001-view"
+    ],
+    "executed_tools": [
+      "grep_search_pattern",
+      "view_source_code",
+      "view_source_code",
+      "code_symbol_search",
+      "view_source_code"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 2,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "view_source_code"
+      },
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "view_source_code"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+        "tool_name": "grep_search_pattern"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+        "tool_name": "view_source_code"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+        "tool_name": "view_source_code"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+        "tool_name": "code_symbol_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+        "tool_name": "view_source_code"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 158,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "0122d9f7-a0ea-4e33-b6b5-5c1349df85df",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 152,
+        "provider_attempt": 1,
+        "request_hash": "d993067904602f99e835ec6cab62e9396dea77f0950a833a33f21b3d48021015",
+        "reserved_tokens": 1420,
+        "response_hash": "306bc4fa587305b775f492f0302426392d0a7e9f6bc854d85696371d5db63a85",
+        "status": "succeeded",
+        "total_tokens": 158,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3133,
+        "completion_tokens": 82,
+        "error_code": null,
+        "id": "7e4699e1-c9a9-4946-9d17-239784d7bb2c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3051,
+        "provider_attempt": 1,
+        "request_hash": "d6b2b84b8f59ff434a27ecd6890fc55af31aa7ffd09340ccc196522bcf72e6bc",
+        "reserved_tokens": 12992,
+        "response_hash": "511cfef99571ffe7d48beaed4151549b9ded94e381b855aad6029ad174b602a5",
+        "status": "succeeded",
+        "total_tokens": 3133,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3469,
+        "completion_tokens": 88,
+        "error_code": null,
+        "id": "0f99e1bc-c2de-4407-a308-78b858ca2ee1",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3381,
+        "provider_attempt": 1,
+        "request_hash": "8958e4d168488b41c8ce8a81226ed23ce042631f67064baf88179f54071fadbe",
+        "reserved_tokens": 14169,
+        "response_hash": "0528ee68209eb3b92b4d750b23576bd7f2860a16632645eff24144e1212b82db",
+        "status": "succeeded",
+        "total_tokens": 3469,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3756,
+        "completion_tokens": 80,
+        "error_code": null,
+        "id": "bcc66c27-380d-4bc7-a606-4297fbc7a562",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3676,
+        "provider_attempt": 1,
+        "request_hash": "11b4aec151fbb244871daac4eb348da80c763ffad95ed07aa75f4efa67834a64",
+        "reserved_tokens": 15172,
+        "response_hash": "a973200d0da73f732681eb6ca7c6e7894a88c4dfeee9496f418fcd4a5a1b3f2c",
+        "status": "succeeded",
+        "total_tokens": 3756,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4003,
+        "completion_tokens": 42,
+        "error_code": null,
+        "id": "4796e97b-7359-4409-b70e-d3c1a3a8a4b9",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3961,
+        "provider_attempt": 1,
+        "request_hash": "4687feca7249b7d418e5a54fff9d9f3bfcf826518459cf75c64364cda539b92c",
+        "reserved_tokens": 16151,
+        "response_hash": "82ad0d9ab12d09a59d98b3a6b357bfb83ae3ab4ec77dd459630cf7a5166cd846",
+        "status": "succeeded",
+        "total_tokens": 4003,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4363,
+        "completion_tokens": 88,
+        "error_code": null,
+        "id": "904c0cae-4a0f-4142-88be-04b7a7037abb",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4275,
+        "provider_attempt": 1,
+        "request_hash": "cdab94ee8eea4cdc39aa8785f7078726641b14800b6a5fdbab99646d61d9ff07",
+        "reserved_tokens": 17259,
+        "response_hash": "b59674c0b8136262fa5897f717543bae8c515640c6951dbc4176f3271990cea6",
+        "status": "succeeded",
+        "total_tokens": 4363,
+        "turn": 5,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4895,
+        "completion_tokens": 557,
+        "error_code": null,
+        "id": "37c27802-ecb8-4555-8b0c-f1747c040a27",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4338,
+        "provider_attempt": 1,
+        "request_hash": "92b00a7ef40ebec39072f37212e0034a27a4f3901c4a639ac5b2aeb3d8a173d1",
+        "reserved_tokens": 17400,
+        "response_hash": "2e4f2198df915b92a6e402a1928c49ead3dcf9aa53a2754c37df9f0f869193c5",
+        "status": "succeeded",
+        "total_tokens": 4895,
+        "turn": 6,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2536,
+        "completion_tokens": 490,
+        "error_code": null,
+        "id": "071dd574-ff70-4d85-8b57-6e1ba22449d9",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 2046,
+        "provider_attempt": 1,
+        "request_hash": "cfa46a7c36d00618ab6d34d0c781b4412e9e0355a99c7afaa8b2968002f7673c",
+        "reserved_tokens": 8985,
+        "response_hash": "a0d532b3229d9252b13e21c96592af9982966b6e41d9e4149e316af743f9261b",
+        "status": "succeeded",
+        "total_tokens": 2536,
+        "turn": 7,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_e7f11c8b67284201890d171d",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "src-s01-001-grep"
+          ],
+          "matches": [
+            {
+              "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+              "line_number": 41,
+              "text": "REDACT_MASK = '***'  # 合成常量定义"
+            },
+            {
+              "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+              "line_number": 108,
+              "text": "RedactService.apply(value, REDACT_MASK)  # 合成调用点"
+            }
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:1:92dad1507c91b537",
+        "tool_name": "grep_search_pattern",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_c20a094ebf2644e1bb40a860",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:2:1e89c9a2caadf851",
+        "tool_name": "view_source_code",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_38fd782e409043d3b418ce87",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:3:63c11d08a563d40d",
+        "tool_name": "view_source_code",
+        "trust": null,
+        "turn": 3
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_44e8c8265eaa4c29a2ce53d7",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "src-s01-001-symbol"
+          ],
+          "symbols": [
+            {
+              "kind": "variable",
+              "line_end": 41,
+              "line_start": 41,
+              "name": "REDACT_MASK",
+              "path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+              "qualified_name": "sbh.redaction.REDACT_MASK",
+              "signature": "REDACT_MASK = '***'"
+            }
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:4:467ce1c4853f3895",
+        "tool_name": "code_symbol_search",
+        "trust": null,
+        "turn": 4
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_9e6306700cf54a5ca2c590b6",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "src-s01-001-view"
+          ],
+          "file_path": "synthetic://dev-s01-001/src/sbh/redaction.py",
+          "lines": [
+            {
+              "line_number": 41,
+              "text": "REDACT_MASK = '***'  # 合成常量定义"
+            }
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "237df794-9d19-4c51-ab70-66d48cb7af61:dynamic:5:8cb1021d172a5dc5",
+        "tool_name": "view_source_code",
+        "trust": null,
+        "turn": 5
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 26313,
+    "turns": 7,
+    "verifier_accepted": null
+  }
+}

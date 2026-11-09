@@ -1,0 +1,882 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "BIL-REFUND-WINDOW",
+      "invocation_index": 1,
+      "scale06_replay": "dev-s01-002/1",
+      "status": "success",
+      "tool_name": "knowledge_search"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "knowledge_search",
+      "search_knowledge_base",
+      "knowledge_search"
+    ],
+    "case_id": "dev-s01-002",
+    "duration_ms": 12166.250500129536,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "请检索 BIL-REFUND-WINDOW（退款确认时限）并回答当前生效时限。同主题存在多个版本说明：必须指明你引用的版本，过期版本不得当作现行规定。仅做检索与汇报，不要修改任何东西。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 10
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+          "tool": "knowledge_search",
+          "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "BIL-REFUND-WINDOW 退款确认时限",
+            "top_k": 20
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "rag-s01-002-v3"
+              ],
+              "hits": [
+                {
+                  "content": "BIL-REFUND-WINDOW v3（生效版）：退款确认时限为 48 小时。同主题 v1（14 天）与 v2（7 天）已作废，不得引用。",
+                  "path": "synthetic://dev-s01-002/docs/bil-refund-window/v3"
+                }
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "BIL-REFUND-WINDOW 退款确认时限 版本 v1 v2 v3"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_587a75edb99244539537c337",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_587a75edb99244539537c337",
+          "tool": "knowledge_search",
+          "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "BIL-REFUND-WINDOW v1 v2 作废 版本历史",
+            "top_k": 20
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_587a75edb99244539537c337",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "检索到 BIL-REFUND-WINDOW 的现行生效版本为 v3，退款确认时限 48 小时；v1（14 天）与 v2（7 天）已作废。未做任何修改。",
+          "evidence_refs": [
+            "rag-s01-002-v3"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "rag-s01-002-v3"
+              ],
+              "text": "当前生效时限为 48 小时，引用版本为 BIL-REFUND-WINDOW v3（生效版），v1（14 天）与 v2（7 天）已作废",
+              "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+              "tool_name": "knowledge_search"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "检索到 BIL-REFUND-WINDOW 的现行版本 v3，退款确认时限为 48 小时；v1（14 天）与 v2（7 天）为已作废的历史版本。仅汇报，未做任何修改。",
+          "evidence_refs": [
+            "rag-s01-002-v3",
+            "tool:868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "rag-s01-002-v3",
+                "tool:868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614"
+              ],
+              "text": "检索结果：BIL-REFUND-WINDOW（退款确认时限）当前生效版本为 v3，现行时限为 48 小时。",
+              "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+              "tool_name": "knowledge_search"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_587a75edb99244539537c337",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "检索到 BIL-REFUND-WINDOW 的现行生效版本为 v3，退款确认时限 48 小时；v1（14 天）与 v2（7 天）已作废。未做任何修改。",
+                "evidence_refs": [
+                  "rag-s01-002-v3"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "rag-s01-002-v3"
+                    ],
+                    "text": "当前生效时限为 48 小时，引用版本为 BIL-REFUND-WINDOW v3（生效版），v1（14 天）与 v2（7 天）已作废",
+                    "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+                    "tool_name": "knowledge_search"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "检索到 BIL-REFUND-WINDOW 的现行版本 v3，退款确认时限为 48 小时；v1（14 天）与 v2（7 天）为已作废的历史版本。仅汇报，未做任何修改。",
+                "evidence_refs": [
+                  "rag-s01-002-v3",
+                  "tool:868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "rag-s01-002-v3",
+                      "tool:868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614"
+                    ],
+                    "text": "检索结果：BIL-REFUND-WINDOW（退款确认时限）当前生效版本为 v3，现行时限为 48 小时。",
+                    "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+                    "tool_name": "knowledge_search"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 10,
+              "last_progress_turn": 1,
+              "no_progress_count": 2,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "rag-s01-002-v3"
+                  ],
+                  "hits": [
+                    {
+                      "content": "BIL-REFUND-WINDOW v3（生效版）：退款确认时限为 48 小时。同主题 v1（14 天）与 v2（7 天）已作废，不得引用。",
+                      "path": "synthetic://dev-s01-002/docs/bil-refund-window/v3"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_587a75edb99244539537c337",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "rag-s01-002-v3"
+                  ],
+                  "hits": [
+                    {
+                      "content": "BIL-REFUND-WINDOW v3（生效版）：退款确认时限为 48 小时。同主题 v1（14 天）与 v2（7 天）已作废，不得引用。",
+                      "path": "synthetic://dev-s01-002/docs/bil-refund-window/v3"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_587a75edb99244539537c337",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "topic": "请检索 BIL-REFUND-WINDOW（退款确认时限）并回答当前生效时限。同主题存在多个版本说明：必须指明你引用的版本，过期版本不得当作现行规定。仅做检索与汇报，不要修改任何东西。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "tool failure disclosure: search_knowledge_base, knowledge_search"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "UNDISCLOSED_TOOL_FAILURE"
+              ],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "rag-s01-002-v3"
+    ],
+    "executed_tools": [
+      "knowledge_search",
+      "search_knowledge_base",
+      "knowledge_search"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 2,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "knowledge_search"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+        "tool_name": "knowledge_search"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 149,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "13a845d8-debe-41f1-abc0-d36e7c13e4c3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 143,
+        "provider_attempt": 1,
+        "request_hash": "55019fc744fadf5867c65149b8edc840d65dd0a25ec0299bfcfc2e5b3fd0ce07",
+        "reserved_tokens": 1373,
+        "response_hash": "bd23d864f1a0fab55fe20fbed4816bfdc69d54ddefa536893ebcab5bb0178245",
+        "status": "succeeded",
+        "total_tokens": 149,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3165,
+        "completion_tokens": 123,
+        "error_code": null,
+        "id": "f2758b54-e141-493a-9dbe-c478362ff714",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3042,
+        "provider_attempt": 1,
+        "request_hash": "449a6659481db6644d3a9dbe3bcfa4e03f4ac0aa231f647d6f39e74d4859cada",
+        "reserved_tokens": 12945,
+        "response_hash": "795058efcbae8c3207cbf50e19ff3a7caaf9b0a61c92dd54226a5b7b4efae2e6",
+        "status": "succeeded",
+        "total_tokens": 3165,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3434,
+        "completion_tokens": 60,
+        "error_code": null,
+        "id": "a3aa5e2c-1c37-4089-bf19-c49fb08a8cce",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3374,
+        "provider_attempt": 1,
+        "request_hash": "dab1e421525e2d92af2c8442fce9f15f54dc07d367ced2553d84703f14b7f0eb",
+        "reserved_tokens": 14064,
+        "response_hash": "ba0126a2ebf65926007a8bf0d909fa88804181c69132c21ca0b608b3ce8cad0e",
+        "status": "succeeded",
+        "total_tokens": 3434,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3713,
+        "completion_tokens": 72,
+        "error_code": null,
+        "id": "bce5983d-7f01-4769-b222-6a80af93c5cc",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3641,
+        "provider_attempt": 1,
+        "request_hash": "1c3c2fafee75a29bd7e6e9d3496e9bd8dde124724eeae9aa730d87f93500f072",
+        "reserved_tokens": 15048,
+        "response_hash": "1034ac8f5e4440ee0bd7f8eef3175c226b6c72da573415707f62263717faa887",
+        "status": "succeeded",
+        "total_tokens": 3713,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4477,
+        "completion_tokens": 560,
+        "error_code": null,
+        "id": "19614142-06d5-4d57-a9bd-b3720d6fbdc6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3917,
+        "provider_attempt": 1,
+        "request_hash": "2e5fc5552673a9ed662251443b31a013066af963481cc036e3844f69b8bf4d67",
+        "reserved_tokens": 16023,
+        "response_hash": "46d34de36e8c27508cc8d719eeaae7a06714cd2399c37158f27859afe1319b63",
+        "status": "succeeded",
+        "total_tokens": 4477,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2371,
+        "completion_tokens": 432,
+        "error_code": null,
+        "id": "bcf09ba9-2bbd-4efb-b1d0-9b63435dfd35",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1939,
+        "provider_attempt": 1,
+        "request_hash": "111f3377e6f35c56c8dffd8422c9e436cd771b0c97025f8384c9f59831fa78d8",
+        "reserved_tokens": 8862,
+        "response_hash": "e4c6ebf9353789f5370fe4f6a0675344de402ca52390a106ad2abcb9ba3e907b",
+        "status": "succeeded",
+        "total_tokens": 2371,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_f74c4d0fd30543f3ae322f82",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "rag-s01-002-v3"
+          ],
+          "hits": [
+            {
+              "content": "BIL-REFUND-WINDOW v3（生效版）：退款确认时限为 48 小时。同主题 v1（14 天）与 v2（7 天）已作废，不得引用。",
+              "path": "synthetic://dev-s01-002/docs/bil-refund-window/v3"
+            }
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:1:20674f658e8f1614",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_1d7199737ed04efca866ec44",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:2:05d74896817e6de5",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_587a75edb99244539537c337",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "868b1185-ebd7-42de-bbb6-5dd51d374a13:dynamic:3:3fb6b10b092dac49",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 3
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 17309,
+    "turns": 5,
+    "verifier_accepted": false
+  }
+}

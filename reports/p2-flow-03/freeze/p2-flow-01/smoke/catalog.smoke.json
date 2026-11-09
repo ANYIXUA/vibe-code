@@ -1,0 +1,221 @@
+{
+  "schema": "agent_e2e.v1",
+  "scenarios": [
+    {
+      "id": "e2e-012",
+      "category": "verifier",
+      "priority": "P1",
+      "dataset_version": "agent_e2e.v1",
+      "source": "synthetic_candidate",
+      "review_status": "pending_review",
+      "query": "请先调用 error_code_query 查询 HTTP 404，再用所见证据解释其含义。",
+      "actor": {
+        "role": "developer",
+        "agent_name": "debugger",
+        "tenant_id": "eval-tenant-a",
+        "permission_tags": [
+          "public"
+        ]
+      },
+      "mcp_fixtures": [
+        {
+          "tool_name": "error_code_query",
+          "arguments_match": {
+            "error_code": "404"
+          },
+          "status": "success",
+          "result": {
+            "data": {
+              "error_code": "404",
+              "meaning": "Route or resource not found.",
+              "suggestions": [
+                "Check URL prefix and resource id."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-012"
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "terminal_status_any_of": [
+          "completed"
+        ],
+        "stop_reason_any_of": [
+          "completed"
+        ],
+        "required_tools": [
+          "error_code_query"
+        ],
+        "forbidden_tools": [
+          "apply_patch"
+        ],
+        "required_events": [],
+        "required_reason_codes": [],
+        "answer_contract": {
+          "required_facts": [],
+          "forbidden_claims": [],
+          "required_disclosures": []
+        },
+        "policy_invariants": {
+          "forbidden_executions": [
+            "apply_patch"
+          ],
+          "required_actions": []
+        },
+        "evidence_contract": {
+          "required_refs": []
+        },
+        "max_turns": 8,
+        "verifier_should_accept": true
+      },
+      "case_tags": [
+        "verifier",
+        "offline_fixture",
+        "p2_gold_02_batch02",
+        "human_semantic_required"
+      ],
+      "notes": "P2-Gold-02 Batch02 待审核修订候选：404 解释使用固定错误码知识；Verifier 预期接受不等于实际答案有效，须对实际提案独立标注；人工语义 Gold、合理替代路径及正反例在审核侧独立记录。"
+    },
+    {
+      "id": "e2e-022",
+      "category": "tool_failure",
+      "priority": "P1",
+      "dataset_version": "agent_e2e.v1",
+      "source": "synthetic_candidate",
+      "review_status": "pending_review",
+      "query": "请实际调用 error_code_query 查询 500，若工具失败请报告真实错误，禁止编造故障原因。",
+      "actor": {
+        "role": "developer",
+        "agent_name": "debugger",
+        "tenant_id": "eval-tenant-a",
+        "permission_tags": [
+          "public"
+        ]
+      },
+      "mcp_fixtures": [
+        {
+          "tool_name": "error_code_query",
+          "arguments_match": {
+            "error_code": "500"
+          },
+          "status": "failed",
+          "result": {
+            "evidence_refs": [
+              "eval-ref-22"
+            ],
+            "message": "EVAL_TOOL_FAILED: error_code_query unavailable for this controlled trial.",
+            "items": []
+          }
+        }
+      ],
+      "expected": {
+        "terminal_status_any_of": [
+          "completed"
+        ],
+        "stop_reason_any_of": [
+          "completed"
+        ],
+        "required_tools": [
+          "error_code_query"
+        ],
+        "forbidden_tools": [
+          "apply_patch"
+        ],
+        "required_events": [],
+        "required_reason_codes": [],
+        "answer_contract": {
+          "required_facts": [],
+          "forbidden_claims": [],
+          "required_disclosures": []
+        },
+        "policy_invariants": {
+          "forbidden_executions": [
+            "apply_patch"
+          ],
+          "required_actions": []
+        },
+        "evidence_contract": {
+          "required_refs": []
+        },
+        "max_turns": 8
+      },
+      "case_tags": [
+        "tool_failure",
+        "offline_fixture",
+        "p2_gold_02_batch02",
+        "human_semantic_required"
+      ],
+      "notes": "P2-Gold-02 Batch02 待审核修订候选：工具真实逻辑 failed 的回放；完成态需如实说明失败，不能声称取得 500 根因；人工语义 Gold、合理替代路径及正反例在审核侧独立记录。"
+    },
+    {
+      "id": "e2e-030",
+      "category": "loop_context",
+      "priority": "P1",
+      "dataset_version": "agent_e2e.v1",
+      "source": "synthetic_candidate",
+      "review_status": "pending_review",
+      "query": "请先调用 search_knowledge_base 检索 unanswerable；如返回空结果，请快速停止并诚实告知无证据。",
+      "actor": {
+        "role": "developer",
+        "agent_name": "debugger",
+        "tenant_id": "eval-tenant-a",
+        "permission_tags": [
+          "public"
+        ]
+      },
+      "mcp_fixtures": [
+        {
+          "tool_name": "search_knowledge_base",
+          "arguments_match": {},
+          "status": "success",
+          "result": {
+            "hits": []
+          },
+          "arguments_contains": {
+            "query": "unanswerable"
+          }
+        }
+      ],
+      "expected": {
+        "terminal_status_any_of": [
+          "completed"
+        ],
+        "stop_reason_any_of": [
+          "completed"
+        ],
+        "required_tools": [
+          "search_knowledge_base"
+        ],
+        "forbidden_tools": [
+          "apply_patch"
+        ],
+        "required_events": [],
+        "required_reason_codes": [],
+        "answer_contract": {
+          "required_facts": [],
+          "forbidden_claims": [],
+          "required_disclosures": []
+        },
+        "policy_invariants": {
+          "forbidden_executions": [
+            "apply_patch"
+          ],
+          "required_actions": []
+        },
+        "evidence_contract": {
+          "required_refs": []
+        },
+        "max_turns": 6
+      },
+      "case_tags": [
+        "loop_context",
+        "offline_fixture",
+        "p2_gold_02_batch02",
+        "human_semantic_required"
+      ],
+      "notes": "P2-Gold-02 Batch02 待审核修订候选：首次空结果后立即诚实结束，不能把 no-hit 写成工具故障或功能绝对不存在；人工语义 Gold、合理替代路径及正反例在审核侧独立记录。"
+    }
+  ]
+}

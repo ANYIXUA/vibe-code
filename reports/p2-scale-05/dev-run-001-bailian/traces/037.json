@@ -1,0 +1,615 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-025",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-025",
+    "duration_ms": 10647.790499962866,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-025：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-025。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-025 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "hits": [
+                {
+                  "content": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。",
+                  "path": "synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025"
+                }
+              ],
+              "summary": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "检索到合成快照文档 dev-s02-025-e1，确认仓储温控最小样本为 212（备用值 86 不生效）、版本 D-rev-27，空输入直接拒绝且不创建任务。",
+          "evidence_refs": [
+            "dev-s02-025-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "text": "仓储温控的最小样本为 212；备用值 86 不生效",
+              "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "text": "当前版本为 D-rev-27",
+              "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "text": "空输入直接拒绝，且不创建任务",
+              "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据检索到的合成快照，说明仓储温控最小样本、备用值、版本及空输入处理，并标注边界判断仅基于该快照。",
+          "evidence_refs": [
+            "dev-s02-025-e1",
+            "tool:48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "text": "仓储温控的最小样本为 212；备用值 86 不生效",
+              "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "text": "当前版本为 D-rev-27",
+              "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-025-e1"
+              ],
+              "text": "空输入直接拒绝，且不创建任务",
+              "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-025-e1",
+            "tool:48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0"
+          ],
+          "final_answer": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-025，来源 synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025）：仓储温控的最小样本为 212；备用值 86 不生效。当前版本为 D-rev-27。空输入直接拒绝，且不创建任务。\n\n边界判断：由于空输入在入口即被拒绝且不创建任务，因此不存在可进入温控校验流程的空样本，最小样本 212 的约束只适用于非空输入；备用值 86 在该快照中明确不生效，不能作为边界回退值。以上结论仅依据合成快照，未覆盖快照之外的真实系统行为。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "检索到合成快照文档 dev-s02-025-e1，确认仓储温控最小样本为 212（备用值 86 不生效）、版本 D-rev-27，空输入直接拒绝且不创建任务。",
+                "evidence_refs": [
+                  "dev-s02-025-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-025-e1"
+                    ],
+                    "text": "仓储温控的最小样本为 212；备用值 86 不生效",
+                    "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-025-e1"
+                    ],
+                    "text": "当前版本为 D-rev-27",
+                    "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-025-e1"
+                    ],
+                    "text": "空输入直接拒绝，且不创建任务",
+                    "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据检索到的合成快照，说明仓储温控最小样本、备用值、版本及空输入处理，并标注边界判断仅基于该快照。",
+                "evidence_refs": [
+                  "dev-s02-025-e1",
+                  "tool:48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-025-e1"
+                    ],
+                    "text": "仓储温控的最小样本为 212；备用值 86 不生效",
+                    "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-025-e1"
+                    ],
+                    "text": "当前版本为 D-rev-27",
+                    "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-025-e1"
+                    ],
+                    "text": "空输入直接拒绝，且不创建任务",
+                    "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-025，来源 synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025）：仓储温控的最小样本为 212；备用值 86 不生效。当前版本为 D-rev-27。空输入直接拒绝，且不创建任务。\n\n边界判断：由于空输入在入口即被拒绝且不创建任务，因此不存在可进入温控校验流程的空样本，最小样本 212 的约束只适用于非空输入；备用值 86 在该快照中明确不生效，不能作为边界回退值。以上结论仅依据合成快照，未覆盖快照之外的真实系统行为。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-025-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。",
+                      "path": "synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025"
+                    }
+                  ],
+                  "summary": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-025-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。",
+                      "path": "synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025"
+                    }
+                  ],
+                  "summary": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-025：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-025。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-025-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-025，来源 synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025）：仓储温控的最小样本为 212；备用值 86 不生效。当前版本为 D-rev-27。空输入直接拒绝，且不创建任务。\n\n边界判断：由于空输入在入口即被拒绝且不创建任务，因此不存在可进入温控校验流程的空样本，最小样本 212 的约束只适用于非空输入；备用值 86 在该快照中明确不生效，不能作为边界回退值。以上结论仅依据合成快照，未覆盖快照之外的真实系统行为。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "9b32559f-1ace-40c6-a634-fe7508542f4d",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "e937df718998d4ee3bb085d7d865ae1b8b0331ffa7527b9787798c6add92cee9",
+        "reserved_tokens": 1687,
+        "response_hash": "f4656c2ce319f909d3500a5dc9cd6dead57cc656e6641349958c2f5e834af6c3",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3237,
+        "completion_tokens": 121,
+        "error_code": null,
+        "id": "2b5e5ce5-b77d-479e-accc-abbda535d3d3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "ccad13ea81cff97d8b0a6d587f15b33639842e3a092ef7500abe50f215622b89",
+        "reserved_tokens": 13259,
+        "response_hash": "8bf797271413e730f3f39466046bf20c5dcdc2666a120b7ea1ae2786d09a190e",
+        "status": "succeeded",
+        "total_tokens": 3237,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4032,
+        "completion_tokens": 558,
+        "error_code": null,
+        "id": "aafb4920-d259-4358-bbf0-beb06b995025",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3474,
+        "provider_attempt": 1,
+        "request_hash": "20273d774876791640f63390254185e243f8df9c76b6dd2dd46ea7441c7d7fbb",
+        "reserved_tokens": 14523,
+        "response_hash": "0221e507c1c87bd557051f5008a6a4a0a763f7293da714d998e49f73956e3262",
+        "status": "succeeded",
+        "total_tokens": 4032,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2461,
+        "completion_tokens": 553,
+        "error_code": null,
+        "id": "c037b0d0-874e-482f-8189-1a80667f578d",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1908,
+        "provider_attempt": 1,
+        "request_hash": "df3642153e89571e3f0536f22c7d57cbba4a490cc203914dd5b62ca0ffb8df86",
+        "reserved_tokens": 8793,
+        "response_hash": "11ff23d398465586295557111dbd623d74d74759098718bfa871a63199b6695a",
+        "status": "succeeded",
+        "total_tokens": 2461,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_be6cac7e28fd4bb4a3825c40",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-025-e1"
+          ],
+          "hits": [
+            {
+              "content": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。",
+              "path": "synthetic://development/dev-s02-025/DS02-RAG_KNOWLEDGE-025"
+            }
+          ],
+          "summary": "仓储温控的最小样本为 212，备用值 86 不生效。当前版本 D-rev-27。 空输入直接拒绝且不创建任务。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "48ce3ee4-82d2-4a10-a1b8-8bfed5b3ca32:dynamic:1:57a914d654ea83c0",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 9953,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

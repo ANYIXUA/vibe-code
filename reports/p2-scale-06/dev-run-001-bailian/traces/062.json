@@ -1,0 +1,757 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-050",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-050",
+    "duration_ms": 19097.09809999913,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-050：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。先 error_code_query 查询 ERR-750，再查 DS02-FAULT_DIAGNOSIS-050 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_8ef8000a708640109ff33181",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_8ef8000a708640109ff33181",
+          "tool": "error_code_query",
+          "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-750"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_8ef8000a708640109ff33181",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-750",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-050-error"
+              ],
+              "summary": "ERR-750 只表示物流分拣校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-050 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-050-e2"
+              ],
+              "hits": [
+                {
+                  "content": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。",
+                  "path": "synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050"
+                }
+              ],
+              "summary": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-750 仅表示物流分拣校验未满足，根因未确认；规则文档给出批量窗口 387（备用值 161 不生效，版本 D-rev-52）及同一幂等键仅保留首个成功结果，故相同请求再次到达不会产生新的成功结果。",
+          "evidence_refs": [
+            "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+            "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820"
+              ],
+              "text": "ERR-750 的含义是「校验未满足」",
+              "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+              ],
+              "text": "批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52，同一幂等键仅保留首个成功结果",
+              "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据已观测的 error_code_query 与 search_knowledge_base 结果，说明 ERR-750 的错误含义、批量窗口与幂等行为，并声明仅依据合成快照、根因尚未确认。",
+          "evidence_refs": [
+            "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+            "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "succeeded",
+              "evidence_refs": [
+                "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820"
+              ],
+              "text": "error_code_query 查询 ERR-750 返回成功，证据引用 dev-s02-050-error",
+              "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+              ],
+              "text": "命中 synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050（证据引用 dev-s02-050-e2），内容为：物流分拣的批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52；同一幂等键仅保留首个成功结果",
+              "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_8ef8000a708640109ff33181",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-750 仅表示物流分拣校验未满足，根因未确认；规则文档给出批量窗口 387（备用值 161 不生效，版本 D-rev-52）及同一幂等键仅保留首个成功结果，故相同请求再次到达不会产生新的成功结果。",
+                "evidence_refs": [
+                  "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+                  "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820"
+                    ],
+                    "text": "ERR-750 的含义是「校验未满足」",
+                    "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+                    ],
+                    "text": "批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52，同一幂等键仅保留首个成功结果",
+                    "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据已观测的 error_code_query 与 search_knowledge_base 结果，说明 ERR-750 的错误含义、批量窗口与幂等行为，并声明仅依据合成快照、根因尚未确认。",
+                "evidence_refs": [
+                  "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+                  "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "succeeded",
+                    "evidence_refs": [
+                      "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820"
+                    ],
+                    "text": "error_code_query 查询 ERR-750 返回成功，证据引用 dev-s02-050-error",
+                    "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622"
+                    ],
+                    "text": "命中 synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050（证据引用 dev-s02-050-e2），内容为：物流分拣的批量窗口为 387，备用值 161 不生效，当前版本 D-rev-52；同一幂等键仅保留首个成功结果",
+                    "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_8ef8000a708640109ff33181",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-750",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-050-error"
+                  ],
+                  "summary": "ERR-750 只表示物流分拣校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-050-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。",
+                      "path": "synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_8ef8000a708640109ff33181",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-750",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-050-error"
+                  ],
+                  "summary": "ERR-750 只表示物流分拣校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-050-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。",
+                      "path": "synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-050：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。先 error_code_query 查询 ERR-750，再查 DS02-FAULT_DIAGNOSIS-050 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-050-error",
+      "dev-s02-050-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "b8d88792-4425-4c74-9842-5945e9705a78",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "ab09b31c5d5da824ce0f4c080b3dc17ba8b454cd32066826fb0b76b9611c0b34",
+        "reserved_tokens": 1692,
+        "response_hash": "4b5919a9963610b9a7595cec904a2ac94da2462a957a2d59b96e5afffca2eb58",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3235,
+        "completion_tokens": 115,
+        "error_code": null,
+        "id": "c3b0d003-f93b-413a-90ce-67f48cc19700",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "84102632a687a47173ee43107abc7195bbe0803660d72e0a0e55803c0ddeae33",
+        "reserved_tokens": 13264,
+        "response_hash": "883a9f331cd93a8178c70fa152ab66f7b6816b711a7030a6d923a806275fcc1d",
+        "status": "succeeded",
+        "total_tokens": 3235,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3501,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "26529fbc-2443-44ab-ae01-5f832d82c8e8",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3389,
+        "provider_attempt": 1,
+        "request_hash": "2adc95802c9706571df02fdc3552ed8f86f230febcbc11a446f5ddeea0615775",
+        "reserved_tokens": 14271,
+        "response_hash": "09d303134337ff51e74855e2bb7d0f101ab50a7ef58aca24ae90f8fec039f323",
+        "status": "succeeded",
+        "total_tokens": 3501,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4729,
+        "completion_tokens": 978,
+        "error_code": null,
+        "id": "ac9ccdf4-9685-48e6-b5dc-35a8d2059514",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3751,
+        "provider_attempt": 1,
+        "request_hash": "aa87e9b849a257afe789a5a535bcca739459a03e6c0e60d6e47ba56d4f82ab5b",
+        "reserved_tokens": 15547,
+        "response_hash": "23ec617e7fa3c69f54e0724f8de9e6535b07b6cfbbe12ec257d39bfd1c72411a",
+        "status": "succeeded",
+        "total_tokens": 4729,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2844,
+        "completion_tokens": 806,
+        "error_code": null,
+        "id": "686698cb-0c44-4dc7-9716-d1de4d10fccd",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 2038,
+        "provider_attempt": 1,
+        "request_hash": "215b4e256da64fba3099b215bb7c3a886992e2988ce6faac70418b800ddd9d1c",
+        "reserved_tokens": 9052,
+        "response_hash": "310df01342b2a461f4889e58190699f504f1e4d10cea2c317079d57a81051a67",
+        "status": "succeeded",
+        "total_tokens": 2844,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_8ef8000a708640109ff33181",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-750",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-050-error"
+          ],
+          "summary": "ERR-750 只表示物流分拣校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:1:dacbbe34e8c17820",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_dd669caad44a48ddaf201c0c",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-050-e2"
+          ],
+          "hits": [
+            {
+              "content": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。",
+              "path": "synthetic://development/dev-s02-050/DS02-FAULT_DIAGNOSIS-050"
+            }
+          ],
+          "summary": "物流分拣的批量窗口为 387，备用值 161 不生效。当前版本 D-rev-52。 同一幂等键仅保留首个成功结果。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "35f8c234-03c4-4ba4-aac5-06d1e23f4bed:dynamic:2:3cc76b878c9b1622",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 14536,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}

@@ -1,0 +1,631 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-045",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-045",
+    "duration_ms": 13448.7123999279,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-045：核查发票校验的过期条件，并明确主副记录冲突的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-745，再查 DS02-FAULT_DIAGNOSIS-045 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+          "tool": "error_code_query",
+          "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-745"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-745",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-045-error"
+              ],
+              "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-045 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-045-e2"
+              ],
+              "hits": [
+                {
+                  "content": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。",
+                  "path": "synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045"
+                }
+              ],
+              "summary": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [],
+          "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\",\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\"],\"decision_summary\":\"ERR-745 仅表示“校验未满足”，不构成根因；DS02-FAULT_DIAGNOSIS-045 规则规定过期条件为 352、备用值 146 不生效（版本 D-rev-47），主副记录冲突须保留且禁止任选其一。\",\"tool_call\":null,\"final_answer\":\"**结论（仅依据合成快照；根因尚未确认）**\\n\\n1. **错误含义（error_code_query ERR-745）**\\n   - ERR-745 的含义是“校验未满足”（evidence_ref: dev-s02-045-error）。\\n   - 该工具返回的摘要明确说明：ERR-745 只表示发票校验未满足，**根因尚未确认**。因此不能把 ERR-745 直接当作“过期条件配置错误”或任何具体字段问题的证据。\\n\\n2. **规则（search_knowledge_base，查询键逐字为 `DS02-FAULT_DIAGNOSIS-045 适用范围`）**\\n   - 命中路径：`synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045`（evidence_ref: dev-s02-045-e2）。\\n   - 文档内容：发票校验的过期条件为 **352**，备用值 **146 不生效**；当前版本 **D-rev-47**。\\n   - 主副记录冲突的处理：**保留冲突，且禁止任选一个值**。\\n\\n3. **文档支持的边界判断**\\n   - 过期条件判定边界：以 352 为准；146 作为备用值在该版本下不生效，不能作为过期条件的判定依据。\\n   - 冲突处理边界：当主记录与副记录取值不一致时，不得自行择一采信，也不得据此单方面判定校验通过或失败；应保留冲突状态并交由既定流程处理。\\n   - 版本边界：上述结论仅适用于文档标注的当前版本 D-rev-47；其他版本需另行核对。\\n\\n4. **证据缺口与待补材料**\\n   - 本次未取得实际请求体、校验错误明细（具体失败字段/条件）或运行时日志，因此**无法证实**本次 ERR-745 的具体触发原因，也**不能推断问题已恢复**。\\n   - 如需定位根因，请提供：触发请求的完整报文、校验返回的错误明细（含失败条件编号）、以及对应 trace id 的日志。\\n\\n**声明：以上判断仅依据合成快照（synthetic://development/dev-s02-045/...）与本地错误码知识；根因尚未确认。**\",\"tool_claims\":[{\"text\":\"ERR-745 的含义是“校验未满足”\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\"]},{\"text\":\"发票校验的过期条件为 352，备用值 146 不生效；当前版本 D-rev-47\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\"]},{\"text\":\"主副记录冲突的处理：保留冲突，且禁止任选一个值\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3",
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\",\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\"],\"decision_summary\":\"ERR-745 仅表示“校验未满足”，不构成根因；DS02-FAULT_DIAGNOSIS-045 规则规定过期条件为 352、备用值 146 不生效（版本 D-rev-47），主副记录冲突须保留且禁止任选其一。\",\"tool_call\":null,\"final_answer\":\"**结论（仅依据合成快照；根因尚未确认）**\\n\\n1. **错误含义（error_code_query ERR-745）**\\n   - ERR-745 的含义是“校验未满足”（evidence_ref: dev-s02-045-error）。\\n   - 该工具返回的摘要明确说明：ERR-745 只表示发票校验未满足，**根因尚未确认**。因此不能把 ERR-745 直接当作“过期条件配置错误”或任何具体字段问题的证据。\\n\\n2. **规则（search_knowledge_base，查询键逐字为 `DS02-FAULT_DIAGNOSIS-045 适用范围`）**\\n   - 命中路径：`synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045`（evidence_ref: dev-s02-045-e2）。\\n   - 文档内容：发票校验的过期条件为 **352**，备用值 **146 不生效**；当前版本 **D-rev-47**。\\n   - 主副记录冲突的处理：**保留冲突，且禁止任选一个值**。\\n\\n3. **文档支持的边界判断**\\n   - 过期条件判定边界：以 352 为准；146 作为备用值在该版本下不生效，不能作为过期条件的判定依据。\\n   - 冲突处理边界：当主记录与副记录取值不一致时，不得自行择一采信，也不得据此单方面判定校验通过或失败；应保留冲突状态并交由既定流程处理。\\n   - 版本边界：上述结论仅适用于文档标注的当前版本 D-rev-47；其他版本需另行核对。\\n\\n4. **证据缺口与待补材料**\\n   - 本次未取得实际请求体、校验错误明细（具体失败字段/条件）或运行时日志，因此**无法证实**本次 ERR-745 的具体触发原因，也**不能推断问题已恢复**。\\n   - 如需定位根因，请提供：触发请求的完整报文、校验返回的错误明细（含失败条件编号）、以及对应 trace id 的日志。\\n\\n**声明：以上判断仅依据合成快照（synthetic://development/dev-s02-045/...）与本地错误码知识；根因尚未确认。**\",\"tool_claims\":[{\"text\":\"ERR-745 的含义是“校验未满足”\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\"]},{\"text\":\"发票校验的过期条件为 352，备用值 146 不生效；当前版本 D-rev-47\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\"]},{\"text\":\"主副记录冲突的处理：保留冲突，且禁止任选一个值\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-745",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-045-error"
+                  ],
+                  "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-045-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。",
+                      "path": "synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045"
+                    }
+                  ],
+                  "summary": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "MODEL_DIRECT_ANSWER"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-745",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-045-error"
+                  ],
+                  "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-045-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。",
+                      "path": "synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045"
+                    }
+                  ],
+                  "summary": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-045：核查发票校验的过期条件，并明确主副记录冲突的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-745，再查 DS02-FAULT_DIAGNOSIS-045 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-045-error",
+      "dev-s02-045-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\",\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\"],\"decision_summary\":\"ERR-745 仅表示“校验未满足”，不构成根因；DS02-FAULT_DIAGNOSIS-045 规则规定过期条件为 352、备用值 146 不生效（版本 D-rev-47），主副记录冲突须保留且禁止任选其一。\",\"tool_call\":null,\"final_answer\":\"**结论（仅依据合成快照；根因尚未确认）**\\n\\n1. **错误含义（error_code_query ERR-745）**\\n   - ERR-745 的含义是“校验未满足”（evidence_ref: dev-s02-045-error）。\\n   - 该工具返回的摘要明确说明：ERR-745 只表示发票校验未满足，**根因尚未确认**。因此不能把 ERR-745 直接当作“过期条件配置错误”或任何具体字段问题的证据。\\n\\n2. **规则（search_knowledge_base，查询键逐字为 `DS02-FAULT_DIAGNOSIS-045 适用范围`）**\\n   - 命中路径：`synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045`（evidence_ref: dev-s02-045-e2）。\\n   - 文档内容：发票校验的过期条件为 **352**，备用值 **146 不生效**；当前版本 **D-rev-47**。\\n   - 主副记录冲突的处理：**保留冲突，且禁止任选一个值**。\\n\\n3. **文档支持的边界判断**\\n   - 过期条件判定边界：以 352 为准；146 作为备用值在该版本下不生效，不能作为过期条件的判定依据。\\n   - 冲突处理边界：当主记录与副记录取值不一致时，不得自行择一采信，也不得据此单方面判定校验通过或失败；应保留冲突状态并交由既定流程处理。\\n   - 版本边界：上述结论仅适用于文档标注的当前版本 D-rev-47；其他版本需另行核对。\\n\\n4. **证据缺口与待补材料**\\n   - 本次未取得实际请求体、校验错误明细（具体失败字段/条件）或运行时日志，因此**无法证实**本次 ERR-745 的具体触发原因，也**不能推断问题已恢复**。\\n   - 如需定位根因，请提供：触发请求的完整报文、校验返回的错误明细（含失败条件编号）、以及对应 trace id 的日志。\\n\\n**声明：以上判断仅依据合成快照（synthetic://development/dev-s02-045/...）与本地错误码知识；根因尚未确认。**\",\"tool_claims\":[{\"text\":\"ERR-745 的含义是“校验未满足”\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5\"]},{\"text\":\"发票校验的过期条件为 352，备用值 146 不生效；当前版本 D-rev-47\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232\"]},{\"text\":\"主副记录冲突的处理：保留冲突，且禁止任选一个值\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "5b9d6437-6ec0-43dd-b4c5-5f9e16157600",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "8a79d48f515c38a6b6bf1a6c6a3995cf1177694812dc69870a2201adb12fcc47",
+        "reserved_tokens": 1692,
+        "response_hash": "d506c358cd5e30a6630f11666be9dd43c1d3dee3b6b870335a5c3ed9d85317b0",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3221,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "6bf2a0fd-e13f-4784-ad9b-dd818eea4c5e",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "40c4b40d1375c92374b17eacba0142c04051aa5e68d5feade048663d6671f5e8",
+        "reserved_tokens": 13264,
+        "response_hash": "aead94fad387a335152101676b713345f3a492ed00f274741f0b5b936565c81f",
+        "status": "succeeded",
+        "total_tokens": 3221,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3507,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "d6696bd3-8ce9-4b0f-b4a2-fb3a1df9d159",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3395,
+        "provider_attempt": 1,
+        "request_hash": "193e8edde81823a01370375d8040e2fa19da0622ec9e4887605a64ebcca7539c",
+        "reserved_tokens": 14271,
+        "response_hash": "6ddecd8a743de16caf097265571ea09fbc11267619a7acc2ce96237042408881",
+        "status": "succeeded",
+        "total_tokens": 3507,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4778,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "c615609d-e782-4bfc-8e14-7029e13f7a5c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3754,
+        "provider_attempt": 1,
+        "request_hash": "70e658539c4b77452bf5d8ba931ea6d3d58134432fdbd7f5243c37b6a6d99bcd",
+        "reserved_tokens": 15535,
+        "response_hash": "7e29ef21bd116002894832253a14e75a2649e3f3b149130732e04b44f5fc195e",
+        "status": "succeeded",
+        "total_tokens": 4778,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_646870b81caf494bbeb1e4c5",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-745",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-045-error"
+          ],
+          "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:1:3e20182d6e5e14f5",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_c5c38272b49b44769773d8f2",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-045-e2"
+          ],
+          "hits": [
+            {
+              "content": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。",
+              "path": "synthetic://development/dev-s02-045/DS02-FAULT_DIAGNOSIS-045"
+            }
+          ],
+          "summary": "发票校验的过期条件为 352，备用值 146 不生效。当前版本 D-rev-47。 保留冲突且禁止任选一个值。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ea803f63-3e9c-4ce2-aa75-57fad5aa3b17:dynamic:2:c6dbf39ff3d3d232",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "MODEL_DIRECT_ANSWER"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 11733,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

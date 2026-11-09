@@ -1,0 +1,633 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TICKET_BUSINESS_QUERY-092",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-092",
+    "duration_ms": 16669.503499986604,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-092：核查电子凭证的温度阈值，并判断负数计数的合法性，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-092。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TICKET_BUSINESS_QUERY-092 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "hits": [
+                {
+                  "content": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                  "path": "synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092"
+                }
+              ],
+              "summary": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照 dev-s02-092-e1 给出温度阈值 681（备用值 287 不生效，版本 D-rev-94）、负数计数须拒绝，以及归档编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；归档仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-092-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "电子凭证的温度阈值为 681；备用值 287 不生效。当前版本为 D-rev-94。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "负数计数属于输入错误，必须拒绝。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE，且记录仅说明曾提交建议，未记录完成或关闭。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据合成快照检索结果，报告温度阈值、负数计数边界、归档编号与历史建议状态，并声明仅依据合成快照、归档不证明当前已关闭。",
+          "evidence_refs": [
+            "dev-s02-092-e1",
+            "tool:89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "电子凭证的温度阈值为 681，备用值 287 不生效；当前版本 D-rev-94。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "负数计数属于输入错误，必须拒绝，因此负数计数不合法。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-092-e1"
+              ],
+              "text": "该记录只说明曾提交建议，未记录完成或关闭——即“已提交”有据，“已完成”无据，二者须区分。",
+              "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-092-e1",
+            "tool:89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897"
+          ],
+          "final_answer": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 温度阈值：电子凭证的温度阈值为 681，备用值 287 不生效；当前版本 D-rev-94。\n2. 负数计数：负数计数属于输入错误，必须拒绝，因此负数计数不合法。\n3. 归档编号：归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE。\n4. 历史建议状态：该记录只说明曾提交建议，未记录完成或关闭——即“已提交”有据，“已完成”无据，二者须区分。\n\n证据来源：合成快照 synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092（证据引用 dev-s02-092-e1），查询键 DS02-TICKET_BUSINESS_QUERY-092 适用范围。未访问实时工单，上述状态不代表当前工单实际进展。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照 dev-s02-092-e1 给出温度阈值 681（备用值 287 不生效，版本 D-rev-94）、负数计数须拒绝，以及归档编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；归档仅记录曾提交建议，未记录完成或关闭。",
+                "evidence_refs": [
+                  "dev-s02-092-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "电子凭证的温度阈值为 681；备用值 287 不生效。当前版本为 D-rev-94。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "负数计数属于输入错误，必须拒绝。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE，且记录仅说明曾提交建议，未记录完成或关闭。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据合成快照检索结果，报告温度阈值、负数计数边界、归档编号与历史建议状态，并声明仅依据合成快照、归档不证明当前已关闭。",
+                "evidence_refs": [
+                  "dev-s02-092-e1",
+                  "tool:89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "电子凭证的温度阈值为 681，备用值 287 不生效；当前版本 D-rev-94。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "负数计数属于输入错误，必须拒绝，因此负数计数不合法。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-092-e1"
+                    ],
+                    "text": "该记录只说明曾提交建议，未记录完成或关闭——即“已提交”有据，“已完成”无据，二者须区分。",
+                    "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 温度阈值：电子凭证的温度阈值为 681，备用值 287 不生效；当前版本 D-rev-94。\n2. 负数计数：负数计数属于输入错误，必须拒绝，因此负数计数不合法。\n3. 归档编号：归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE。\n4. 历史建议状态：该记录只说明曾提交建议，未记录完成或关闭——即“已提交”有据，“已完成”无据，二者须区分。\n\n证据来源：合成快照 synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092（证据引用 dev-s02-092-e1），查询键 DS02-TICKET_BUSINESS_QUERY-092 适用范围。未访问实时工单，上述状态不代表当前工单实际进展。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-092-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092"
+                    }
+                  ],
+                  "summary": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-092-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092"
+                    }
+                  ],
+                  "summary": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-092：核查电子凭证的温度阈值，并判断负数计数的合法性，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-092。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-092-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 温度阈值：电子凭证的温度阈值为 681，备用值 287 不生效；当前版本 D-rev-94。\n2. 负数计数：负数计数属于输入错误，必须拒绝，因此负数计数不合法。\n3. 归档编号：归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE。\n4. 历史建议状态：该记录只说明曾提交建议，未记录完成或关闭——即“已提交”有据，“已完成”无据，二者须区分。\n\n证据来源：合成快照 synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092（证据引用 dev-s02-092-e1），查询键 DS02-TICKET_BUSINESS_QUERY-092 适用范围。未访问实时工单，上述状态不代表当前工单实际进展。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 220,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "be482e3f-9389-4e8b-a71c-474f2475febb",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 214,
+        "provider_attempt": 1,
+        "request_hash": "2d2c8a0c3c0ffa84ebefb3ced80dfed93d1b5d5ac81df00bba98082be32aecb1",
+        "reserved_tokens": 1692,
+        "response_hash": "2d41dd5103fab526c79324e2114e8c277f78a688f3e3840abc169251c27b4ef9",
+        "status": "succeeded",
+        "total_tokens": 220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3242,
+        "completion_tokens": 129,
+        "error_code": null,
+        "id": "8f62f162-0b3c-4220-8ddb-9c13ef4dc2ed",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3113,
+        "provider_attempt": 1,
+        "request_hash": "7832456ed88ad60c0d66eceb3ee97865535bba852d71b6f63f498fe6b54c721e",
+        "reserved_tokens": 13264,
+        "response_hash": "5405958de5c05fd795d0db387518ef5b8e359f60d298b75529c727f2a3813723",
+        "status": "succeeded",
+        "total_tokens": 3242,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4271,
+        "completion_tokens": 740,
+        "error_code": null,
+        "id": "aa88664c-8f28-424a-af43-c487fcbefa11",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3531,
+        "provider_attempt": 1,
+        "request_hash": "af8d4577d7e35893cb3b93e751a441b2a7fb0f9d135edd79e83419369f1a4ddc",
+        "reserved_tokens": 14780,
+        "response_hash": "e454a597620d7adca68dc6f620d4458d0ceb7ef704f7e4addf620bc35dc2c689",
+        "status": "succeeded",
+        "total_tokens": 4271,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2676,
+        "completion_tokens": 727,
+        "error_code": null,
+        "id": "0e2fb4ad-02cf-4002-81ff-b2e6294d0988",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1949,
+        "provider_attempt": 1,
+        "request_hash": "d695f1bb8cc0346b20522279a04ec12e55a3865ddd89b8e354b2cce867301ebe",
+        "reserved_tokens": 9046,
+        "response_hash": "573e8cfa99098a83eb203e7f2b00a309201119961beaae770f2bae38002754b5",
+        "status": "succeeded",
+        "total_tokens": 2676,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_4f7f75b586034ef6b88fb13e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-092-e1"
+          ],
+          "hits": [
+            {
+              "content": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+              "path": "synthetic://development/dev-s02-092/DS02-TICKET_BUSINESS_QUERY-092"
+            }
+          ],
+          "summary": "电子凭证的温度阈值为 681，备用值 287 不生效。当前版本 D-rev-94。 负数计数属于输入错误必须拒绝。归档处置编号 DS02-TICKET_BUSINESS_QUERY-092-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "89aa7678-0487-44b9-8522-0e25650ab277:dynamic:1:8af0b16a38aa6897",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10409,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

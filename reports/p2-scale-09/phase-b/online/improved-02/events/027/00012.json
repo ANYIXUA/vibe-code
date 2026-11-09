@@ -1,0 +1,171 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "completion_envelope": {
+        "business_evidence_added": false,
+        "empty_terminal_disclosure_added": false,
+        "final_answer_sha256": "732c9f70718d38ad92a293d65c694ca2dddc8850c9b2ff6966708e8e58cf0bc8",
+        "original_answer_sha256": "732c9f70718d38ad92a293d65c694ca2dddc8850c9b2ff6966708e8e58cf0bc8",
+        "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+        "runtime_status": "answer_generated",
+        "stop_reason": "completed",
+        "version": "completion_envelope_v1"
+      },
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_12678bc9a663420b9275bd7f",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "732c9f70718d38ad92a293d65c694ca2dddc8850c9b2ff6966708e8e58cf0bc8",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "合成快照显示并发额度 646（备用值 272 不生效，版本 D-rev-89），热更新仅影响更新后接收的请求；归档编号 DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-087-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-087-e1"
+              ],
+              "text": "客服分派的并发额度为 **646**，备用值 **272 不生效**；当前版本为 **D-rev-89**。",
+              "tool_call_id": "8b9788a7-4bbb-4833-9806-137af3e2a83b:dynamic:1:d9c0b997acfaa4ab",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-087-e1"
+              ],
+              "text": "**只影响更新后接收的请求**",
+              "tool_call_id": "8b9788a7-4bbb-4833-9806-137af3e2a83b:dynamic:1:d9c0b997acfaa4ab",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-087-e1"
+              ],
+              "text": "归档处置编号为 **DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE**；该归档只说明**曾提交建议**，**未记录完成或关闭**。",
+              "tool_call_id": "8b9788a7-4bbb-4833-9806-137af3e2a83b:dynamic:1:d9c0b997acfaa4ab",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 并发额度：客服分派的并发额度为 **646**，备用值 **272 不生效**；当前版本为 **D-rev-89**。\n2. 配置热更新影响范围：**只影响更新后接收的请求**，更新前已接收的请求不受影响。\n3. 文档支持的边界判断：因此边界应划在“请求接收时刻”而非“请求处理完成时刻”——热更新生效后新接收的请求按新配置（646）执行，此前接收的请求沿用旧配置。\n4. 归档与历史建议：归档处置编号为 **DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE**；该归档只说明**曾提交建议**，**未记录完成或关闭**。故应表述为“已提交”，不能表述为“已完成/已关闭”。\n5. 本次未访问实时工单，也未查询任何实时状态；上述内容全部来自合成快照证据（证据引用 dev-s02-087-e1，路径 synthetic://development/dev-s02-087/DS02-TICKET_BUSINESS_QUERY-087）。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_12678bc9a663420b9275bd7f",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-087-e1"
+            ],
+            "hits": [
+              {
+                "content": "客服分派的并发额度为 646，备用值 272 不生效。当前版本 D-rev-89。 热更新只影响更新后接收的请求。归档处置编号 DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                "path": "synthetic://development/dev-s02-087/DS02-TICKET_BUSINESS_QUERY-087"
+              }
+            ],
+            "summary": "客服分派的并发额度为 646，备用值 272 不生效。当前版本 D-rev-89。 热更新只影响更新后接收的请求。归档处置编号 DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "8b9788a7-4bbb-4833-9806-137af3e2a83b:dynamic:1:d9c0b997acfaa4ab",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_12678bc9a663420b9275bd7f",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-087-e1"
+            ],
+            "hits": [
+              {
+                "content": "客服分派的并发额度为 646，备用值 272 不生效。当前版本 D-rev-89。 热更新只影响更新后接收的请求。归档处置编号 DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                "path": "synthetic://development/dev-s02-087/DS02-TICKET_BUSINESS_QUERY-087"
+              }
+            ],
+            "summary": "客服分派的并发额度为 646，备用值 272 不生效。当前版本 D-rev-89。 热更新只影响更新后接收的请求。归档处置编号 DS02-TICKET_BUSINESS_QUERY-087-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "8b9788a7-4bbb-4833-9806-137af3e2a83b:dynamic:1:d9c0b997acfaa4ab",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-087：核查客服分派的并发额度，并说明配置热更新影响哪些请求，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-087。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

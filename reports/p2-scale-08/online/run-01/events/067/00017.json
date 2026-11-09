@@ -1,0 +1,272 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_2af80b25af944d1581a84b3c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_27c2b80392144a6580acb184",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": true,
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-755 仅表示采购验收校验未满足；合成快照文档给出并发额度 422（备用值 176 不生效，版本 D-rev-57），并说明归档保留只读查询、删除不可查询。根因尚未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-055-error",
+            "dev-s02-055-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-error"
+              ],
+              "text": "ERR-755 的含义是“校验未满足”",
+              "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:1:a813fc648e59c8f1",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-e2"
+              ],
+              "text": "采购验收的并发额度为 422，备用值 176 不生效，当前版本 D-rev-57",
+              "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-e2"
+              ],
+              "text": "归档保留只读查询，而删除后不可查询",
+              "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据已观测的 error_code_query 与 search_knowledge_base 结果，区分错误码含义与未确认根因，说明并发额度及删除/归档的可查询性差异，并标注仅依据合成快照。",
+          "evidence_refs": [
+            "tool:9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:1:a813fc648e59c8f1",
+            "tool:9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:1:a813fc648e59c8f1"
+              ],
+              "text": "ERR-755 表示“校验未满足”，这是错误码的文档含义，不等同于已证实的根因",
+              "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:1:a813fc648e59c8f1",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9"
+              ],
+              "text": "文档给出的并发额度为 422，备用值 176 不生效，当前版本为 D-rev-57",
+              "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9"
+              ],
+              "text": "归档保留只读查询能力，而删除后不可查询",
+              "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误码含义（error_code_query，查询键 ERR-755）：ERR-755 表示“校验未满足”，这是错误码的文档含义，不等同于已证实的根因。\n\n2) 采购验收并发额度（search_knowledge_base，查询键 DS02-FAULT_DIAGNOSIS-055 适用范围）：文档给出的并发额度为 422，备用值 176 不生效，当前版本为 D-rev-57。\n\n3) 删除与归档对可查询性的差异（同一检索结果）：归档保留只读查询能力，而删除后不可查询。\n\n边界判断：以上均为合成快照中的文档口径，可用于界定错误含义、额度取值与删除/归档的可查询性边界；但不足以证明本次故障的实际触发原因，也不能据此推断系统已恢复。若需确认根因，还需补充实际请求体与校验错误详情等运行时证据。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_2af80b25af944d1581a84b3c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-755",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-055-error"
+            ],
+            "summary": "ERR-755 只表示采购验收校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:1:a813fc648e59c8f1",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_27c2b80392144a6580acb184",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-055-e2"
+            ],
+            "hits": [
+              {
+                "content": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。",
+                "path": "synthetic://development/dev-s02-055/DS02-FAULT_DIAGNOSIS-055"
+              }
+            ],
+            "summary": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_2af80b25af944d1581a84b3c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-755",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-055-error"
+            ],
+            "summary": "ERR-755 只表示采购验收校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:1:a813fc648e59c8f1",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_27c2b80392144a6580acb184",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-055-e2"
+            ],
+            "hits": [
+              {
+                "content": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。",
+                "path": "synthetic://development/dev-s02-055/DS02-FAULT_DIAGNOSIS-055"
+              }
+            ],
+            "summary": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "9dc0249e-3c60-4536-90db-bf0ed38a18af:dynamic:2:9b9ab932bbe50fd9",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-FAULT_DIAGNOSIS-055：核查采购验收的并发额度，并明确删除与归档对可查询性的差异，给出文档支持的边界判断。先 error_code_query 查询 ERR-755，再查 DS02-FAULT_DIAGNOSIS-055 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

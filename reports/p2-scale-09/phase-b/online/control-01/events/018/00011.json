@@ -1,0 +1,15 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "dev-s02-032-e1",
+      "tool:0dbd082a-73c0-423c-8a3c-f1cc62659f3a:dynamic:1:5bc5262dc4fa2bbf"
+    ],
+    "final_answer": "仅依据合成快照（synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032，证据引用 dev-s02-032-e1）核查结论如下：\n\n1. 数量上限：运力调度的数量上限为 261；文档同时说明备用值 107 不生效，因此不应以 107 作为上限判断依据。\n2. 版本：当前版本为 D-rev-34，上述上限与配额规则均以该版本快照为准。\n3. 失败是否消耗配额：不消耗。文档明确“被校验拒绝的请求不消耗配额”，即因校验失败而被拒绝的调度请求不计入配额消耗。\n\n边界判断：数量上限的判定边界为 261（超过 261 即越界；端点是否含 261 本身，快照仅给出上限值，需以该版本实现为准）；配额边界为“校验拒绝”这一失败类型——此类失败不扣减配额，而快照未覆盖其他失败类型（如执行期失败）的配额处理，故不对其作推断。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ]
+  },
+  "stage": "answer"
+}

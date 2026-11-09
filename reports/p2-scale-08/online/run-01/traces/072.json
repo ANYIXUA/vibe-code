@@ -1,0 +1,843 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-060",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-060",
+    "duration_ms": 22729.244399815798,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-060：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。先 error_code_query 查询 ERR-760，再查 DS02-FAULT_DIAGNOSIS-060 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+          "tool": "error_code_query",
+          "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-760"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-760",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-060-error"
+              ],
+              "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-060 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-060-e2"
+              ],
+              "hits": [
+                {
+                  "content": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。",
+                  "path": "synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060"
+                }
+              ],
+              "summary": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-760 仅表示配送签收校验未满足；规则文档给出温度阈值 457（备用值 191 不生效，版本 D-rev-62），并明确先去重再聚合不可交换步骤。仅依据合成快照，根因尚未确认。",
+          "evidence_refs": [
+            "dev-s02-060-error",
+            "dev-s02-060-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-060-error"
+              ],
+              "text": "`error_code_query` 查询 ERR-760 返回的含义为“校验未满足”",
+              "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-060-e2"
+              ],
+              "text": "以完整查询键 `DS02-FAULT_DIAGNOSIS-060 适用范围` 检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060`，内容为：配送签收的温度阈值为 457，备用值 191 不生效，当前版本 D-rev-62",
+              "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-060-e2"
+              ],
+              "text": "同一文档明确“先去重再聚合不能交换步骤”",
+              "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare error_code_query assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-760 仅表示配送签收校验未满足；规则文档给出温度阈值 457（备用值 191 不生效，版本 D-rev-62），并明确先去重再聚合不可交换步骤。仅依据合成快照，根因尚未确认。",
+          "evidence_refs": [
+            "dev-s02-060-error",
+            "dev-s02-060-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-060-error",
+                "tool:ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0"
+              ],
+              "text": "`error_code_query` 查询 ERR-760 返回的含义为“校验未满足”",
+              "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-060-e2",
+                "tool:ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754"
+              ],
+              "text": "以完整查询键 `DS02-FAULT_DIAGNOSIS-060 适用范围` 检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060`，内容为：配送签收的温度阈值为 457，备用值 191 不生效，当前版本 D-rev-62",
+              "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-060-e2",
+                "tool:ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754"
+              ],
+              "text": "同一文档明确“先去重再聚合不能交换步骤”",
+              "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-760 仅表示配送签收校验未满足；规则文档给出温度阈值 457（备用值 191 不生效，版本 D-rev-62），并明确先去重再聚合不可交换步骤。仅依据合成快照，根因尚未确认。",
+                "evidence_refs": [
+                  "dev-s02-060-error",
+                  "dev-s02-060-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-060-error"
+                    ],
+                    "text": "`error_code_query` 查询 ERR-760 返回的含义为“校验未满足”",
+                    "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-060-e2"
+                    ],
+                    "text": "以完整查询键 `DS02-FAULT_DIAGNOSIS-060 适用范围` 检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060`，内容为：配送签收的温度阈值为 457，备用值 191 不生效，当前版本 D-rev-62",
+                    "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-060-e2"
+                    ],
+                    "text": "同一文档明确“先去重再聚合不能交换步骤”",
+                    "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-760 仅表示配送签收校验未满足；规则文档给出温度阈值 457（备用值 191 不生效，版本 D-rev-62），并明确先去重再聚合不可交换步骤。仅依据合成快照，根因尚未确认。",
+                "evidence_refs": [
+                  "dev-s02-060-error",
+                  "dev-s02-060-e2"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-060-error",
+                      "tool:ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0"
+                    ],
+                    "text": "`error_code_query` 查询 ERR-760 返回的含义为“校验未满足”",
+                    "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-060-e2",
+                      "tool:ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754"
+                    ],
+                    "text": "以完整查询键 `DS02-FAULT_DIAGNOSIS-060 适用范围` 检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060`，内容为：配送签收的温度阈值为 457，备用值 191 不生效，当前版本 D-rev-62",
+                    "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-060-e2",
+                      "tool:ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754"
+                    ],
+                    "text": "同一文档明确“先去重再聚合不能交换步骤”",
+                    "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-760",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-060-error"
+                  ],
+                  "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-060-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。",
+                      "path": "synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060"
+                    }
+                  ],
+                  "summary": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-760",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-060-error"
+                  ],
+                  "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-060-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。",
+                      "path": "synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060"
+                    }
+                  ],
+                  "summary": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-060：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。先 error_code_query 查询 ERR-760，再查 DS02-FAULT_DIAGNOSIS-060 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims",
+                "declare search_knowledge_base assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-060-error",
+      "dev-s02-060-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "86d9c06a-9c7a-4495-8089-10135a3df232",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "df7a2ff844c03535321913a0c7d2d5a575437a378ce243c81b40afd170b59bbb",
+        "reserved_tokens": 1689,
+        "response_hash": "4a21784f54949e2d259840aca755d91e1f725b047f9803ded12d146c3ba532fd",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3220,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "76a3402b-42cd-45af-a92f-e43b734948e0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "8a7e2c0c71009930e16b68708895cfd0e7d60596d2cd82a873b7b3196f54766b",
+        "reserved_tokens": 13261,
+        "response_hash": "356febfdf0369591698910c50f8d85696caa1366693c3f35472b344f9bd9728d",
+        "status": "succeeded",
+        "total_tokens": 3220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3499,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "1f608143-cfbe-4d1f-9e70-633bb825442a",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3387,
+        "provider_attempt": 1,
+        "request_hash": "5cdc69ef34df1bfe04593d21ae23738922d17349e1d83a1d124ae29dd6047e74",
+        "reserved_tokens": 14268,
+        "response_hash": "fc1ccd800cda95d77d9ea9840362d512523b1d872e7e6b064e2adb98459c5e92",
+        "status": "succeeded",
+        "total_tokens": 3499,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4764,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "5912addb-05cf-41e8-9c18-50ea827e960f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3740,
+        "provider_attempt": 1,
+        "request_hash": "a28daa2f7c4ebf4114eb37658373265a903eb3c237a4ecaf084a963c3ba2e053",
+        "reserved_tokens": 15532,
+        "response_hash": "236552f90336939273d140c501a6c99b9bc957166e5978fadf63dd2381f2be6b",
+        "status": "succeeded",
+        "total_tokens": 4764,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4760,
+        "completion_tokens": 860,
+        "error_code": null,
+        "id": "1ee5d358-4caa-4d61-a4d6-cb6072b8cee9",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3900,
+        "provider_attempt": 1,
+        "request_hash": "4c155b79af9b67356b56b1c0d7aef4998cf0762072a0cbc91270772d2e09a57b",
+        "reserved_tokens": 16269,
+        "response_hash": "351b470634e75486acd8c276ce4dc1b8f6ecf1f13aaa06367f3c9b4a9cc0c33c",
+        "status": "succeeded",
+        "total_tokens": 4760,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2771,
+        "completion_tokens": 843,
+        "error_code": null,
+        "id": "f6d7b290-6a09-4e97-8f15-df08a1f71a37",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1928,
+        "provider_attempt": 1,
+        "request_hash": "477e97208ce1357811a4a611aa14eb6d320bd9d21965d92dbbf5f21f55f8df5d",
+        "reserved_tokens": 9051,
+        "response_hash": "a6d69c813a54b9398ec1476a80a71862d7adad2f7dfa8461814c37d625ddd47c",
+        "status": "succeeded",
+        "total_tokens": 2771,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_a6f0fc26447d47df87762647",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-760",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-060-error"
+          ],
+          "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_9f60e9e3b29749929c3392d2",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-060-e2"
+          ],
+          "hits": [
+            {
+              "content": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。",
+              "path": "synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060"
+            }
+          ],
+          "summary": "配送签收的温度阈值为 457，备用值 191 不生效。当前版本 D-rev-62。 先去重再聚合不能交换步骤。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 19240,
+    "turns": 5,
+    "verifier_accepted": false
+  }
+}

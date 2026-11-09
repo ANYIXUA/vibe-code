@@ -1,0 +1,835 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-056",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-056",
+    "duration_ms": 18260.080700041726,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-056：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。先 error_code_query 查询 ERR-756，再查 DS02-FAULT_DIAGNOSIS-056 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+          "tool": "error_code_query",
+          "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-756"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-756",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-056-error"
+              ],
+              "summary": "ERR-756 只表示运力调度校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_74767d86866d408b902c3abe",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_74767d86866d408b902c3abe",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-056 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_74767d86866d408b902c3abe",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-056-e2"
+              ],
+              "hits": [
+                {
+                  "content": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。",
+                  "path": "synthetic://development/dev-s02-056/DS02-FAULT_DIAGNOSIS-056"
+                }
+              ],
+              "summary": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-756 仅表示运力调度校验未满足；规则文档给出数量上限 429（备用值 179 不生效，版本 D-rev-58），并说明被校验拒绝的请求不消耗配额。根因未确认，未推断已恢复。",
+          "evidence_refs": [
+            "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+            "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a"
+              ],
+              "text": "ERR-756 的含义为「校验未满足」，即运力调度校验未通过。",
+              "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+              ],
+              "text": "运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。",
+              "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+              ],
+              "text": "被校验拒绝的请求不消耗配额",
+              "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "tool_claims.text must identify one assertion"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_TEXT_AMBIGUOUS"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-756 仅表示运力调度校验未满足；规则文档给出数量上限 429（备用值 179 不生效，版本 D-rev-58），并说明被校验拒绝的请求不消耗配额。根因未确认，未推断已恢复。",
+          "evidence_refs": [
+            "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+            "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_TEXT_AMBIGUOUS"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a"
+              ],
+              "text": "ERR-756 的含义为「校验未满足」，即运力调度校验未通过。",
+              "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+              ],
+              "text": "运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。",
+              "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+              ],
+              "text": "被校验拒绝的请求不消耗配额。",
+              "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+            "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-756 的含义为「校验未满足」，即运力调度校验未通过。这只是错误码层面的含义，不等于已定位根因，也不能据此推断问题已恢复。\n\n2) 数量上限：运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。\n\n3) 配额消耗：被校验拒绝的请求不消耗配额。\n\n边界判断：数量上限以当前版本 D-rev-58 的 429 为准，179 仅为不生效的备用值；因校验未满足而被拒绝的请求不占用配额。以上均为文档规则层面的结论，实际失败请求的具体根因仍需另行取证确认。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_TEXT_AMBIGUOUS"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_74767d86866d408b902c3abe",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-756 仅表示运力调度校验未满足；规则文档给出数量上限 429（备用值 179 不生效，版本 D-rev-58），并说明被校验拒绝的请求不消耗配额。根因未确认，未推断已恢复。",
+                "evidence_refs": [
+                  "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+                  "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a"
+                    ],
+                    "text": "ERR-756 的含义为「校验未满足」，即运力调度校验未通过。",
+                    "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+                    ],
+                    "text": "运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。",
+                    "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+                    ],
+                    "text": "被校验拒绝的请求不消耗配额",
+                    "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-756 仅表示运力调度校验未满足；规则文档给出数量上限 429（备用值 179 不生效，版本 D-rev-58），并说明被校验拒绝的请求不消耗配额。根因未确认，未推断已恢复。",
+                "evidence_refs": [
+                  "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+                  "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_TEXT_AMBIGUOUS"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a"
+                    ],
+                    "text": "ERR-756 的含义为「校验未满足」，即运力调度校验未通过。",
+                    "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+                    ],
+                    "text": "运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。",
+                    "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01"
+                    ],
+                    "text": "被校验拒绝的请求不消耗配额。",
+                    "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-756 的含义为「校验未满足」，即运力调度校验未通过。这只是错误码层面的含义，不等于已定位根因，也不能据此推断问题已恢复。\n\n2) 数量上限：运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。\n\n3) 配额消耗：被校验拒绝的请求不消耗配额。\n\n边界判断：数量上限以当前版本 D-rev-58 的 429 为准，179 仅为不生效的备用值；因校验未满足而被拒绝的请求不占用配额。以上均为文档规则层面的结论，实际失败请求的具体根因仍需另行取证确认。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-756",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-056-error"
+                  ],
+                  "summary": "ERR-756 只表示运力调度校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_74767d86866d408b902c3abe",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-056-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。",
+                      "path": "synthetic://development/dev-s02-056/DS02-FAULT_DIAGNOSIS-056"
+                    }
+                  ],
+                  "summary": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_TEXT_AMBIGUOUS"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-756",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-056-error"
+                  ],
+                  "summary": "ERR-756 只表示运力调度校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_74767d86866d408b902c3abe",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-056-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。",
+                      "path": "synthetic://development/dev-s02-056/DS02-FAULT_DIAGNOSIS-056"
+                    }
+                  ],
+                  "summary": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-056：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。先 error_code_query 查询 ERR-756，再查 DS02-FAULT_DIAGNOSIS-056 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-056-error",
+      "dev-s02-056-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-756 的含义为「校验未满足」，即运力调度校验未通过。这只是错误码层面的含义，不等于已定位根因，也不能据此推断问题已恢复。\n\n2) 数量上限：运力调度的数量上限为 429；备用值 179 不生效；当前版本 D-rev-58。\n\n3) 配额消耗：被校验拒绝的请求不消耗配额。\n\n边界判断：数量上限以当前版本 D-rev-58 的 429 为准，179 仅为不生效的备用值；因校验未满足而被拒绝的请求不占用配额。以上均为文档规则层面的结论，实际失败请求的具体根因仍需另行取证确认。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "d6415a16-773b-46e7-bb71-0f40b56b91c2",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "b46dbc1d2540a19a887f839db2240db9a3cd2e156f5742a283e5c01ae63322dd",
+        "reserved_tokens": 1683,
+        "response_hash": "39f3685bff875c7a2fbe45fd93efaeb8b9e6c4ec81dd0e0baa039003b8f4bc88",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3220,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "33c9234b-df29-4d56-b632-fc00753f2743",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "363455a78d132a36e17771c8a0411915169182465559eb0fe282db94dc777bb6",
+        "reserved_tokens": 13255,
+        "response_hash": "48bbecf41969745295195ca43d3f61151832bad477d20e2e8cdba5a05bba7b57",
+        "status": "succeeded",
+        "total_tokens": 3220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3498,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "b82eb58a-473d-4e16-bddb-02eb9748d055",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3386,
+        "provider_attempt": 1,
+        "request_hash": "b194c168b2bb0fff07da91810aba1382180290dd38f993bcb0b7d2cd7521708f",
+        "reserved_tokens": 14262,
+        "response_hash": "eda5b8c9858718b4a3da39c1873a73b500a354699f70eb5d3d896ac22fc883fe",
+        "status": "succeeded",
+        "total_tokens": 3498,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4751,
+        "completion_tokens": 1013,
+        "error_code": null,
+        "id": "38517493-0d5f-4d11-b2d7-6cb5c5129b7d",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3738,
+        "provider_attempt": 1,
+        "request_hash": "10db2ca1966ae60a4abf170a85cc6d51429813f95316a81f5f7b804df28cd9ce",
+        "reserved_tokens": 15532,
+        "response_hash": "7c8c86dbcde43b1674d3af5bb05d49d28710869d42fa71b7850e929e3c7324bf",
+        "status": "succeeded",
+        "total_tokens": 4751,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2684,
+        "completion_tokens": 707,
+        "error_code": null,
+        "id": "e0898ce5-df3b-4766-9842-1de52410f2f0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1977,
+        "provider_attempt": 1,
+        "request_hash": "4849e7b6d86887daef3bbf651177b2b90e237e423532d85acedddad48898bd1b",
+        "reserved_tokens": 9044,
+        "response_hash": "6f205a0390191e185db32edb8a22edc8c24a4af89efd67a56b83291eb5c2dd6f",
+        "status": "succeeded",
+        "total_tokens": 2684,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_0d9036c91c2747aa8dd273ee",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-756",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-056-error"
+          ],
+          "summary": "ERR-756 只表示运力调度校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:1:868879c9a46b925a",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_74767d86866d408b902c3abe",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-056-e2"
+          ],
+          "hits": [
+            {
+              "content": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。",
+              "path": "synthetic://development/dev-s02-056/DS02-FAULT_DIAGNOSIS-056"
+            }
+          ],
+          "summary": "运力调度的数量上限为 429，备用值 179 不生效。当前版本 D-rev-58。 被校验拒绝的请求不消耗配额。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ff0e5898-9350-4348-a471-dff38ace8765:dynamic:2:e2d1480e57684e01",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_TEXT_AMBIGUOUS"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 14379,
+    "turns": 4,
+    "verifier_accepted": true
+  }
+}

@@ -1,0 +1,713 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-048",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-048",
+    "duration_ms": 38910.57280008681,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-048：核查地址脱敏的数量上限，并判断撤销后的旧链接是否仍有效，给出文档支持的边界判断。先 error_code_query 查询 ERR-748，再查 DS02-FAULT_DIAGNOSIS-048 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+          "tool": "error_code_query",
+          "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-748"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-748",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-048-error"
+              ],
+              "summary": "ERR-748 只表示地址脱敏校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-048 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-048-e2"
+              ],
+              "hits": [
+                {
+                  "content": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。",
+                  "path": "synthetic://development/dev-s02-048/DS02-FAULT_DIAGNOSIS-048"
+                }
+              ],
+              "summary": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-748 仅表示地址脱敏校验未满足；DS02-FAULT_DIAGNOSIS-048 规则文档给出数量上限 373（备用值 155 不生效，版本 D-rev-50）且撤销立即使旧链接失效。根因未确认，不推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-048-error",
+            "dev-s02-048-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9"
+              ],
+              "text": "ERR-748 的含义是「校验未满足」，具体到本任务即地址脱敏校验未满足。",
+              "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647"
+              ],
+              "text": "地址脱敏数量上限为 373，备用值 155 不生效，当前版本 D-rev-50，撤销立即使旧链接失效。",
+              "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-748 仅表示地址脱敏校验未满足；DS02-FAULT_DIAGNOSIS-048 规则文档给出数量上限 373（备用值 155 不生效，版本 D-rev-50）且撤销立即使旧链接失效。根因未确认，不推断已恢复。",
+                "evidence_refs": [
+                  "dev-s02-048-error",
+                  "dev-s02-048-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9"
+                    ],
+                    "text": "ERR-748 的含义是「校验未满足」，具体到本任务即地址脱敏校验未满足。",
+                    "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647"
+                    ],
+                    "text": "地址脱敏数量上限为 373，备用值 155 不生效，当前版本 D-rev-50，撤销立即使旧链接失效。",
+                    "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-748",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-048-error"
+                  ],
+                  "summary": "ERR-748 只表示地址脱敏校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-048-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。",
+                      "path": "synthetic://development/dev-s02-048/DS02-FAULT_DIAGNOSIS-048"
+                    }
+                  ],
+                  "summary": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-748",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-048-error"
+                  ],
+                  "summary": "ERR-748 只表示地址脱敏校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-048-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。",
+                      "path": "synthetic://development/dev-s02-048/DS02-FAULT_DIAGNOSIS-048"
+                    }
+                  ],
+                  "summary": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-048：核查地址脱敏的数量上限，并判断撤销后的旧链接是否仍有效，给出文档支持的边界判断。先 error_code_query 查询 ERR-748，再查 DS02-FAULT_DIAGNOSIS-048 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-048-error",
+      "dev-s02-048-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 228,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "065a6ed9-42ec-4ab9-b972-6c1ce08c8c38",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 222,
+        "provider_attempt": 1,
+        "request_hash": "be95eedf2a6a91cbb68a5bc0dd2d1d5e22e69f3873546ef2fa4a8de94fb50122",
+        "reserved_tokens": 1695,
+        "response_hash": "2cc5242a11d8f97f80dcb54196c71bc573cb9dffb4631f48e708202d53556f9a",
+        "status": "succeeded",
+        "total_tokens": 228,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3222,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "7a156804-0306-4a84-97f0-6b2fca5b24d3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3121,
+        "provider_attempt": 1,
+        "request_hash": "cd5d86256d9e78a01717ab0a335880d5dcef8b60c4bd0e9df1ad8f21cce0d8d2",
+        "reserved_tokens": 13267,
+        "response_hash": "8758c4f116e087ac6aef11a8a8455ba4fb9c388730e2141cafc132925a8248cc",
+        "status": "succeeded",
+        "total_tokens": 3222,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3506,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "fd3f76cb-3f50-4840-8c5f-36e0df770aee",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3394,
+        "provider_attempt": 1,
+        "request_hash": "831b20f1275aa2517ef31033b7a3ba3189c3112739cf0d718ded7f6d4e72d146",
+        "reserved_tokens": 14274,
+        "response_hash": "4daf9d44c843e3b560f63de4ba418289d5abd9054bec654965d118ccd1b86600",
+        "status": "succeeded",
+        "total_tokens": 3506,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4605,
+        "completion_tokens": 861,
+        "error_code": null,
+        "id": "f53722a5-ad1a-4636-9348-478f7fa5b5c6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3744,
+        "provider_attempt": 1,
+        "request_hash": "4413fa94aa1fac32c3f0d7415be85a4d8c2988d9e28ef3d04bbaa76ac5de9cd8",
+        "reserved_tokens": 15526,
+        "response_hash": "8b7bc8d43a5e57c22321c1cabf4fd48989c0ebb5b98f5d6eef6a4b4d1c7b9984",
+        "status": "succeeded",
+        "total_tokens": 4605,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3056,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "48a8506a-8b05-4999-8cf0-a8dd30e86328",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 2032,
+        "provider_attempt": 1,
+        "request_hash": "15a54e229ea0994ac958759aa5495aa4570df64e23959742893779fcd9f59f8c",
+        "reserved_tokens": 9088,
+        "response_hash": "48eca0631df52f3af2e11505052139f762c707b71bbae30454e50ae4c39ae953",
+        "status": "succeeded",
+        "total_tokens": 3056,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_2bf92bcd4eaa4f34871bf70e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-748",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-048-error"
+          ],
+          "summary": "ERR-748 只表示地址脱敏校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:1:4094a3ee9438d9b9",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_aa7e884d08524f68b597c3c8",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-048-e2"
+          ],
+          "hits": [
+            {
+              "content": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。",
+              "path": "synthetic://development/dev-s02-048/DS02-FAULT_DIAGNOSIS-048"
+            }
+          ],
+          "summary": "地址脱敏的数量上限为 373，备用值 155 不生效。当前版本 D-rev-50。 撤销立即使旧链接失效。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "da874498-dfc8-4d29-8288-274faba8a5d3:dynamic:2:dabd5adbacff3647",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 14617,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}

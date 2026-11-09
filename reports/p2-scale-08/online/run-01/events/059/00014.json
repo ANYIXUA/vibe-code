@@ -1,0 +1,40 @@
+{
+  "event": "model_decision",
+  "message": "Model produced a governed Agent decision.",
+  "payload": {
+    "action": "finish",
+    "claim_correction_only": true,
+    "decision_summary": "依据已观测到的 error_code_query 与 search_knowledge_base 结果，区分错误码含义与未确认根因，并给出并发额度与跨日批次归属的文档边界判断。",
+    "evidence_refs": [
+      "tool:e2151266-7f40-4b1e-b89f-82d9a6cd20d3:dynamic:1:e475f30eb493047d",
+      "tool:e2151266-7f40-4b1e-b89f-82d9a6cd20d3:dynamic:2:1dc41c8266e72638"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "tool_claims": [
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "tool:e2151266-7f40-4b1e-b89f-82d9a6cd20d3:dynamic:1:e475f30eb493047d"
+        ],
+        "text": "`error_code_query` 对 ERR-747 的返回表明该错误码的含义为“校验未满足”",
+        "tool_call_id": "e2151266-7f40-4b1e-b89f-82d9a6cd20d3:dynamic:1:e475f30eb493047d",
+        "tool_name": "error_code_query"
+      },
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "tool:e2151266-7f40-4b1e-b89f-82d9a6cd20d3:dynamic:2:1dc41c8266e72638"
+        ],
+        "text": "规则文档 DS02-FAULT_DIAGNOSIS-047 载明：商户结算并发额度为 366，备用值 152 不生效，当前版本为 D-rev-49；跨日批次归属取首次提交日，且不随重试改变",
+        "tool_call_id": "e2151266-7f40-4b1e-b89f-82d9a6cd20d3:dynamic:2:1dc41c8266e72638",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "turn": 5,
+    "turn_limit": 8
+  },
+  "stage": "agent_runtime"
+}

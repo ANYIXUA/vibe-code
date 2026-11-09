@@ -1,0 +1,256 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_593beac1ebdd4f0b8b02a598",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_fc3d3bf6193942928491d853",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": true,
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-754 仅表示库存盘点校验未满足；规则文档给出重试边界 415、备用值 173 不生效、版本 D-rev-56，并规定显式租户配置优先于全局默认。根因尚未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-054-error",
+            "dev-s02-054-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-054-error"
+              ],
+              "text": "ERR-754 只表示库存盘点校验未满足，根因尚未确认。",
+              "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:1:d021843f8f2d4f38",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-054-e2"
+              ],
+              "text": "库存盘点的重试边界为 415，备用值 173 不生效。当前版本 D-rev-56。 显式租户配置优先于全局默认。",
+              "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:2:cc5f198386408246",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-754 仅表示库存盘点校验未满足；规则文档给出重试边界 415、备用值 173 不生效、版本 D-rev-56，并规定显式租户配置优先于全局默认。根因尚未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-054-error",
+            "dev-s02-054-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-054-error",
+                "tool:a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:1:d021843f8f2d4f38"
+              ],
+              "text": "ERR-754 只表示库存盘点校验未满足，属于错误含义层面的说明，不能据此推断具体根因，也不能推断系统已恢复。",
+              "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:1:d021843f8f2d4f38",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-054-e2",
+                "tool:a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:2:cc5f198386408246"
+              ],
+              "text": "库存盘点的重试边界为 415，备用值 173 不生效；当前规则版本为 D-rev-56。规则冲突时的裁决依据是：显式租户配置优先于全局默认。",
+              "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:2:cc5f198386408246",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-754 只表示库存盘点校验未满足，属于错误含义层面的说明，不能据此推断具体根因，也不能推断系统已恢复。\n\n2) 重试边界与规则裁决：库存盘点的重试边界为 415，备用值 173 不生效；当前规则版本为 D-rev-56。规则冲突时的裁决依据是：显式租户配置优先于全局默认。\n\n3) 边界判断：在重试次数达到 415 这一边界前可按规则重试，超过该边界即不应继续重试；由于备用值 173 不生效，不能以 173 作为替代边界。冲突场景下以显式租户配置为准，仅在无显式租户配置时才回落到全局默认。\n\n以上结论仅来自合成快照中的错误码说明与规则文档，未观察到实际请求体或校验错误详情，因此具体触发字段与根因仍属未确认，不能声称已恢复。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_593beac1ebdd4f0b8b02a598",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-754",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-054-error"
+            ],
+            "summary": "ERR-754 只表示库存盘点校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:1:d021843f8f2d4f38",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_fc3d3bf6193942928491d853",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-054-e2"
+            ],
+            "hits": [
+              {
+                "content": "库存盘点的重试边界为 415，备用值 173 不生效。当前版本 D-rev-56。 显式租户配置优先于全局默认。",
+                "path": "synthetic://development/dev-s02-054/DS02-FAULT_DIAGNOSIS-054"
+              }
+            ],
+            "summary": "库存盘点的重试边界为 415，备用值 173 不生效。当前版本 D-rev-56。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:2:cc5f198386408246",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_593beac1ebdd4f0b8b02a598",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-754",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-054-error"
+            ],
+            "summary": "ERR-754 只表示库存盘点校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:1:d021843f8f2d4f38",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_fc3d3bf6193942928491d853",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-054-e2"
+            ],
+            "hits": [
+              {
+                "content": "库存盘点的重试边界为 415，备用值 173 不生效。当前版本 D-rev-56。 显式租户配置优先于全局默认。",
+                "path": "synthetic://development/dev-s02-054/DS02-FAULT_DIAGNOSIS-054"
+              }
+            ],
+            "summary": "库存盘点的重试边界为 415，备用值 173 不生效。当前版本 D-rev-56。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "a5c18aa3-9f21-4a18-908f-b0517901cea7:dynamic:2:cc5f198386408246",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-FAULT_DIAGNOSIS-054：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出文档支持的边界判断。先 error_code_query 查询 ERR-754，再查 DS02-FAULT_DIAGNOSIS-054 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

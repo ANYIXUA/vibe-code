@@ -1,0 +1,875 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-057",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "knowledge_search"
+    ],
+    "case_id": "dev-s02-057",
+    "duration_ms": 25891.272300155833,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-057：核查订阅续期的最小样本，并确定分页游标的稳定范围，给出文档支持的边界判断。先 error_code_query 查询 ERR-757，再查 DS02-FAULT_DIAGNOSIS-057 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+          "tool": "error_code_query",
+          "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-757"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-757",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-057-error"
+              ],
+              "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-057 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-057-e2"
+              ],
+              "hits": [
+                {
+                  "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+                  "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+                }
+              ],
+              "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+          "tool": "knowledge_search",
+          "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-057 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare error_code_query assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims",
+              "declare knowledge_search assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 5
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 0,
+          "correction_scheduled": false,
+          "turn": 6
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: model_protocol_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 5,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": false,
+                "protocol_terminal_reason": "model_protocol_correction_exhausted",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 6,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 1,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-757",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-057-error"
+                  ],
+                  "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-057-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+                      "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+                    }
+                  ],
+                  "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "model_protocol_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-757",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-057-error"
+                  ],
+                  "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-057-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+                      "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+                    }
+                  ],
+                  "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-057：核查订阅续期的最小样本，并确定分页游标的稳定范围，给出文档支持的边界判断。先 error_code_query 查询 ERR-757，再查 DS02-FAULT_DIAGNOSIS-057 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {}
+          },
+          "stop_reason": "model_protocol_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_output_rejected",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-057-error",
+      "dev-s02-057-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "knowledge_search"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "knowledge_search"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "64131910-e2fe-4d78-a599-b746488e1108",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "04990adb9784046d25f3b88b8bdc3f4fb6931ad36e9060fe086d2b4a973a3a32",
+        "reserved_tokens": 1686,
+        "response_hash": "c2a58a9a055d713569715aa6607592100f3e8238674dd196212e814f6e9b1020",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3221,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "06542938-4f15-4504-ba11-47778226ccac",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "df469fb052b9d4c49a2ff6025f0ea479108c2488485336073a9db33aa9eb0cf3",
+        "reserved_tokens": 13258,
+        "response_hash": "89775d5a686ca4a5db8913087ad6396918fab39a0cbb467e3e9b724e2aab76f2",
+        "status": "succeeded",
+        "total_tokens": 3221,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3447,
+        "completion_tokens": 54,
+        "error_code": null,
+        "id": "86eae9bd-679c-4640-af2d-515d5c4248db",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3393,
+        "provider_attempt": 1,
+        "request_hash": "f5675dfbbbf33e01cb4a3eed25ff299bfb6c2bc30f2c5054938481449c55c5e8",
+        "reserved_tokens": 14265,
+        "response_hash": "d0ff2004e6ecf5d214c1f4a171ef952856a61ad8cdc39db57c9d671b624dd6ac",
+        "status": "succeeded",
+        "total_tokens": 3447,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3819,
+        "completion_tokens": 68,
+        "error_code": null,
+        "id": "e5f43594-2977-4aa1-986e-d421557a7e48",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3751,
+        "provider_attempt": 1,
+        "request_hash": "67eebabc510dbaebd59ab0e876d59bce26d11c0cb26882d0756eebc68016fbe5",
+        "reserved_tokens": 15523,
+        "response_hash": "4c7652aba3b32223219529ab523daacbfe6bd7f9c44cea1235366346a576ba50",
+        "status": "succeeded",
+        "total_tokens": 3819,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4646,
+        "completion_tokens": 622,
+        "error_code": null,
+        "id": "af341094-15d8-4b30-8498-3c8ec1d243e8",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4024,
+        "provider_attempt": 1,
+        "request_hash": "bcff9998463da95f7e76e7c947a43ebf310ec41b43c877b0fe576eaafd8b0973",
+        "reserved_tokens": 16492,
+        "response_hash": "0b79231dd947ddcce1744a9fac3b3c1a9c22ee4e6716fbde63d0dd5740833fb0",
+        "status": "succeeded",
+        "total_tokens": 4646,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5537,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "90f0facc-8cd9-4580-87cb-a7c7a29ac3e5",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4513,
+        "provider_attempt": 1,
+        "request_hash": "5d20bf544a31e268448fdd36db8c9ffaaed20fca36c911ddd8d6d8064b0db725",
+        "reserved_tokens": 18001,
+        "response_hash": "dd0d6ceabaf3143d8f93da7ecde779efa27bb78e2a130c9bee80edbed0774efe",
+        "status": "succeeded",
+        "total_tokens": 5537,
+        "turn": 5,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5499,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "1353babc-e116-47d4-87f6-501f814aa01c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4475,
+        "provider_attempt": 1,
+        "request_hash": "69183daaa23f5daa176d79dc42d29c942e9637455918a28ace7589180372a397",
+        "reserved_tokens": 18059,
+        "response_hash": "6603285207dd065750572f722f7a611b8c1a2090aabe7605c408cd186404b701",
+        "status": "succeeded",
+        "total_tokens": 5499,
+        "turn": 6,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_8f93477d4ae644c9a4fd3876",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-757",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-057-error"
+          ],
+          "summary": "ERR-757 只表示订阅续期校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:1:614a11292dbe11f1",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_330de0a6500243c0b53a5e14",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-057-e2"
+          ],
+          "hits": [
+            {
+              "content": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。",
+              "path": "synthetic://development/dev-s02-057/DS02-FAULT_DIAGNOSIS-057"
+            }
+          ],
+          "summary": "订阅续期的最小样本为 436，备用值 182 不生效。当前版本 D-rev-59。 游标仅在同一快照内有效。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:2:067f9260f5a45769",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_45fe30618dd44b4a83ac967e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "dae41353-3ee4-46db-9e38-7750dd1c10b6:dynamic:3:f210734990f1a195",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 3
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "model_protocol_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 26396,
+    "turns": 6,
+    "verifier_accepted": null
+  }
+}

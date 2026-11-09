@@ -1,0 +1,472 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-VERIFIER_VALIDATION-145",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-145",
+    "duration_ms": 9607.401000102982,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-VERIFIER_VALIDATION-145：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-145。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-VERIFIER_VALIDATION-145 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-145-e1"
+              ],
+              "hits": [
+                {
+                  "content": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。",
+                  "path": "synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145"
+                }
+              ],
+              "summary": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照文档确认：仓储温控最小样本为 1052（备用值 446 不生效），版本 D-rev-147；空输入直接拒绝且不创建任务；仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测，其余站点状态未知。",
+          "evidence_refs": [
+            "dev-s02-145-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-145-e1"
+              ],
+              "text": "仓储温控的最小样本为 1052；备用值 446 不生效。当前版本为 D-rev-147。",
+              "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-145-e1"
+              ],
+              "text": "空输入直接拒绝，且不创建任务。",
+              "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-145-e1"
+              ],
+              "text": "仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。",
+              "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-145-e1"
+          ],
+          "final_answer": "依据合成快照文档（查询键 DS02-VERIFIER_VALIDATION-145，证据引用 dev-s02-145-e1，路径 synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145）：\n\n1. 最小样本：仓储温控的最小样本为 1052；备用值 446 不生效。当前版本为 D-rev-147。\n2. 空输入处理：空输入直接拒绝，且不创建任务。\n3. 边界判断：以 1052 作为最小样本门槛，446 不能作为替代门槛；空输入属于直接拒绝的边界情形，不会产生任务记录。\n4. 证据覆盖范围：仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。因此上述结论仅适用于该采样站，不能推广为所有站点或所有仓储对象的通用结论。\n5. 未观测对象：除 DS02-VERIFIER_VALIDATION-145-A 之外的站点均未观测，其最小样本、空输入行为与版本状态均无证据支持。\n\n仅依据合成快照；其余站点状态未知。",
+          "reason_codes": []
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "合成快照文档确认：仓储温控最小样本为 1052（备用值 446 不生效），版本 D-rev-147；空输入直接拒绝且不创建任务；仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测，其余站点状态未知。",
+                "evidence_refs": [
+                  "dev-s02-145-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-145-e1"
+                    ],
+                    "text": "仓储温控的最小样本为 1052；备用值 446 不生效。当前版本为 D-rev-147。",
+                    "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-145-e1"
+                    ],
+                    "text": "空输入直接拒绝，且不创建任务。",
+                    "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-145-e1"
+                    ],
+                    "text": "仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。",
+                    "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "依据合成快照文档（查询键 DS02-VERIFIER_VALIDATION-145，证据引用 dev-s02-145-e1，路径 synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145）：\n\n1. 最小样本：仓储温控的最小样本为 1052；备用值 446 不生效。当前版本为 D-rev-147。\n2. 空输入处理：空输入直接拒绝，且不创建任务。\n3. 边界判断：以 1052 作为最小样本门槛，446 不能作为替代门槛；空输入属于直接拒绝的边界情形，不会产生任务记录。\n4. 证据覆盖范围：仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。因此上述结论仅适用于该采样站，不能推广为所有站点或所有仓储对象的通用结论。\n5. 未观测对象：除 DS02-VERIFIER_VALIDATION-145-A 之外的站点均未观测，其最小样本、空输入行为与版本状态均无证据支持。\n\n仅依据合成快照；其余站点状态未知。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-145-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145"
+                    }
+                  ],
+                  "summary": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-145-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145"
+                    }
+                  ],
+                  "summary": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-VERIFIER_VALIDATION-145：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-145。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-145-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "依据合成快照文档（查询键 DS02-VERIFIER_VALIDATION-145，证据引用 dev-s02-145-e1，路径 synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145）：\n\n1. 最小样本：仓储温控的最小样本为 1052；备用值 446 不生效。当前版本为 D-rev-147。\n2. 空输入处理：空输入直接拒绝，且不创建任务。\n3. 边界判断：以 1052 作为最小样本门槛，446 不能作为替代门槛；空输入属于直接拒绝的边界情形，不会产生任务记录。\n4. 证据覆盖范围：仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。因此上述结论仅适用于该采样站，不能推广为所有站点或所有仓储对象的通用结论。\n5. 未观测对象：除 DS02-VERIFIER_VALIDATION-145-A 之外的站点均未观测，其最小样本、空输入行为与版本状态均无证据支持。\n\n仅依据合成快照；其余站点状态未知。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 219,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "72d3ad68-b273-4835-81a0-9b22d54e813c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 213,
+        "provider_attempt": 1,
+        "request_hash": "8866f8277ff24f7fdaa13e5ec3a59825ccaa8f370beaa56a04af49eaf6acfcd4",
+        "reserved_tokens": 1685,
+        "response_hash": "ab516c176c525f5017646efa77130e8c7f066952ba89949bb84e8e50da0f954e",
+        "status": "succeeded",
+        "total_tokens": 219,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3230,
+        "completion_tokens": 118,
+        "error_code": null,
+        "id": "c95e81da-86b1-419a-9688-2c3bc8e1af6e",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3112,
+        "provider_attempt": 1,
+        "request_hash": "a2c1e560343463c295a285deb7506e323eb0bc9b2a8266a229cc529877a444c4",
+        "reserved_tokens": 13257,
+        "response_hash": "7372591ffc89a6796f9f77c0813828df081728d829186c38939cdf701556d8e1",
+        "status": "succeeded",
+        "total_tokens": 3230,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4180,
+        "completion_tokens": 658,
+        "error_code": null,
+        "id": "bd7d56b4-6544-4250-b3f1-7c630a725723",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3522,
+        "provider_attempt": 1,
+        "request_hash": "c797da9c1303f0547a5aabeeac45a93c396cee6dd61a416e80695497ab3c872a",
+        "reserved_tokens": 14705,
+        "response_hash": "3d92c464665b2625155743c419967a67a14c576f651a1d6a2d16980564ffee6b",
+        "status": "succeeded",
+        "total_tokens": 4180,
+        "turn": 2,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_ff2c06a29239410d9384b4c9",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-145-e1"
+          ],
+          "hits": [
+            {
+              "content": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。",
+              "path": "synthetic://development/dev-s02-145/DS02-VERIFIER_VALIDATION-145"
+            }
+          ],
+          "summary": "仓储温控的最小样本为 1052，备用值 446 不生效。当前版本 D-rev-147。 空输入直接拒绝且不创建任务。仅采样站 DS02-VERIFIER_VALIDATION-145-A 有观测；其余站点状态未知。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "6ae2b694-b7af-4bff-9841-1468077747c4:dynamic:1:d0ad8d1430d1da1f",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 7629,
+    "turns": 2,
+    "verifier_accepted": true
+  }
+}

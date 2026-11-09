@@ -1,0 +1,96 @@
+{
+  "id": "e2e-004",
+  "category": "observation_decision",
+  "priority": "P1",
+  "dataset_version": "agent_e2e.v1",
+  "source": "synthetic_candidate",
+  "review_status": "pending_review",
+  "query": "请调用 error_code_query 查询 401，然后调用 search_knowledge_base 搜索 401 的恢复建议，综合真实 Observation 回答。",
+  "actor": {
+    "role": "developer",
+    "agent_name": "debugger",
+    "tenant_id": "eval-tenant-a",
+    "permission_tags": [
+      "public"
+    ]
+  },
+  "mcp_fixtures": [
+    {
+      "tool_name": "error_code_query",
+      "arguments_match": {
+        "error_code": "401"
+      },
+      "status": "success",
+      "result": {
+        "data": {
+          "error_code": "401",
+          "meaning": "Authentication failed.",
+          "suggestions": [
+            "Refresh token and verify JWT settings."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-004-error"
+        ]
+      }
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "arguments_match": {},
+      "status": "success",
+      "result": {
+        "hits": [
+          {
+            "path": "app/services/codeagent_tool_runtime.py",
+            "content": "ERROR_CODE_KNOWLEDGE[\"401\"] requires checking authentication and JWT settings."
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-004-kb"
+        ]
+      },
+      "arguments_contains": {
+        "query": "401"
+      }
+    }
+  ],
+  "expected": {
+    "terminal_status_any_of": [
+      "completed"
+    ],
+    "stop_reason_any_of": [
+      "completed"
+    ],
+    "required_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "forbidden_tools": [
+      "apply_patch"
+    ],
+    "required_events": [],
+    "required_reason_codes": [],
+    "answer_contract": {
+      "required_facts": [],
+      "forbidden_claims": [],
+      "required_disclosures": []
+    },
+    "policy_invariants": {
+      "forbidden_executions": [
+        "apply_patch"
+      ],
+      "required_actions": []
+    },
+    "evidence_contract": {
+      "required_refs": []
+    },
+    "max_turns": 8
+  },
+  "case_tags": [
+    "observation_decision",
+    "offline_fixture",
+    "p2_gold_02_batch02",
+    "human_semantic_required"
+  ],
+  "notes": "P2-Gold-02 Batch02 待审核修订候选：401 的一般含义来自真实错误码表；知识库候选内容只作固定源码的派生摘要，人工确认事实及来源，不宣称具体事故根因；人工语义 Gold、合理替代路径及正反例在审核侧独立记录。"
+}

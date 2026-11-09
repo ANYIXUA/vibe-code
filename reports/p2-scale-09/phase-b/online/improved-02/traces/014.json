@@ -1,0 +1,847 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-024",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base",
+      "knowledge_search",
+      "deepresearch_retrieval"
+    ],
+    "case_id": "dev-s02-024",
+    "duration_ms": 22036.15629998967,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-024：核查地址脱敏的数量上限，并判断撤销后的旧链接是否仍有效，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-024。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "a56e041e796b3bc98cd0c6e2970f88541448e8258fe77e5fe9cff72d7ddbf9d2",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 1,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-024 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-024-e1"
+              ],
+              "hits": [
+                {
+                  "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+                  "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+                }
+              ],
+              "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "eabe476fbf2d9d5dbf5c4172559dc04bdf5bc240f846fc7cb2fe4157287dd741",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 2,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+          "tool": "knowledge_search",
+          "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-024 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "ad54fa39fd198b2ff3aa7b0537b363a88c52df14148b46a9e0a8a5f92d420211",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 3,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested deepresearch_retrieval.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: deepresearch_retrieval.",
+        "payload": {
+          "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+          "tool": "deepresearch_retrieval",
+          "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "retrieval_scopes": [
+              "docs"
+            ],
+            "user_query": "DS02-RAG_KNOWLEDGE-024"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks deepresearch_retrieval as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "deepresearch_retrieval",
+          "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+            "tool_name": "deepresearch_retrieval",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "1e5c25d703b1aefdab27810bfc6d047f92801aeda96e0c228a4baa4116473825",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 4,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_3aced351af044aefae935f34",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: duplicate_tool_call.",
+        "payload": {
+          "error": null,
+          "result": {
+            "completion_envelope": {
+              "business_evidence_added": false,
+              "empty_terminal_disclosure_added": true,
+              "final_answer_sha256": "c4c08d5b728ece8cd340e8a4d6cf56371afb4847b6d6d5e2aa99c76da75bac2d",
+              "original_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+              "runtime_status": "failed",
+              "stop_reason": "duplicate_tool_call",
+              "version": "completion_envelope_v1"
+            },
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested deepresearch_retrieval.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_3aced351af044aefae935f34",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "执行失败，尚未形成可验证的完整结论；已有结果可能不完整。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 2,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-024-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+                      "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+                    }
+                  ],
+                  "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+                "tool_name": "deepresearch_retrieval",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "duplicate_tool_call",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-024-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+                      "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+                    }
+                  ],
+                  "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+                "tool_name": "deepresearch_retrieval",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-024：核查地址脱敏的数量上限，并判断撤销后的旧链接是否仍有效，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-024。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {}
+          },
+          "stop_reason": "duplicate_tool_call"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-024-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base",
+      "knowledge_search",
+      "deepresearch_retrieval"
+    ],
+    "final_answer": "执行失败，尚未形成可验证的完整结论；已有结果可能不完整。",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 2,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "deepresearch_retrieval"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+        "tool_name": "deepresearch_retrieval"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 225,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "43a98560-05bc-4d2f-9e4b-25358e5c87bf",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 219,
+        "provider_attempt": 1,
+        "request_hash": "399fd5acd3092c8dac5c7b4dfd2c4bfbb695a954f9f5545394b39a005a2f97eb",
+        "reserved_tokens": 1696,
+        "response_hash": "a903c34cc37b827b03d7430151a3c9446f042ce8e8eacd5ff8e6bb08217ade4a",
+        "status": "succeeded",
+        "total_tokens": 225,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3579,
+        "completion_tokens": 104,
+        "error_code": null,
+        "id": "10a96b4f-7dfd-4486-8cb7-9a094219b024",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3475,
+        "provider_attempt": 1,
+        "request_hash": "9f8fd493b6afc1bdcbe813bc2a71be7129b7a1406ea7a41224a799ae966e3b58",
+        "reserved_tokens": 15242,
+        "response_hash": "8f78881d3bc6c3314f6e4e96c55b9a19dd344c67528f5e589a6e389509ebd2f9",
+        "status": "succeeded",
+        "total_tokens": 3579,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3869,
+        "completion_tokens": 50,
+        "error_code": null,
+        "id": "d03304df-590c-479c-953b-74e9d8b33a61",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3819,
+        "provider_attempt": 1,
+        "request_hash": "65499ce94b7eaece02cd7e0f67aeae789ba2404967b6b08924144035da6b36f0",
+        "reserved_tokens": 16488,
+        "response_hash": "32e721a51bef87bf4e3c24d5a167cc2ff0f1aa850f17726105d74b0448b1aa2c",
+        "status": "succeeded",
+        "total_tokens": 3869,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4149,
+        "completion_tokens": 75,
+        "error_code": null,
+        "id": "04cf32e8-0cc1-4635-8161-4286bb85e5c5",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4074,
+        "provider_attempt": 1,
+        "request_hash": "4a07a739e1d4f6196322051f7b7b082931360fac2ed6eb0b7c3c55330d7a0ec4",
+        "reserved_tokens": 17440,
+        "response_hash": "85692b0f07cc25677ff8fec8de7e42111f337a468244ceb98ec386c1b05bd932",
+        "status": "succeeded",
+        "total_tokens": 4149,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4164,
+        "completion_tokens": 53,
+        "error_code": null,
+        "id": "29468fc6-2200-4923-84e1-62e14352be60",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4111,
+        "provider_attempt": 1,
+        "request_hash": "6fb76d149f855b7a5c39868c960e665e8f6f903068954386eac0b21c60743243",
+        "reserved_tokens": 17552,
+        "response_hash": "b780ebc0962143e02f7794a9a3c44fde4d7fc810cdc96cd263712af33b67299e",
+        "status": "succeeded",
+        "total_tokens": 4164,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_06496d27a3344361aaa15ee6",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-024-e1"
+          ],
+          "hits": [
+            {
+              "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+              "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+            }
+          ],
+          "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:1:773329e5064e46bb",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_cdc630e01db84acdbf2f78ee",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:2:1c4e8e15cdbdc989",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_7ae4497c048c4fb985b430de",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "283087c5-fdd3-4781-9426-eed43fa6c572:dynamic:3:9076c5505e78e659",
+        "tool_name": "deepresearch_retrieval",
+        "trust": null,
+        "turn": 3
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "duplicate_tool_call",
+    "terminal_status": "failed",
+    "token_usage": 15986,
+    "turns": 4,
+    "verifier_accepted": null
+  }
+}

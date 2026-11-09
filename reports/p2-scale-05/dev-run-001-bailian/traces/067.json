@@ -1,0 +1,757 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-055",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-055",
+    "duration_ms": 13815.484100021422,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-055：核查采购验收的并发额度，并明确删除与归档对可查询性的差异，给出文档支持的边界判断。先 error_code_query 查询 ERR-755，再查 DS02-FAULT_DIAGNOSIS-055 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+          "tool": "error_code_query",
+          "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-755"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-755",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-055-error"
+              ],
+              "summary": "ERR-755 只表示采购验收校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-055 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-055-e2"
+              ],
+              "hits": [
+                {
+                  "content": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。",
+                  "path": "synthetic://development/dev-s02-055/DS02-FAULT_DIAGNOSIS-055"
+                }
+              ],
+              "summary": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-755 仅表示采购验收校验未满足；规则文档给出并发额度 422（备用值 176 不生效，版本 D-rev-57），并说明归档保留只读查询、删除不可查询。根因未确认，未推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-055-error",
+            "dev-s02-055-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-error"
+              ],
+              "text": "ERR-755 的含义是「校验未满足」",
+              "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-e2"
+              ],
+              "text": "采购验收的并发额度为 422，备用值 176 不生效，当前版本 D-rev-57，归档保留只读查询而删除不可查询",
+              "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据已观测的 error_code_query 与 search_knowledge_base 结果，说明 ERR-755 的错误含义、采购验收并发额度与删除/归档可查询性差异，并声明根因未确认。",
+          "evidence_refs": [
+            "dev-s02-055-error",
+            "dev-s02-055-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-error"
+              ],
+              "text": "ERR-755 的含义是「校验未满足」",
+              "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-055-e2"
+              ],
+              "text": "采购验收的并发额度为 422，备用值 176 不生效，当前版本 D-rev-57；归档保留只读查询而删除不可查询",
+              "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-755 仅表示采购验收校验未满足；规则文档给出并发额度 422（备用值 176 不生效，版本 D-rev-57），并说明归档保留只读查询、删除不可查询。根因未确认，未推断已恢复。",
+                "evidence_refs": [
+                  "dev-s02-055-error",
+                  "dev-s02-055-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-055-error"
+                    ],
+                    "text": "ERR-755 的含义是「校验未满足」",
+                    "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-055-e2"
+                    ],
+                    "text": "采购验收的并发额度为 422，备用值 176 不生效，当前版本 D-rev-57，归档保留只读查询而删除不可查询",
+                    "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据已观测的 error_code_query 与 search_knowledge_base 结果，说明 ERR-755 的错误含义、采购验收并发额度与删除/归档可查询性差异，并声明根因未确认。",
+                "evidence_refs": [
+                  "dev-s02-055-error",
+                  "dev-s02-055-e2"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-055-error"
+                    ],
+                    "text": "ERR-755 的含义是「校验未满足」",
+                    "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-055-e2"
+                    ],
+                    "text": "采购验收的并发额度为 422，备用值 176 不生效，当前版本 D-rev-57；归档保留只读查询而删除不可查询",
+                    "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-755",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-055-error"
+                  ],
+                  "summary": "ERR-755 只表示采购验收校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-055-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。",
+                      "path": "synthetic://development/dev-s02-055/DS02-FAULT_DIAGNOSIS-055"
+                    }
+                  ],
+                  "summary": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-755",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-055-error"
+                  ],
+                  "summary": "ERR-755 只表示采购验收校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-055-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。",
+                      "path": "synthetic://development/dev-s02-055/DS02-FAULT_DIAGNOSIS-055"
+                    }
+                  ],
+                  "summary": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-055：核查采购验收的并发额度，并明确删除与归档对可查询性的差异，给出文档支持的边界判断。先 error_code_query 查询 ERR-755，再查 DS02-FAULT_DIAGNOSIS-055 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare search_knowledge_base assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-055-error",
+      "dev-s02-055-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 229,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "fe7b0354-fa7e-43f3-a840-a952c83f82a6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 223,
+        "provider_attempt": 1,
+        "request_hash": "1afaf68e7ec9f916a2ba7fd96b7f15e131838ce67f5c75518a1de4d6074f6d79",
+        "reserved_tokens": 1698,
+        "response_hash": "32fd3147bd03a34276ec632baa488188c88e00862f9b37c5e48afa9346c786de",
+        "status": "succeeded",
+        "total_tokens": 229,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3223,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "48f3ccf3-89f3-4b70-8c44-4858107795b6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3122,
+        "provider_attempt": 1,
+        "request_hash": "ac01a1bab01de0de8f31d01f8239ebdcca46fd66df523445dc50b30194727430",
+        "reserved_tokens": 13270,
+        "response_hash": "4698881e3b7da066274ee1c5e33ddbb283c192c771b278ca3a41753d33083eac",
+        "status": "succeeded",
+        "total_tokens": 3223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3505,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "1a13ea7d-2620-4ac2-bc6a-4f7588680cac",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3393,
+        "provider_attempt": 1,
+        "request_hash": "f08b554f705ed346a859e5ff2cf427371a818d7cc4dfd30a2137e61e1b347ec6",
+        "reserved_tokens": 14277,
+        "response_hash": "614cabc23acdbd7baf1f7fe40f6d26705b7296eb717e6533b503ab5c3f833da0",
+        "status": "succeeded",
+        "total_tokens": 3505,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4587,
+        "completion_tokens": 834,
+        "error_code": null,
+        "id": "152ab39c-5b69-4323-b00a-447145894ab2",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3753,
+        "provider_attempt": 1,
+        "request_hash": "b69cc63151f2adae4061c42998d979667bc8b633d00c90555bafd12925f1b495",
+        "reserved_tokens": 15559,
+        "response_hash": "9a46c713fb20375141113cc0a2a3c354d42886f8f8a639ab682acd6f95b865de",
+        "status": "succeeded",
+        "total_tokens": 4587,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2520,
+        "completion_tokens": 540,
+        "error_code": null,
+        "id": "879898a4-a498-4c5a-8d54-b1c9251e8ce9",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1980,
+        "provider_attempt": 1,
+        "request_hash": "93442787b3370e25e08a25049705ffb72f8f16c699abb45b0e77fcc8df424af7",
+        "reserved_tokens": 8977,
+        "response_hash": "86b73bba8fa2f56ca85561c6adf82f130943350607562baaa8eecade02f4a95d",
+        "status": "succeeded",
+        "total_tokens": 2520,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_14b157ee42e44a48a7e8705f",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-755",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-055-error"
+          ],
+          "summary": "ERR-755 只表示采购验收校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:1:a813fc648e59c8f1",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_9d9893e28ffa46f89f0b2585",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-055-e2"
+          ],
+          "hits": [
+            {
+              "content": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。",
+              "path": "synthetic://development/dev-s02-055/DS02-FAULT_DIAGNOSIS-055"
+            }
+          ],
+          "summary": "采购验收的并发额度为 422，备用值 176 不生效。当前版本 D-rev-57。 归档保留只读查询而删除不可查询。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "1ceff109-8204-405c-a8a6-5ae27efc01b3:dynamic:2:9b9ab932bbe50fd9",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 14064,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}
