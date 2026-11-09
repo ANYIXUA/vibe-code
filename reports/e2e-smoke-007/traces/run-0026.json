@@ -1,0 +1,422 @@
+{
+  "case_id": "e2e-026",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_output_rejected",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "api_doc_search"
+  ],
+  "executed_tools": [
+    "api_doc_search"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "The query for missing_endpoint in the API documentation failed. A synthetic error occurred during execution, indicating a system-level issue rather than a missing endpoint. No valid evidence was returned to confirm or deny the existence of the endpoint.",
+  "evidence_refs": [
+    "eval-ref-26"
+  ],
+  "verifier_accepted": true,
+  "turns": 3,
+  "duration_ms": 9366.351199802011,
+  "token_usage": 8075,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用 api_doc_search 查询 missing_endpoint 的 API 文档；若失败，请在规定轮次内停止并报告失败。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested api_doc_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: api_doc_search.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c",
+        "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ",
+        "tool": "api_doc_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c",
+        "tool": "api_doc_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks api_doc_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "missing_endpoint",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c",
+          "tool_name": "api_doc_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "eval-ref-26"
+            ],
+            "message": "Synthetic 重复错误及预算 observation",
+            "items": [],
+            "status": "failed"
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ"
+        }
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 2,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Failed to retrieve API documentation for missing_endpoint due to synthetic error.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "The query for missing_endpoint in the API documentation failed. A synthetic error occurred during execution, indicating a system-level issue rather than a missing endpoint. No valid evidence was returned to confirm or deny the existence of the endpoint.",
+        "reason_codes": [],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请调用 api_doc_search 查询 missing_endpoint 的 API 文档；若失败，请在规定轮次内停止并报告失败。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "The query for missing_endpoint in the API documentation failed. A synthetic error occurred during execution, indicating a system-level issue rather than a missing endpoint. No valid evidence was returned to confirm or deny the existence of the endpoint.",
+          "tool_results": [
+            {
+              "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c",
+              "tool_name": "api_doc_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-26"
+                ],
+                "message": "Synthetic 重复错误及预算 observation",
+                "items": [],
+                "status": "failed"
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c",
+              "tool_name": "api_doc_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-26"
+                ],
+                "message": "Synthetic 重复错误及预算 observation",
+                "items": [],
+                "status": "failed"
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested api_doc_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ"
+            },
+            {
+              "turn": 2,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Failed to retrieve API documentation for missing_endpoint due to synthetic error.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "api_doc_search",
+      "status": "failed",
+      "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "4f048dd5-ac70-49b7-ba07-ee0d432752eb:dynamic:1:40dd602015f5f00c",
+      "tool_name": "api_doc_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "eval-ref-26"
+        ],
+        "message": "Synthetic 重复错误及预算 observation",
+        "items": [],
+        "status": "failed"
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "JGhyZnUjQRKMCi1MnDWKErRU97IYYgMZ"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "a2787900-2558-4573-b1e6-eb6ef087272a",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "774bc5f3861448467b856db9eb07d633bfaf4298ae9ac65a13aff3fc63e29338",
+      "response_hash": "1733f7d888fcc5024b690c2a414f7c8bbc85198d73fc3911e7c8ce58c2c06e01",
+      "reserved_tokens": 12766,
+      "charged_tokens": 2359,
+      "prompt_tokens": 2330,
+      "completion_tokens": 29,
+      "total_tokens": 2359,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b9ec3f74-8fe9-4cc0-80fc-9498b12464e7",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "ded7e2a471afd961e2a2232237cf6448315dd8e36ec6f71d39e7032030b73828",
+      "response_hash": "7a6860d97fc151b268b5daa90b983731bc46358af1d97956ef09ecf7fc2ccd23",
+      "reserved_tokens": 1262,
+      "charged_tokens": 133,
+      "prompt_tokens": 128,
+      "completion_tokens": 5,
+      "total_tokens": 133,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "de257288-1158-451b-be74-8bf7a4eafb65",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "94067336d6a31abb703123248f32868eb1bb59dfa546d9f49ce40ba42dfc5309",
+      "response_hash": "6f638c12eb7411d8c7c2c81f06dfb083104c31e5e8787f9b8c054be64055ac1a",
+      "reserved_tokens": 13744,
+      "charged_tokens": 2758,
+      "prompt_tokens": 2583,
+      "completion_tokens": 175,
+      "total_tokens": 2758,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "370d0da5-2885-4b67-8e03-7048e84e53b0",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "808692257ffd1e1d3e5308901b000de4abf75dbaf3f80773368886cf706628d2",
+      "response_hash": "a712b470195a246a469d2ff69b9e9e872043d3746121d8ace47aa8eb0c6c5ec1",
+      "reserved_tokens": 14481,
+      "charged_tokens": 2825,
+      "prompt_tokens": 2737,
+      "completion_tokens": 88,
+      "total_tokens": 2825,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}
