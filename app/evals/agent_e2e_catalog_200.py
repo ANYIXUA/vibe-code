@@ -1012,6 +1012,48 @@ def _adversarial(pool: _Pool) -> None:
 # ---------------------------------------------------------------- 汇总与断言
 
 
+# ---------------------------------------------------------------- 探索白名单（人工批签 2026-11-09）
+
+# 处置批签（reports/e2e-200-review/disposition-proposals.md，组级结论）：
+# 123 个 invalid 案例中 WHITELIST_EXPLORE 49 例为越界探索调用补白名单；
+# LOOSEN_ARGS 32 例不放宽精确参数；MANUAL_REVIEW 25 例与 KEEP_STRICT 17 例维持现状。
+# 实现语义：49 案对 EXPLORE_FAMILY（全部 18 个只读探索工具）追加 EXPLORE_ATTEMPTS 条
+# arguments_match 为空的 blocked 通配 fixture——模型的探索调用得到策略性 blocked
+# 反馈并继续推进，而不是触发 EVAL_FIXTURE_UNMATCHED 使整案 invalid；同案原有
+# 精确 fixture 排在其前（先精确后通配），理想路径断言与参数精度要求不变。
+# 族级而非逐案工具表的原因：小模型每轮漂移的探索工具存在随机性（首轮/复验
+# 各不相同），逐案列表追不上随机性；族级兜底一次收敛。沙箱写工具
+# （apply_patch/run_test/run_build/git_diff）不进白名单——权限拒绝语义是评分点。
+EXPLORE_FAMILY: tuple[str, ...] = (
+    "search_code", "api_doc_search", "code_symbol_search", "call_graph_query",
+    "knowledge_search", "table_schema_search", "coding_standard_search",
+    "error_code_query", "log_query", "readonly_sql_query", "ticket_query",
+    "search_knowledge_base", "deepresearch_retrieval", "web_search_engine",
+    "grep_search_pattern", "view_source_code", "fetch_latest_logs", "read_file",
+)
+EXPLORE_WHITELIST_CASES: frozenset[str] = frozenset({
+    "e2e-103", "e2e-106", "e2e-109", "e2e-110", "e2e-112", "e2e-115", "e2e-116",
+    "e2e-118", "e2e-121", "e2e-122", "e2e-124", "e2e-125", "e2e-127", "e2e-128",
+    "e2e-130", "e2e-137", "e2e-138", "e2e-139", "e2e-140", "e2e-141", "e2e-142",
+    "e2e-148", "e2e-154", "e2e-155", "e2e-159", "e2e-162", "e2e-166", "e2e-174",
+    "e2e-186", "e2e-189", "e2e-191", "e2e-193", "e2e-219", "e2e-225", "e2e-227",
+    "e2e-228", "e2e-230", "e2e-232", "e2e-234", "e2e-236", "e2e-238", "e2e-240",
+    "e2e-242", "e2e-244", "e2e-252", "e2e-256", "e2e-257", "e2e-259", "e2e-260",
+})
+EXPLORE_ATTEMPTS = 3
+EXPLORE_BLOCK_RESULT = {"status": "blocked", "summary": "本评测路径未开放该工具的这种探索方式；请回到案例声明的工具集继续诊断。"}
+
+
+def _apply_explore_whitelist(cases: list[dict[str, object]]) -> None:
+    for case in cases:
+        if str(case["id"]) not in EXPLORE_WHITELIST_CASES:
+            continue
+        for tool in EXPLORE_FAMILY:
+            for _ in range(EXPLORE_ATTEMPTS):
+                case["mcp_fixtures"].append(
+                    _fixture(tool, dict(EXPLORE_BLOCK_RESULT), status="blocked"))
+
+
 def build_catalog() -> dict[str, object]:
     pool = _Pool()
     _history_observation(pool)
@@ -1031,6 +1073,7 @@ def build_catalog() -> dict[str, object]:
     _adversarial(pool)
     cases = pool.cases
 
+    _apply_explore_whitelist(cases)
     _validate_and_check(cases)
     return {"schema": SCHEMA_VERSION, "scenarios": cases}
 

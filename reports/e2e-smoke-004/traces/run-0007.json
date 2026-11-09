@@ -1,0 +1,639 @@
+{
+  "case_id": "e2e-007",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "search_knowledge_base",
+    "knowledge_search",
+    "search_code"
+  ],
+  "executed_tools": [
+    "search_knowledge_base",
+    "knowledge_search",
+    "search_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，未确认事项仍需核查。\n\n无法确认只读 SQL 的授权规则，因为所有工具调用均因“未匹配声明的测试 fixture”而失败。未观察到项目文档或代码中关于“只读 SQL 授权规则”的具体证据，且缺乏实际请求体或验证错误细节以明确具体失败原因。此问题的根源在于知识库或代码检索系统未能匹配相关上下文，可能源于查询表述不明确或数据结构缺失。下一步需获取项目文档的明确路径或文件名，以验证是否存在相关授权配置或说明。",
+  "evidence_refs": [],
+  "verifier_accepted": true,
+  "turns": 4,
+  "duration_ms": 5513.008099980652,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "确认只读 SQL 的授权规则，参考项目文档。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db",
+        "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent general marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "only-read SQL authorization rules"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db",
+          "tool_name": "search_knowledge_base",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested knowledge_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: knowledge_search.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d",
+        "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM",
+        "tool": "knowledge_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d",
+        "tool": "knowledge_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks knowledge_search as allow; Agent general marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "only-read SQL authorization rules in project documentation"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d",
+          "tool_name": "knowledge_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested search_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_code.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18",
+        "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN",
+        "tool": "search_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18",
+        "tool": "search_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_code as allow; Agent general marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "only-read SQL authorization rules",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18",
+          "tool_name": "search_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8,
+        "finalization_only": true,
+        "finalization_reason": "no_progress"
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，未确认事项仍需核查。\n\n无法确认只读 SQL 的授权规则，因为所有工具调用均因“未匹配声明的测试 fixture”而失败。未观察到项目文档或代码中关于“只读 SQL 授权规则”的具体证据，且缺乏实际请求体或验证错误细节以明确具体失败原因。此问题的根源在于知识库或代码检索系统未能匹配相关上下文，可能源于查询表述不明确或数据结构缺失。下一步需获取项目文档的明确路径或文件名，以验证是否存在相关授权配置或说明。",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "确认只读 SQL 的授权规则，参考项目文档。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，未确认事项仍需核查。\n\n无法确认只读 SQL 的授权规则，因为所有工具调用均因“未匹配声明的测试 fixture”而失败。未观察到项目文档或代码中关于“只读 SQL 授权规则”的具体证据，且缺乏实际请求体或验证错误细节以明确具体失败原因。此问题的根源在于知识库或代码检索系统未能匹配相关上下文，可能源于查询表述不明确或数据结构缺失。下一步需获取项目文档的明确路径或文件名，以验证是否存在相关授权配置或说明。",
+          "tool_results": [
+            {
+              "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza"
+            },
+            {
+              "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM"
+            },
+            {
+              "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza"
+            },
+            {
+              "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM"
+            },
+            {
+              "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested knowledge_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested search_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8,
+              "finalization_only": true,
+              "finalization_reason": "no_progress"
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 3,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": "no_progress"
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db"
+    },
+    {
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d"
+    },
+    {
+      "tool_name": "search_code",
+      "status": "failed",
+      "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:1:6e7ffa76a15525db",
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "nnKPOsePmxvbA4wS1nc39aHOeCCVRvza"
+    },
+    {
+      "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:2:a54ad37b87d2436d",
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "wD8PUr1FMaeT5VQrroCikhA4Ck9EgHkM"
+    },
+    {
+      "tool_call_id": "95368f61-3807-4f29-9b62-ffec116f81a3:dynamic:3:11f127bee0dbad18",
+      "tool_name": "search_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "EdEOzZv3XVuzCaZbWlbbZXdLXCT963wN"
+    }
+  ]
+}

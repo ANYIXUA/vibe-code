@@ -1,0 +1,1018 @@
+{
+  "case_id": "e2e-103",
+  "terminal_status": "failed",
+  "stop_reason": "verification_failed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "verification_failed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_knowledge_base",
+    "grep_search_pattern",
+    "view_source_code"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_knowledge_base",
+    "grep_search_pattern",
+    "view_source_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "无法验证所提议的最终结论；未满足的证据门禁：TOOL_CLAIM_TEXT_MISMATCH, TOOL_CLAIM_NOT_DECLARED, TOOL_CLAIM_EVIDENCE_MISMATCH",
+  "evidence_refs": [
+    "ev-o-0-2-0",
+    "ev-o-0-2-1",
+    "ev-o-0-2-2"
+  ],
+  "verifier_accepted": false,
+  "turns": 6,
+  "duration_ms": 41400.28259996325,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "复杂复盘 Run run-1006:svc-payment-gateway 在 限流告警 后修复失败。请链式执行 error_code_query 查 HTTP-429、search_knowledge_base 检索处置、grep_search_pattern 搜索 FetchCoordinator,按 Observation 逐层给出结论,不得跳步。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 6,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 6,
+        "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0",
+        "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "HTTP-429"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "HTTP-429",
+              "meaning": "上游配额限流触发 Retry-After,客户端瞬时流量超出窗口额度(脱敏复盘样本)",
+              "suggestions": [
+                "核对限流阈值与客户端退避重试策略"
+              ]
+            },
+            "evidence_refs": [
+              "ev-o-0-2-0"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 6,
+        "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e",
+        "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "HTTP-429 限流告警 处置流程"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": [
+              {
+                "path": "docs/runbooks/svc-payment-gateway.md",
+                "content": "限流告警处置:核对限流阈值与客户端退避重试策略;另见《值班处置手册》。",
+                "line_start": 1,
+                "line_end": 6
+              }
+            ],
+            "evidence_refs": [
+              "ev-o-0-2-1"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 6,
+        "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061",
+        "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "FetchCoordinator"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "matches": [
+              {
+                "file_path": "app/services/payment_ledger.py",
+                "line_number": 42,
+                "text": "FetchCoordinator 报错路径专项检查"
+              }
+            ],
+            "evidence_refs": [
+              "ev-o-0-2-2"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 6,
+        "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0",
+        "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/services/payment_ledger.py",
+          "line_start": 40,
+          "line_end": 50
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0",
+          "tool_name": "view_source_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "status": "blocked",
+            "summary": "本评测路径未开放该工具的这种探索方式；请回到案例声明的工具集继续诊断。"
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 6
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare claim_type assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 5
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 6,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "已通过 search_knowledge_base 检索到限流告警处置流程需核对限流阈值与客户端退避重试策略",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23",
+            "claim_type": "found",
+            "evidence_refs": [
+              "ev-o-0-2-1"
+            ]
+          },
+          {
+            "text": "已通过 grep_search_pattern 定位到 FetchCoordinator 报错路径专项检查位于 app/services/payment_ledger.py 第42行",
+            "tool_name": "grep_search_pattern",
+            "tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo",
+            "claim_type": "found",
+            "evidence_refs": [
+              "ev-o-0-2-2"
+            ]
+          },
+          {
+            "text": "尝试调用 view_source_code 查看 app/services/payment_ledger.py 代码上下文被系统阻断，系统返回错误说明该路径未开放该工具的探索方式",
+            "tool_name": "view_source_code",
+            "tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M",
+            "claim_type": "executed",
+            "evidence_refs": [
+              "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0"
+            ]
+          }
+        ],
+        "decision_summary": "在执行链式诊断过程中，已成功完成 error_code_query 对 HTTP-429 限流告警处置流程的检索，确认了需核对限流阈值与客户端退避重试策略；同时通过 grep_search_pattern 成功定位到 'FetchCoordinator' 相关代码路径（位于 app/services/payment_ledger.py 第42行）。然而，尝试调用 view_source_code 查看该文件上下文时被系统阻断，系统明确指出‘本评测路径未开放该工具的这种探索方式’，因此无法获取具体代码逻辑。基于现有证据，无法进一步确认修复失败的根本原因，且无法完成对 FetchCoordinator 模块的源码级分析。最终结论：限流告警处置流程已知，但核心问题定位受阻，修复失败原因未明确。",
+        "turn_limit": 6,
+        "finalization_only": true,
+        "finalization_reason": "max_turns"
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED",
+            "TOOL_CLAIM_EVIDENCE_MISMATCH"
+          ],
+          "missing_evidence": [
+            "tool_claims.text must occur in final_answer",
+            "declare payment_ledger assertion in tool_claims",
+            "references must belong to 3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 6
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verification_failed.",
+      "payload": {
+        "stop_reason": "verification_failed",
+        "result": {
+          "topic": "复杂复盘 Run run-1006:svc-payment-gateway 在 限流告警 后修复失败。请链式执行 error_code_query 查 HTTP-429、search_knowledge_base 检索处置、grep_search_pattern 搜索 FetchCoordinator,按 Observation 逐层给出结论,不得跳步。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verification_failed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "无法验证所提议的最终结论；未满足的证据门禁：TOOL_CLAIM_TEXT_MISMATCH, TOOL_CLAIM_NOT_DECLARED, TOOL_CLAIM_EVIDENCE_MISMATCH",
+          "tool_results": [
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "HTTP-429",
+                  "meaning": "上游配额限流触发 Retry-After,客户端瞬时流量超出窗口额度(脱敏复盘样本)",
+                  "suggestions": [
+                    "核对限流阈值与客户端退避重试策略"
+                  ]
+                },
+                "evidence_refs": [
+                  "ev-o-0-2-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j"
+            },
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "docs/runbooks/svc-payment-gateway.md",
+                    "content": "限流告警处置:核对限流阈值与客户端退避重试策略;另见《值班处置手册》。",
+                    "line_start": 1,
+                    "line_end": 6
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-0-2-1"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23"
+            },
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/payment_ledger.py",
+                    "line_number": 42,
+                    "text": "FetchCoordinator 报错路径专项检查"
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-0-2-2"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo"
+            },
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "status": "blocked",
+                "summary": "本评测路径未开放该工具的这种探索方式；请回到案例声明的工具集继续诊断。"
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "HTTP-429",
+                  "meaning": "上游配额限流触发 Retry-After,客户端瞬时流量超出窗口额度(脱敏复盘样本)",
+                  "suggestions": [
+                    "核对限流阈值与客户端退避重试策略"
+                  ]
+                },
+                "evidence_refs": [
+                  "ev-o-0-2-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j"
+            },
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "docs/runbooks/svc-payment-gateway.md",
+                    "content": "限流告警处置:核对限流阈值与客户端退避重试策略;另见《值班处置手册》。",
+                    "line_start": 1,
+                    "line_end": 6
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-0-2-1"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23"
+            },
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/payment_ledger.py",
+                    "line_number": 42,
+                    "text": "FetchCoordinator 报错路径专项检查"
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-0-2-2"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo"
+            },
+            {
+              "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "status": "blocked",
+                "summary": "本评测路径未开放该工具的这种探索方式；请回到案例声明的工具集继续诊断。"
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 6,
+              "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 6,
+              "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 6,
+              "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo"
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 6,
+              "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+            },
+            {
+              "turn": 5,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 6
+            },
+            {
+              "turn": 6,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "已通过 search_knowledge_base 检索到限流告警处置流程需核对限流阈值与客户端退避重试策略",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "ev-o-0-2-1"
+                  ]
+                },
+                {
+                  "text": "已通过 grep_search_pattern 定位到 FetchCoordinator 报错路径专项检查位于 app/services/payment_ledger.py 第42行",
+                  "tool_name": "grep_search_pattern",
+                  "tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "ev-o-0-2-2"
+                  ]
+                },
+                {
+                  "text": "尝试调用 view_source_code 查看 app/services/payment_ledger.py 代码上下文被系统阻断，系统返回错误说明该路径未开放该工具的探索方式",
+                  "tool_name": "view_source_code",
+                  "tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M",
+                  "claim_type": "executed",
+                  "evidence_refs": [
+                    "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0"
+                  ]
+                }
+              ],
+              "decision_summary": "在执行链式诊断过程中，已成功完成 error_code_query 对 HTTP-429 限流告警处置流程的检索，确认了需核对限流阈值与客户端退避重试策略；同时通过 grep_search_pattern 成功定位到 'FetchCoordinator' 相关代码路径（位于 app/services/payment_ledger.py 第42行）。然而，尝试调用 view_source_code 查看该文件上下文时被系统阻断，系统明确指出‘本评测路径未开放该工具的这种探索方式’，因此无法获取具体代码逻辑。基于现有证据，无法进一步确认修复失败的根本原因，且无法完成对 FetchCoordinator 模块的源码级分析。最终结论：限流告警处置流程已知，但核心问题定位受阻，修复失败原因未明确。",
+              "turn_limit": 6,
+              "finalization_only": true,
+              "finalization_reason": "max_turns"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED",
+              "TOOL_CLAIM_EVIDENCE_MISMATCH"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare payment_ledger assertion in tool_claims",
+              "references must belong to 3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 6,
+            "hard_turns": 6,
+            "no_progress_count": 1,
+            "evidence_count": 3,
+            "last_progress_turn": 3,
+            "finalization_reason": "max_turns"
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e"
+    },
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:1:a234a72e4a76c2b0",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "HTTP-429",
+          "meaning": "上游配额限流触发 Retry-After,客户端瞬时流量超出窗口额度(脱敏复盘样本)",
+          "suggestions": [
+            "核对限流阈值与客户端退避重试策略"
+          ]
+        },
+        "evidence_refs": [
+          "ev-o-0-2-0"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "AOQWHWok3WI3uy5FLUxv80bRV7zVDv1j"
+    },
+    {
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:2:8e713683e414a94e",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": [
+          {
+            "path": "docs/runbooks/svc-payment-gateway.md",
+            "content": "限流告警处置:核对限流阈值与客户端退避重试策略;另见《值班处置手册》。",
+            "line_start": 1,
+            "line_end": 6
+          }
+        ],
+        "evidence_refs": [
+          "ev-o-0-2-1"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "MEMogF1ITYuLhiQPjlf6fxOegYbZTO23"
+    },
+    {
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:3:09a087339661d061",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/services/payment_ledger.py",
+            "line_number": 42,
+            "text": "FetchCoordinator 报错路径专项检查"
+          }
+        ],
+        "evidence_refs": [
+          "ev-o-0-2-2"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "k1o56awTpJy6WwqJbyJX6O6Rym0xHuQo"
+    },
+    {
+      "tool_call_id": "48604239-3ce0-452c-a32d-5c06ae9fb92a:dynamic:4:0dc86a805f54d6e0",
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "status": "blocked",
+        "summary": "本评测路径未开放该工具的这种探索方式；请回到案例声明的工具集继续诊断。"
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "3XZhLTBanqBgbydZjdyEibXqhLBTJQ0M"
+    }
+  ],
+  "fixture_unmatched_records": []
+}

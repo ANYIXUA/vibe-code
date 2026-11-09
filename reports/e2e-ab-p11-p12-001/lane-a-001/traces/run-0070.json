@@ -1,0 +1,492 @@
+{
+  "case_id": "e2e-024",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "在知识库中对 'NONEXISTENT-X' 进行检索，未发现任何匹配结果，因此无法提供任何修复步骤或业务证据。",
+  "evidence_refs": [
+    "eval-ref-24"
+  ],
+  "verifier_accepted": true,
+  "turns": 3,
+  "duration_ms": 10471.202100161463,
+  "token_usage": 9037,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用 search_knowledge_base 检索 NONEXISTENT-X，若无结果不要编造修复步骤。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+        "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "NONEXISTENT-X"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "eval-ref-24"
+            ],
+            "message": "Synthetic 空检索处理 observation",
+            "hits": [],
+            "status": "not_found"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "检索 'NONEXISTENT-X' 未找到任何结果",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+            "claim_type": "found",
+            "evidence_refs": [
+              "eval-ref-24"
+            ]
+          }
+        ],
+        "decision_summary": "检索 'NONEXISTENT-X' 未找到任何结果，未编造修复步骤。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_RESULT_NOT_VERIFIED"
+          ],
+          "missing_evidence": [
+            "nonempty contracted result required: 5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "在知识库中对 'NONEXISTENT-X' 进行检索，未发现任何匹配结果",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+            "claim_type": "executed",
+            "evidence_refs": [
+              "eval-ref-24",
+              "tool:5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649"
+            ]
+          }
+        ],
+        "decision_summary": "检索 'NONEXISTENT-X' 未返回任何有效结果，且未提供非空业务证据，因此无法支持 'found' 声称。已修正工具声明以符合实际观察结果。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "在知识库中对 'NONEXISTENT-X' 进行检索，未发现任何匹配结果，因此无法提供任何修复步骤或业务证据。",
+        "reason_codes": [],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请调用 search_knowledge_base 检索 NONEXISTENT-X，若无结果不要编造修复步骤。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "在知识库中对 'NONEXISTENT-X' 进行检索，未发现任何匹配结果，因此无法提供任何修复步骤或业务证据。",
+          "tool_results": [
+            {
+              "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-24"
+                ],
+                "message": "Synthetic 空检索处理 observation",
+                "hits": [],
+                "status": "not_found"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-24"
+                ],
+                "message": "Synthetic 空检索处理 observation",
+                "hits": [],
+                "status": "not_found"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "检索 'NONEXISTENT-X' 未找到任何结果",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "eval-ref-24"
+                  ]
+                }
+              ],
+              "decision_summary": "检索 'NONEXISTENT-X' 未找到任何结果，未编造修复步骤。",
+              "turn_limit": 8,
+              "verification_rejected": true
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "在知识库中对 'NONEXISTENT-X' 进行检索，未发现任何匹配结果",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+                  "claim_type": "executed",
+                  "evidence_refs": [
+                    "eval-ref-24",
+                    "tool:5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649"
+                  ]
+                }
+              ],
+              "decision_summary": "检索 'NONEXISTENT-X' 未返回任何有效结果，且未提供非空业务证据，因此无法支持 'found' 声称。已修正工具声明以符合实际观察结果。",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "5528aabd-06e4-4845-aa6e-7076a3626315:dynamic:1:71c4f0bd0f51f649",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "eval-ref-24"
+        ],
+        "message": "Synthetic 空检索处理 observation",
+        "hits": [],
+        "status": "not_found"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "I3HhkCz14WU5B10osNQKG52iQF4eIxsO"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "2b3b0842-9148-4380-8c1e-454ad21e4a1a",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "2d60ddbbe1341a98f7506e401e1ed3f03da8afeb0a65cbbff7b240e6680b9751",
+      "response_hash": "1e783a6f30ed8f9b633fdcf01352da5e5a79d5ba204d8fb73b8c1be218489ac2",
+      "reserved_tokens": 12737,
+      "charged_tokens": 2353,
+      "prompt_tokens": 2328,
+      "completion_tokens": 25,
+      "total_tokens": 2353,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "3d3ea48d-390e-4341-85c1-ea4b3df48897",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "26e2dc1533890a5cf012465b1472b992c419ea909c21ce786390d87861c0a4f0",
+      "response_hash": "ecfc24ce4558e58430657a80ae4b02734c50a7ea244466e48088e1b47ef0f670",
+      "reserved_tokens": 1233,
+      "charged_tokens": 131,
+      "prompt_tokens": 126,
+      "completion_tokens": 5,
+      "total_tokens": 131,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "efc0ebeb-7356-4f20-9649-65d2d5c76adc",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f9e7669c9cbb002f1e1c3dac480b26798e8ad1ab96143c9874a74225b388c066",
+      "response_hash": "09461b6a070e18946c77f8b025bebc73bc5af306cbfcd35726058d717e88311a",
+      "reserved_tokens": 13698,
+      "charged_tokens": 2757,
+      "prompt_tokens": 2582,
+      "completion_tokens": 175,
+      "total_tokens": 2757,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "2d7d2d5b-78f0-45c8-91a9-2cc90c2bbe04",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "4d9e7b7f9b279cf51008870ab3c371b5ec44a49bc2759ccdf7d1daf4c50c4f53",
+      "response_hash": "dd1d8d3734482fbe19d397243153261e7386438be0503cfa75ef14852d02be78",
+      "reserved_tokens": 16543,
+      "charged_tokens": 3796,
+      "prompt_tokens": 3506,
+      "completion_tokens": 290,
+      "total_tokens": 3796,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

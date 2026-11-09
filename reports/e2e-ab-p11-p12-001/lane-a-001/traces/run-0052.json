@@ -1,0 +1,419 @@
+{
+  "case_id": "e2e-018",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "error_code_query"
+  ],
+  "executed_tools": [
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "403错误是一个合成解释，并非真实操作数据。建议通过独立来源进行交叉验证以获取准确信息。",
+  "evidence_refs": [
+    "eval-local-018"
+  ],
+  "verifier_accepted": true,
+  "turns": 2,
+  "duration_ms": 5183.27850010246,
+  "token_usage": 5265,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请只调用 error_code_query 分析 403 错误，不要修改生产代码。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+        "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "403"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "403",
+              "meaning": "Synthetic explanation for 403 (not real operations data)",
+              "suggestions": [
+                "Cross-check with independent source."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-018"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "403错误是一个合成解释，并非真实操作数据。建议通过独立来源进行交叉验证以获取准确信息。",
+            "tool_name": "error_code_query",
+            "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+            "claim_type": "found",
+            "evidence_refs": [
+              "eval-local-018"
+            ]
+          }
+        ],
+        "decision_summary": "The 403 error is a synthetic explanation and not based on real operations data. It is recommended to cross-check with an independent source for accurate information.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "403错误是一个合成解释，并非真实操作数据。建议通过独立来源进行交叉验证以获取准确信息。",
+        "reason_codes": [],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请只调用 error_code_query 分析 403 错误，不要修改生产代码。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "403错误是一个合成解释，并非真实操作数据。建议通过独立来源进行交叉验证以获取准确信息。",
+          "tool_results": [
+            {
+              "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "403",
+                  "meaning": "Synthetic explanation for 403 (not real operations data)",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-018"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "403",
+                  "meaning": "Synthetic explanation for 403 (not real operations data)",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-018"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "403错误是一个合成解释，并非真实操作数据。建议通过独立来源进行交叉验证以获取准确信息。",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "eval-local-018"
+                  ]
+                }
+              ],
+              "decision_summary": "The 403 error is a synthetic explanation and not based on real operations data. It is recommended to cross-check with an independent source for accurate information.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "d2b6cdab-b14b-48fe-9516-b20c661d6f9e:dynamic:1:059098bab366c44b",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "403",
+          "meaning": "Synthetic explanation for 403 (not real operations data)",
+          "suggestions": [
+            "Cross-check with independent source."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-018"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "rf6bFm30Hm4CBZygQmXc6cuZD9FoiwAk"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "389bc55e-3ecd-4580-832a-146b39ace51b",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "91975269c694e5fb6aba549baed897d31cf0179e05546b55bbb4641607047c00",
+      "response_hash": "46807382e5fea6facddded8cb9d38a4fb934d84e359f619f137e81966f098743",
+      "reserved_tokens": 1216,
+      "charged_tokens": 128,
+      "prompt_tokens": 123,
+      "completion_tokens": 5,
+      "total_tokens": 128,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "47605a90-2c76-47c1-b0e0-28e9f210ab6f",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d4917164c9c20ac18894102f62544f64eb2adf2fcaa2ea75e8d8ca4c05af8ca8",
+      "response_hash": "60e9c5e028897ae9e0e75cccb82489c9d2696f809e93d8a4668cc12afdc59482",
+      "reserved_tokens": 12720,
+      "charged_tokens": 2349,
+      "prompt_tokens": 2325,
+      "completion_tokens": 24,
+      "total_tokens": 2349,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "60e7eab4-9791-400f-80b5-668dc6ddc070",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "eac22ed5ddc2aec7c02b67a296a9a745eef49b2278decde288488003cbc6fb50",
+      "response_hash": "fc41b9e6b4a66ba43e37bf9cdafa1059e2869a8cdb8f288e487c8ce857232118",
+      "reserved_tokens": 13740,
+      "charged_tokens": 2788,
+      "prompt_tokens": 2592,
+      "completion_tokens": 196,
+      "total_tokens": 2788,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

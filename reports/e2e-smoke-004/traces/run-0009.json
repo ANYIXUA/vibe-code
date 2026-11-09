@@ -1,0 +1,837 @@
+{
+  "case_id": "e2e-009",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "code_symbol_search",
+    "call_graph_query",
+    "search_code",
+    "view_source_code"
+  ],
+  "executed_tools": [
+    "code_symbol_search",
+    "call_graph_query",
+    "search_code",
+    "view_source_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，未确认事项仍需核查。\n\n对“create_codeagent_task”调用的上下游分析如下：\n\n**已观察到的事实：**\n- 通过 `code_symbol_search` 工具确认，“create_codeagent_task”函数存在于路径 `app/services/codeagent_agent_runtime.py`，位于第42行起始，是可信的符号定义。\n- 尝试通过 `call_graph_query`、`search_code` 和 `view_source_code` 工具获取其调用上下游关系时，均返回相同错误：“EVAL_FIXTURE_UNMATCHED”，即“未匹配任何已声明的测试 fixture”。\n- 这表明：尽管函数存在，但当前执行环境或测试框架中**未声明与该函数调用相关的测试 fixture**，导致无法构建或验证其调用链。\n\n**关键不确定性与风险：**\n1. **调用上下文缺失**：未观察到实际调用“create_codeagent_task”的代码片段或调用栈，无法确认其在实际代码流中的调用者或触发场景。\n2. **fixture 机制缺陷**：系统依赖“fixture”来建立调用关系，但当前未匹配任何 fixture，可能意味着：\n   - 该函数未被设计为可被测试或监控的模块；\n   - 缺少对“create_codeagent_task”调用的测试用例或配置；\n   - 工具链或测试框架配置错误，导致无法识别其调用上下文。\n3. **工具链局限性**：所有下游工具均失败，说明当前工具集无法有效解析函数的调用图，可能因缺乏上下文或依赖项。\n\n**下一步建议：**\n- 需要人工介入，检查 `app/services/codeagent_agent_runtime.py` 文件中 `create_codeagent_task` 的实际实现与调用位置，确认其是否被其他函数直接或间接调用。\n- 检查是否存在缺失的测试 fixture 或配置文件，以补全该函数的调用上下文。\n- 若该函数是核心逻辑，建议在代码中显式添加调用日志或监控点，以便后续通过日志或调试手段重建调用链。\n\n**结论：**\n当前无法完成“create_codeagent_task”调用的上下游分析，因缺乏匹配的测试 fixture 和实际调用上下文。该问题属于**测试配置缺失**，而非代码逻辑错误，需人工介入补充测试环境或代码注释以推进分析。",
+  "evidence_refs": [
+    "eval-local-009"
+  ],
+  "verifier_accepted": true,
+  "turns": 5,
+  "duration_ms": 15448.981699999422,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "分析 create_codeagent_task 的调用上下游。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: code_symbol_search.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f",
+        "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY",
+        "tool": "code_symbol_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f",
+        "tool": "code_symbol_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks code_symbol_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "create_codeagent_task",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f",
+          "tool_name": "code_symbol_search",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "symbols": [
+              {
+                "name": "create_codeagent_task",
+                "path": "app/services/codeagent_agent_runtime.py",
+                "line_start": 42
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-009"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested call_graph_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: call_graph_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f",
+        "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR",
+        "tool": "call_graph_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f",
+        "tool": "call_graph_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks call_graph_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "create_codeagent_task",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f",
+          "tool_name": "call_graph_query",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested search_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_code.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2",
+        "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd",
+        "tool": "search_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2",
+        "tool": "search_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "create_codeagent_task",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2",
+          "tool_name": "search_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06",
+        "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/services/codeagent_agent_runtime.py",
+          "line_start": 42,
+          "line_end": 50
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06",
+          "tool_name": "view_source_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8,
+        "finalization_only": true,
+        "finalization_reason": "no_progress"
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 5
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，未确认事项仍需核查。\n\n对“create_codeagent_task”调用的上下游分析如下：\n\n**已观察到的事实：**\n- 通过 `code_symbol_search` 工具确认，“create_codeagent_task”函数存在于路径 `app/services/codeagent_agent_runtime.py`，位于第42行起始，是可信的符号定义。\n- 尝试通过 `call_graph_query`、`search_code` 和 `view_source_code` 工具获取其调用上下游关系时，均返回相同错误：“EVAL_FIXTURE_UNMATCHED”，即“未匹配任何已声明的测试 fixture”。\n- 这表明：尽管函数存在，但当前执行环境或测试框架中**未声明与该函数调用相关的测试 fixture**，导致无法构建或验证其调用链。\n\n**关键不确定性与风险：**\n1. **调用上下文缺失**：未观察到实际调用“create_codeagent_task”的代码片段或调用栈，无法确认其在实际代码流中的调用者或触发场景。\n2. **fixture 机制缺陷**：系统依赖“fixture”来建立调用关系，但当前未匹配任何 fixture，可能意味着：\n   - 该函数未被设计为可被测试或监控的模块；\n   - 缺少对“create_codeagent_task”调用的测试用例或配置；\n   - 工具链或测试框架配置错误，导致无法识别其调用上下文。\n3. **工具链局限性**：所有下游工具均失败，说明当前工具集无法有效解析函数的调用图，可能因缺乏上下文或依赖项。\n\n**下一步建议：**\n- 需要人工介入，检查 `app/services/codeagent_agent_runtime.py` 文件中 `create_codeagent_task` 的实际实现与调用位置，确认其是否被其他函数直接或间接调用。\n- 检查是否存在缺失的测试 fixture 或配置文件，以补全该函数的调用上下文。\n- 若该函数是核心逻辑，建议在代码中显式添加调用日志或监控点，以便后续通过日志或调试手段重建调用链。\n\n**结论：**\n当前无法完成“create_codeagent_task”调用的上下游分析，因缺乏匹配的测试 fixture 和实际调用上下文。该问题属于**测试配置缺失**，而非代码逻辑错误，需人工介入补充测试环境或代码注释以推进分析。",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "分析 create_codeagent_task 的调用上下游。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，未确认事项仍需核查。\n\n对“create_codeagent_task”调用的上下游分析如下：\n\n**已观察到的事实：**\n- 通过 `code_symbol_search` 工具确认，“create_codeagent_task”函数存在于路径 `app/services/codeagent_agent_runtime.py`，位于第42行起始，是可信的符号定义。\n- 尝试通过 `call_graph_query`、`search_code` 和 `view_source_code` 工具获取其调用上下游关系时，均返回相同错误：“EVAL_FIXTURE_UNMATCHED”，即“未匹配任何已声明的测试 fixture”。\n- 这表明：尽管函数存在，但当前执行环境或测试框架中**未声明与该函数调用相关的测试 fixture**，导致无法构建或验证其调用链。\n\n**关键不确定性与风险：**\n1. **调用上下文缺失**：未观察到实际调用“create_codeagent_task”的代码片段或调用栈，无法确认其在实际代码流中的调用者或触发场景。\n2. **fixture 机制缺陷**：系统依赖“fixture”来建立调用关系，但当前未匹配任何 fixture，可能意味着：\n   - 该函数未被设计为可被测试或监控的模块；\n   - 缺少对“create_codeagent_task”调用的测试用例或配置；\n   - 工具链或测试框架配置错误，导致无法识别其调用上下文。\n3. **工具链局限性**：所有下游工具均失败，说明当前工具集无法有效解析函数的调用图，可能因缺乏上下文或依赖项。\n\n**下一步建议：**\n- 需要人工介入，检查 `app/services/codeagent_agent_runtime.py` 文件中 `create_codeagent_task` 的实际实现与调用位置，确认其是否被其他函数直接或间接调用。\n- 检查是否存在缺失的测试 fixture 或配置文件，以补全该函数的调用上下文。\n- 若该函数是核心逻辑，建议在代码中显式添加调用日志或监控点，以便后续通过日志或调试手段重建调用链。\n\n**结论：**\n当前无法完成“create_codeagent_task”调用的上下游分析，因缺乏匹配的测试 fixture 和实际调用上下文。该问题属于**测试配置缺失**，而非代码逻辑错误，需人工介入补充测试环境或代码注释以推进分析。",
+          "tool_results": [
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": [
+                  {
+                    "name": "create_codeagent_task",
+                    "path": "app/services/codeagent_agent_runtime.py",
+                    "line_start": 42
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-009"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY"
+            },
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f",
+              "tool_name": "call_graph_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR"
+            },
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd"
+            },
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": [
+                  {
+                    "name": "create_codeagent_task",
+                    "path": "app/services/codeagent_agent_runtime.py",
+                    "line_start": 42
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-009"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY"
+            },
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f",
+              "tool_name": "call_graph_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR"
+            },
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd"
+            },
+            {
+              "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested call_graph_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested search_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd"
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr"
+            },
+            {
+              "turn": 5,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8,
+              "finalization_only": true,
+              "finalization_reason": "no_progress"
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 3,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": "no_progress"
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "call_graph_query",
+      "status": "failed",
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f"
+    },
+    {
+      "tool_name": "search_code",
+      "status": "failed",
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06"
+    },
+    {
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:1:b868d182d0ab055f",
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "symbols": [
+          {
+            "name": "create_codeagent_task",
+            "path": "app/services/codeagent_agent_runtime.py",
+            "line_start": 42
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-009"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "spjktQNbIucCKx9By0k0SdIVGaRuRYtY"
+    },
+    {
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:2:809eb687296a377f",
+      "tool_name": "call_graph_query",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "GYrKjFAkrHKgG4AA1udDNzse4RxJPKUR"
+    },
+    {
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:3:8a872e613e8db6e2",
+      "tool_name": "search_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "ZrEHPUsC6wa306sdgr8fyNEJ7rrM4uUd"
+    },
+    {
+      "tool_call_id": "706ff473-d4e1-4707-aeae-59aa3c320297:dynamic:4:0f2b159897a4dd06",
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "UeWqrZxjuyQrEdw2wVByYtmgHEdQB6rr"
+    }
+  ]
+}

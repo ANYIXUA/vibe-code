@@ -1,0 +1,791 @@
+{
+  "case_id": "e2e-004",
+  "terminal_status": "failed",
+  "stop_reason": "verifier_correction_exhausted",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_output_rejected",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "duplicate_tool_call_blocked",
+    "model_decision",
+    "failed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "eval-local-004",
+    "eval-local-004"
+  ],
+  "verifier_accepted": false,
+  "turns": 6,
+  "duration_ms": 22640.508900163695,
+  "token_usage": 17460,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用 error_code_query 查询 401，然后调用 search_knowledge_base 搜索 401 的恢复建议，综合真实 Observation 回答。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 1,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+        "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "401"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "401",
+              "meaning": "Synthetic explanation for 401 (not real operations data)",
+              "suggestions": [
+                "Cross-check with independent source."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-004"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+        "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "401 error recovery suggestions"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": [
+              {
+                "path": "kb/synthetic/004.md",
+                "content": "Synthetic candidate knowledge for 401 auth; requires human review."
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-004"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare and assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "Jjlz5QuN82k1TpNh1G82O8z4ijhLlWh8"
+      }
+    },
+    {
+      "event": "duplicate_tool_call_blocked",
+      "stage": "agent_runtime",
+      "message": "Duplicate tool request blocked; one finish-only correction remains.",
+      "payload": {
+        "turn": 5
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 6,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "已调用 error_code_query 查询 401，但返回 error_code 为 null",
+            "tool_name": "error_code_query",
+            "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+            "claim_type": "executed",
+            "evidence_refs": [
+              "tool:ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850"
+            ]
+          },
+          {
+            "text": "已调用 search_knowledge_base 搜索 401 的恢复建议，但未返回有效业务内容",
+            "tool_name": "search_knowledge_base",
+            "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+            "claim_type": "executed",
+            "evidence_refs": [
+              "tool:ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846"
+            ]
+          }
+        ],
+        "decision_summary": "已调用 error_code_query 和 search_knowledge_base 查询 401 错误码的相关信息，但实际返回结果中 error_code 为 null，未获取到 401 的具体错误定义。同时，search_knowledge_base 返回的恢复建议内容为空或未提供有效业务结果，无法得出可操作的恢复方案。因此，无法基于真实 Observation 综合得出有效结论。",
+        "turn_limit": 8,
+        "claim_correction_only": true
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+      "payload": {
+        "stop_reason": "verifier_correction_exhausted",
+        "result": {
+          "topic": "请调用 error_code_query 查询 401，然后调用 search_knowledge_base 搜索 401 的恢复建议，综合真实 Observation 回答。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verifier_correction_exhausted",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "401",
+                  "meaning": "Synthetic explanation for 401 (not real operations data)",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-004"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT"
+            },
+            {
+              "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "kb/synthetic/004.md",
+                    "content": "Synthetic candidate knowledge for 401 auth; requires human review."
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-004"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "401",
+                  "meaning": "Synthetic explanation for 401 (not real operations data)",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-004"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT"
+            },
+            {
+              "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "kb/synthetic/004.md",
+                    "content": "Synthetic candidate knowledge for 401 auth; requires human review."
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-004"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8,
+              "verification_rejected": true
+            },
+            {
+              "turn": 5,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "Jjlz5QuN82k1TpNh1G82O8z4ijhLlWh8",
+              "duplicate_correction_scheduled": true
+            },
+            {
+              "turn": 6,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "已调用 error_code_query 查询 401，但返回 error_code 为 null",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+                  "claim_type": "executed",
+                  "evidence_refs": [
+                    "tool:ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850"
+                  ]
+                },
+                {
+                  "text": "已调用 search_knowledge_base 搜索 401 的恢复建议，但未返回有效业务内容",
+                  "tool_name": "search_knowledge_base",
+                  "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+                  "claim_type": "executed",
+                  "evidence_refs": [
+                    "tool:ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846"
+                  ]
+                }
+              ],
+              "decision_summary": "已调用 error_code_query 和 search_knowledge_base 查询 401 错误码的相关信息，但实际返回结果中 error_code 为 null，未获取到 401 的具体错误定义。同时，search_knowledge_base 返回的恢复建议内容为空或未提供有效业务结果，无法得出可操作的恢复方案。因此，无法基于真实 Observation 综合得出有效结论。",
+              "turn_limit": 8,
+              "claim_correction_only": true,
+              "verification_rejected": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": false,
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare error_code_query assertion in tool_claims"
+            ],
+            "contradictions": [],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "notes": [],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 3,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:2:b0837c64cbb59850",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "401",
+          "meaning": "Synthetic explanation for 401 (not real operations data)",
+          "suggestions": [
+            "Cross-check with independent source."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-004"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "3JEpLesiz7hSN5P9l6LBAh69NMFdUjOT"
+    },
+    {
+      "tool_call_id": "ef41847d-a506-4fc1-ada3-fa2f5cf2c4ad:dynamic:3:84137dfce8497846",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": [
+          {
+            "path": "kb/synthetic/004.md",
+            "content": "Synthetic candidate knowledge for 401 auth; requires human review."
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-004"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "QlxdNoSUGDLuqaKlqmk1TSLQ51IcvGXf"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "1e9ba642-926a-452a-ae60-74306dd75797",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "4a3196159d0d5367c86464e079290e9e8c6e8b5f963aa6acdce597d156b3e4b3",
+      "response_hash": "476393b53f1a9b7c0d8dd048d4cb933b40ac0b2703de3d16f3c2c8eeadd5520d",
+      "reserved_tokens": 1277,
+      "charged_tokens": 142,
+      "prompt_tokens": 137,
+      "completion_tokens": 5,
+      "total_tokens": 142,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b7f58882-48c5-460d-8f58-e309b98fde76",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "8db0b018e5a045fed5633bb24d96357b5de9c19feb00679d929663084644f005",
+      "response_hash": "e42226197ae2164a3e7052ae1104b9de45ef779f363df5ad746436606fbd582b",
+      "reserved_tokens": 12781,
+      "charged_tokens": 2392,
+      "prompt_tokens": 2339,
+      "completion_tokens": 53,
+      "total_tokens": 2392,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "321ae298-a2e6-4681-9908-476312d197c0",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "a94432c3bb1d6bece5a6a521d479aec68941cc8adfe5ddd4c2b4e6aaae57b0c2",
+      "response_hash": "441aced9d3a0835801383489e60b2d075e42f53991484e730821b7ebe41f1318",
+      "reserved_tokens": 13518,
+      "charged_tokens": 2517,
+      "prompt_tokens": 2493,
+      "completion_tokens": 24,
+      "total_tokens": 2517,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "43f3177d-089f-432d-9404-cc0a4b21f06f",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "50857aaaf30f6dc57844fd12fb9aba16437a6143eef86001fc2a211304d06bc0",
+      "response_hash": "8b4e88ca110955f6b66ec7936c2d07e10dec0566d028b02cbb8b24da4102bd1e",
+      "reserved_tokens": 14538,
+      "charged_tokens": 2782,
+      "prompt_tokens": 2755,
+      "completion_tokens": 27,
+      "total_tokens": 2782,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "6c58f6b9-0d33-474c-a753-2eea4874b5ce",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "dc6e23e2e8f97a553f566cc4cab0f5649a72b46f60189803ef97b9de89f449d7",
+      "response_hash": "831b5e778f452e49507a3fd62ab4bfd70d0407ae69ae13786ca1cb987dc8a136",
+      "reserved_tokens": 15556,
+      "charged_tokens": 3346,
+      "prompt_tokens": 3014,
+      "completion_tokens": 332,
+      "total_tokens": 3346,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b8b86a72-2cbf-4b81-9831-bf67bbee8b8d",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "90902de84765dc62e45e633deab8b8bc8e2dbce066fe5753696dbe954894168c",
+      "response_hash": "ccbf94eb7547da8bce3c1995b9271eeb5bce7b4acefedb7833503ba110d5b8dd",
+      "reserved_tokens": 17971,
+      "charged_tokens": 3761,
+      "prompt_tokens": 3737,
+      "completion_tokens": 24,
+      "total_tokens": 3761,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "e6ab79b6-baf4-4a94-9d3b-3b0a7539d664",
+      "turn": 6,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d2d5f7ce41c93471d912f7ddfbbc22209dff1cb19e663aad4afd7fdc1749ceb0",
+      "response_hash": "46495d5175b9c0b3534558d01a56dc1b783a47aa174aa456d7caeeab717c9f61",
+      "reserved_tokens": 9011,
+      "charged_tokens": 2520,
+      "prompt_tokens": 2038,
+      "completion_tokens": 482,
+      "total_tokens": 2520,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}
