@@ -1,0 +1,512 @@
+{
+  "case_id": "e2e-154",
+  "terminal_status": "failed",
+  "stop_reason": "invalid_model_output",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_code"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [],
+  "verifier_accepted": null,
+  "turns": 3,
+  "duration_ms": 26564.673099899665,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "受限预算任务 7015(svc-file-service 签名失败):软预算仅 4 轮。请先调用 error_code_query,取一次证据后即收敛为简版结论;不得在预算耗尽后继续无效轮询。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 4,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 4,
+        "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+        "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "svc-file-service-signature-failed"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+          "tool_name": "error_code_query",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "The error code 'svc-file-service-signature-failed' is not recognized in the system's error code repository.",
+            "tool_name": "error_code_query",
+            "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d"
+            ]
+          },
+          {
+            "text": "The query resulted in an 'EVAL_FIXTURE_UNMATCHED' error, meaning no declared fixture matched the tool invocation.",
+            "tool_name": "error_code_query",
+            "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d"
+            ]
+          }
+        ],
+        "decision_summary": "The error code 'svc-file-service-signature-failed' was not found in the local error code knowledge base. The query returned an 'EVAL_FIXTURE_UNMATCHED' error, indicating no declared fixture matched the tool invocation. This suggests the error code is either unrecognized or not present in the system's error code repository.",
+        "turn_limit": 4
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_SUCCEEDED"
+          ],
+          "missing_evidence": [
+            "successful call required: 2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_code.",
+        "turn_limit": 4,
+        "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_code.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9",
+        "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa",
+        "tool": "search_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9",
+        "tool": "search_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "svc-file-service signature failure",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9",
+          "tool_name": "search_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa"
+        }
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: invalid_model_output.",
+      "payload": {
+        "stop_reason": "invalid_model_output",
+        "result": {
+          "topic": "受限预算任务 7015(svc-file-service 签名失败):软预算仅 4 轮。请先调用 error_code_query,取一次证据后即收敛为简版结论;不得在预算耗尽后继续无效轮询。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "invalid_model_output",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+              "tool_name": "error_code_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq"
+            },
+            {
+              "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+              "tool_name": "error_code_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq"
+            },
+            {
+              "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 4,
+              "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "The error code 'svc-file-service-signature-failed' is not recognized in the system's error code repository.",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d"
+                  ]
+                },
+                {
+                  "text": "The query resulted in an 'EVAL_FIXTURE_UNMATCHED' error, meaning no declared fixture matched the tool invocation.",
+                  "tool_name": "error_code_query",
+                  "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d"
+                  ]
+                }
+              ],
+              "decision_summary": "The error code 'svc-file-service-signature-failed' was not found in the local error code knowledge base. The query returned an 'EVAL_FIXTURE_UNMATCHED' error, indicating no declared fixture matched the tool invocation. This suggests the error code is either unrecognized or not present in the system's error code repository.",
+              "turn_limit": 4
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_code.",
+              "turn_limit": 4,
+              "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 4,
+            "hard_turns": 4,
+            "no_progress_count": 2,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": "max_turns"
+          }
+        },
+        "error": "Model decision_summary must contain 1 to 500 characters.",
+        "model_error": {
+          "code": "invalid_model_output",
+          "retryable": false,
+          "status": null,
+          "attempts": 0,
+          "retry_budget_consumed": true
+        },
+        "retryable": false
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "failed",
+      "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d"
+    },
+    {
+      "tool_name": "search_code",
+      "status": "failed",
+      "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:1:fdbf467ed4b03e5d",
+      "tool_name": "error_code_query",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "zONB2Z5ZBcUfWWGgzPqu8lvQxQB0lNIq"
+    },
+    {
+      "tool_call_id": "2bad415a-4b6b-46c5-a973-9a0734ae594f:dynamic:3:21a7af34a66dfac9",
+      "tool_name": "search_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "YCTA1DTSfBwcHd6EDlYJtCOouUeKwOxa"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "error_code_query",
+      "mismatch_reason": "arguments_mismatch",
+      "invocation_index": 1
+    },
+    {
+      "tool_name": "search_code",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 2
+    }
+  ]
+}

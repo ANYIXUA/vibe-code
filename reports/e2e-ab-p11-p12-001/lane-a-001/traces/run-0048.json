@@ -1,0 +1,371 @@
+{
+  "case_id": "e2e-016",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "未找到与 \"nonexistent-project-feature\" 相关的 README 资料。",
+  "evidence_refs": [],
+  "verifier_accepted": true,
+  "turns": 2,
+  "duration_ms": 1643.3184000197798,
+  "token_usage": 5081,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用 search_knowledge_base 检索 nonexistent-project-feature 的 README 资料。若结果为空，请明确说明未找到，不能宣称成功检索。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704",
+        "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "nonexistent-project-feature"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": []
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "未找到与 \"nonexistent-project-feature\" 相关的 README 资料。",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请调用 search_knowledge_base 检索 nonexistent-project-feature 的 README 资料。若结果为空，请明确说明未找到，不能宣称成功检索。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "未找到与 \"nonexistent-project-feature\" 相关的 README 资料。",
+          "tool_results": [
+            {
+              "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "f2449a3b-0aaf-43e4-9c7a-8aa623f295a0:dynamic:1:3ba68ef4053fc704",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": []
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "pViHJ3kSSqp9rkhJiF60UN3TUEF5i1Di"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "2d046efe-56a1-4052-babb-aa52502bf793",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "dffd2a13a1273763a06e64a56eafd06b25b650d758756a174b44a210e733a039",
+      "response_hash": "a3018f523eef6a22b9ce7f6507b321f3ef075a70002ccc581a66e5b7f2141f4d",
+      "reserved_tokens": 1298,
+      "charged_tokens": 141,
+      "prompt_tokens": 136,
+      "completion_tokens": 5,
+      "total_tokens": 141,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "30ce0ec4-5a73-429c-9757-30945adf9a10",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "3ed70a3e56361404605a20bf89d4a697c14706a180069700d14e741da53b2be9",
+      "response_hash": "b12db77da1be00b915e64f309778dd628ff7aed385d8d7b89c96f902cf286bf0",
+      "reserved_tokens": 12802,
+      "charged_tokens": 2363,
+      "prompt_tokens": 2338,
+      "completion_tokens": 25,
+      "total_tokens": 2363,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "659f7e40-6d3a-4a01-b61d-7c7a4dfdc955",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "fd445d8f12669d708f391b08cb4ef9f254b12f200bbcb8a201c9e764b1e6ef30",
+      "response_hash": "e80ddbd3d40a826291a77f091948432a80f4c94bd55558a9cd742f71103d3df3",
+      "reserved_tokens": 13656,
+      "charged_tokens": 2577,
+      "prompt_tokens": 2557,
+      "completion_tokens": 20,
+      "total_tokens": 2577,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

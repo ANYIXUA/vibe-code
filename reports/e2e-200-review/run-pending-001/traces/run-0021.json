@@ -1,0 +1,1239 @@
+{
+  "case_id": "e2e-121",
+  "terminal_status": "failed",
+  "stop_reason": "invalid_model_output",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_knowledge_base",
+    "grep_search_pattern",
+    "view_source_code",
+    "search_code",
+    "code_symbol_search"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_knowledge_base",
+    "grep_search_pattern",
+    "view_source_code",
+    "search_code",
+    "code_symbol_search"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow",
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "ev-o-6-2-0",
+    "ev-o-6-2-1",
+    "ev-o-6-2-2"
+  ],
+  "verifier_accepted": null,
+  "turns": 7,
+  "duration_ms": 33009.98540013097,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "复杂复盘 Run run-1126:svc-auth-service 在 消费堆积 后修复失败。请链式执行 error_code_query 查 ERROR-3304、search_knowledge_base 检索处置、grep_search_pattern 搜索 QuotaGuard,按 Observation 逐层给出结论,不得跳步。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773",
+        "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "ERROR-3304"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERROR-3304",
+              "meaning": "消息消费 Lag 超过告警阈值,堆积未及时消化(脱敏复盘样本)",
+              "suggestions": [
+                "扩容消费者并核对分区路由是否倾斜"
+              ]
+            },
+            "evidence_refs": [
+              "ev-o-6-2-0"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908",
+        "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "ERROR-3304 处置流程"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": [
+              {
+                "path": "docs/runbooks/svc-auth-service.md",
+                "content": "消费堆积处置:扩容消费者并核对分区路由是否倾斜;另见《值班处置手册》。",
+                "line_start": 1,
+                "line_end": 6
+              }
+            ],
+            "evidence_refs": [
+              "ev-o-6-2-1"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 8,
+        "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6",
+        "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "QuotaGuard"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "matches": [
+              {
+                "file_path": "app/services/token_validator.py",
+                "line_number": 42,
+                "text": "QuotaGuard 报错路径专项检查"
+              }
+            ],
+            "evidence_refs": [
+              "ev-o-6-2-2"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare token_validator assertion in tool_claims",
+            "declare claim_type assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 5,
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29",
+        "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/services/token_validator.py",
+          "line_start": 40,
+          "line_end": 50
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 5,
+        "observation": {
+          "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29",
+          "tool_name": "view_source_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 5,
+          "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 6,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_code.",
+      "payload": {
+        "turn": 6,
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3",
+        "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3",
+        "tool": "search_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3",
+        "tool": "search_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "QuotaGuard error handling in token_validator",
+          "top_k": 3
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 6,
+        "observation": {
+          "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3",
+          "tool_name": "search_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 6,
+          "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 7,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: code_symbol_search.",
+      "payload": {
+        "turn": 7,
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202",
+        "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g",
+        "tool": "code_symbol_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202",
+        "tool": "code_symbol_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks code_symbol_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "QuotaGuard class or function",
+          "top_k": 3
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 7,
+        "observation": {
+          "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202",
+          "tool_name": "code_symbol_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 7,
+          "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g"
+        }
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: invalid_model_output.",
+      "payload": {
+        "stop_reason": "invalid_model_output",
+        "result": {
+          "topic": "复杂复盘 Run run-1126:svc-auth-service 在 消费堆积 后修复失败。请链式执行 error_code_query 查 ERROR-3304、search_knowledge_base 检索处置、grep_search_pattern 搜索 QuotaGuard,按 Observation 逐层给出结论,不得跳步。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "invalid_model_output",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERROR-3304",
+                  "meaning": "消息消费 Lag 超过告警阈值,堆积未及时消化(脱敏复盘样本)",
+                  "suggestions": [
+                    "扩容消费者并核对分区路由是否倾斜"
+                  ]
+                },
+                "evidence_refs": [
+                  "ev-o-6-2-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "docs/runbooks/svc-auth-service.md",
+                    "content": "消费堆积处置:扩容消费者并核对分区路由是否倾斜;另见《值班处置手册》。",
+                    "line_start": 1,
+                    "line_end": 6
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-6-2-1"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/token_validator.py",
+                    "line_number": 42,
+                    "text": "QuotaGuard 报错路径专项检查"
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-6-2-2"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 5,
+              "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 6,
+              "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202",
+              "tool_name": "code_symbol_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 7,
+              "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERROR-3304",
+                  "meaning": "消息消费 Lag 超过告警阈值,堆积未及时消化(脱敏复盘样本)",
+                  "suggestions": [
+                    "扩容消费者并核对分区路由是否倾斜"
+                  ]
+                },
+                "evidence_refs": [
+                  "ev-o-6-2-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "docs/runbooks/svc-auth-service.md",
+                    "content": "消费堆积处置:扩容消费者并核对分区路由是否倾斜;另见《值班处置手册》。",
+                    "line_start": 1,
+                    "line_end": 6
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-6-2-1"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/token_validator.py",
+                    "line_number": 42,
+                    "text": "QuotaGuard 报错路径专项检查"
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-o-6-2-2"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 5,
+              "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3",
+              "tool_name": "search_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 6,
+              "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3"
+            },
+            {
+              "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202",
+              "tool_name": "code_symbol_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 7,
+              "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 8,
+              "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            },
+            {
+              "turn": 5,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm"
+            },
+            {
+              "turn": 6,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3"
+            },
+            {
+              "turn": 7,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 3,
+            "evidence_count": 3,
+            "last_progress_turn": 3,
+            "finalization_reason": "max_turns"
+          }
+        },
+        "error": "Model decision_summary must contain 1 to 500 characters.",
+        "model_error": {
+          "code": "invalid_model_output",
+          "retryable": false,
+          "status": null,
+          "attempts": 0,
+          "retry_budget_consumed": true
+        },
+        "retryable": false
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908"
+    },
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29"
+    },
+    {
+      "tool_name": "search_code",
+      "status": "failed",
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3"
+    },
+    {
+      "tool_name": "code_symbol_search",
+      "status": "failed",
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:1:1a85923a85c7b773",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "ERROR-3304",
+          "meaning": "消息消费 Lag 超过告警阈值,堆积未及时消化(脱敏复盘样本)",
+          "suggestions": [
+            "扩容消费者并核对分区路由是否倾斜"
+          ]
+        },
+        "evidence_refs": [
+          "ev-o-6-2-0"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "4RTL929kpDMQkwVf5rBB5RrUhYSmVAio"
+    },
+    {
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:2:1989f4836fa9f908",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": [
+          {
+            "path": "docs/runbooks/svc-auth-service.md",
+            "content": "消费堆积处置:扩容消费者并核对分区路由是否倾斜;另见《值班处置手册》。",
+            "line_start": 1,
+            "line_end": 6
+          }
+        ],
+        "evidence_refs": [
+          "ev-o-6-2-1"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "VJGeo8ngPRMPMVhJxYrhKy2iz5y57hLq"
+    },
+    {
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:3:db82b953579186a6",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/services/token_validator.py",
+            "line_number": 42,
+            "text": "QuotaGuard 报错路径专项检查"
+          }
+        ],
+        "evidence_refs": [
+          "ev-o-6-2-2"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "1HzFDmWK52x4HHtr0ZGyHAD0CGgwRvVa"
+    },
+    {
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:5:f046883c31011a29",
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 5,
+      "model_tool_call_id": "sWCOGdYdB5SrDGAaGP8SL6htzljuGHAm"
+    },
+    {
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:6:1b05e4b5458447a3",
+      "tool_name": "search_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 6,
+      "model_tool_call_id": "18Mhf7Sv1v7ZcCSIInXCNiDtnmiQg3F3"
+    },
+    {
+      "tool_call_id": "e4643954-c6cb-40d0-8032-5b439104e2a5:dynamic:7:5bc1c62f95e1f202",
+      "tool_name": "code_symbol_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 7,
+      "model_tool_call_id": "ZQGImVgyvGrAdPD5DB02zg98rxdwPb8g"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "view_source_code",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 4
+    },
+    {
+      "tool_name": "search_code",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 5
+    },
+    {
+      "tool_name": "code_symbol_search",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 6
+    }
+  ]
+}

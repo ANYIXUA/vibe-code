@@ -1,0 +1,762 @@
+{
+  "case_id": "e2e-002",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "grep_search_pattern",
+    "view_source_code"
+  ],
+  "executed_tools": [
+    "grep_search_pattern",
+    "view_source_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现。view_source_code 成功获取了该文件的源码，但内容仅为类定义的合成示例，未包含实际的路由处理逻辑，因此无法确认该路由的实际入口和功能实现。",
+  "evidence_refs": [
+    "eval-local-002",
+    "eval-local-002"
+  ],
+  "verifier_accepted": true,
+  "turns": 4,
+  "duration_ms": 18468.5935000889,
+  "token_usage": 10889,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请先用 grep_search_pattern 搜索 POST /runs 路由，再调用 view_source_code 查看对应源码文件，基于实际工具结果说明入口。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 8,
+        "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+        "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "POST /runs"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "matches": [
+              {
+                "file_path": "app/api/routes/code_agent.py",
+                "line_number": 42,
+                "text": "# synthetic search match: /runs"
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-002"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+        "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/api/routes/code_agent.py",
+          "line_start": 40,
+          "line_end": 60
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+          "tool_name": "view_source_code",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "file_path": "app/api/routes/code_agent.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "class AgentRuntime:  # synthetic evaluation excerpt"
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-002"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现",
+            "tool_name": "grep_search_pattern",
+            "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+            "claim_type": "found",
+            "evidence_refs": [
+              "eval-local-002"
+            ]
+          },
+          {
+            "text": "view_source_code 返回的源码内容仅为类定义的合成示例，未包含实际的路由处理逻辑",
+            "tool_name": "view_source_code",
+            "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+            "claim_type": "succeeded",
+            "evidence_refs": [
+              "eval-local-002"
+            ]
+          }
+        ],
+        "decision_summary": "通过 grep_search_pattern 找到 POST /runs 路由位于 app/api/routes/code_agent.py 文件的第42行，但 view_source_code 返回的源码内容仅为类定义的合成示例，实际实现细节缺失。因此，无法确认该路由的实际入口逻辑和功能实现。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "tool_claims.text must occur in final_answer",
+            "declare view_source_code assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现",
+            "tool_name": "grep_search_pattern",
+            "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+            "claim_type": "found",
+            "evidence_refs": [
+              "tool:7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd"
+            ]
+          },
+          {
+            "text": "view_source_code 成功获取了该文件的源码，但内容仅为类定义的合成示例，未包含实际的路由处理逻辑",
+            "tool_name": "view_source_code",
+            "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+            "claim_type": "succeeded",
+            "evidence_refs": [
+              "tool:7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24"
+            ]
+          }
+        ],
+        "decision_summary": "已通过 grep_search_pattern 精确定位 POST /runs 路由位于 app/api/routes/code_agent.py 文件的第42行。view_source_code 工具调用成功获取了该文件的源码内容，但返回结果仅为类定义的合成示例，未包含实际的路由处理逻辑或函数实现，因此无法确认该路由的实际入口和功能实现。",
+        "turn_limit": 8,
+        "claim_correction_only": true
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现。view_source_code 成功获取了该文件的源码，但内容仅为类定义的合成示例，未包含实际的路由处理逻辑，因此无法确认该路由的实际入口和功能实现。",
+        "reason_codes": [],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请先用 grep_search_pattern 搜索 POST /runs 路由，再调用 view_source_code 查看对应源码文件，基于实际工具结果说明入口。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现。view_source_code 成功获取了该文件的源码，但内容仅为类定义的合成示例，未包含实际的路由处理逻辑，因此无法确认该路由的实际入口和功能实现。",
+          "tool_results": [
+            {
+              "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/api/routes/code_agent.py",
+                    "line_number": 42,
+                    "text": "# synthetic search match: /runs"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-002"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3"
+            },
+            {
+              "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "file_path": "app/api/routes/code_agent.py",
+                "lines": [
+                  {
+                    "line_number": 1,
+                    "text": "class AgentRuntime:  # synthetic evaluation excerpt"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-002"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/api/routes/code_agent.py",
+                    "line_number": 42,
+                    "text": "# synthetic search match: /runs"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-002"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3"
+            },
+            {
+              "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "file_path": "app/api/routes/code_agent.py",
+                "lines": [
+                  {
+                    "line_number": 1,
+                    "text": "class AgentRuntime:  # synthetic evaluation excerpt"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-002"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 8,
+              "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现",
+                  "tool_name": "grep_search_pattern",
+                  "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "eval-local-002"
+                  ]
+                },
+                {
+                  "text": "view_source_code 返回的源码内容仅为类定义的合成示例，未包含实际的路由处理逻辑",
+                  "tool_name": "view_source_code",
+                  "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+                  "claim_type": "succeeded",
+                  "evidence_refs": [
+                    "eval-local-002"
+                  ]
+                }
+              ],
+              "decision_summary": "通过 grep_search_pattern 找到 POST /runs 路由位于 app/api/routes/code_agent.py 文件的第42行，但 view_source_code 返回的源码内容仅为类定义的合成示例，实际实现细节缺失。因此，无法确认该路由的实际入口逻辑和功能实现。",
+              "turn_limit": 8,
+              "verification_rejected": true,
+              "claim_correction_only": true
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "POST /runs 路由在 app/api/routes/code_agent.py 文件的第42行被发现",
+                  "tool_name": "grep_search_pattern",
+                  "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "tool:7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd"
+                  ]
+                },
+                {
+                  "text": "view_source_code 成功获取了该文件的源码，但内容仅为类定义的合成示例，未包含实际的路由处理逻辑",
+                  "tool_name": "view_source_code",
+                  "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+                  "claim_type": "succeeded",
+                  "evidence_refs": [
+                    "tool:7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24"
+                  ]
+                }
+              ],
+              "decision_summary": "已通过 grep_search_pattern 精确定位 POST /runs 路由位于 app/api/routes/code_agent.py 文件的第42行。view_source_code 工具调用成功获取了该文件的源码内容，但返回结果仅为类定义的合成示例，未包含实际的路由处理逻辑或函数实现，因此无法确认该路由的实际入口和功能实现。",
+              "turn_limit": 8,
+              "claim_correction_only": true
+            }
+          ],
+          "reason_codes": [],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:1:3a316ca62f9b1ddd",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/api/routes/code_agent.py",
+            "line_number": 42,
+            "text": "# synthetic search match: /runs"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-002"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "Qb2A4AFdZdyWgcv0VVuzaGOJ8tYUQFt3"
+    },
+    {
+      "tool_call_id": "7b61f100-6f9d-4cab-9fcb-3544ace5406d:dynamic:2:7db6e9bbb27f2a24",
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "file_path": "app/api/routes/code_agent.py",
+        "lines": [
+          {
+            "line_number": 1,
+            "text": "class AgentRuntime:  # synthetic evaluation excerpt"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-002"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "n4z4CrVCCLpk0v1ImQJ8ziyDlb4j1dv7"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "3bb9e359-a36e-48b9-bbba-690c4ae093fd",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5e3571cb2b67b9726a6b379c4944bb0552490cc45f52d12b30b76a6476a0a284",
+      "response_hash": "b007396ea6b10801042c4bfd11686650617d7a762d5d45bb89ba78212bf3e529",
+      "reserved_tokens": 1289,
+      "charged_tokens": 142,
+      "prompt_tokens": 137,
+      "completion_tokens": 5,
+      "total_tokens": 142,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "56490a82-352b-410e-8005-b802cf5162bc",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f3c19cef31053167b52b3bc4e5d6cd3298d918ff878f138e473938f0dfa05ab3",
+      "response_hash": "6c910a85d91209388f75ba5299f7a2124203de12a3aa78af7601f68fd36bc25a",
+      "reserved_tokens": 12793,
+      "charged_tokens": 2362,
+      "prompt_tokens": 2339,
+      "completion_tokens": 23,
+      "total_tokens": 2362,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "99c755e6-5b6f-471c-a481-5cbcef7c0fe1",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "7ae0a5b78e30964509947c10d136c0a04b4e06b497c703da42bc2723bc74f91e",
+      "response_hash": "f9f510181f0f6aaffc241b8cee3ed3da25d9231921c843e9da6f8ba643be267f",
+      "reserved_tokens": 13787,
+      "charged_tokens": 2639,
+      "prompt_tokens": 2596,
+      "completion_tokens": 43,
+      "total_tokens": 2639,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "86a2019c-a103-40f2-84b6-f4bf00dde6aa",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5f1331fce13ea313d41114e30376726b746532727407056626e7c07571a89f39",
+      "response_hash": "25f270e6e93d7f8b0919702443273d8d923f2b24988adaec262d31feee06763f",
+      "reserved_tokens": 14847,
+      "charged_tokens": 3237,
+      "prompt_tokens": 2873,
+      "completion_tokens": 364,
+      "total_tokens": 3237,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "5daf1786-e5ac-4d7a-b8d0-8a240d2f7e4f",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "db2cd0949f1e271551136630af3b32f473c84c669bbf47eae762e2b83c9a17e4",
+      "response_hash": "91b68e03d1d39358594c2ccaa68c0ed0de5fd075f48efa241f1e4d68da74c702",
+      "reserved_tokens": 8994,
+      "charged_tokens": 2509,
+      "prompt_tokens": 2025,
+      "completion_tokens": 484,
+      "total_tokens": 2509,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

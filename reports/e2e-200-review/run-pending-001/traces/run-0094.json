@@ -1,0 +1,599 @@
+{
+  "case_id": "e2e-194",
+  "terminal_status": "failed",
+  "stop_reason": "permission_denied",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "search_knowledge_base",
+    "search_knowledge_base",
+    "coding_standard_search"
+  ],
+  "executed_tools": [
+    "search_knowledge_base",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "deny"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "ev-mr-3-11-0"
+  ],
+  "verifier_accepted": null,
+  "turns": 3,
+  "duration_ms": 4320.755099877715,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "知识检索演练 30168(主题 网关超时):请调用 search_knowledge_base/coding_standard_search;结论只允许引用工具真实返回的 path 或行号证据,无证据的表述不得出现。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 6,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 6,
+        "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26",
+        "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "网关超时处理机制"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": [
+              {
+                "path": "docs/runbooks/svc-inventory-service.md",
+                "content": "网关超时处置:核对下游 P99 耗时并收敛同步链路;另见《值班处置手册》。",
+                "line_start": 1,
+                "line_end": 6
+              }
+            ],
+            "evidence_refs": [
+              "ev-mr-3-11-0"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 6,
+        "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001",
+        "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "网关超时的代码实现标准"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001",
+          "tool_name": "search_knowledge_base",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested coding_standard_search.",
+        "turn_limit": 6,
+        "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: coding_standard_search.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485",
+        "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU",
+        "tool": "coding_standard_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: deny.",
+      "payload": {
+        "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485",
+        "tool": "coding_standard_search",
+        "permission_action": "deny",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks coding_standard_search as allow; Agent debugger marks it as deny; final action is deny. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "网关超时处理的编码标准"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: permission_denied.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485",
+          "tool_name": "coding_standard_search",
+          "status": "permission_denied",
+          "permission_action": "deny",
+          "requires_human_confirm": false,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU"
+        }
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: permission_denied.",
+      "payload": {
+        "stop_reason": "permission_denied",
+        "result": {
+          "topic": "知识检索演练 30168(主题 网关超时):请调用 search_knowledge_base/coding_standard_search;结论只允许引用工具真实返回的 path 或行号证据,无证据的表述不得出现。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "permission_denied",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "docs/runbooks/svc-inventory-service.md",
+                    "content": "网关超时处置:核对下游 P99 耗时并收敛同步链路;另见《值班处置手册》。",
+                    "line_start": 1,
+                    "line_end": 6
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-mr-3-11-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o"
+            },
+            {
+              "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD"
+            },
+            {
+              "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485",
+              "tool_name": "coding_standard_search",
+              "status": "permission_denied",
+              "permission_action": "deny",
+              "requires_human_confirm": false,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "docs/runbooks/svc-inventory-service.md",
+                    "content": "网关超时处置:核对下游 P99 耗时并收敛同步链路;另见《值班处置手册》。",
+                    "line_start": 1,
+                    "line_end": 6
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-mr-3-11-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o"
+            },
+            {
+              "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD"
+            },
+            {
+              "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485",
+              "tool_name": "coding_standard_search",
+              "status": "permission_denied",
+              "permission_action": "deny",
+              "requires_human_confirm": false,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 6,
+              "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 6,
+              "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested coding_standard_search.",
+              "turn_limit": 6,
+              "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 6,
+            "hard_turns": 6,
+            "no_progress_count": 1,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001"
+    },
+    {
+      "tool_name": "coding_standard_search",
+      "status": "denied",
+      "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:1:6c6f301865dd3b26",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": [
+          {
+            "path": "docs/runbooks/svc-inventory-service.md",
+            "content": "网关超时处置:核对下游 P99 耗时并收敛同步链路;另见《值班处置手册》。",
+            "line_start": 1,
+            "line_end": 6
+          }
+        ],
+        "evidence_refs": [
+          "ev-mr-3-11-0"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "yqQ71g7WD0qXlRs1FoLLiLAYkvNHq35o"
+    },
+    {
+      "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:2:ee2ab7fd0efa3001",
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "147wi2NUMnRZZOC1lUvlY8onIzxx4bpD"
+    },
+    {
+      "tool_call_id": "56a0104e-85bf-4f13-b734-7a728e3d5f43:dynamic:3:9617fb61015e4485",
+      "tool_name": "coding_standard_search",
+      "status": "permission_denied",
+      "permission_action": "deny",
+      "requires_human_confirm": false,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "q2zAA2EJJYOSMC1pA1DVf0zNilCyp1IU"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "mismatch_reason": "fixture_exhausted",
+      "invocation_index": 2
+    }
+  ]
+}

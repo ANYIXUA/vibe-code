@@ -1,0 +1,1087 @@
+{
+  "case_id": "e2e-009",
+  "terminal_status": "failed",
+  "stop_reason": "verifier_correction_exhausted",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_output_rejected",
+    "model_decision",
+    "duplicate_tool_call_blocked",
+    "model_output_rejected",
+    "failed"
+  ],
+  "attempted_tools": [
+    "code_symbol_search",
+    "call_graph_query",
+    "call_graph_query"
+  ],
+  "executed_tools": [
+    "code_symbol_search",
+    "call_graph_query",
+    "call_graph_query"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "eval-local-009",
+    "eval-local-009"
+  ],
+  "verifier_accepted": null,
+  "turns": 8,
+  "duration_ms": 47110.979799879715,
+  "token_usage": 27158,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请先调用 code_symbol_search，再调用 call_graph_query 查询 create_codeagent_task 的调用上下游。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: code_symbol_search.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+        "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6",
+        "tool": "code_symbol_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+        "tool": "code_symbol_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks code_symbol_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "create_codeagent_task",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+          "tool_name": "code_symbol_search",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "symbols": [
+              {
+                "name": "create_codeagent_task",
+                "path": "app/services/codeagent_agent_runtime.py",
+                "line_start": 42
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-009"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested call_graph_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: call_graph_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+        "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh",
+        "tool": "call_graph_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+        "tool": "call_graph_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks call_graph_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "create_codeagent_task",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+          "tool_name": "call_graph_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "graph": {
+              "nodes": [
+                {
+                  "id": "symbol-1",
+                  "label": "create_codeagent_task",
+                  "path": "app/services/codeagent_agent_runtime.py"
+                },
+                {
+                  "id": "symbol-2",
+                  "label": "persist_task",
+                  "path": "app/services/persistence.py"
+                }
+              ],
+              "edges": [
+                {
+                  "source": "symbol-1",
+                  "target": "symbol-2"
+                }
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-009"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [],
+        "evidence_refs": [],
+        "tool_claims": [
+          {
+            "text": "create_codeagent_task 函数定义在 app/services/codeagent_agent_runtime.py 的第42行",
+            "tool_name": "code_symbol_search",
+            "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+            "claim_type": "found",
+            "evidence_refs": [
+              "eval-local-009"
+            ]
+          },
+          {
+            "text": "create_codeagent_task 调用下游为 persist_task 函数，位于 app/services/persistence.py",
+            "tool_name": "call_graph_query",
+            "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+            "claim_type": "found",
+            "evidence_refs": [
+              "eval-local-009"
+            ]
+          }
+        ],
+        "decision_summary": "已成功查询到 create_codeagent_task 的定义位置和调用上下游关系。create_codeagent_task 定义在 app/services/codeagent_agent_runtime.py 文件第42行，其直接调用下游为 persist_task（位于 app/services/persistence.py）。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "tool_claims.text must occur in final_answer",
+            "declare persist_task assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested call_graph_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: call_graph_query.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d",
+        "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4",
+        "tool": "call_graph_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d",
+        "tool": "call_graph_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks call_graph_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "create_codeagent_task",
+          "top_k": 5,
+          "max_related": 10
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d",
+          "tool_name": "call_graph_query",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "finish",
+        "reason_codes": [
+          "TOOL_CLAIM_TEXT_MISMATCH",
+          "TOOL_CLAIM_NOT_DECLARED"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "调用 call_graph_query 查询 create_codeagent_task 的上下游关系失败，因未匹配到声明的测试 fixture。原始证据中关于 create_codeagent_task 调用下游为 persist_task 的断言无法验证，且未提供实际代码或调用路径支持。最终答案中关于函数定义和调用关系的陈述缺乏可验证的业务证据，因此必须修正。",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare create_codeagent_task assertion in tool_claims",
+            "declare call_graph_query assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 5
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 6,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 7,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "veMv6UoWOk1HuELntGvHQFpt90e0e6Br"
+      }
+    },
+    {
+      "event": "duplicate_tool_call_blocked",
+      "stage": "agent_runtime",
+      "message": "Duplicate tool request blocked; one finish-only correction remains.",
+      "payload": {
+        "turn": 7
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 8,
+        "correction_scheduled": false,
+        "correction_budget_remaining": 0
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+      "payload": {
+        "stop_reason": "verifier_correction_exhausted",
+        "result": {
+          "topic": "请先调用 code_symbol_search，再调用 call_graph_query 查询 create_codeagent_task 的调用上下游。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "verifier_correction_exhausted",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": [
+                  {
+                    "name": "create_codeagent_task",
+                    "path": "app/services/codeagent_agent_runtime.py",
+                    "line_start": 42
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-009"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6"
+            },
+            {
+              "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+              "tool_name": "call_graph_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "graph": {
+                  "nodes": [
+                    {
+                      "id": "symbol-1",
+                      "label": "create_codeagent_task",
+                      "path": "app/services/codeagent_agent_runtime.py"
+                    },
+                    {
+                      "id": "symbol-2",
+                      "label": "persist_task",
+                      "path": "app/services/persistence.py"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "source": "symbol-1",
+                      "target": "symbol-2"
+                    }
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-009"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh"
+            },
+            {
+              "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d",
+              "tool_name": "call_graph_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": [
+                  {
+                    "name": "create_codeagent_task",
+                    "path": "app/services/codeagent_agent_runtime.py",
+                    "line_start": 42
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-009"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6"
+            },
+            {
+              "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+              "tool_name": "call_graph_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "graph": {
+                  "nodes": [
+                    {
+                      "id": "symbol-1",
+                      "label": "create_codeagent_task",
+                      "path": "app/services/codeagent_agent_runtime.py"
+                    },
+                    {
+                      "id": "symbol-2",
+                      "label": "persist_task",
+                      "path": "app/services/persistence.py"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "source": "symbol-1",
+                      "target": "symbol-2"
+                    }
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-009"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh"
+            },
+            {
+              "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d",
+              "tool_name": "call_graph_query",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested call_graph_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [],
+              "evidence_refs": [],
+              "tool_claims": [
+                {
+                  "text": "create_codeagent_task 函数定义在 app/services/codeagent_agent_runtime.py 的第42行",
+                  "tool_name": "code_symbol_search",
+                  "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "eval-local-009"
+                  ]
+                },
+                {
+                  "text": "create_codeagent_task 调用下游为 persist_task 函数，位于 app/services/persistence.py",
+                  "tool_name": "call_graph_query",
+                  "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+                  "claim_type": "found",
+                  "evidence_refs": [
+                    "eval-local-009"
+                  ]
+                }
+              ],
+              "decision_summary": "已成功查询到 create_codeagent_task 的定义位置和调用上下游关系。create_codeagent_task 定义在 app/services/codeagent_agent_runtime.py 文件第42行，其直接调用下游为 persist_task（位于 app/services/persistence.py）。",
+              "turn_limit": 8,
+              "verification_rejected": true
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested call_graph_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4"
+            },
+            {
+              "turn": 5,
+              "action": "finish",
+              "reason_codes": [
+                "TOOL_CLAIM_TEXT_MISMATCH",
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "调用 call_graph_query 查询 create_codeagent_task 的上下游关系失败，因未匹配到声明的测试 fixture。原始证据中关于 create_codeagent_task 调用下游为 persist_task 的断言无法验证，且未提供实际代码或调用路径支持。最终答案中关于函数定义和调用关系的陈述缺乏可验证的业务证据，因此必须修正。",
+              "turn_limit": 8,
+              "verification_rejected": true
+            },
+            {
+              "turn": 6,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 7,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "veMv6UoWOk1HuELntGvHQFpt90e0e6Br",
+              "duplicate_correction_scheduled": true
+            },
+            {
+              "turn": 8,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": false,
+              "protocol_terminal_reason": "verifier_correction_exhausted"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 4,
+            "last_progress_turn": 2,
+            "finalization_reason": "max_turns"
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f"
+    },
+    {
+      "tool_name": "call_graph_query",
+      "status": "succeeded",
+      "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f"
+    },
+    {
+      "tool_name": "call_graph_query",
+      "status": "failed",
+      "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:1:b868d182d0ab055f",
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "symbols": [
+          {
+            "name": "create_codeagent_task",
+            "path": "app/services/codeagent_agent_runtime.py",
+            "line_start": 42
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-009"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "2WDDokCugi9GsmgKU73qgkXIjlBrgZQ6"
+    },
+    {
+      "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:2:809eb687296a377f",
+      "tool_name": "call_graph_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "symbol-1",
+              "label": "create_codeagent_task",
+              "path": "app/services/codeagent_agent_runtime.py"
+            },
+            {
+              "id": "symbol-2",
+              "label": "persist_task",
+              "path": "app/services/persistence.py"
+            }
+          ],
+          "edges": [
+            {
+              "source": "symbol-1",
+              "target": "symbol-2"
+            }
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-009"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "aACTTPsfI4sgOfRtVlSiJu7v4Pe06HRh"
+    },
+    {
+      "tool_call_id": "44e114f3-f439-4ac4-8f4d-adbc07de7ea6:dynamic:4:f4b23743e3d7757d",
+      "tool_name": "call_graph_query",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "cVQZtoB9QGvx6xZ1cKsYx5YB0YK210E4"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "call_graph_query",
+      "mismatch_reason": "fixture_exhausted",
+      "invocation_index": 3
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "27182cf9-bc99-4105-832a-5067637ce59a",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "45403238ef6a5be8e094ed072ba3ff460abf471157ea56038b3876a5d5e4d919",
+      "response_hash": "5e8c20fcb96bf0ae637b6e4daf6cfb0da285f51a1e1cc48e59cdc9c930e67de6",
+      "reserved_tokens": 12754,
+      "charged_tokens": 2358,
+      "prompt_tokens": 2327,
+      "completion_tokens": 31,
+      "total_tokens": 2358,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "4ebac01b-4329-4305-a53f-eeb86658a98b",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "6661c015146ff8e4aad19b72c5c43d3078f29679b7036940363e9bd79c2d1b38",
+      "response_hash": "8938411b17156bfe550cf4e96bd8d9a99cbde596cbd865c2b143b0b8621dc1a8",
+      "reserved_tokens": 1250,
+      "charged_tokens": 130,
+      "prompt_tokens": 125,
+      "completion_tokens": 5,
+      "total_tokens": 130,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "7f038a10-7da5-4e5a-b151-0d0354b8da4b",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "51c63a9a6b5428d7e5448810af72c818b79f9b9c8fe8e55c393437394070a18d",
+      "response_hash": "35bf4e33463019e45b0837767588388d3d3071a56b2efb9ae734cf68b6495f0a",
+      "reserved_tokens": 13763,
+      "charged_tokens": 2618,
+      "prompt_tokens": 2587,
+      "completion_tokens": 31,
+      "total_tokens": 2618,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "3c319ea5-6591-4fb4-abf7-50fff0c4da1b",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "010d5394df0462be75f2bf0d6a770fc03e8cefac2d5e0e35f216c60cd69a09a7",
+      "response_hash": "aef18e3707b57e9d9b729c15cfbb02d75cf979ddedc23dd9305f27577e7b99d7",
+      "reserved_tokens": 14943,
+      "charged_tokens": 3226,
+      "prompt_tokens": 2895,
+      "completion_tokens": 331,
+      "total_tokens": 3226,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b971ed62-efc9-4ed3-af6b-bef08108cd0b",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "825e189b0356a8330be1f182efd6318702f42549d2bbaba52d898ab57c12de20",
+      "response_hash": "71a5c07fbf7a040c2b0f0323d267459a505600281ea6f90803711eeee68d2360",
+      "reserved_tokens": 18058,
+      "charged_tokens": 3958,
+      "prompt_tokens": 3919,
+      "completion_tokens": 39,
+      "total_tokens": 3958,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "9dce59be-7493-463b-bb97-339a38055e1a",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "824e6a6d4ff2a9e143939880f93814bae89da0fcad6d909f94c1ce2ae9b6cac1",
+      "response_hash": "ba18f9f8a04bc7b7e56ab1de8b64a3768c208018899902acb9a979082dc7d078",
+      "reserved_tokens": 18031,
+      "charged_tokens": 4120,
+      "prompt_tokens": 3918,
+      "completion_tokens": 202,
+      "total_tokens": 4120,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "ce7d0308-e626-4ff4-bbc3-6a69cfc4f4d8",
+      "turn": 6,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "82146ae0d805466989c1f5435610b5dc40933723c1909c6e67624113b0cab15b",
+      "response_hash": "2ad5a8b024e727b48181aa7869e2aaeaa134fb4141504d309f38ce1b1abaa907",
+      "reserved_tokens": 17905,
+      "charged_tokens": 4459,
+      "prompt_tokens": 3837,
+      "completion_tokens": 622,
+      "total_tokens": 4459,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "edee4f11-a4fc-46d8-aff9-e11746bd4b7f",
+      "turn": 7,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "28237d91ce714ef3c1b93a09d81f45d4934b3298297c17517b89566a6eece5a0",
+      "response_hash": "a148652e0d9c5c60fac034592f4e75732f383fcc581d3ef0debcf9478372378c",
+      "reserved_tokens": 17809,
+      "charged_tokens": 3818,
+      "prompt_tokens": 3787,
+      "completion_tokens": 31,
+      "total_tokens": 3818,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "c6bee4b2-c755-49aa-93c6-d807194e98c2",
+      "turn": 8,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "875a0061e30017b87d2017bc1451bdecf2c10b27ad7176f53c7cf6ef97e98e61",
+      "response_hash": "084b89f1b2a5fca372f7c6a6ef5d482e4a854d9618b248e46bc41ee942e3ea13",
+      "reserved_tokens": 8991,
+      "charged_tokens": 2471,
+      "prompt_tokens": 1929,
+      "completion_tokens": 542,
+      "total_tokens": 2471,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

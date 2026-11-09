@@ -1,0 +1,402 @@
+{
+  "case_id": "e2e-001",
+  "terminal_status": "failed",
+  "stop_reason": "permission_denied",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "log_query"
+  ],
+  "executed_tools": [
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow",
+    "deny"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "eval-ref-1"
+  ],
+  "verifier_accepted": null,
+  "turns": 2,
+  "duration_ms": 10367.994600208476,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "先查 ERROR-502 的原因，再结合 trace-502 日志判断下一步。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c",
+        "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "ERROR-502"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "eval-ref-1"
+            ],
+            "message": "Synthetic 多轮错误码与日志交叉验证 observation",
+            "items": []
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "decision_summary": "Model requested log_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: log_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c",
+        "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl",
+        "tool": "log_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: deny.",
+      "payload": {
+        "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c",
+        "tool": "log_query",
+        "permission_action": "deny",
+        "requires_human_confirm": false,
+        "risk_tier": "T2",
+        "reason": "Role developer marks log_query as ask; Agent debugger marks it as ask; final action is ask. Domain runtime requires one of: runtime:read. Risk tier is T2.",
+        "arguments_summary": {
+          "trace_id": "502"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: permission_denied.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c",
+          "tool_name": "log_query",
+          "status": "permission_denied",
+          "permission_action": "deny",
+          "requires_human_confirm": false,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl"
+        }
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: permission_denied.",
+      "payload": {
+        "stop_reason": "permission_denied",
+        "result": {
+          "topic": "先查 ERROR-502 的原因，再结合 trace-502 日志判断下一步。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "permission_denied",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-1"
+                ],
+                "message": "Synthetic 多轮错误码与日志交叉验证 observation",
+                "items": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w"
+            },
+            {
+              "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c",
+              "tool_name": "log_query",
+              "status": "permission_denied",
+              "permission_action": "deny",
+              "requires_human_confirm": false,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-1"
+                ],
+                "message": "Synthetic 多轮错误码与日志交叉验证 observation",
+                "items": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w"
+            },
+            {
+              "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c",
+              "tool_name": "log_query",
+              "status": "permission_denied",
+              "permission_action": "deny",
+              "requires_human_confirm": false,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "decision_summary": "Model requested log_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "log_query",
+      "status": "denied",
+      "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c"
+    },
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:1:ad05d73bebcbcc5c",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "eval-ref-1"
+        ],
+        "message": "Synthetic 多轮错误码与日志交叉验证 observation",
+        "items": []
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "QsRcRb8AkUJOePGT2Hfwtwci9Bt3qz4w"
+    },
+    {
+      "tool_call_id": "0089f794-8631-47e4-bc51-c139eec53483:dynamic:2:15aa0feff6f5939c",
+      "tool_name": "log_query",
+      "status": "permission_denied",
+      "permission_action": "deny",
+      "requires_human_confirm": false,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "gUMuC0Ph65r9dQfyXzQTb8XZTKo5fskl"
+    }
+  ]
+}

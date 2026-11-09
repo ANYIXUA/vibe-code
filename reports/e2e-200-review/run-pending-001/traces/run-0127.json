@@ -1,0 +1,842 @@
+{
+  "case_id": "e2e-227",
+  "terminal_status": "failed",
+  "stop_reason": "invalid_model_output",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_failed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "failed"
+  ],
+  "attempted_tools": [
+    "code_symbol_search",
+    "grep_search_pattern",
+    "view_source_code",
+    "read_file"
+  ],
+  "executed_tools": [
+    "code_symbol_search",
+    "grep_search_pattern",
+    "view_source_code",
+    "read_file"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "ev-mc-8-8-b-0"
+  ],
+  "verifier_accepted": null,
+  "turns": 5,
+  "duration_ms": 26730.953600024804,
+  "token_usage": null,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "代码分析演练 60176:请先用 code_symbol_search 查找 LedgerReconciler;无符号命中时改用 grep_search_pattern 完成定位。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 6,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested code_symbol_search.",
+        "turn_limit": 6,
+        "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: code_symbol_search.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68",
+        "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI",
+        "tool": "code_symbol_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68",
+        "tool": "code_symbol_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks code_symbol_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "LedgerReconciler",
+          "top_k": 5
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68",
+          "tool_name": "code_symbol_search",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "symbols": [],
+            "evidence_refs": []
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 6,
+        "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da",
+        "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "LedgerReconciler"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "matches": [
+              {
+                "file_path": "app/services/stock_reserved.py",
+                "line_number": 42,
+                "text": "LedgerReconciler 报错路径专项检查"
+              }
+            ],
+            "evidence_refs": [
+              "ev-mc-8-8-b-0"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 6
+      }
+    },
+    {
+      "event": "verification_failed",
+      "stage": "verifier",
+      "message": "Deterministic completion verification rejected the proposed answer.",
+      "payload": {
+        "verification": {
+          "accepted": false,
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "missing_evidence": [
+            "declare decision_summary assertion in tool_claims",
+            "declare grep_search_pattern assertion in tool_claims",
+            "declare final_answer assertion in tool_claims",
+            "declare tool_claims assertion in tool_claims",
+            "declare claim_type assertion in tool_claims"
+          ],
+          "contradictions": [],
+          "required_next_actions": [
+            "correct_tool_claims_or_collect_evidence"
+          ],
+          "notes": [],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 6,
+        "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc",
+        "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/services/stock_reserved.py",
+          "line_start": 40,
+          "line_end": 50
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc",
+          "tool_name": "view_source_code",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 5,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested read_file.",
+        "turn_limit": 6,
+        "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: read_file.",
+      "payload": {
+        "turn": 5,
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c",
+        "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS",
+        "tool": "read_file"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c",
+        "tool": "read_file",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks read_file as allow; Agent debugger marks it as allow; final action is allow. Domain workspace_read matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/services/stock_reserved.py"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 5,
+        "observation": {
+          "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c",
+          "tool_name": "read_file",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 5,
+          "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS"
+        }
+      }
+    },
+    {
+      "event": "failed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent stopped: invalid_model_output.",
+      "payload": {
+        "stop_reason": "invalid_model_output",
+        "result": {
+          "topic": "代码分析演练 60176:请先用 code_symbol_search 查找 LedgerReconciler;无符号命中时改用 grep_search_pattern 完成定位。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "failed",
+          "stop_reason": "invalid_model_output",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": [],
+                "evidence_refs": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI"
+            },
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/stock_reserved.py",
+                    "line_number": 42,
+                    "text": "LedgerReconciler 报错路径专项检查"
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-mc-8-8-b-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U"
+            },
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t"
+            },
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c",
+              "tool_name": "read_file",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 5,
+              "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68",
+              "tool_name": "code_symbol_search",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "symbols": [],
+                "evidence_refs": []
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI"
+            },
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/stock_reserved.py",
+                    "line_number": 42,
+                    "text": "LedgerReconciler 报错路径专项检查"
+                  }
+                ],
+                "evidence_refs": [
+                  "ev-mc-8-8-b-0"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U"
+            },
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc",
+              "tool_name": "view_source_code",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t"
+            },
+            {
+              "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c",
+              "tool_name": "read_file",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 5,
+              "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested code_symbol_search.",
+              "turn_limit": 6,
+              "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 6,
+              "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 6
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 6,
+              "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t"
+            },
+            {
+              "turn": 5,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested read_file.",
+              "turn_limit": 6,
+              "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 6,
+            "hard_turns": 6,
+            "no_progress_count": 2,
+            "evidence_count": 1,
+            "last_progress_turn": 2,
+            "finalization_reason": "max_turns"
+          }
+        },
+        "error": "Model decision_summary must contain 1 to 500 characters.",
+        "model_error": {
+          "code": "invalid_model_output",
+          "retryable": false,
+          "status": null,
+          "attempts": 0,
+          "retry_budget_consumed": true
+        },
+        "retryable": false
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68"
+    },
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc"
+    },
+    {
+      "tool_name": "read_file",
+      "status": "failed",
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:1:81b75e2f88a6ec68",
+      "tool_name": "code_symbol_search",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "symbols": [],
+        "evidence_refs": []
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "6UYUJDjIQLCqT8HVozeGpnq8ufiCZkUI"
+    },
+    {
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:2:67f7801c2390f4da",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/services/stock_reserved.py",
+            "line_number": 42,
+            "text": "LedgerReconciler 报错路径专项检查"
+          }
+        ],
+        "evidence_refs": [
+          "ev-mc-8-8-b-0"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "k8GTQohL2mOGbgS53Pgky9vxG4DEt50U"
+    },
+    {
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:4:4a309a4384d780cc",
+      "tool_name": "view_source_code",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "7qhukHlYycWtAspVX87V6berklHlRc4t"
+    },
+    {
+      "tool_call_id": "656f4db3-4206-46c9-9da0-25f603663d78:dynamic:5:e650631573811a1c",
+      "tool_name": "read_file",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 5,
+      "model_tool_call_id": "NmNWQ4mhoWKxChrLo5LXJ29SyjmZQQdS"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "view_source_code",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 3
+    },
+    {
+      "tool_name": "read_file",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 4
+    }
+  ]
+}

@@ -7,6 +7,7 @@ CodeAgent 是一个本地优先、策略先行的研发智能助手后端。当�
 - 动态 Agent Loop：原生工具调用或文本答复被规范为 `call_tool` / `finish` 决策。默认软阈值 8 轮，有新增工具证据时每次延长 4 轮，最多 24 轮（含答复）；连续 3 次没有新增证据则提前收尾。收尾轮不再提供新工具，仍须通过证据验证器。单任务默认 250000 Token 配额在发送前预占并持久化，重启、模型重试及 MCP 内部模型调用共用配额；费用限额须另配置真实价格后启用。
 - 独立 ContextBuilder：每轮从 Runtime 状态生成临时推理上下文，保留任务目标、引用形式的历史摘要、近期对话和相关工具结果；按完整工具调用与结果组选择，校验角色、调用 ID 和 JSON 参数。`CODEAGENT_AGENT_CONTEXT_BUDGET_TOKENS` 使用含消息字段和工具参数的 UTF-8 字节及协议开销保守估算；完整系统指令、任务和预算通知放不下时以 `context_budget_exceeded` 停止，协议无效时以 `invalid_context` 停止。提供方完整请求及输出仍由模型治理层计费限额约束。PostgreSQL 的事件、工具账本和检查点保存完整执行记录（沿用敏感信息脱敏），上下文省略或压缩不删除审计记录，也不替代恢复状态。
 - 用户实体记忆：按租户和用户保存提问中明确出现的客户名、项目名，跨会话按名称或历史指代召回，保留来源任务和提及时间。每用户最多 200 条、每次最多召回 5 条；新名称经一次结构化提取和原文校验，最多 512 输出 Token、5 秒，共享任务模型预算。记忆以引用数据占用剩余上下文预算，模糊指代提示先确认，业务事实仍须工具验证；恢复复用原快照。使用前需执行 `alembic upgrade head`，新增表为 `codeagent_user_entity_memories`。
+- Agent Loop 评测：`config/agent_loop_eval.json` 固定 8 个问答、排障、代码分析和恢复任务及三档预算；运行 `python -m app.cli.evaluate_agent_loop --output-dir build/loop-control` 做离线链路重放，增加 `--live` 使用已配置的 Qwen-Plus 日期快照，增加 `--repeats 3` 做重复对比。每次使用新输出目录，保存条件清单、逐任务结果和整体/分类指标。完成率由 Verifier 核对结构化结论与真实读取的来源；Token Cost 使用提供方真实用量（未知记 null），不是字符数或预占量。报告给出按类型的探索性 Pareto 候选与预算建议，不自动修改生产配置。
 - 硬策略网关：Schema、租户/用户/角色/Agent Profile、permission tags、risk `allow/ask/deny`、参数边界和幂等状态统一在 MCP 前检查。
 - 可恢复人工确认：`ask` 工具先写 Ledger、审计决策和 checkpoint，再进入 `waiting_confirmation`；批准/拒绝只消费一次 token，并从同一 canonical `tool_call_id` 恢复。
 - 证据门禁：Verifier 在回答前检查工具事实、代码引用以及修改任务的 `patch -> diff -> test/build` 证据，不允许“未执行却声称成功”。

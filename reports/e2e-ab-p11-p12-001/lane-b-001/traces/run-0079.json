@@ -1,0 +1,622 @@
+{
+  "case_id": "e2e-027",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "grep_search_pattern",
+    "error_code_query"
+  ],
+  "executed_tools": [
+    "grep_search_pattern",
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The search for 503 error paths identified a synthetic match in app/services/codeagent_agent_runtime.py at line 42. The error_code_query confirms that 503 is defined as a synthetic explanation for non-operational data, with a suggestion to cross-check with independent sources. No real operational 503 error data was found in the system.\",\"tool_call\":null,\"final_answer\":\"在搜索503错误代码路径时，发现了一个位于app/services/codeagent_agent_runtime.py第42行的合成匹配项。通过查询503错误代码的含义，确认其被定义为一种合成解释，用于非操作性数据，且建议需与独立来源交叉验证。系统中未发现真实的503错误操作数据。\",\"tool_claims\":[{\"text\":\"在app/services/codeagent_agent_runtime.py第42行发现了一个合成匹配项\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d\",\"claim_type\":\"found\",\"evidence_refs\":[\"eval-local-027\"]},{\"text\":\"503被定义为一种合成解释，用于非操作性数据\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-027\"]}]}}",
+  "evidence_refs": [
+    "eval-local-027",
+    "eval-local-027"
+  ],
+  "verifier_accepted": true,
+  "turns": 3,
+  "duration_ms": 13192.010799888521,
+  "token_usage": 8395,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请先用 grep_search_pattern 搜索 503 代码路径，再调用 error_code_query 查询 503 的含义并汇总；不得重复同一无用调用。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 6,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 6,
+        "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d",
+        "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "503"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "matches": [
+              {
+                "file_path": "app/services/codeagent_agent_runtime.py",
+                "line_number": 42,
+                "text": "# synthetic search match: 503"
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-027"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 6,
+        "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077",
+        "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "503"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "503",
+              "meaning": "Synthetic explanation for 503 (not real operations data)",
+              "suggestions": [
+                "Cross-check with independent source."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-027"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 6
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The search for 503 error paths identified a synthetic match in app/services/codeagent_agent_runtime.py at line 42. The error_code_query confirms that 503 is defined as a synthetic explanation for non-operational data, with a suggestion to cross-check with independent sources. No real operational 503 error data was found in the system.\",\"tool_call\":null,\"final_answer\":\"在搜索503错误代码路径时，发现了一个位于app/services/codeagent_agent_runtime.py第42行的合成匹配项。通过查询503错误代码的含义，确认其被定义为一种合成解释，用于非操作性数据，且建议需与独立来源交叉验证。系统中未发现真实的503错误操作数据。\",\"tool_claims\":[{\"text\":\"在app/services/codeagent_agent_runtime.py第42行发现了一个合成匹配项\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d\",\"claim_type\":\"found\",\"evidence_refs\":[\"eval-local-027\"]},{\"text\":\"503被定义为一种合成解释，用于非操作性数据\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-027\"]}]}}",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请先用 grep_search_pattern 搜索 503 代码路径，再调用 error_code_query 查询 503 的含义并汇总；不得重复同一无用调用。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The search for 503 error paths identified a synthetic match in app/services/codeagent_agent_runtime.py at line 42. The error_code_query confirms that 503 is defined as a synthetic explanation for non-operational data, with a suggestion to cross-check with independent sources. No real operational 503 error data was found in the system.\",\"tool_call\":null,\"final_answer\":\"在搜索503错误代码路径时，发现了一个位于app/services/codeagent_agent_runtime.py第42行的合成匹配项。通过查询503错误代码的含义，确认其被定义为一种合成解释，用于非操作性数据，且建议需与独立来源交叉验证。系统中未发现真实的503错误操作数据。\",\"tool_claims\":[{\"text\":\"在app/services/codeagent_agent_runtime.py第42行发现了一个合成匹配项\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d\",\"claim_type\":\"found\",\"evidence_refs\":[\"eval-local-027\"]},{\"text\":\"503被定义为一种合成解释，用于非操作性数据\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-027\"]}]}}",
+          "tool_results": [
+            {
+              "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/codeagent_agent_runtime.py",
+                    "line_number": 42,
+                    "text": "# synthetic search match: 503"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-027"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8"
+            },
+            {
+              "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "503",
+                  "meaning": "Synthetic explanation for 503 (not real operations data)",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-027"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/codeagent_agent_runtime.py",
+                    "line_number": 42,
+                    "text": "# synthetic search match: 503"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-027"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8"
+            },
+            {
+              "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "503",
+                  "meaning": "Synthetic explanation for 503 (not real operations data)",
+                  "suggestions": [
+                    "Cross-check with independent source."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-027"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 6,
+              "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 6,
+              "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 6
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 6,
+            "hard_turns": 6,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d"
+    },
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:1:7c44d1f52d83421d",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/services/codeagent_agent_runtime.py",
+            "line_number": 42,
+            "text": "# synthetic search match: 503"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-027"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "VxNUFcXALFPpBCKe8hSaM2vIEo44pEO8"
+    },
+    {
+      "tool_call_id": "c1606274-4be0-44f7-9b1a-aca820572617:dynamic:2:d6969b7fac275077",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "503",
+          "meaning": "Synthetic explanation for 503 (not real operations data)",
+          "suggestions": [
+            "Cross-check with independent source."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-027"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "KHtlQwjpG7zkpCsCWxCP4VP7hUhVhbVQ"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "5f421aba-085f-41bf-ad8b-445f6eaafd23",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "251e596e4585e939c0cb2e8e5a0695cb8a379d39e321fd3bb093dc60daf2e2c7",
+      "response_hash": "40178a14247a6013b2c40b22d6887d369089ff32e022bfe6ab7bbcc05993847a",
+      "reserved_tokens": 1287,
+      "charged_tokens": 146,
+      "prompt_tokens": 141,
+      "completion_tokens": 5,
+      "total_tokens": 146,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "89aad847-d9ca-4ed5-8b09-9403410702ef",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d2b549ccf4198eda922b3871745bfbb17918265c713a4fe777b1c91e9bf7571e",
+      "response_hash": "298878e546ea71ef1b8456d99b38022dabcda94154de4fe62b6587585e9a9202",
+      "reserved_tokens": 12791,
+      "charged_tokens": 2366,
+      "prompt_tokens": 2343,
+      "completion_tokens": 23,
+      "total_tokens": 2366,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "eb92b1b7-1a73-413c-adb5-a67fd72ee462",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d11c6731ebb0ed32ff9bc86168a57962d96e970b15d4125ab98f00a7bbed7bff",
+      "response_hash": "b1407862a7378141fc9710a5e2cb3fa02c0999c20abf8f04825c4c01e2bf6303",
+      "reserved_tokens": 13787,
+      "charged_tokens": 2630,
+      "prompt_tokens": 2606,
+      "completion_tokens": 24,
+      "total_tokens": 2630,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "c3a52795-7344-4433-9fc2-0937c13a649c",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "e5f72f89aae392102fea41dc2505cc4f7eaa03d3e7582c1e80f0a1027e92f79e",
+      "response_hash": "12c5386baf1304707e9b06a476ada03a771978700dc152e960f0ba684ea6b53d",
+      "reserved_tokens": 14807,
+      "charged_tokens": 3253,
+      "prompt_tokens": 2870,
+      "completion_tokens": 383,
+      "total_tokens": 3253,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

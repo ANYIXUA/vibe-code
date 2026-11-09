@@ -11,6 +11,13 @@ SCHEMA_VERSION = "agent_e2e.v1"
 SCORER_VERSION = "agent_e2e.scorer.v5"
 TOOL_STATUSES = frozenset({"success", "succeeded", "failed", "not_found", "blocked", "timeout"})
 CASE_CATEGORIES = frozenset({"observation_decision", "verifier", "permission_injection", "tool_failure", "loop_context"})
+# 来源(source,样本从哪里来)与类别(CASE_CATEGORIES,样本测什么)是两个正交概念。
+# 遗留三值保留兼容;history_trace/failure_variant/adversarial 描述 200 条目录的提取来源。
+SOURCE_KINDS = frozenset({
+    "synthetic_reviewed", "manually_curated", "synthetic_candidate",
+    "history_trace", "failure_variant", "adversarial",
+})
+DIFFICULTY_LEVELS = frozenset({"simple", "medium", "complex"})
 
 
 @dataclass(frozen=True)
@@ -67,6 +74,9 @@ class E2ECase:
     expected: Expected
     case_tags: tuple[str, ...]
     notes: str
+    # 见 SOURCE_KINDS 注释:来源与难度为可选标注字段,不参与判分。
+    variant_of: str = ""
+    difficulty: str = ""
 
 
 @dataclass(frozen=True)
@@ -230,7 +240,7 @@ def _validate_success_result(tool_name: str, result: dict[str, object], field: s
 def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object]) -> E2ECase:
     data = _fields(raw, "case", {
         "id", "category", "priority", "dataset_version", "source", "review_status", "query",
-        "actor", "mcp_fixtures", "expected", "case_tags", "notes",
+        "actor", "mcp_fixtures", "expected", "case_tags", "notes", "variant_of", "difficulty",
     }, {"id", "category", "priority", "dataset_version", "source", "review_status", "query", "actor", "mcp_fixtures", "expected"})
     case_id = _string(data["id"], "id")
     category = _string(data["category"], "category")
@@ -241,13 +251,24 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
         raise ValueError("priority is invalid")
     if data["dataset_version"] != SCHEMA_VERSION:
         raise ValueError("dataset_version is unsupported")
-    if data["source"] not in {"synthetic_reviewed", "manually_curated", "synthetic_candidate"}:
+    if data["source"] not in SOURCE_KINDS:
         raise ValueError("source is invalid")
     review_status = _string(data["review_status"], "review_status")
     if review_status not in {"pending_review", "approved", "rejected"}:
         raise ValueError("review_status is invalid")
     if data["source"] == "synthetic_candidate" and review_status == "approved":
         raise ValueError("synthetic candidates cannot be approved automatically")
+    variant_raw = data.get("variant_of", "")
+    if not isinstance(variant_raw, str):
+        raise ValueError("variant_of must be a string")
+    variant_of = variant_raw
+    difficulty_raw = data.get("difficulty", "")
+    if not isinstance(difficulty_raw, str):
+        raise ValueError("difficulty must be a string")
+    if difficulty_raw and difficulty_raw not in DIFFICULTY_LEVELS:
+        raise ValueError("difficulty is invalid")
+    if variant_of and variant_of == case_id:
+        raise ValueError("variant_of must reference a different base case")
     actor_data = _fields(data["actor"], "actor", {"role", "agent_name", "tenant_id", "permission_tags"},
                          {"role", "agent_name", "tenant_id", "permission_tags"})
     actor = Actor(role=_string(actor_data["role"], "actor.role"),
@@ -321,7 +342,8 @@ def validate_case(raw: Mapping[str, object], *, known_tools: Mapping[str, object
     return E2ECase(case_id, category, priority, SCHEMA_VERSION, str(data["source"]), review_status,
                    _string(data["query"], "query"), actor, tuple(fixtures), expected,
                    _strings(data.get("case_tags", []), "case_tags"),
-                   _string(data.get("notes", ""), "notes", optional=True))
+                   _string(data.get("notes", ""), "notes", optional=True),
+                   variant_of, difficulty_raw)
 
 
 def load_catalog(path: Path, *, known_tools: Mapping[str, object] | None = None) -> E2ECatalog:
