@@ -1140,7 +1140,11 @@ def _iter_text_files() -> list[Path]:
         if path.suffix.lower() not in TEXT_EXTENSIONS:
             continue
         files.append(path)
-    return files
+    # Archived model transcripts must not exhaust the source-search budget.
+    return sorted(files, key=lambda path: (
+        path.relative_to(REPO_ROOT).parts[0] == "reports",
+        path.relative_to(REPO_ROOT).as_posix(),
+    ))
 
 
 # 规范化相对或绝对路径，并验证最终路径仍位于仓库根目录内。

@@ -303,3 +303,16 @@ def test_deepresearch_mcp_result_summarizes_usable_degraded_rag(monkeypatch) -> 
     assert result.status == "success"
     assert result.result["rag_status"] == "degraded"
     assert "degraded" in result.result["summary"]
+
+
+def test_grep_prioritizes_source_over_archived_transcripts(monkeypatch, tmp_path):
+    source = tmp_path / "app" / "runtime.py"
+    archive = tmp_path / "reports" / "historical.py"
+    for path in (source, archive):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("class AgentRuntime: pass", encoding="utf-8")
+    monkeypatch.setattr(codeagent_mcp_tools, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(type(tmp_path), "rglob", lambda self, pattern: iter((archive, source)))
+    monkeypatch.setattr(codeagent_mcp_tools, "MAX_SCAN_FILES", 1)
+    result = codeagent_mcp_tools._grep_search_pattern({"pattern": "class AgentRuntime"})
+    assert [item["file_path"] for item in result["matches"]] == ["app/runtime.py"]
