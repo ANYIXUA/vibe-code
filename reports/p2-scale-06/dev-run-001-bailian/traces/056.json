@@ -1,0 +1,758 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-044",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-044",
+    "duration_ms": 17671.008300036192,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-044：核查电子凭证的温度阈值，并判断负数计数的合法性，给出文档支持的边界判断。先 error_code_query 查询 ERR-744，再查 DS02-FAULT_DIAGNOSIS-044 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+          "tool": "error_code_query",
+          "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-744"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-744",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-044-error"
+              ],
+              "summary": "ERR-744 只表示电子凭证校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-044 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-044-e2"
+              ],
+              "hits": [
+                {
+                  "content": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。",
+                  "path": "synthetic://development/dev-s02-044/DS02-FAULT_DIAGNOSIS-044"
+                }
+              ],
+              "summary": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-744 仅表示电子凭证校验未满足；规则文档给出温度阈值 345（备用值 143 不生效，版本 D-rev-46）且负数计数属输入错误必须拒绝。根因未确认，未推断已恢复。",
+          "evidence_refs": [
+            "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+            "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1"
+              ],
+              "text": "error_code_query 查询 ERR-744 返回含义“校验未满足”，并说明根因尚未确认",
+              "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+              ],
+              "text": "search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-044 文档：温度阈值 345、备用值 143 不生效、版本 D-rev-46、负数计数属输入错误必须拒绝",
+              "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据两次已观测的工具结果给出结论：ERR-744 仅表示校验未满足；知识库命中 DS02-FAULT_DIAGNOSIS-044 快照，给出温度阈值与负数计数边界。根因未确认，不推断已恢复。",
+          "evidence_refs": [
+            "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+            "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1"
+              ],
+              "text": "error_code_query 查询 ERR-744 返回含义“校验未满足”，并说明根因尚未确认",
+              "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+              ],
+              "text": "search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-044 文档：温度阈值 345、备用值 143 不生效、版本 D-rev-46、负数计数属输入错误必须拒绝",
+              "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-744 仅表示电子凭证校验未满足；规则文档给出温度阈值 345（备用值 143 不生效，版本 D-rev-46）且负数计数属输入错误必须拒绝。根因未确认，未推断已恢复。",
+                "evidence_refs": [
+                  "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+                  "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1"
+                    ],
+                    "text": "error_code_query 查询 ERR-744 返回含义“校验未满足”，并说明根因尚未确认",
+                    "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+                    ],
+                    "text": "search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-044 文档：温度阈值 345、备用值 143 不生效、版本 D-rev-46、负数计数属输入错误必须拒绝",
+                    "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据两次已观测的工具结果给出结论：ERR-744 仅表示校验未满足；知识库命中 DS02-FAULT_DIAGNOSIS-044 快照，给出温度阈值与负数计数边界。根因未确认，不推断已恢复。",
+                "evidence_refs": [
+                  "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+                  "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1"
+                    ],
+                    "text": "error_code_query 查询 ERR-744 返回含义“校验未满足”，并说明根因尚未确认",
+                    "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac"
+                    ],
+                    "text": "search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-044 文档：温度阈值 345、备用值 143 不生效、版本 D-rev-46、负数计数属输入错误必须拒绝",
+                    "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-744",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-044-error"
+                  ],
+                  "summary": "ERR-744 只表示电子凭证校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-044-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。",
+                      "path": "synthetic://development/dev-s02-044/DS02-FAULT_DIAGNOSIS-044"
+                    }
+                  ],
+                  "summary": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-744",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-044-error"
+                  ],
+                  "summary": "ERR-744 只表示电子凭证校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-044-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。",
+                      "path": "synthetic://development/dev-s02-044/DS02-FAULT_DIAGNOSIS-044"
+                    }
+                  ],
+                  "summary": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-044：核查电子凭证的温度阈值，并判断负数计数的合法性，给出文档支持的边界判断。先 error_code_query 查询 ERR-744，再查 DS02-FAULT_DIAGNOSIS-044 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims",
+                "declare search_knowledge_base assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-044-error",
+      "dev-s02-044-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 224,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3b355841-2153-4215-b6ea-299803d95267",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 218,
+        "provider_attempt": 1,
+        "request_hash": "1e16454062a083f44f9c444e0f532c3f3c5872b61c241069a1cc9a6f70bbc232",
+        "reserved_tokens": 1683,
+        "response_hash": "ff1b3b8036ba0f0cc1d1f3db39f4da46cdade1e15757e2e26aa3002c9e08386c",
+        "status": "succeeded",
+        "total_tokens": 224,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3218,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "3e12275d-7fc4-47e3-82df-0e6d93e255c8",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3117,
+        "provider_attempt": 1,
+        "request_hash": "6de35d4dc281d023c931770cf05b69e161abe7343ccf7255c15ceddf0af788aa",
+        "reserved_tokens": 13255,
+        "response_hash": "176112a7a9adfada3814e4adc9f037dbf9011dcb379ceae77b042194ecf78607",
+        "status": "succeeded",
+        "total_tokens": 3218,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3494,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "f5c04bb4-9e6d-4182-a49b-554bad9a800d",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3382,
+        "provider_attempt": 1,
+        "request_hash": "2888941a9b910886715ecb017c43ee454149470245f4084af3c907e605d7eadd",
+        "reserved_tokens": 14262,
+        "response_hash": "a661427cbd783fab81ab16645c30cd5eb8147175cf83bba66978bb358638b542",
+        "status": "succeeded",
+        "total_tokens": 3494,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4634,
+        "completion_tokens": 903,
+        "error_code": null,
+        "id": "22f1a2e7-bdb9-418b-a411-da301103a96b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3731,
+        "provider_attempt": 1,
+        "request_hash": "b80be6b0e5f6a29d7e1c6457d17698875e0e900104404cd69b1e5d3815d7dd18",
+        "reserved_tokens": 15538,
+        "response_hash": "a0656fa162b6e0bf47be50d7ac81b09863f84c862d25d30cd6e22b04518f7c37",
+        "status": "succeeded",
+        "total_tokens": 4634,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2671,
+        "completion_tokens": 710,
+        "error_code": null,
+        "id": "7d2cf093-a1e8-456b-b764-1b909cb6ad83",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1961,
+        "provider_attempt": 1,
+        "request_hash": "ddf409f81f2b122fc2571dba8069f4d357ecbceee6dc1c8c70cd0757581da118",
+        "reserved_tokens": 9022,
+        "response_hash": "32356d04bb2ac2462584eaa9f04f93795695d30a62206729078beddafb3b5e82",
+        "status": "succeeded",
+        "total_tokens": 2671,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_32540cd651074bc8aaaa10e6",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-744",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-044-error"
+          ],
+          "summary": "ERR-744 只表示电子凭证校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:1:e80fd9ae01125ba1",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_e67a6290af8b4dcda668a811",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-044-e2"
+          ],
+          "hits": [
+            {
+              "content": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。",
+              "path": "synthetic://development/dev-s02-044/DS02-FAULT_DIAGNOSIS-044"
+            }
+          ],
+          "summary": "电子凭证的温度阈值为 345，备用值 143 不生效。当前版本 D-rev-46。 负数计数属于输入错误必须拒绝。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "5f010fac-f8a1-4836-84a3-713d854fda51:dynamic:2:fb3327b745d802ac",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 14241,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}

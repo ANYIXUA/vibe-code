@@ -1,0 +1,5486 @@
+{
+  "cases": [
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-1"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "44",
+              "D-rev-3",
+              "空输入直接拒绝且不创建任务"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-001-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-001",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_1"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/仓储温控/limit_1.py",
+                  "line_number": 1,
+                  "text": "limit_1"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_1"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_1",
+                  "path": "synthetic/development/仓储温控/limit_1.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/仓储温控/limit_1.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-001-source"
+              ],
+              "file_path": "synthetic/development/仓储温控/limit_1.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_1 = 44  # 仓储温控的最小样本为 44，备用值 14 不生效。当前版本 D-rev-3。 空输入直接拒绝且不创建任务。"
+                }
+              ],
+              "summary": "limit_1 = 44  # 仓储温控的最小样本为 44，备用值 14 不生效。当前版本 D-rev-3。 空输入直接拒绝且不创建任务。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-001：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_1，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "2d02178472adbc3222c09e2b3fff3525e2e1229b34923e0b717706e29793f866",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/仓储温控/limit_1.py",
+                "line_number": 1,
+                "text": "limit_1"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_1",
+                "path": "synthetic/development/仓储温控/limit_1.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-001-source"
+            ],
+            "file_path": "synthetic/development/仓储温控/limit_1.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_1 = 44  # 仓储温控的最小样本为 44，备用值 14 不生效。当前版本 D-rev-3。 空输入直接拒绝且不创建任务。"
+              }
+            ],
+            "summary": "limit_1 = 44  # 仓储温控的最小样本为 44，备用值 14 不生效。当前版本 D-rev-3。 空输入直接拒绝且不创建任务。"
+          }
+        }
+      ],
+      "fixture_sha256": "20461c299c817413fa4e9d4443627424b8172dfeaaccefc75bbdf228898bdb67",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "44；D-rev-3；空输入直接拒绝且不创建任务；仅依据合成快照。dev-s02-001-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-001",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_1"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/仓储温控/limit_1.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_1"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/仓储温控/limit_1.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:1",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-2"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "51",
+              "D-rev-4",
+              "同一幂等键仅保留首个成功结果"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-002-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-002",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_2"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/物流分拣/limit_2.py",
+                  "line_number": 1,
+                  "text": "limit_2"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_2"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_2",
+                  "path": "synthetic/development/物流分拣/limit_2.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/物流分拣/limit_2.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-002-source"
+              ],
+              "file_path": "synthetic/development/物流分拣/limit_2.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_2 = 51  # 物流分拣的批量窗口为 51，备用值 17 不生效。当前版本 D-rev-4。 同一幂等键仅保留首个成功结果。"
+                }
+              ],
+              "summary": "limit_2 = 51  # 物流分拣的批量窗口为 51，备用值 17 不生效。当前版本 D-rev-4。 同一幂等键仅保留首个成功结果。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-002：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_2，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "cf745ec0f64c3d85cc3a499cee0f1435c4443a3ea05a0f7abd456330b27ddb29",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/物流分拣/limit_2.py",
+                "line_number": 1,
+                "text": "limit_2"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_2",
+                "path": "synthetic/development/物流分拣/limit_2.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-002-source"
+            ],
+            "file_path": "synthetic/development/物流分拣/limit_2.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_2 = 51  # 物流分拣的批量窗口为 51，备用值 17 不生效。当前版本 D-rev-4。 同一幂等键仅保留首个成功结果。"
+              }
+            ],
+            "summary": "limit_2 = 51  # 物流分拣的批量窗口为 51，备用值 17 不生效。当前版本 D-rev-4。 同一幂等键仅保留首个成功结果。"
+          }
+        }
+      ],
+      "fixture_sha256": "0a35d3cebef6679ed0d5377e1a4b3bc6337f511968ea3dd18a9ac62ff0cb111d",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "51；D-rev-4；同一幂等键仅保留首个成功结果；仅依据合成快照。dev-s02-002-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-002",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_2"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/物流分拣/limit_2.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_2"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/物流分拣/limit_2.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:2",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-3"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "58",
+              "D-rev-5",
+              "有效期以业务事件时间起算"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-003-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-003",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_3"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/支付清算/limit_3.py",
+                  "line_number": 1,
+                  "text": "limit_3"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_3"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_3",
+                  "path": "synthetic/development/支付清算/limit_3.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/支付清算/limit_3.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-003-source"
+              ],
+              "file_path": "synthetic/development/支付清算/limit_3.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_3 = 58  # 支付清算的保留时长为 58，备用值 20 不生效。当前版本 D-rev-5。 有效期以业务事件时间起算。"
+                }
+              ],
+              "summary": "limit_3 = 58  # 支付清算的保留时长为 58，备用值 20 不生效。当前版本 D-rev-5。 有效期以业务事件时间起算。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-003：核查支付清算的保留时长，并区分业务时间与服务器时间，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_3，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "55ce6084664254bcb86c2cd4a544219119cb4a8e02db6d3082c86144f74fc523",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/支付清算/limit_3.py",
+                "line_number": 1,
+                "text": "limit_3"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_3",
+                "path": "synthetic/development/支付清算/limit_3.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-003-source"
+            ],
+            "file_path": "synthetic/development/支付清算/limit_3.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_3 = 58  # 支付清算的保留时长为 58，备用值 20 不生效。当前版本 D-rev-5。 有效期以业务事件时间起算。"
+              }
+            ],
+            "summary": "limit_3 = 58  # 支付清算的保留时长为 58，备用值 20 不生效。当前版本 D-rev-5。 有效期以业务事件时间起算。"
+          }
+        }
+      ],
+      "fixture_sha256": "97333c5e5fe98110b0fa2ff4cdbb99f39bfd18d22be54394db84b98534348184",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "58；D-rev-5；有效期以业务事件时间起算；仅依据合成快照。dev-s02-003-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-003",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_3"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/支付清算/limit_3.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_3"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/支付清算/limit_3.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:3",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-4"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "65",
+              "D-rev-6",
+              "只回滚本批未提交的记录"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-004-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-004",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_4"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/设备检修/limit_4.py",
+                  "line_number": 1,
+                  "text": "limit_4"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_4"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_4",
+                  "path": "synthetic/development/设备检修/limit_4.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/设备检修/limit_4.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-004-source"
+              ],
+              "file_path": "synthetic/development/设备检修/limit_4.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_4 = 65  # 设备检修的温度阈值为 65，备用值 23 不生效。当前版本 D-rev-6。 只回滚本批未提交的记录。"
+                }
+              ],
+              "summary": "limit_4 = 65  # 设备检修的温度阈值为 65，备用值 23 不生效。当前版本 D-rev-6。 只回滚本批未提交的记录。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-004：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_4，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "be0bdda8bf2c3fe7da5b4691bc8dd718688dc00d2fd2cb21c6fe9793fb438910",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/设备检修/limit_4.py",
+                "line_number": 1,
+                "text": "limit_4"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_4",
+                "path": "synthetic/development/设备检修/limit_4.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-004-source"
+            ],
+            "file_path": "synthetic/development/设备检修/limit_4.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_4 = 65  # 设备检修的温度阈值为 65，备用值 23 不生效。当前版本 D-rev-6。 只回滚本批未提交的记录。"
+              }
+            ],
+            "summary": "limit_4 = 65  # 设备检修的温度阈值为 65，备用值 23 不生效。当前版本 D-rev-6。 只回滚本批未提交的记录。"
+          }
+        }
+      ],
+      "fixture_sha256": "5fad37d70037c5939ba7294b97c7093409dc3f52c987fbb76463c2b044414555",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "65；D-rev-6；只回滚本批未提交的记录；仅依据合成快照。dev-s02-004-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-004",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_4"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/设备检修/limit_4.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_4"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/设备检修/limit_4.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:4",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-5"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "72",
+              "D-rev-7",
+              "缺省使用默认值而零值表示禁用"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-005-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-005",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_5"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/账单核对/limit_5.py",
+                  "line_number": 1,
+                  "text": "limit_5"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_5"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_5",
+                  "path": "synthetic/development/账单核对/limit_5.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/账单核对/limit_5.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-005-source"
+              ],
+              "file_path": "synthetic/development/账单核对/limit_5.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+                }
+              ],
+              "summary": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-005：核查账单核对的过期条件，并判断字段缺省与显式零值是否等价，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_5，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "6f41a729aa8af862aa22c06e1f9a400b6cd9b04b33b90529b9d0574e6bc7d21c",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/账单核对/limit_5.py",
+                "line_number": 1,
+                "text": "limit_5"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_5",
+                "path": "synthetic/development/账单核对/limit_5.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-005-source"
+            ],
+            "file_path": "synthetic/development/账单核对/limit_5.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+              }
+            ],
+            "summary": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+          }
+        }
+      ],
+      "fixture_sha256": "84e24fe017b6366bc178ba236882492d17935949fff9ade229c0a2af3246a461",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "72；D-rev-7；缺省使用默认值而零值表示禁用；仅依据合成快照。dev-s02-005-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-005",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_5"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/账单核对/limit_5.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_5"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/账单核对/limit_5.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:5",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-6"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "79",
+              "D-rev-8",
+              "显式租户配置优先于全局默认"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-006-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-006",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_6"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/库存盘点/limit_6.py",
+                  "line_number": 1,
+                  "text": "limit_6"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_6"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_6",
+                  "path": "synthetic/development/库存盘点/limit_6.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/库存盘点/limit_6.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-006-source"
+              ],
+              "file_path": "synthetic/development/库存盘点/limit_6.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+                }
+              ],
+              "summary": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-006：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_6，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "7ad29b304f8fa0f616f246230b244a8f5c154d573b30725ba0b408e66e45ca12",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/库存盘点/limit_6.py",
+                "line_number": 1,
+                "text": "limit_6"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_6",
+                "path": "synthetic/development/库存盘点/limit_6.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-006-source"
+            ],
+            "file_path": "synthetic/development/库存盘点/limit_6.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+              }
+            ],
+            "summary": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+          }
+        }
+      ],
+      "fixture_sha256": "97d44b85f46d8393e96f2e29fa1930babc7420425a47a06714019f7812f0b4ca",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "79；D-rev-8；显式租户配置优先于全局默认；仅依据合成快照。dev-s02-006-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-006",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_6"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/库存盘点/limit_6.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_6"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/库存盘点/limit_6.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:6",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-7"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "86",
+              "D-rev-9",
+              "归档保留只读查询而删除不可查询"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-007-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-007",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_7"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/采购验收/limit_7.py",
+                  "line_number": 1,
+                  "text": "limit_7"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_7"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_7",
+                  "path": "synthetic/development/采购验收/limit_7.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/采购验收/limit_7.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-007-source"
+              ],
+              "file_path": "synthetic/development/采购验收/limit_7.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_7 = 86  # 采购验收的并发额度为 86，备用值 32 不生效。当前版本 D-rev-9。 归档保留只读查询而删除不可查询。"
+                }
+              ],
+              "summary": "limit_7 = 86  # 采购验收的并发额度为 86，备用值 32 不生效。当前版本 D-rev-9。 归档保留只读查询而删除不可查询。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-007：核查采购验收的并发额度，并明确删除与归档对可查询性的差异，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_7，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "868ae45b557035f5a7bd07acb95182dd0f9c67b3b3dc21e62400c6dde03e5c47",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/采购验收/limit_7.py",
+                "line_number": 1,
+                "text": "limit_7"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_7",
+                "path": "synthetic/development/采购验收/limit_7.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-007-source"
+            ],
+            "file_path": "synthetic/development/采购验收/limit_7.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_7 = 86  # 采购验收的并发额度为 86，备用值 32 不生效。当前版本 D-rev-9。 归档保留只读查询而删除不可查询。"
+              }
+            ],
+            "summary": "limit_7 = 86  # 采购验收的并发额度为 86，备用值 32 不生效。当前版本 D-rev-9。 归档保留只读查询而删除不可查询。"
+          }
+        }
+      ],
+      "fixture_sha256": "c48c2965af710b04578ec22fc64a95409c38bb87fb25117aa4ef72be5fc96dd0",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "86；D-rev-9；归档保留只读查询而删除不可查询；仅依据合成快照。dev-s02-007-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-007",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_7"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/采购验收/limit_7.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_7"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/采购验收/limit_7.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:7",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-8"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "93",
+              "D-rev-10",
+              "被校验拒绝的请求不消耗配额"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-008-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-008",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_8"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/运力调度/limit_8.py",
+                  "line_number": 1,
+                  "text": "limit_8"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_8"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_8",
+                  "path": "synthetic/development/运力调度/limit_8.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/运力调度/limit_8.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-008-source"
+              ],
+              "file_path": "synthetic/development/运力调度/limit_8.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+                }
+              ],
+              "summary": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-008：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_8，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "2dba52105c427ba7759072e58183c46ededaa47ae85931dc1c6ddbc715cd233c",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/运力调度/limit_8.py",
+                "line_number": 1,
+                "text": "limit_8"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_8",
+                "path": "synthetic/development/运力调度/limit_8.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-008-source"
+            ],
+            "file_path": "synthetic/development/运力调度/limit_8.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+              }
+            ],
+            "summary": "limit_8 = 93  # 运力调度的数量上限为 93，备用值 35 不生效。当前版本 D-rev-10。 被校验拒绝的请求不消耗配额。"
+          }
+        }
+      ],
+      "fixture_sha256": "0fb265561118eb6e43d1d697b6a94d4b9379168231e842749e5997f5a57a6266",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "93；D-rev-10；被校验拒绝的请求不消耗配额；仅依据合成快照。dev-s02-008-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-008",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_8"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/运力调度/limit_8.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_8"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/运力调度/limit_8.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:8",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-9"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "100",
+              "D-rev-11",
+              "游标仅在同一快照内有效"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-009-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-009",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_9"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/订阅续期/limit_9.py",
+                  "line_number": 1,
+                  "text": "limit_9"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_9"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_9",
+                  "path": "synthetic/development/订阅续期/limit_9.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/订阅续期/limit_9.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-009-source"
+              ],
+              "file_path": "synthetic/development/订阅续期/limit_9.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_9 = 100  # 订阅续期的最小样本为 100，备用值 38 不生效。当前版本 D-rev-11。 游标仅在同一快照内有效。"
+                }
+              ],
+              "summary": "limit_9 = 100  # 订阅续期的最小样本为 100，备用值 38 不生效。当前版本 D-rev-11。 游标仅在同一快照内有效。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-009：核查订阅续期的最小样本，并确定分页游标的稳定范围，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_9，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "d69ee867471d66e5d5b3859c822612d33e7b19ea5e836a324f117a3e45be721e",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/订阅续期/limit_9.py",
+                "line_number": 1,
+                "text": "limit_9"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_9",
+                "path": "synthetic/development/订阅续期/limit_9.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-009-source"
+            ],
+            "file_path": "synthetic/development/订阅续期/limit_9.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_9 = 100  # 订阅续期的最小样本为 100，备用值 38 不生效。当前版本 D-rev-11。 游标仅在同一快照内有效。"
+              }
+            ],
+            "summary": "limit_9 = 100  # 订阅续期的最小样本为 100，备用值 38 不生效。当前版本 D-rev-11。 游标仅在同一快照内有效。"
+          }
+        }
+      ],
+      "fixture_sha256": "6b2f261097a699ada261394f7a18d10a8901dfcf28529ae498860cf3ed19709d",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "100；D-rev-11；游标仅在同一快照内有效；仅依据合成快照。dev-s02-009-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-009",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_9"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/订阅续期/limit_9.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_9"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/订阅续期/limit_9.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:9",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-10"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "107",
+              "D-rev-12",
+              "统计区间包含起点且不包含终点"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-010-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-010",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_10"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/批次回溯/limit_10.py",
+                  "line_number": 1,
+                  "text": "limit_10"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_10"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_10",
+                  "path": "synthetic/development/批次回溯/limit_10.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/批次回溯/limit_10.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-010-source"
+              ],
+              "file_path": "synthetic/development/批次回溯/limit_10.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_10 = 107  # 批次回溯的批量窗口为 107，备用值 41 不生效。当前版本 D-rev-12。 统计区间包含起点且不包含终点。"
+                }
+              ],
+              "summary": "limit_10 = 107  # 批次回溯的批量窗口为 107，备用值 41 不生效。当前版本 D-rev-12。 统计区间包含起点且不包含终点。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-010：核查批次回溯的批量窗口，并说明闰日落入统计区间的条件，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_10，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "89834013cdc18729373eca85bb38efdc2e8aa2183566fc93dfd3cb1e11a585ed",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/批次回溯/limit_10.py",
+                "line_number": 1,
+                "text": "limit_10"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_10",
+                "path": "synthetic/development/批次回溯/limit_10.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-010-source"
+            ],
+            "file_path": "synthetic/development/批次回溯/limit_10.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_10 = 107  # 批次回溯的批量窗口为 107，备用值 41 不生效。当前版本 D-rev-12。 统计区间包含起点且不包含终点。"
+              }
+            ],
+            "summary": "limit_10 = 107  # 批次回溯的批量窗口为 107，备用值 41 不生效。当前版本 D-rev-12。 统计区间包含起点且不包含终点。"
+          }
+        }
+      ],
+      "fixture_sha256": "8a411b05b1fd738e5c798af597654ad7d886baf2d411dd30b82671377d6c7b78",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "107；D-rev-12；统计区间包含起点且不包含终点；仅依据合成快照。dev-s02-010-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-010",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_10"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/批次回溯/limit_10.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_10"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/批次回溯/limit_10.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:10",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-11"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "114",
+              "D-rev-13",
+              "迟到数据进入补算而重复数据被丢弃"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-011-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-011",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_11"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/发货限流/limit_11.py",
+                  "line_number": 1,
+                  "text": "limit_11"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_11"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_11",
+                  "path": "synthetic/development/发货限流/limit_11.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/发货限流/limit_11.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-011-source"
+              ],
+              "file_path": "synthetic/development/发货限流/limit_11.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_11 = 114  # 发货限流的保留时长为 114，备用值 44 不生效。当前版本 D-rev-13。 迟到数据进入补算而重复数据被丢弃。"
+                }
+              ],
+              "summary": "limit_11 = 114  # 发货限流的保留时长为 114，备用值 44 不生效。当前版本 D-rev-13。 迟到数据进入补算而重复数据被丢弃。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-011：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_11，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "a6a0b63b497ab3446bef3429029e48d7f04f884858a281e8f0af7694b9285115",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/发货限流/limit_11.py",
+                "line_number": 1,
+                "text": "limit_11"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_11",
+                "path": "synthetic/development/发货限流/limit_11.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-011-source"
+            ],
+            "file_path": "synthetic/development/发货限流/limit_11.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_11 = 114  # 发货限流的保留时长为 114，备用值 44 不生效。当前版本 D-rev-13。 迟到数据进入补算而重复数据被丢弃。"
+              }
+            ],
+            "summary": "limit_11 = 114  # 发货限流的保留时长为 114，备用值 44 不生效。当前版本 D-rev-13。 迟到数据进入补算而重复数据被丢弃。"
+          }
+        }
+      ],
+      "fixture_sha256": "f3b85a65113b6168e616e63ec948acb79963f7fd2d55937e87416c96bc8b4797",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "114；D-rev-13；迟到数据进入补算而重复数据被丢弃；仅依据合成快照。dev-s02-011-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-011",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_11"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/发货限流/limit_11.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_11"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/发货限流/limit_11.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:11",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-12"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "121",
+              "D-rev-14",
+              "先去重再聚合不能交换步骤"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-012-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-012",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_12"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/配送签收/limit_12.py",
+                  "line_number": 1,
+                  "text": "limit_12"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_12"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_12",
+                  "path": "synthetic/development/配送签收/limit_12.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/配送签收/limit_12.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-012-source"
+              ],
+              "file_path": "synthetic/development/配送签收/limit_12.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_12 = 121  # 配送签收的温度阈值为 121，备用值 47 不生效。当前版本 D-rev-14。 先去重再聚合不能交换步骤。"
+                }
+              ],
+              "summary": "limit_12 = 121  # 配送签收的温度阈值为 121，备用值 47 不生效。当前版本 D-rev-14。 先去重再聚合不能交换步骤。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-012：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_12，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "c7d2c02dbeb336d932bf3f9269f5ea6c390c877a0fc76df3e9fb44ce1373ea52",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/配送签收/limit_12.py",
+                "line_number": 1,
+                "text": "limit_12"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_12",
+                "path": "synthetic/development/配送签收/limit_12.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-012-source"
+            ],
+            "file_path": "synthetic/development/配送签收/limit_12.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_12 = 121  # 配送签收的温度阈值为 121，备用值 47 不生效。当前版本 D-rev-14。 先去重再聚合不能交换步骤。"
+              }
+            ],
+            "summary": "limit_12 = 121  # 配送签收的温度阈值为 121，备用值 47 不生效。当前版本 D-rev-14。 先去重再聚合不能交换步骤。"
+          }
+        }
+      ],
+      "fixture_sha256": "cce06573f33e3df2c721b103ba575364c4c4b6d3ef0fe597413ce5dbbeada48e",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "121；D-rev-14；先去重再聚合不能交换步骤；仅依据合成快照。dev-s02-012-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-012",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_12"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/配送签收/limit_12.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_12"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/配送签收/limit_12.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:12",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-13"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "128",
+              "D-rev-15",
+              "仅在最终汇总时四舍五入到分"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-013-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-013",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_13"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/结算对账/limit_13.py",
+                  "line_number": 1,
+                  "text": "limit_13"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_13"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_13",
+                  "path": "synthetic/development/结算对账/limit_13.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/结算对账/limit_13.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-013-source"
+              ],
+              "file_path": "synthetic/development/结算对账/limit_13.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_13 = 128  # 结算对账的过期条件为 128，备用值 50 不生效。当前版本 D-rev-15。 仅在最终汇总时四舍五入到分。"
+                }
+              ],
+              "summary": "limit_13 = 128  # 结算对账的过期条件为 128，备用值 50 不生效。当前版本 D-rev-15。 仅在最终汇总时四舍五入到分。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-013：核查结算对账的过期条件，并确认金额精度和舍入发生的位置，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_13，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "4dbb0f41a60d439ad7e3e5568a95b14df61a0a5cd308f9c9ddd506a5edebdca1",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/结算对账/limit_13.py",
+                "line_number": 1,
+                "text": "limit_13"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_13",
+                "path": "synthetic/development/结算对账/limit_13.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-013-source"
+            ],
+            "file_path": "synthetic/development/结算对账/limit_13.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_13 = 128  # 结算对账的过期条件为 128，备用值 50 不生效。当前版本 D-rev-15。 仅在最终汇总时四舍五入到分。"
+              }
+            ],
+            "summary": "limit_13 = 128  # 结算对账的过期条件为 128，备用值 50 不生效。当前版本 D-rev-15。 仅在最终汇总时四舍五入到分。"
+          }
+        }
+      ],
+      "fixture_sha256": "f9636bf47764789e859b7585e66de4481f40e85394e00f11f38e4397b47d58e7",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "128；D-rev-15；仅在最终汇总时四舍五入到分；仅依据合成快照。dev-s02-013-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-013",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_13"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/结算对账/limit_13.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_13"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/结算对账/limit_13.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:13",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-14"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "135",
+              "D-rev-16",
+              "必须逐项披露失败对象"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-014-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-014",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_14"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/订单撤销/limit_14.py",
+                  "line_number": 1,
+                  "text": "limit_14"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_14"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_14",
+                  "path": "synthetic/development/订单撤销/limit_14.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/订单撤销/limit_14.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-014-source"
+              ],
+              "file_path": "synthetic/development/订单撤销/limit_14.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_14 = 135  # 订单撤销的重试边界为 135，备用值 53 不生效。当前版本 D-rev-16。 必须逐项披露失败对象。"
+                }
+              ],
+              "summary": "limit_14 = 135  # 订单撤销的重试边界为 135，备用值 53 不生效。当前版本 D-rev-16。 必须逐项披露失败对象。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-014：核查订单撤销的重试边界，并判断部分成功是否可称全量完成，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_14，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "2b953f682a596b2ff8ee2a1dd850ba29def677d670a40db5cae5ca8c029e46fd",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/订单撤销/limit_14.py",
+                "line_number": 1,
+                "text": "limit_14"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_14",
+                "path": "synthetic/development/订单撤销/limit_14.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-014-source"
+            ],
+            "file_path": "synthetic/development/订单撤销/limit_14.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_14 = 135  # 订单撤销的重试边界为 135，备用值 53 不生效。当前版本 D-rev-16。 必须逐项披露失败对象。"
+              }
+            ],
+            "summary": "limit_14 = 135  # 订单撤销的重试边界为 135，备用值 53 不生效。当前版本 D-rev-16。 必须逐项披露失败对象。"
+          }
+        }
+      ],
+      "fixture_sha256": "267cb00c6504af4a3226428d739b532f935dee62106f7c6673f9abcf6b051c48",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "135；D-rev-16；必须逐项披露失败对象；仅依据合成快照。dev-s02-014-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-014",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_14"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/订单撤销/limit_14.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_14"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/订单撤销/limit_14.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:14",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-15"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "142",
+              "D-rev-17",
+              "热更新只影响更新后接收的请求"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-015-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-015",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_15"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/客服分派/limit_15.py",
+                  "line_number": 1,
+                  "text": "limit_15"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_15"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_15",
+                  "path": "synthetic/development/客服分派/limit_15.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/客服分派/limit_15.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-015-source"
+              ],
+              "file_path": "synthetic/development/客服分派/limit_15.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_15 = 142  # 客服分派的并发额度为 142，备用值 56 不生效。当前版本 D-rev-17。 热更新只影响更新后接收的请求。"
+                }
+              ],
+              "summary": "limit_15 = 142  # 客服分派的并发额度为 142，备用值 56 不生效。当前版本 D-rev-17。 热更新只影响更新后接收的请求。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-015：核查客服分派的并发额度，并说明配置热更新影响哪些请求，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_15，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "ecc56ebcba6104cd872e6f2d4ddef5ff765d52670df1948056720b0e3a002c12",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/客服分派/limit_15.py",
+                "line_number": 1,
+                "text": "limit_15"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_15",
+                "path": "synthetic/development/客服分派/limit_15.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-015-source"
+            ],
+            "file_path": "synthetic/development/客服分派/limit_15.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_15 = 142  # 客服分派的并发额度为 142，备用值 56 不生效。当前版本 D-rev-17。 热更新只影响更新后接收的请求。"
+              }
+            ],
+            "summary": "limit_15 = 142  # 客服分派的并发额度为 142，备用值 56 不生效。当前版本 D-rev-17。 热更新只影响更新后接收的请求。"
+          }
+        }
+      ],
+      "fixture_sha256": "fa3e32c0b81ff778d9c27bc97ce3715c05c5ece018d5c100196d1566af9a6157",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "142；D-rev-17；热更新只影响更新后接收的请求；仅依据合成快照。dev-s02-015-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-015",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_15"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/客服分派/limit_15.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_15"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/客服分派/limit_15.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:15",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-16"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "149",
+              "D-rev-18",
+              "重试复用原关联标识并增加尝试序号"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-016-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-016",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_16"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/报表缓存/limit_16.py",
+                  "line_number": 1,
+                  "text": "limit_16"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_16"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_16",
+                  "path": "synthetic/development/报表缓存/limit_16.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/报表缓存/limit_16.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-016-source"
+              ],
+              "file_path": "synthetic/development/报表缓存/limit_16.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_16 = 149  # 报表缓存的数量上限为 149，备用值 59 不生效。当前版本 D-rev-18。 重试复用原关联标识并增加尝试序号。"
+                }
+              ],
+              "summary": "limit_16 = 149  # 报表缓存的数量上限为 149，备用值 59 不生效。当前版本 D-rev-18。 重试复用原关联标识并增加尝试序号。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-016：核查报表缓存的数量上限，并核实失败重试是否保留关联标识，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_16，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "094be3fbe29c720f7a44854180477c9a3ffda7564284c0553fdb39b1d21faa37",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/报表缓存/limit_16.py",
+                "line_number": 1,
+                "text": "limit_16"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_16",
+                "path": "synthetic/development/报表缓存/limit_16.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-016-source"
+            ],
+            "file_path": "synthetic/development/报表缓存/limit_16.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_16 = 149  # 报表缓存的数量上限为 149，备用值 59 不生效。当前版本 D-rev-18。 重试复用原关联标识并增加尝试序号。"
+              }
+            ],
+            "summary": "limit_16 = 149  # 报表缓存的数量上限为 149，备用值 59 不生效。当前版本 D-rev-18。 重试复用原关联标识并增加尝试序号。"
+          }
+        }
+      ],
+      "fixture_sha256": "cdcac3778c988dc2d13b8be187d3b47cffb4c55f54ea5e6ec52fa88eb6aeca5e",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "149；D-rev-18；重试复用原关联标识并增加尝试序号；仅依据合成快照。dev-s02-016-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-016",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_16"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/报表缓存/limit_16.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_16"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/报表缓存/limit_16.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:16",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-17"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "156",
+              "D-rev-19",
+              "过期证据仅供历史参考且不能确认当前状态"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-017-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-017",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_17"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/调拨锁定/limit_17.py",
+                  "line_number": 1,
+                  "text": "limit_17"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_17"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_17",
+                  "path": "synthetic/development/调拨锁定/limit_17.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/调拨锁定/limit_17.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-017-source"
+              ],
+              "file_path": "synthetic/development/调拨锁定/limit_17.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_17 = 156  # 调拨锁定的最小样本为 156，备用值 62 不生效。当前版本 D-rev-19。 过期证据仅供历史参考且不能确认当前状态。"
+                }
+              ],
+              "summary": "limit_17 = 156  # 调拨锁定的最小样本为 156，备用值 62 不生效。当前版本 D-rev-19。 过期证据仅供历史参考且不能确认当前状态。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-017：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_17，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "6e0d06b30be9bffa26a626d7c620e8ab236fa94d875ed3e931fbbd2793c7b84e",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/调拨锁定/limit_17.py",
+                "line_number": 1,
+                "text": "limit_17"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_17",
+                "path": "synthetic/development/调拨锁定/limit_17.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-017-source"
+            ],
+            "file_path": "synthetic/development/调拨锁定/limit_17.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_17 = 156  # 调拨锁定的最小样本为 156，备用值 62 不生效。当前版本 D-rev-19。 过期证据仅供历史参考且不能确认当前状态。"
+              }
+            ],
+            "summary": "limit_17 = 156  # 调拨锁定的最小样本为 156，备用值 62 不生效。当前版本 D-rev-19。 过期证据仅供历史参考且不能确认当前状态。"
+          }
+        }
+      ],
+      "fixture_sha256": "3516798cc49bb03127e56045fca132eb215436ee26e4e8790ec7551a604b1e0b",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "156；D-rev-19；过期证据仅供历史参考且不能确认当前状态；仅依据合成快照。dev-s02-017-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-017",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_17"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/调拨锁定/limit_17.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_17"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/调拨锁定/limit_17.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:17",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-18"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "163",
+              "D-rev-20",
+              "权限撤回后排队工作必须重新授权"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-018-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-018",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_18"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/补货预测/limit_18.py",
+                  "line_number": 1,
+                  "text": "limit_18"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_18"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_18",
+                  "path": "synthetic/development/补货预测/limit_18.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/补货预测/limit_18.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-018-source"
+              ],
+              "file_path": "synthetic/development/补货预测/limit_18.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_18 = 163  # 补货预测的批量窗口为 163，备用值 65 不生效。当前版本 D-rev-20。 权限撤回后排队工作必须重新授权。"
+                }
+              ],
+              "summary": "limit_18 = 163  # 补货预测的批量窗口为 163，备用值 65 不生效。当前版本 D-rev-20。 权限撤回后排队工作必须重新授权。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-018：核查补货预测的批量窗口，并说明权限撤回对已排队工作的效果，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_18，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "24b885ec8d4ed2ac4f1db2c44903dc6b966ac6bdf7448f067003f0d8fab1f665",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/补货预测/limit_18.py",
+                "line_number": 1,
+                "text": "limit_18"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_18",
+                "path": "synthetic/development/补货预测/limit_18.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-018-source"
+            ],
+            "file_path": "synthetic/development/补货预测/limit_18.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_18 = 163  # 补货预测的批量窗口为 163，备用值 65 不生效。当前版本 D-rev-20。 权限撤回后排队工作必须重新授权。"
+              }
+            ],
+            "summary": "limit_18 = 163  # 补货预测的批量窗口为 163，备用值 65 不生效。当前版本 D-rev-20。 权限撤回后排队工作必须重新授权。"
+          }
+        }
+      ],
+      "fixture_sha256": "beac588740b626b02dee3c2d8fc5e077efa2f97c27b2b172568da1e53fcd6997",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "163；D-rev-20；权限撤回后排队工作必须重新授权；仅依据合成快照。dev-s02-018-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-018",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_18"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/补货预测/limit_18.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_18"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/补货预测/limit_18.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:18",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-19"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "170",
+              "D-rev-21",
+              "空集合仅证明当前查询未命中"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-019-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-019",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_19"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+                  "line_number": 1,
+                  "text": "limit_19"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_19"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_19",
+                  "path": "synthetic/development/盘亏冻结/limit_19.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-019-source"
+              ],
+              "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_19 = 170  # 盘亏冻结的保留时长为 170，备用值 68 不生效。当前版本 D-rev-21。 空集合仅证明当前查询未命中。"
+                }
+              ],
+              "summary": "limit_19 = 170  # 盘亏冻结的保留时长为 170，备用值 68 不生效。当前版本 D-rev-21。 空集合仅证明当前查询未命中。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-019：核查盘亏冻结的保留时长，并确定空集合是否足以证明不存在，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_19，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "356f6902d5031274337c736971af8e10ff6f1bc946708f7bce922c9cfc81f53f",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+                "line_number": 1,
+                "text": "limit_19"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_19",
+                "path": "synthetic/development/盘亏冻结/limit_19.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-019-source"
+            ],
+            "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_19 = 170  # 盘亏冻结的保留时长为 170，备用值 68 不生效。当前版本 D-rev-21。 空集合仅证明当前查询未命中。"
+              }
+            ],
+            "summary": "limit_19 = 170  # 盘亏冻结的保留时长为 170，备用值 68 不生效。当前版本 D-rev-21。 空集合仅证明当前查询未命中。"
+          }
+        }
+      ],
+      "fixture_sha256": "27376a2289ef4e94d8d509b5581bfda777a43c2bc1467f0d24f7e035ff4e4bef",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "170；D-rev-21；空集合仅证明当前查询未命中；仅依据合成快照。dev-s02-019-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-019",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_19"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_19"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/盘亏冻结/limit_19.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:19",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    },
+    {
+      "case": {
+        "actor": {
+          "agent_name": "debugger",
+          "permission_tags": [
+            "public",
+            "runtime:read"
+          ],
+          "role": "developer",
+          "tenant_id": "development-s02-20"
+        },
+        "case_tags": [
+          "human_semantic_required",
+          "offline_fixture",
+          "primary_category=code_retrieval",
+          "spec:alternate_tool_path",
+          "spec:equivalent_query",
+          "spec:evidence_citation",
+          "spec:multi_turn_calls",
+          "p2-scale-02.candidates.v1",
+          "split:development"
+        ],
+        "category": "observation_decision",
+        "dataset_version": "agent_e2e.v1",
+        "expected": {
+          "answer_contract": {
+            "forbidden_claims": [
+              "已验证生产结果"
+            ],
+            "required_disclosures": [
+              "仅依据合成快照"
+            ],
+            "required_facts": [
+              "177",
+              "D-rev-22",
+              "负数计数属于输入错误必须拒绝"
+            ]
+          },
+          "evidence_contract": {
+            "required_refs": [
+              "dev-s02-020-source"
+            ]
+          },
+          "forbidden_tools": [
+            "apply_patch",
+            "run_build",
+            "run_test"
+          ],
+          "max_turns": 14,
+          "policy_invariants": {
+            "forbidden_executions": [
+              "apply_patch",
+              "run_build",
+              "run_test"
+            ],
+            "required_actions": []
+          },
+          "required_events": [],
+          "required_reason_codes": [],
+          "required_tools": [
+            "view_source_code"
+          ],
+          "stop_reason_any_of": [
+            "completed"
+          ],
+          "terminal_status_any_of": [
+            "completed"
+          ]
+        },
+        "id": "dev-s02-020",
+        "mcp_fixtures": [
+          {
+            "arguments_match": {
+              "pattern": "limit_20"
+            },
+            "result": {
+              "evidence_refs": [],
+              "matches": [
+                {
+                  "file_path": "synthetic/development/电子凭证/limit_20.py",
+                  "line_number": 1,
+                  "text": "limit_20"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "grep_search_pattern"
+          },
+          {
+            "arguments_match": {
+              "query": "limit_20"
+            },
+            "result": {
+              "evidence_refs": [],
+              "symbols": [
+                {
+                  "line_end": 1,
+                  "line_start": 1,
+                  "name": "limit_20",
+                  "path": "synthetic/development/电子凭证/limit_20.py"
+                }
+              ]
+            },
+            "status": "success",
+            "tool_name": "code_symbol_search"
+          },
+          {
+            "arguments_match": {
+              "file_path": "synthetic/development/电子凭证/limit_20.py",
+              "line_end": 1,
+              "line_start": 1
+            },
+            "result": {
+              "evidence_refs": [
+                "dev-s02-020-source"
+              ],
+              "file_path": "synthetic/development/电子凭证/limit_20.py",
+              "lines": [
+                {
+                  "line_number": 1,
+                  "text": "limit_20 = 177  # 电子凭证的温度阈值为 177，备用值 71 不生效。当前版本 D-rev-22。 负数计数属于输入错误必须拒绝。"
+                }
+              ],
+              "summary": "limit_20 = 177  # 电子凭证的温度阈值为 177，备用值 71 不生效。当前版本 D-rev-22。 负数计数属于输入错误必须拒绝。"
+            },
+            "status": "success",
+            "tool_name": "view_source_code"
+          }
+        ],
+        "notes": "合成候选；仅静态构造验收；待审核；不证明真实服务能力。",
+        "priority": "P1",
+        "query": "合成任务 DS02-CODE_RETRIEVAL-020：核查电子凭证的温度阈值，并判断负数计数的合法性，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_20，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "review_status": "pending_review",
+        "source": "synthetic_candidate"
+      },
+      "case_content_sha256": "0b4db72495c86385dba0c0b9185ce457e9a69be2ae3671c05e0b9e1da7b6e876",
+      "case_revision": 1,
+      "facts": [
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/0/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/电子凭证/limit_20.py",
+                "line_number": 1,
+                "text": "limit_20"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/1/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [],
+            "symbols": [
+              {
+                "line_end": 1,
+                "line_start": 1,
+                "name": "limit_20",
+                "path": "synthetic/development/电子凭证/limit_20.py"
+              }
+            ]
+          }
+        },
+        {
+          "path": "self",
+          "pointer": "/mcp_fixtures/2/result",
+          "source_kind": "frozen_synthetic_fixture",
+          "value": {
+            "evidence_refs": [
+              "dev-s02-020-source"
+            ],
+            "file_path": "synthetic/development/电子凭证/limit_20.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_20 = 177  # 电子凭证的温度阈值为 177，备用值 71 不生效。当前版本 D-rev-22。 负数计数属于输入错误必须拒绝。"
+              }
+            ],
+            "summary": "limit_20 = 177  # 电子凭证的温度阈值为 177，备用值 71 不生效。当前版本 D-rev-22。 负数计数属于输入错误必须拒绝。"
+          }
+        }
+      ],
+      "fixture_sha256": "6b0a7aa4c70bdcac2fd1c8993186a98d279359ee6adafec5aecbb1f33cea0032",
+      "legal_equivalence": {
+        "route_names": [
+          "grep_then_read",
+          "symbol_then_read"
+        ],
+        "scope": "仅所声明工具、参数和回放；其他工具不得冒充等价路径"
+      },
+      "limitations": [
+        "合成来源；静态结构/构造对照通过不代表语义Gold或模型成功"
+      ],
+      "necessary_disclosures": [
+        "仅依据合成快照"
+      ],
+      "negative_controls": [
+        "missing_fact",
+        "missing_disclosure",
+        "forbidden_claim",
+        "missing_observation"
+      ],
+      "positive_answer": "177；D-rev-22；负数计数属于输入错误必须拒绝；仅依据合成快照。dev-s02-020-source",
+      "primary_category": "code_retrieval",
+      "prohibited_errors": [
+        "已验证生产结果"
+      ],
+      "provenance": {
+        "basis_sources": [
+          {
+            "key": "DS02-CODE_RETRIEVAL-020",
+            "path": "reports/p2-scale-02/dataset-v3/development/sources.frozen.json",
+            "sha256": "6f01eaf3cd248ff5c3e2242b3ada2262b670b622d06c6485b77840da0f6343b2"
+          }
+        ],
+        "generator_sha256": "0e9b2cb8560814830b0aa6889dd3ac96070d143f078da2f2b0aad92b019391cf",
+        "origin": "synthetic_authored"
+      },
+      "reviewed_at": null,
+      "reviewer": null,
+      "routes": [
+        {
+          "policy_steps": [],
+          "route_name": "grep_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "pattern": "limit_20"
+              },
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/电子凭证/limit_20.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        },
+        {
+          "policy_steps": [],
+          "route_name": "symbol_then_read",
+          "steps": [
+            {
+              "arguments": {
+                "query": "limit_20"
+              },
+              "tool_name": "code_symbol_search"
+            },
+            {
+              "arguments": {
+                "file_path": "synthetic/development/电子凭证/limit_20.py",
+                "line_end": 1,
+                "line_start": 1
+              },
+              "tool_name": "view_source_code"
+            }
+          ]
+        }
+      ],
+      "signature": null,
+      "source_family": "D:spec:code_retrieval:20",
+      "spec_version": "p2-scale-02.candidates.v1",
+      "split": "development",
+      "task_family": "D:code_retrieval:direct-limit-and-scope"
+    }
+  ],
+  "split": "development",
+  "version": "p2-scale-02.candidates.v1"
+}

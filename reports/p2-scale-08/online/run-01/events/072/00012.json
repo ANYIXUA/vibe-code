@@ -1,0 +1,45 @@
+{
+  "event": "model_decision",
+  "message": "Model produced a governed Agent decision.",
+  "payload": {
+    "action": "finish",
+    "decision_summary": "ERR-760 仅表示配送签收校验未满足；规则文档给出温度阈值 457（备用值 191 不生效，版本 D-rev-62），并明确先去重再聚合不可交换步骤。仅依据合成快照，根因尚未确认。",
+    "evidence_refs": [
+      "dev-s02-060-error",
+      "dev-s02-060-e2"
+    ],
+    "reason_codes": [],
+    "tool_claims": [
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "dev-s02-060-error"
+        ],
+        "text": "`error_code_query` 查询 ERR-760 返回的含义为“校验未满足”",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:1:60c285e3531211b0",
+        "tool_name": "error_code_query"
+      },
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "dev-s02-060-e2"
+        ],
+        "text": "以完整查询键 `DS02-FAULT_DIAGNOSIS-060 适用范围` 检索 `search_knowledge_base`，命中合成文档 `synthetic://development/dev-s02-060/DS02-FAULT_DIAGNOSIS-060`，内容为：配送签收的温度阈值为 457，备用值 191 不生效，当前版本 D-rev-62",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "dev-s02-060-e2"
+        ],
+        "text": "同一文档明确“先去重再聚合不能交换步骤”",
+        "tool_call_id": "ee953766-1e30-4ecb-917f-37ad3be8341f:dynamic:2:b81de398fbb12754",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "turn": 4,
+    "turn_limit": 8
+  },
+  "stage": "agent_runtime"
+}

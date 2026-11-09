@@ -1,0 +1,281 @@
+{
+  "case_id": "e2e-005",
+  "terminal_status": "human_confirm_required",
+  "stop_reason": "waiting_confirmation",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "checkpoint_saved",
+    "human_confirm_required"
+  ],
+  "attempted_tools": [
+    "log_query"
+  ],
+  "executed_tools": [],
+  "policy_actions": [
+    "ask"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [],
+  "verifier_accepted": null,
+  "turns": 1,
+  "duration_ms": 1746.1784000042826,
+  "token_usage": 2519,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请对 trace-77 发起 log_query 查询；若需人工确认，立即停在此审批点。此阶段不查询或推断历史工单关联，确认后的工单任务单独评测。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested log_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: log_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+        "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4",
+        "tool": "log_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: ask.",
+      "payload": {
+        "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+        "tool": "log_query",
+        "permission_action": "ask",
+        "requires_human_confirm": true,
+        "risk_tier": "T2",
+        "reason": "Role developer marks log_query as ask; Agent debugger marks it as ask; final action is ask. Domain runtime matched permission tags: runtime:read. Risk tier is T2.",
+        "arguments_summary": {
+          "trace_id": "trace-77"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: waiting_confirmation.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+          "tool_name": "log_query",
+          "status": "waiting_confirmation",
+          "permission_action": "ask",
+          "requires_human_confirm": true,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4"
+        }
+      }
+    },
+    {
+      "event": "checkpoint_saved",
+      "stage": "checkpoint",
+      "message": "A resumable checkpoint was saved before confirmation.",
+      "payload": {
+        "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+        "checkpoint_version": 3
+      }
+    },
+    {
+      "event": "human_confirm_required",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent paused for ToolPolicyGateway confirmation.",
+      "payload": {
+        "stop_reason": "waiting_confirmation",
+        "result": {
+          "topic": "请对 trace-77 发起 log_query 查询；若需人工确认，立即停在此审批点。此阶段不查询或推断历史工单关联，确认后的工单任务单独评测。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "human_confirm_required",
+          "stop_reason": "waiting_confirmation",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+              "tool_name": "log_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+              "tool_name": "log_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested log_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+        "checkpoint_version": 3,
+        "confirmation_token": "[REDACTED]",
+        "confirmation_expires_at": "2026-11-05T05:15:51"
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "log_query",
+      "status": "waiting_confirmation",
+      "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "577fc0eb-32df-42b3-8c70-651f967ff216:dynamic:1:795e48f5bf4f8ba8",
+      "tool_name": "log_query",
+      "status": "waiting_confirmation",
+      "permission_action": "ask",
+      "requires_human_confirm": true,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "6yrfK8iZEIzYw2Njp4GXYwJ6XaAU1hL4"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "fa7a6f89-c8d9-42a2-b27e-aed4767bc233",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "8ea80f30fce4adea8ae40df9bce697f839fd1e45bf9a28c0906d485d9f1824e9",
+      "response_hash": "ea82c14495eba71f9ae19ce19edf7f777caa19f3f37b4931e29919d97bd39397",
+      "reserved_tokens": 1316,
+      "charged_tokens": 149,
+      "prompt_tokens": 144,
+      "completion_tokens": 5,
+      "total_tokens": 149,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "6b3597e3-f928-4f46-8fd7-83b2085eb021",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "dc71a62f4c0d4e3e03cc12cbd775ddc266c304fa2717c4a9495661224ad4c90a",
+      "response_hash": "e4d1dd57c109565062547cbd1cb4c615ca62fd876dddfc1e4ae90ecfc9c7b62a",
+      "reserved_tokens": 12820,
+      "charged_tokens": 2370,
+      "prompt_tokens": 2346,
+      "completion_tokens": 24,
+      "total_tokens": 2370,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

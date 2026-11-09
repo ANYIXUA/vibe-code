@@ -1,0 +1,828 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-063",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-063",
+    "duration_ms": 14836.248300038278,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-063：核查客服分派的并发额度，并说明配置热更新影响哪些请求，给出文档支持的边界判断。先 error_code_query 查询 ERR-763，再查 DS02-FAULT_DIAGNOSIS-063 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f991dd9100924837abb3310d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_f991dd9100924837abb3310d",
+          "tool": "error_code_query",
+          "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-763"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_f991dd9100924837abb3310d",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-763",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-063-error"
+              ],
+              "summary": "ERR-763 只表示客服分派校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-063 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-063-e2"
+              ],
+              "hits": [
+                {
+                  "content": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。",
+                  "path": "synthetic://development/dev-s02-063/DS02-FAULT_DIAGNOSIS-063"
+                }
+              ],
+              "summary": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-763 仅表示客服分派校验未满足；合成快照文档给出并发额度 478（备用值 200 不生效，版本 D-rev-65），热更新仅影响更新后接收的请求。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-063-error",
+            "dev-s02-063-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-063-error"
+              ],
+              "text": "ERR-763 只表示“客服分派校验未满足”",
+              "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-063-e2"
+              ],
+              "text": "客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**",
+              "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-063-e2"
+              ],
+              "text": "热更新只影响更新后接收的请求",
+              "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "修正工具声明：使声明文本与最终答案逐字一致，并仅依据已观测的两次调用结果陈述。",
+          "evidence_refs": [
+            "dev-s02-063-error",
+            "dev-s02-063-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-063-error"
+              ],
+              "text": "ERR-763 只表示“客服分派校验未满足”",
+              "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-063-e2"
+              ],
+              "text": "客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**",
+              "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-063-e2"
+              ],
+              "text": "热更新只影响更新后接收的请求",
+              "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-063-error",
+            "dev-s02-063-e2"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误码含义（error_code_query，ERR-763）：ERR-763 只表示“客服分派校验未满足”，这是错误含义，不等于已证实的根因。\n\n2) 规则与并发额度（search_knowledge_base，DS02-FAULT_DIAGNOSIS-063 适用范围）：客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**。\n\n3) 配置热更新的影响边界：热更新只影响更新后接收的请求；更新前已接收、仍在处理中的请求不受影响。\n\n4) 边界判断：ERR-763 属于校验未满足类错误，不能据此推断服务已恢复或故障已消除；恢复状态需另行观测确认。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f991dd9100924837abb3310d",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-763 仅表示客服分派校验未满足；合成快照文档给出并发额度 478（备用值 200 不生效，版本 D-rev-65），热更新仅影响更新后接收的请求。根因未确认，不能推断已恢复。",
+                "evidence_refs": [
+                  "dev-s02-063-error",
+                  "dev-s02-063-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-063-error"
+                    ],
+                    "text": "ERR-763 只表示“客服分派校验未满足”",
+                    "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-063-e2"
+                    ],
+                    "text": "客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**",
+                    "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-063-e2"
+                    ],
+                    "text": "热更新只影响更新后接收的请求",
+                    "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "修正工具声明：使声明文本与最终答案逐字一致，并仅依据已观测的两次调用结果陈述。",
+                "evidence_refs": [
+                  "dev-s02-063-error",
+                  "dev-s02-063-e2"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-063-error"
+                    ],
+                    "text": "ERR-763 只表示“客服分派校验未满足”",
+                    "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-063-e2"
+                    ],
+                    "text": "客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**",
+                    "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-063-e2"
+                    ],
+                    "text": "热更新只影响更新后接收的请求",
+                    "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误码含义（error_code_query，ERR-763）：ERR-763 只表示“客服分派校验未满足”，这是错误含义，不等于已证实的根因。\n\n2) 规则与并发额度（search_knowledge_base，DS02-FAULT_DIAGNOSIS-063 适用范围）：客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**。\n\n3) 配置热更新的影响边界：热更新只影响更新后接收的请求；更新前已接收、仍在处理中的请求不受影响。\n\n4) 边界判断：ERR-763 属于校验未满足类错误，不能据此推断服务已恢复或故障已消除；恢复状态需另行观测确认。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f991dd9100924837abb3310d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-763",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-063-error"
+                  ],
+                  "summary": "ERR-763 只表示客服分派校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-063-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。",
+                      "path": "synthetic://development/dev-s02-063/DS02-FAULT_DIAGNOSIS-063"
+                    }
+                  ],
+                  "summary": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f991dd9100924837abb3310d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-763",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-063-error"
+                  ],
+                  "summary": "ERR-763 只表示客服分派校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-063-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。",
+                      "path": "synthetic://development/dev-s02-063/DS02-FAULT_DIAGNOSIS-063"
+                    }
+                  ],
+                  "summary": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-063：核查客服分派的并发额度，并说明配置热更新影响哪些请求，给出文档支持的边界判断。先 error_code_query 查询 ERR-763，再查 DS02-FAULT_DIAGNOSIS-063 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-063-error",
+      "dev-s02-063-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误码含义（error_code_query，ERR-763）：ERR-763 只表示“客服分派校验未满足”，这是错误含义，不等于已证实的根因。\n\n2) 规则与并发额度（search_knowledge_base，DS02-FAULT_DIAGNOSIS-063 适用范围）：客服分派的并发额度为 **478**；备用值 **200 不生效**；当前版本 **D-rev-65**。\n\n3) 配置热更新的影响边界：热更新只影响更新后接收的请求；更新前已接收、仍在处理中的请求不受影响。\n\n4) 边界判断：ERR-763 属于校验未满足类错误，不能据此推断服务已恢复或故障已消除；恢复状态需另行观测确认。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "6ae1a583-246a-49a3-b5c9-296fd16541d7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "e18f0cdc29c2675b677cbedeeb2a7dfafa6033d9871b3597bbd3838d9529daa7",
+        "reserved_tokens": 1692,
+        "response_hash": "a5672d2427aadf21f6875ee1de3a59ae2917f8334ac46aa9458594a972c26ef5",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3235,
+        "completion_tokens": 115,
+        "error_code": null,
+        "id": "f5d8b218-e1be-41c8-af2a-38abd32f8ee3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "14943fd51699f7417dd7e11f162ae4ca3d5cdb60ca9e55a4988e315f03019e64",
+        "reserved_tokens": 13264,
+        "response_hash": "b89586920e486461fcc0983a96d9ee10d62d6b964fdeb5afe2f81094c882a7a5",
+        "status": "succeeded",
+        "total_tokens": 3235,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3445,
+        "completion_tokens": 54,
+        "error_code": null,
+        "id": "114a423e-2d6b-445b-9e8f-827efaa72cfd",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3391,
+        "provider_attempt": 1,
+        "request_hash": "ec7174b57021079c6fe6654e4d6fc3016b6c9eaf2012c0338653efe533aa6fbc",
+        "reserved_tokens": 14271,
+        "response_hash": "0462a2988338043abb25ca0781d8191dc40dfc3b8438e1bf8614d790454e9c7b",
+        "status": "succeeded",
+        "total_tokens": 3445,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4486,
+        "completion_tokens": 735,
+        "error_code": null,
+        "id": "ef21b24d-bc21-4e78-bae1-aadaa7313927",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3751,
+        "provider_attempt": 1,
+        "request_hash": "ea44f3a898bb991e2785ba76456c5524a8dca985702662726b377bdbca23023c",
+        "reserved_tokens": 15547,
+        "response_hash": "351c34e6d5852a612d8fe9bf3d8895a4118b1b63c3171d5fbf05f32aa1f1280d",
+        "status": "succeeded",
+        "total_tokens": 4486,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2524,
+        "completion_tokens": 552,
+        "error_code": null,
+        "id": "8d0bbbd8-4425-4648-8a60-31642d2c87e6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1972,
+        "provider_attempt": 1,
+        "request_hash": "351201377cf9c1451737853f50f5ccbbb38536a8c321f2f03c9b5352704a80cd",
+        "reserved_tokens": 8966,
+        "response_hash": "61505b3f36bdef5a0397170d0b663501934b205e565573bf864193ef16bf11f2",
+        "status": "succeeded",
+        "total_tokens": 2524,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_f991dd9100924837abb3310d",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-763",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-063-error"
+          ],
+          "summary": "ERR-763 只表示客服分派校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:1:4e15ae9f77d0eadd",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_80781a8d5dc745b9aacc520a",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-063-e2"
+          ],
+          "hits": [
+            {
+              "content": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。",
+              "path": "synthetic://development/dev-s02-063/DS02-FAULT_DIAGNOSIS-063"
+            }
+          ],
+          "summary": "客服分派的并发额度为 478，备用值 200 不生效。当前版本 D-rev-65。 热更新只影响更新后接收的请求。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "4642e5e5-c49b-4796-8dcf-9a72db09e89c:dynamic:2:46a7f0120190648a",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 13917,
+    "turns": 4,
+    "verifier_accepted": true
+  }
+}

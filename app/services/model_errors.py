@@ -15,3 +15,7 @@ class ModelGatewayError(RuntimeError):
     def as_payload(self) -> dict[str, object]:
         return {"code": self.code, "retryable": self.retryable, "status": self.status,
                 "attempts": self.attempts, "retry_budget_consumed": self.retry_budget_consumed}
+
+
+class ModelProtocolError(ModelGatewayError):
+    """A parsed assistant message violated the decision protocol; no tool ran."""

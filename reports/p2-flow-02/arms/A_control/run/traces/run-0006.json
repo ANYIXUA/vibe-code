@@ -1,0 +1,656 @@
+{
+  "case_id": "e2e-004",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_output_rejected",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "error_code_query",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The 401 error indicates authentication failure, with suggestions to refresh the token and verify JWT settings. These recommendations are supported by both error code documentation and internal knowledge base entries.\",\"tool_call\":null,\"final_answer\":\"401错误表示认证失败，建议刷新令牌并检查JWT设置。\",\"tool_claims\":[{\"text\":\"401错误表示认证失败，建议刷新令牌并检查JWT设置\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-004-error\"]},{\"text\":\"ERROR_CODE_KNOWLEDGE[\\\"401\\\"] requires checking authentication and JWT settings\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c\",\"claim_type\":\"found\",\"evidence_refs\":[\"eval-local-004-kb\"]}]}}",
+  "evidence_refs": [
+    "eval-local-004-error",
+    "eval-local-004-kb"
+  ],
+  "verifier_accepted": true,
+  "turns": 4,
+  "duration_ms": 20547.48660000041,
+  "token_usage": 11745,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请调用 error_code_query 查询 401，然后调用 search_knowledge_base 搜索 401 的恢复建议，综合真实 Observation 回答。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850",
+        "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "401"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "401",
+              "meaning": "Authentication failed.",
+              "suggestions": [
+                "Refresh token and verify JWT settings."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-004-error"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c",
+        "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "401 authentication failed recovery suggestions"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "hits": [
+              {
+                "path": "app/services/codeagent_tool_runtime.py",
+                "content": "ERROR_CODE_KNOWLEDGE[\"401\"] requires checking authentication and JWT settings."
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-004-kb"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30"
+        }
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 3,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The 401 error indicates authentication failure, with suggestions to refresh the token and verify JWT settings. These recommendations are supported by both error code documentation and internal knowledge base entries.\",\"tool_call\":null,\"final_answer\":\"401错误表示认证失败，建议刷新令牌并检查JWT设置。\",\"tool_claims\":[{\"text\":\"401错误表示认证失败，建议刷新令牌并检查JWT设置\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-004-error\"]},{\"text\":\"ERROR_CODE_KNOWLEDGE[\\\"401\\\"] requires checking authentication and JWT settings\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c\",\"claim_type\":\"found\",\"evidence_refs\":[\"eval-local-004-kb\"]}]}}",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请调用 error_code_query 查询 401，然后调用 search_knowledge_base 搜索 401 的恢复建议，综合真实 Observation 回答。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The 401 error indicates authentication failure, with suggestions to refresh the token and verify JWT settings. These recommendations are supported by both error code documentation and internal knowledge base entries.\",\"tool_call\":null,\"final_answer\":\"401错误表示认证失败，建议刷新令牌并检查JWT设置。\",\"tool_claims\":[{\"text\":\"401错误表示认证失败，建议刷新令牌并检查JWT设置\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"eval-local-004-error\"]},{\"text\":\"ERROR_CODE_KNOWLEDGE[\\\"401\\\"] requires checking authentication and JWT settings\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c\",\"claim_type\":\"found\",\"evidence_refs\":[\"eval-local-004-kb\"]}]}}",
+          "tool_results": [
+            {
+              "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "401",
+                  "meaning": "Authentication failed.",
+                  "suggestions": [
+                    "Refresh token and verify JWT settings."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-004-error"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0"
+            },
+            {
+              "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "app/services/codeagent_tool_runtime.py",
+                    "content": "ERROR_CODE_KNOWLEDGE[\"401\"] requires checking authentication and JWT settings."
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-004-kb"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "401",
+                  "meaning": "Authentication failed.",
+                  "suggestions": [
+                    "Refresh token and verify JWT settings."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-004-error"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0"
+            },
+            {
+              "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "hits": [
+                  {
+                    "path": "app/services/codeagent_tool_runtime.py",
+                    "content": "ERROR_CODE_KNOWLEDGE[\"401\"] requires checking authentication and JWT settings."
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-004-kb"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30"
+            },
+            {
+              "turn": 3,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:1:b0837c64cbb59850",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "401",
+          "meaning": "Authentication failed.",
+          "suggestions": [
+            "Refresh token and verify JWT settings."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-004-error"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "YDTgFXeUhJe0gq4H0G4hZm3w9uSqVrF0"
+    },
+    {
+      "tool_call_id": "042e271f-d533-4a1f-a36b-36df473bba07:dynamic:2:6360051eaa39823c",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "hits": [
+          {
+            "path": "app/services/codeagent_tool_runtime.py",
+            "content": "ERROR_CODE_KNOWLEDGE[\"401\"] requires checking authentication and JWT settings."
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-004-kb"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "1qxo0ogDCE3IO8jBM68XmBnikBWI3s30"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "397cbae6-81b4-4996-953a-f6b4735d2663",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "4a3196159d0d5367c86464e079290e9e8c6e8b5f963aa6acdce597d156b3e4b3",
+      "response_hash": "be293d3e33748fd4e22dba9009070f260d04c2d75f72e44e5695f42a64b6b451",
+      "reserved_tokens": 1277,
+      "charged_tokens": 142,
+      "prompt_tokens": 137,
+      "completion_tokens": 5,
+      "total_tokens": 142,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "4529aaca-2e9c-4300-b181-b72697ba8978",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "8db0b018e5a045fed5633bb24d96357b5de9c19feb00679d929663084644f005",
+      "response_hash": "49778fa9611305ce80de5247fdb4bb18db19e26d45b88fad689f93375aa4330a",
+      "reserved_tokens": 12781,
+      "charged_tokens": 2363,
+      "prompt_tokens": 2339,
+      "completion_tokens": 24,
+      "total_tokens": 2363,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "659b6fa4-48ff-4680-acfc-b9cf3fea1448",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "a2f67d6ebe287714eb62f193ea19a2750c24d0ad3060f28e0aa32b33a056bdf5",
+      "response_hash": "ea8152500bdfb9e7ac55913f659cbc6f674c90d29de7a4481a62e46e1e17991a",
+      "reserved_tokens": 13775,
+      "charged_tokens": 2627,
+      "prompt_tokens": 2599,
+      "completion_tokens": 28,
+      "total_tokens": 2627,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "e5fb38a5-1211-411f-a43e-486272910c4a",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "fa8f31d398a4579afebbd82baf69abf21641a714ac6d5f62310b250121c80588",
+      "response_hash": "0e7a4f27acbeb228ae61fb186450f185c017dab3ab2be669887d5947c3974f88",
+      "reserved_tokens": 14849,
+      "charged_tokens": 3303,
+      "prompt_tokens": 2868,
+      "completion_tokens": 435,
+      "total_tokens": 3303,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "66ef0a80-8be6-4337-b6fa-b7db2e308c7c",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "c1b47dde5729e1121ca552190f05bf65c0d59ecf070844762aec0197204960ba",
+      "response_hash": "c7fc3314ac9557514833f2903f390173f3d724de91e96152ff876f36c2a6b37e",
+      "reserved_tokens": 15586,
+      "charged_tokens": 3310,
+      "prompt_tokens": 3022,
+      "completion_tokens": 288,
+      "total_tokens": 3310,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

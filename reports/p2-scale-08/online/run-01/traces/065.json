@@ -1,0 +1,602 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-053",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-053",
+    "duration_ms": 51177.0335000474,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-053：核查账单核对的过期条件，并判断字段缺省与显式零值是否等价，给出文档支持的边界判断。先 error_code_query 查询 ERR-753，再查 DS02-FAULT_DIAGNOSIS-053 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+          "tool": "error_code_query",
+          "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-753"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-753",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-053-error"
+              ],
+              "summary": "ERR-753 只表示账单核对校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_1368580831bb439282265cdd",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_1368580831bb439282265cdd",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-053 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_1368580831bb439282265cdd",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-053-e2"
+              ],
+              "hits": [
+                {
+                  "content": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。",
+                  "path": "synthetic://development/dev-s02-053/DS02-FAULT_DIAGNOSIS-053"
+                }
+              ],
+              "summary": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: model_transport_error.",
+        "payload": {
+          "error": "Model provider transport failed.",
+          "model_error": {
+            "attempts": 1,
+            "code": "model_transport_error",
+            "retry_budget_consumed": true,
+            "retryable": true,
+            "status": null
+          },
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_1368580831bb439282265cdd",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-753",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-053-error"
+                  ],
+                  "summary": "ERR-753 只表示账单核对校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_1368580831bb439282265cdd",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-053-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。",
+                      "path": "synthetic://development/dev-s02-053/DS02-FAULT_DIAGNOSIS-053"
+                    }
+                  ],
+                  "summary": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "model_transport_error",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-753",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-053-error"
+                  ],
+                  "summary": "ERR-753 只表示账单核对校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_1368580831bb439282265cdd",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-053-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。",
+                      "path": "synthetic://development/dev-s02-053/DS02-FAULT_DIAGNOSIS-053"
+                    }
+                  ],
+                  "summary": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-053：核查账单核对的过期条件，并判断字段缺省与显式零值是否等价，给出文档支持的边界判断。先 error_code_query 查询 ERR-753，再查 DS02-FAULT_DIAGNOSIS-053 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {}
+          },
+          "retryable": true,
+          "stop_reason": "model_transport_error"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-053-error",
+      "dev-s02-053-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 231,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "b6ca10ec-66c2-498d-ae41-7250ad1655e3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 225,
+        "provider_attempt": 1,
+        "request_hash": "9cd1105d266ae070599cf978f37f062898c925e181fa5e5ee4187448f2e5d299",
+        "reserved_tokens": 1698,
+        "response_hash": "bc995e988bc33afbd2fc3b18e64eb1fb513355557f4424c1b759d71bc4b885ce",
+        "status": "succeeded",
+        "total_tokens": 231,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3225,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "cb46e070-5464-486d-a149-1133c84d4ec0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3124,
+        "provider_attempt": 1,
+        "request_hash": "912b713f86b3fa4ab70bd7df602bcfaf158d351bbb017ec6d044abaa1c14f7ed",
+        "reserved_tokens": 13270,
+        "response_hash": "3ae5f9786bef71680e47e6efbfc92f57ad7beb5445e3dcb3b2719f05323ef396",
+        "status": "succeeded",
+        "total_tokens": 3225,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3506,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "b783673b-ca7d-4ef1-880b-102f3a1440d0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3394,
+        "provider_attempt": 1,
+        "request_hash": "d14d1b78db06cf88535f614dbe392d112256e9137f5f46eac3ce229b9ea96433",
+        "reserved_tokens": 14277,
+        "response_hash": "d94dbb74c4dcf112ae0e03bc6446d03f21f542c2d6d17cf30c79554b206a8030",
+        "status": "succeeded",
+        "total_tokens": 3506,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4773,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "3055d5e7-d944-4628-b4b9-717d856cd28f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3749,
+        "provider_attempt": 1,
+        "request_hash": "682eea7a0b400b2ae8b8870ebfbf9df2321c92d5668c8aa9a35da82d8c72529b",
+        "reserved_tokens": 15553,
+        "response_hash": "78006a7f3d54c358a08834c66267fea36774506420d95a03dacae04a59586484",
+        "status": "succeeded",
+        "total_tokens": 4773,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 16290,
+        "completion_tokens": null,
+        "error_code": "model_transport_error",
+        "id": "4cbd90eb-d478-4605-a960-3d2cb8e55501",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": null,
+        "provider_attempt": 1,
+        "request_hash": "57f643a7afdeee5e966146dddde0ddd5e70d96c7d1d4ff2eaa01db6fde8f94eb",
+        "reserved_tokens": 16290,
+        "response_hash": null,
+        "status": "failed",
+        "total_tokens": null,
+        "turn": 4,
+        "usage_known": false
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_89f80283ed6043d4b69bf927",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-753",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-053-error"
+          ],
+          "summary": "ERR-753 只表示账单核对校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:1:d5f55c5ebe013f03",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_1368580831bb439282265cdd",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-053-e2"
+          ],
+          "hits": [
+            {
+              "content": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。",
+              "path": "synthetic://development/dev-s02-053/DS02-FAULT_DIAGNOSIS-053"
+            }
+          ],
+          "summary": "账单核对的过期条件为 408，备用值 170 不生效。当前版本 D-rev-55。 缺省使用默认值而零值表示禁用。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "06e64143-fce6-476b-9094-43d66a0d7c4b:dynamic:2:a2fa05ab66895894",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "model_transport_error",
+    "terminal_status": "failed",
+    "token_usage": null,
+    "turns": 3,
+    "verifier_accepted": null
+  }
+}

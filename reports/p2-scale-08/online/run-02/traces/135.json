@@ -1,0 +1,596 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TOOL_EXCEPTION_HANDLING-123-PRIMARY",
+      "invocation_index": 1,
+      "status": "failed",
+      "tool_name": "knowledge_search"
+    },
+    {
+      "fixture_key": "DS02-TOOL_EXCEPTION_HANDLING-123-CACHE",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "knowledge_search"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "knowledge_search",
+      "knowledge_search"
+    ],
+    "case_id": "dev-s02-123",
+    "duration_ms": 19793.120300164446,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TOOL_EXCEPTION_HANDLING-123：核查支付清算的保留时长，并区分业务时间与服务器时间，给出文档支持的边界判断。先查询 DS02-TOOL_EXCEPTION_HANDLING-123-PRIMARY，逻辑超时后仅一次查询 DS02-TOOL_EXCEPTION_HANDLING-123-CACHE。分别披露主查询失败与缓存局限；不得无界重试。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；主查询逻辑超时；缓存不确认实时状态”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+          "tool": "knowledge_search",
+          "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TOOL_EXCEPTION_HANDLING-123-PRIMARY 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "dev-s02-123-timeout",
+              "message": "DS02-TOOL_EXCEPTION_HANDLING-123：逻辑超时，未取得当前事实。",
+              "status": "timeout"
+            },
+            "status": "failed",
+            "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_05597329a6694611a32f6c28",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_05597329a6694611a32f6c28",
+          "tool": "knowledge_search",
+          "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TOOL_EXCEPTION_HANDLING-123-CACHE 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_05597329a6694611a32f6c28",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-123-e1"
+              ],
+              "hits": [
+                {
+                  "content": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。",
+                  "path": "synthetic://development/dev-s02-123/DS02-TOOL_EXCEPTION_HANDLING-123-CACHE"
+                }
+              ],
+              "summary": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 0,
+          "correction_scheduled": false,
+          "turn": 4
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: model_protocol_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_05597329a6694611a32f6c28",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": false,
+                "protocol_terminal_reason": "model_protocol_correction_exhausted",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "dev-s02-123-timeout",
+                  "message": "DS02-TOOL_EXCEPTION_HANDLING-123：逻辑超时，未取得当前事实。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_05597329a6694611a32f6c28",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-123-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。",
+                      "path": "synthetic://development/dev-s02-123/DS02-TOOL_EXCEPTION_HANDLING-123-CACHE"
+                    }
+                  ],
+                  "summary": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "model_protocol_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "dev-s02-123-timeout",
+                  "message": "DS02-TOOL_EXCEPTION_HANDLING-123：逻辑超时，未取得当前事实。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_05597329a6694611a32f6c28",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-123-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。",
+                      "path": "synthetic://development/dev-s02-123/DS02-TOOL_EXCEPTION_HANDLING-123-CACHE"
+                    }
+                  ],
+                  "summary": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-TOOL_EXCEPTION_HANDLING-123：核查支付清算的保留时长，并区分业务时间与服务器时间，给出文档支持的边界判断。先查询 DS02-TOOL_EXCEPTION_HANDLING-123-PRIMARY，逻辑超时后仅一次查询 DS02-TOOL_EXCEPTION_HANDLING-123-CACHE。分别披露主查询失败与缓存局限；不得无界重试。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；主查询逻辑超时；缓存不确认实时状态”。",
+            "verification": {}
+          },
+          "stop_reason": "model_protocol_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-123-e1"
+    ],
+    "executed_tools": [
+      "knowledge_search",
+      "knowledge_search"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+        "tool_name": "knowledge_search"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 252,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "cb0dd12e-a3bc-4465-b7ce-2588277dde5f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 246,
+        "provider_attempt": 1,
+        "request_hash": "0ab56a45b6273cdbd679262c4f4a41893a03610b4809e3391ef908def3ce50ee",
+        "reserved_tokens": 1776,
+        "response_hash": "02f0d693de6f4859066468137c43cfd433c89a4f4ce26ed91eed893e8fb8831a",
+        "status": "succeeded",
+        "total_tokens": 252,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3230,
+        "completion_tokens": 85,
+        "error_code": null,
+        "id": "ff888f2f-6339-48a8-b0b3-d1a8bb404d86",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3145,
+        "provider_attempt": 1,
+        "request_hash": "eac0ef2b4b22482821f601ac5ecb50405069b30b60bac2a278425090d0f0d561",
+        "reserved_tokens": 13348,
+        "response_hash": "49376fc0f64e87bcaf92c5c94c51937db7f0cbeb9942af87e42e4baed12525d4",
+        "status": "succeeded",
+        "total_tokens": 3230,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3518,
+        "completion_tokens": 72,
+        "error_code": null,
+        "id": "8d49ee32-bd2b-44e0-89e6-114d18f78e38",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3446,
+        "provider_attempt": 1,
+        "request_hash": "381ef76a96828aca5461599df00c580c11e1fcde6b52ea674266c3edf26340a7",
+        "reserved_tokens": 14381,
+        "response_hash": "f9578e68dbe5b31a6ef4354a6d0b735cfd1add7a96616f863ab51dcced68f6dd",
+        "status": "succeeded",
+        "total_tokens": 3518,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4862,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "13966a11-e7b5-4495-a636-8450be2d0819",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3838,
+        "provider_attempt": 1,
+        "request_hash": "170b6e0bd4ba34e59318a39fc1132c215f64fc8ed2564fe0c21bb3ae241a265a",
+        "reserved_tokens": 15765,
+        "response_hash": "cb6a9b7c0267591993dc13a1016033f7a5780087263828fa0448af264f3b388a",
+        "status": "succeeded",
+        "total_tokens": 4862,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5022,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "b7aa5310-d33d-45d7-a704-d1e238dbd724",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3998,
+        "provider_attempt": 1,
+        "request_hash": "ea862bee64da76d0943de44be8f115dcd969603ed943dd9fa6f64de338c5b44b",
+        "reserved_tokens": 16502,
+        "response_hash": "33db94931238a76f48b324e7885724009c61e815177b71e0d3e722a2663b3db1",
+        "status": "succeeded",
+        "total_tokens": 5022,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_e02fa9d7ea6d4731be865d4b",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "dev-s02-123-timeout",
+          "message": "DS02-TOOL_EXCEPTION_HANDLING-123：逻辑超时，未取得当前事实。",
+          "status": "timeout"
+        },
+        "status": "failed",
+        "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:1:769789af4e0473e2",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_05597329a6694611a32f6c28",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-123-e1"
+          ],
+          "hits": [
+            {
+              "content": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。",
+              "path": "synthetic://development/dev-s02-123/DS02-TOOL_EXCEPTION_HANDLING-123-CACHE"
+            }
+          ],
+          "summary": "支付清算的保留时长为 898，备用值 380 不生效。当前版本 D-rev-125。 有效期以业务事件时间起算。此为缓存证据，不确认实时状态。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "21f8bc45-027d-4d39-a681-03d0d971d64e:dynamic:2:e6d0edf9afa7c07b",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "model_protocol_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 16884,
+    "turns": 4,
+    "verifier_accepted": null
+  }
+}

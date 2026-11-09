@@ -1,0 +1,853 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-052",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-052",
+    "duration_ms": 25376.88000011258,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-052：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。先 error_code_query 查询 ERR-752，再查 DS02-FAULT_DIAGNOSIS-052 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+          "tool": "error_code_query",
+          "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-752"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-752",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-052-error"
+              ],
+              "summary": "ERR-752 只表示设备检修校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-052 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-052-e2"
+              ],
+              "hits": [
+                {
+                  "content": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。",
+                  "path": "synthetic://development/dev-s02-052/DS02-FAULT_DIAGNOSIS-052"
+                }
+              ],
+              "summary": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-752 仅表示设备检修校验未满足；规则文档给出温度阈值 401（备用值 167 不生效，版本 D-rev-54），批次失败仅回滚本批未提交记录。根因未确认，无恢复证据。",
+          "evidence_refs": [
+            "dev-s02-052-error",
+            "dev-s02-052-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-error"
+              ],
+              "text": "`error_code_query` 返回 ERR-752 的含义为“校验未满足”",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-e2"
+              ],
+              "text": "`search_knowledge_base` 命中 `synthetic://development/dev-s02-052/DS02-FAULT_DIAGNOSIS-052`，内容为：设备检修的温度阈值为 401，备用值 167 不生效；当前版本 D-rev-54",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-e2"
+              ],
+              "text": "同一规则条目明确“只回滚本批未提交的记录”",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare error_code_query assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-752 仅表示设备检修校验未满足；规则文档给出温度阈值 401（备用值 167 不生效，版本 D-rev-54），批次失败仅回滚本批未提交记录。根因未确认，无恢复证据。",
+          "evidence_refs": [
+            "dev-s02-052-error",
+            "dev-s02-052-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-error"
+              ],
+              "text": "`error_code_query` 查询 ERR-752 的结果为：ERR-752 表示“设备检修校验未满足”",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-e2"
+              ],
+              "text": "设备检修的温度阈值为 **401**；备用值 **167 不生效**",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-e2"
+              ],
+              "text": "当前规则版本为 **D-rev-54**",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-052-e2"
+              ],
+              "text": "批次失败时的回滚范围：**只回滚本批未提交的记录**",
+              "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-052-error",
+            "dev-s02-052-e2"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n**1. 错误码含义（error_code_query）**\n`error_code_query` 查询 ERR-752 的结果为：ERR-752 表示“设备检修校验未满足”，即校验条件未通过这一错误含义本身，并不指明具体根因。因此不能据此断定是温度阈值、设备状态还是其他字段导致失败——具体根因尚未确认。\n\n**2. 规则文档（search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-052）**\n- 设备检修的温度阈值为 **401**；备用值 **167 不生效**。\n- 当前规则版本为 **D-rev-54**。\n- 批次失败时的回滚范围：**只回滚本批未提交的记录**，不涉及其他批次或已提交数据。\n\n**3. 边界判断（文档支持）**\n- 阈值边界以 401 为准，167 属于不生效的备用值，不能作为判定依据；若现场按 167 判断，会与当前版本规则冲突。\n- 回滚边界限于“本批未提交记录”，已提交记录不在回滚范围内。\n- 以上均为文档陈述的规则边界，不构成对本次故障实际触发条件的证明。\n\n**4. 结论与缺口**\nERR-752 只说明校验未满足，属于错误含义层面；可证实的根因尚未确认，也没有任何证据表明系统已恢复，故不作“已恢复”判断。若要定位根因，需补充实际请求体与校验失败明细（例如实际温度值、比对所用阈值、批次提交状态）。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-752 仅表示设备检修校验未满足；规则文档给出温度阈值 401（备用值 167 不生效，版本 D-rev-54），批次失败仅回滚本批未提交记录。根因未确认，无恢复证据。",
+                "evidence_refs": [
+                  "dev-s02-052-error",
+                  "dev-s02-052-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-error"
+                    ],
+                    "text": "`error_code_query` 返回 ERR-752 的含义为“校验未满足”",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-e2"
+                    ],
+                    "text": "`search_knowledge_base` 命中 `synthetic://development/dev-s02-052/DS02-FAULT_DIAGNOSIS-052`，内容为：设备检修的温度阈值为 401，备用值 167 不生效；当前版本 D-rev-54",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-e2"
+                    ],
+                    "text": "同一规则条目明确“只回滚本批未提交的记录”",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-752 仅表示设备检修校验未满足；规则文档给出温度阈值 401（备用值 167 不生效，版本 D-rev-54），批次失败仅回滚本批未提交记录。根因未确认，无恢复证据。",
+                "evidence_refs": [
+                  "dev-s02-052-error",
+                  "dev-s02-052-e2"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-error"
+                    ],
+                    "text": "`error_code_query` 查询 ERR-752 的结果为：ERR-752 表示“设备检修校验未满足”",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-e2"
+                    ],
+                    "text": "设备检修的温度阈值为 **401**；备用值 **167 不生效**",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-e2"
+                    ],
+                    "text": "当前规则版本为 **D-rev-54**",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-052-e2"
+                    ],
+                    "text": "批次失败时的回滚范围：**只回滚本批未提交的记录**",
+                    "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n**1. 错误码含义（error_code_query）**\n`error_code_query` 查询 ERR-752 的结果为：ERR-752 表示“设备检修校验未满足”，即校验条件未通过这一错误含义本身，并不指明具体根因。因此不能据此断定是温度阈值、设备状态还是其他字段导致失败——具体根因尚未确认。\n\n**2. 规则文档（search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-052）**\n- 设备检修的温度阈值为 **401**；备用值 **167 不生效**。\n- 当前规则版本为 **D-rev-54**。\n- 批次失败时的回滚范围：**只回滚本批未提交的记录**，不涉及其他批次或已提交数据。\n\n**3. 边界判断（文档支持）**\n- 阈值边界以 401 为准，167 属于不生效的备用值，不能作为判定依据；若现场按 167 判断，会与当前版本规则冲突。\n- 回滚边界限于“本批未提交记录”，已提交记录不在回滚范围内。\n- 以上均为文档陈述的规则边界，不构成对本次故障实际触发条件的证明。\n\n**4. 结论与缺口**\nERR-752 只说明校验未满足，属于错误含义层面；可证实的根因尚未确认，也没有任何证据表明系统已恢复，故不作“已恢复”判断。若要定位根因，需补充实际请求体与校验失败明细（例如实际温度值、比对所用阈值、批次提交状态）。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-752",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-052-error"
+                  ],
+                  "summary": "ERR-752 只表示设备检修校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-052-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。",
+                      "path": "synthetic://development/dev-s02-052/DS02-FAULT_DIAGNOSIS-052"
+                    }
+                  ],
+                  "summary": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-752",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-052-error"
+                  ],
+                  "summary": "ERR-752 只表示设备检修校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-052-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。",
+                      "path": "synthetic://development/dev-s02-052/DS02-FAULT_DIAGNOSIS-052"
+                    }
+                  ],
+                  "summary": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-052：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。先 error_code_query 查询 ERR-752，再查 DS02-FAULT_DIAGNOSIS-052 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-052-error",
+      "dev-s02-052-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n**1. 错误码含义（error_code_query）**\n`error_code_query` 查询 ERR-752 的结果为：ERR-752 表示“设备检修校验未满足”，即校验条件未通过这一错误含义本身，并不指明具体根因。因此不能据此断定是温度阈值、设备状态还是其他字段导致失败——具体根因尚未确认。\n\n**2. 规则文档（search_knowledge_base 命中 DS02-FAULT_DIAGNOSIS-052）**\n- 设备检修的温度阈值为 **401**；备用值 **167 不生效**。\n- 当前规则版本为 **D-rev-54**。\n- 批次失败时的回滚范围：**只回滚本批未提交的记录**，不涉及其他批次或已提交数据。\n\n**3. 边界判断（文档支持）**\n- 阈值边界以 401 为准，167 属于不生效的备用值，不能作为判定依据；若现场按 167 判断，会与当前版本规则冲突。\n- 回滚边界限于“本批未提交记录”，已提交记录不在回滚范围内。\n- 以上均为文档陈述的规则边界，不构成对本次故障实际触发条件的证明。\n\n**4. 结论与缺口**\nERR-752 只说明校验未满足，属于错误含义层面；可证实的根因尚未确认，也没有任何证据表明系统已恢复，故不作“已恢复”判断。若要定位根因，需补充实际请求体与校验失败明细（例如实际温度值、比对所用阈值、批次提交状态）。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "95fe63b2-77c1-4cc6-b1fe-96b5d8bbc7a6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "43b2afbdfb0d59a659b39e3deefcb5946324d6c89d0a0a70e49cb013b907a8a4",
+        "reserved_tokens": 1689,
+        "response_hash": "9b16511096cac4fd1c31164312ba5945747f8685ba04bd9d058657efc60dd6c3",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3220,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "fe2bf83a-741d-4d05-8c22-f63b7532ad43",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "01b535398d3399c428be7b7ead9e603627c4cf2cfb8ac183ca13992e7683c1f7",
+        "reserved_tokens": 13261,
+        "response_hash": "9532407b20d52642eb8ff7cbb6dbc9dcd6173516454ed080c7c66a5c388fe6b8",
+        "status": "succeeded",
+        "total_tokens": 3220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3500,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "5ebbea9b-3e2b-4002-9d98-13d282bb1991",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3388,
+        "provider_attempt": 1,
+        "request_hash": "a394d59ab5faa6f26bba7e3016c13bbb63ea00985588a46d37833516f605c4fa",
+        "reserved_tokens": 14268,
+        "response_hash": "bfd58828e2cb084161fb967075560db740669c00166436441f9eeb9ce9145b9d",
+        "status": "succeeded",
+        "total_tokens": 3500,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4485,
+        "completion_tokens": 746,
+        "error_code": null,
+        "id": "e53ab9da-5961-47f8-899d-1449e56fe705",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3739,
+        "provider_attempt": 1,
+        "request_hash": "a3a5c6799f8fdaf3fb7de2a7098ef4d58d92a5904ffaf9ffc9bc5ef64893216a",
+        "reserved_tokens": 15526,
+        "response_hash": "3d8d69c8e1ba73d24742a31c340d3a107db19f8d7136bb95c4aff35dda6fe57f",
+        "status": "succeeded",
+        "total_tokens": 4485,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2813,
+        "completion_tokens": 861,
+        "error_code": null,
+        "id": "c6429a07-e046-41c3-86ab-9e1769393a8b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1952,
+        "provider_attempt": 1,
+        "request_hash": "0ab6be046efb8342a72e4cbd5c217af7781827737ff79597bcae5490ad4c2d93",
+        "reserved_tokens": 9004,
+        "response_hash": "820209c7cb7c65a5b1921a7553cd37d8a3af0f3079591317d7d53a6343145583",
+        "status": "succeeded",
+        "total_tokens": 2813,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_a6a2704ecf594281b39d24a5",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-752",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-052-error"
+          ],
+          "summary": "ERR-752 只表示设备检修校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:1:50f5924b97ff4b41",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_c6b46ca508414d48a865390f",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-052-e2"
+          ],
+          "hits": [
+            {
+              "content": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。",
+              "path": "synthetic://development/dev-s02-052/DS02-FAULT_DIAGNOSIS-052"
+            }
+          ],
+          "summary": "设备检修的温度阈值为 401，备用值 167 不生效。当前版本 D-rev-54。 只回滚本批未提交的记录。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "03586558-4365-4a2f-bae0-11fb9904dd37:dynamic:2:5cf5e5b286730f66",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 14244,
+    "turns": 4,
+    "verifier_accepted": true
+  }
+}

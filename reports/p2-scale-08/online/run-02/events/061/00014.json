@@ -1,0 +1,234 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_0fabfe9780c84ec3984c1fa8",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f54cc92e3cb24a33bef85ffc",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "decision_summary": "ERR-749 仅表示仓储温控校验未满足；规则文档给出最小样本 380（备用值 158 不生效，版本 D-rev-51），空输入直接拒绝且不创建任务。根因未确认。",
+          "evidence_refs": [
+            "dev-s02-049-error",
+            "dev-s02-049-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-049-error"
+              ],
+              "text": "`ERR-749` 的含义是“校验未满足”",
+              "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:1:12d495da4fe9b54f",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-049-e2"
+              ],
+              "text": "仓储温控的**最小样本为 380**",
+              "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:2:03a8720a7a860ab8",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-049-e2"
+              ],
+              "text": "**备用值 158 不生效**（不可作为边界依据）",
+              "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:2:03a8720a7a860ab8",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-049-e2"
+              ],
+              "text": "当前版本为 **D-rev-51**",
+              "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:2:03a8720a7a860ab8",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-049-e2"
+              ],
+              "text": "**空输入直接拒绝，且不创建任务**",
+              "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:2:03a8720a7a860ab8",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "**仅依据合成快照；根因尚未确认。**\n\n1. 错误码含义（error_code_query，ERR-749）：`ERR-749` 的含义是“校验未满足”，即仓储温控校验未通过。这是错误语义层面的结论，**不等于**已定位到具体根因；快照中没有任何字段级校验明细或请求体证据，因此具体触发原因仍属未确认的假设。\n\n2. 规则文档（search_knowledge_base，查询键 `DS02-FAULT_DIAGNOSIS-049 适用范围`，命中 `synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049`）：\n   - 仓储温控的**最小样本为 380**；\n   - **备用值 158 不生效**（不可作为边界依据）；\n   - 当前版本为 **D-rev-51**；\n   - **空输入直接拒绝，且不创建任务**。\n\n3. 边界判断（文档支持）：样本量以 380 为下限，低于该值即不满足最小样本要求；158 是失效的备用值，不能用来放宽边界。空输入属于直接拒绝路径，不会产生任务记录，因此也不存在“已恢复”或“已重试成功”的状态。\n\n4. 结论与限制：ERR-749 只说明校验未满足，**不能推断系统已恢复**，也不能据此断定是样本不足、空输入还是其他字段问题导致。若需确认根因，需要补充实际请求体与校验错误明细（字段级 detail）作为证据。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_0fabfe9780c84ec3984c1fa8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-749",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-049-error"
+            ],
+            "summary": "ERR-749 只表示仓储温控校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:1:12d495da4fe9b54f",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_f54cc92e3cb24a33bef85ffc",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-049-e2"
+            ],
+            "hits": [
+              {
+                "content": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。",
+                "path": "synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049"
+              }
+            ],
+            "summary": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:2:03a8720a7a860ab8",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_0fabfe9780c84ec3984c1fa8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-749",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-049-error"
+            ],
+            "summary": "ERR-749 只表示仓储温控校验未满足，根因尚未确认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:1:12d495da4fe9b54f",
+          "tool_name": "error_code_query",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_f54cc92e3cb24a33bef85ffc",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-049-e2"
+            ],
+            "hits": [
+              {
+                "content": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。",
+                "path": "synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049"
+              }
+            ],
+            "summary": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "64530c75-121f-4365-b15f-bd134a7bb14a:dynamic:2:03a8720a7a860ab8",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-FAULT_DIAGNOSIS-049：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-749，再查 DS02-FAULT_DIAGNOSIS-049 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

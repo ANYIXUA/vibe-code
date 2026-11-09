@@ -1,0 +1,16 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "dev-s02-062-error",
+      "dev-s02-062-e2"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义（error_code_query，ERR-762）：该查询已执行成功，返回 ERR-762 的含义为“校验未满足”，其摘要明确说明“ERR-762 只表示订单撤销校验未满足，根因尚未确认”。因此 ERR-762 只能作为错误含义/校验未通过的信号，不能据此推断具体根因，也不能推断系统已恢复。\n\n2) 规则边界（search_knowledge_base，检索键 `DS02-FAULT_DIAGNOSIS-062 适用范围`）：该检索已执行成功，命中规则文档 `synthetic://development/dev-s02-062/DS02-FAULT_DIAGNOSIS-062`。文档规定：订单撤销的重试边界为 471，备用值 197 不生效，当前版本 D-rev-64，且必须逐项披露失败对象。\n\n3) 部分成功是否可称全量完成：不可。按上述规则文档要求逐项披露失败对象，部分成功必须按失败对象逐项列出，不能表述为全量完成；重试应受边界 471 约束，197 不作为生效备用值。\n\n4) 证据缺口：本次仅取得错误码含义与规则文档两项证据，未观测到实际请求体、校验错误明细或恢复验证结果，故具体根因与是否已恢复均属未确认，需补充相应证据后再判定。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ]
+  },
+  "stage": "answer"
+}

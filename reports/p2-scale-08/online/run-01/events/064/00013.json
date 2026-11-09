@@ -1,0 +1,49 @@
+{
+  "event": "model_decision",
+  "message": "Model produced a governed Agent decision.",
+  "payload": {
+    "action": "finish",
+    "claim_correction_only": true,
+    "decision_summary": "ERR-752 仅表示设备检修校验未满足，根因未确认；规则文档给出温度阈值 401（备用值 167 不生效，版本 D-rev-54）与回滚范围仅限本批未提交记录。",
+    "evidence_refs": [
+      "tool:aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:1:50f5924b97ff4b41",
+      "tool:aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:2:5cf5e5b286730f66"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "tool_claims": [
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "tool:aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:1:50f5924b97ff4b41"
+        ],
+        "text": "`error_code_query` 查询 ERR-752 的结果表明，该错误码只表示“设备检修校验未满足”",
+        "tool_call_id": "aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:1:50f5924b97ff4b41",
+        "tool_name": "error_code_query"
+      },
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "tool:aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:2:5cf5e5b286730f66"
+        ],
+        "text": "以检索键 `DS02-FAULT_DIAGNOSIS-052 适用范围` 检索规则文档，命中的规则规定设备检修的温度阈值为 401；备用值 167 不生效；当前规则版本为 D-rev-54",
+        "tool_call_id": "aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:2:5cf5e5b286730f66",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "claim_type": "found",
+        "evidence_refs": [
+          "tool:aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:2:5cf5e5b286730f66"
+        ],
+        "text": "同一规则文档规定，批次失败时只回滚本批未提交的记录；已提交记录不在回滚范围内",
+        "tool_call_id": "aa87b9db-efb8-4c0a-9f24-7acbab295b38:dynamic:2:5cf5e5b286730f66",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "turn": 4,
+    "turn_limit": 8
+  },
+  "stage": "agent_runtime"
+}

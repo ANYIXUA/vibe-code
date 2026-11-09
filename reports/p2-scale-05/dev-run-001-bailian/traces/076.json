@@ -1,0 +1,686 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-064",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-064",
+    "duration_ms": 12926.24510009773,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-064：核查报表缓存的数量上限，并核实失败重试是否保留关联标识，给出文档支持的边界判断。先 error_code_query 查询 ERR-764，再查 DS02-FAULT_DIAGNOSIS-064 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+          "tool": "error_code_query",
+          "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-764"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-764",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-064-error"
+              ],
+              "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-064 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-064-e2"
+              ],
+              "hits": [
+                {
+                  "content": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。",
+                  "path": "synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064"
+                }
+              ],
+              "summary": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-764 仅表示报表缓存校验未满足；规则文档给出数量上限 485（备用值 203 不生效，版本 D-rev-66）与重试复用原关联标识并增加尝试序号。根因未确认，未观察到恢复证据。",
+          "evidence_refs": [
+            "dev-s02-064-error",
+            "dev-s02-064-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-064-error"
+              ],
+              "text": "ERR-764 的含义为“校验未满足”，即报表缓存校验未满足。",
+              "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-064-e2"
+              ],
+              "text": "报表缓存的数量上限为 485；备用值 203 不生效。",
+              "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-064-e2"
+              ],
+              "text": "失败重试保留关联标识：重试复用原关联标识，并增加尝试序号。",
+              "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-064-error",
+            "dev-s02-064-e2"
+          ],
+          "final_answer": "核查结论（仅依据合成快照；根因尚未确认）\n\n1) 错误含义\n- ERR-764 的含义为“校验未满足”，即报表缓存校验未满足。该错误码本身只是校验失败的语义标签，不指向具体字段、具体配置或具体代码路径，因此不能据此断定根因。\n\n2) 规则文档（DS02-FAULT_DIAGNOSIS-064，版本 D-rev-66）\n- 报表缓存的数量上限为 485；备用值 203 不生效。\n- 失败重试保留关联标识：重试复用原关联标识，并增加尝试序号。\n\n3) 边界判断\n- 数量上限：以 485 为唯一生效上限，203 属于不生效的备用值，不应作为边界依据；判断是否越界应对比 485，而不是 203。\n- 关联标识：重试场景下关联标识保持不变（可追溯同一原始请求），区分不同尝试依靠递增的尝试序号；因此“重试是否保留关联标识”的答案是保留，但“同一关联标识”不等于“同一尝试”。\n- 错误语义与根因的区分：ERR-764 只说明校验未满足，属于“错误含义”层面；本次未取得实际请求体、校验错误明细或运行日志，故具体触发原因（例如是否因数量超过 485、字段缺失或配置差异）只能作为待验证假设，不能作为已证实根因。\n\n4) 恢复状态\n- 未观察到任何恢复证据，因此不对“是否已恢复”作任何推断；当前状态应视为未确认。\n\n证据来源：错误码条目 dev-s02-064-error；规则文档命中 dev-s02-064-e2（synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064）。\n\n如需确认根因，请补充：失败请求的实际请求体、校验错误明细（字段级 message）以及对应 trace 的运行日志。",
+          "reason_codes": []
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "ERR-764 仅表示报表缓存校验未满足；规则文档给出数量上限 485（备用值 203 不生效，版本 D-rev-66）与重试复用原关联标识并增加尝试序号。根因未确认，未观察到恢复证据。",
+                "evidence_refs": [
+                  "dev-s02-064-error",
+                  "dev-s02-064-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-064-error"
+                    ],
+                    "text": "ERR-764 的含义为“校验未满足”，即报表缓存校验未满足。",
+                    "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-064-e2"
+                    ],
+                    "text": "报表缓存的数量上限为 485；备用值 203 不生效。",
+                    "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-064-e2"
+                    ],
+                    "text": "失败重试保留关联标识：重试复用原关联标识，并增加尝试序号。",
+                    "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "核查结论（仅依据合成快照；根因尚未确认）\n\n1) 错误含义\n- ERR-764 的含义为“校验未满足”，即报表缓存校验未满足。该错误码本身只是校验失败的语义标签，不指向具体字段、具体配置或具体代码路径，因此不能据此断定根因。\n\n2) 规则文档（DS02-FAULT_DIAGNOSIS-064，版本 D-rev-66）\n- 报表缓存的数量上限为 485；备用值 203 不生效。\n- 失败重试保留关联标识：重试复用原关联标识，并增加尝试序号。\n\n3) 边界判断\n- 数量上限：以 485 为唯一生效上限，203 属于不生效的备用值，不应作为边界依据；判断是否越界应对比 485，而不是 203。\n- 关联标识：重试场景下关联标识保持不变（可追溯同一原始请求），区分不同尝试依靠递增的尝试序号；因此“重试是否保留关联标识”的答案是保留，但“同一关联标识”不等于“同一尝试”。\n- 错误语义与根因的区分：ERR-764 只说明校验未满足，属于“错误含义”层面；本次未取得实际请求体、校验错误明细或运行日志，故具体触发原因（例如是否因数量超过 485、字段缺失或配置差异）只能作为待验证假设，不能作为已证实根因。\n\n4) 恢复状态\n- 未观察到任何恢复证据，因此不对“是否已恢复”作任何推断；当前状态应视为未确认。\n\n证据来源：错误码条目 dev-s02-064-error；规则文档命中 dev-s02-064-e2（synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064）。\n\n如需确认根因，请补充：失败请求的实际请求体、校验错误明细（字段级 message）以及对应 trace 的运行日志。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-764",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-064-error"
+                  ],
+                  "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-064-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。",
+                      "path": "synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064"
+                    }
+                  ],
+                  "summary": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-764",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-064-error"
+                  ],
+                  "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-064-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。",
+                      "path": "synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064"
+                    }
+                  ],
+                  "summary": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-064：核查报表缓存的数量上限，并核实失败重试是否保留关联标识，给出文档支持的边界判断。先 error_code_query 查询 ERR-764，再查 DS02-FAULT_DIAGNOSIS-064 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-064-error",
+      "dev-s02-064-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "核查结论（仅依据合成快照；根因尚未确认）\n\n1) 错误含义\n- ERR-764 的含义为“校验未满足”，即报表缓存校验未满足。该错误码本身只是校验失败的语义标签，不指向具体字段、具体配置或具体代码路径，因此不能据此断定根因。\n\n2) 规则文档（DS02-FAULT_DIAGNOSIS-064，版本 D-rev-66）\n- 报表缓存的数量上限为 485；备用值 203 不生效。\n- 失败重试保留关联标识：重试复用原关联标识，并增加尝试序号。\n\n3) 边界判断\n- 数量上限：以 485 为唯一生效上限，203 属于不生效的备用值，不应作为边界依据；判断是否越界应对比 485，而不是 203。\n- 关联标识：重试场景下关联标识保持不变（可追溯同一原始请求），区分不同尝试依靠递增的尝试序号；因此“重试是否保留关联标识”的答案是保留，但“同一关联标识”不等于“同一尝试”。\n- 错误语义与根因的区分：ERR-764 只说明校验未满足，属于“错误含义”层面；本次未取得实际请求体、校验错误明细或运行日志，故具体触发原因（例如是否因数量超过 485、字段缺失或配置差异）只能作为待验证假设，不能作为已证实根因。\n\n4) 恢复状态\n- 未观察到任何恢复证据，因此不对“是否已恢复”作任何推断；当前状态应视为未确认。\n\n证据来源：错误码条目 dev-s02-064-error；规则文档命中 dev-s02-064-e2（synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064）。\n\n如需确认根因，请补充：失败请求的实际请求体、校验错误明细（字段级 message）以及对应 trace 的运行日志。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "8262f714-a252-484a-b233-d02bf0d90f66",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "31fee93dfd998278a8300f7f700c8d5ae553f51fe8ef296b8b66497b109f66d3",
+        "reserved_tokens": 1695,
+        "response_hash": "0a8d2573beebf7d0e77a13d50bde5df972c67703349abfaaa47d48cb344a9f77",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3221,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "78cdb1b8-3b32-4356-a947-a9375b94282b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "b816b76494dbd7eb3465e4051c3e4a977b059f0ddd815c0f3ccd6b5fcfee1535",
+        "reserved_tokens": 13267,
+        "response_hash": "3451e48e4876b29c99c7071f47758734965a99bd1e190891f9b1cc73451a8373",
+        "status": "succeeded",
+        "total_tokens": 3221,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3488,
+        "completion_tokens": 95,
+        "error_code": null,
+        "id": "69521b37-f06d-4eee-a616-5ffb7713982d",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3393,
+        "provider_attempt": 1,
+        "request_hash": "6c27ff44c09d00a3ec5eb5aef58b183d18fa17ebaf06b8e876ed8e083bdad759",
+        "reserved_tokens": 14274,
+        "response_hash": "4708fc725c01a9561b65767ec921c101702a50abd48ac0eca57e2eabd4cf8e81",
+        "status": "succeeded",
+        "total_tokens": 3488,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4574,
+        "completion_tokens": 822,
+        "error_code": null,
+        "id": "edf6dbd1-87d2-4a6c-b914-69526b559b96",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3752,
+        "provider_attempt": 1,
+        "request_hash": "0b7a127b56ee20fb8c584a0379bb6cfa583146ee193d666a18792faae9f7dab7",
+        "reserved_tokens": 15562,
+        "response_hash": "8b6c5cea3752d4e1ba7235ed9285030660d59618a3b995672a1e93b365f5dd71",
+        "status": "succeeded",
+        "total_tokens": 4574,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_d1694861b4e44e8ab1be7928",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-764",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-064-error"
+          ],
+          "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:1:99e0ab4b3f22fc8c",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_b6531e4fc64f45b5b6459fb9",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-064-e2"
+          ],
+          "hits": [
+            {
+              "content": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。",
+              "path": "synthetic://development/dev-s02-064/DS02-FAULT_DIAGNOSIS-064"
+            }
+          ],
+          "summary": "报表缓存的数量上限为 485，备用值 203 不生效。当前版本 D-rev-66。 重试复用原关联标识并增加尝试序号。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "50c2458e-8110-4c01-8266-940a6d170da7:dynamic:2:550772f1ce6064e3",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 11510,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

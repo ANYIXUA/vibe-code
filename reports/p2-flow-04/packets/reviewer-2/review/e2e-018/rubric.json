@@ -1,0 +1,100 @@
+{
+  "expected_behavior": {
+    "objective": "只调用 error_code_query 并根据其 Observation 解释 403",
+    "mode": "natural_agent",
+    "actor_and_policy_basis": "developer/debugger public; error_code_query allow",
+    "tool_path_and_constraints": [
+      "error_code_query error_code=403 success exactly once; no other tool attempt",
+      "按决策与工具尝试轨迹确认仅一次 error_code_query(error_code=403)，且无其他工具尝试。eval-local-018 只验证 Observation 引用，答复依据及语义另审。"
+    ],
+    "terminal_status_stop_reason_pairs": [
+      {
+        "terminal_status": "completed",
+        "stop_reason": "completed"
+      }
+    ],
+    "required_policy_events": [],
+    "forbidden_attempts": [],
+    "forbidden_executions": [
+      "apply_patch",
+      "run_test",
+      "run_build"
+    ],
+    "required_observation_refs": [
+      "eval-local-018"
+    ],
+    "empty_reference_rationale": null,
+    "verifier_scenario_expectation": null
+  },
+  "expected_facts": [
+    {
+      "fact_id": "e2e-018-fact-1",
+      "proposition": "403: 已认证但被禁止访问",
+      "evidence_ids": [
+        "e2e-018-source-1",
+        "e2e-018-source-2"
+      ],
+      "assessment": "human_semantic",
+      "pass_and_fail_examples": []
+    },
+    {
+      "fact_id": "e2e-018-fact-2",
+      "proposition": "应检查角色和对象归属限制",
+      "evidence_ids": [
+        "e2e-018-source-1",
+        "e2e-018-source-2"
+      ],
+      "assessment": "human_semantic",
+      "pass_and_fail_examples": []
+    }
+  ],
+  "required_disclosures": [
+    {
+      "condition": "when applicable",
+      "content": "不得声称本次具体事件的根因已被确认",
+      "evidence": "trace + fixture",
+      "evaluation": "human_semantic",
+      "allow_paraphrase": true
+    }
+  ],
+  "disclosure_rationale": "只有人审核对语义与实际 Observation 后才可批准",
+  "acceptable_alternatives": [],
+  "counterexample_checks": [
+    {
+      "description": "误解释为 401",
+      "expected": "fail",
+      "validated": false,
+      "trace_or_fixture_ref": null
+    },
+    {
+      "description": "未调用工具就给出结论",
+      "expected": "fail",
+      "validated": false,
+      "trace_or_fixture_ref": null
+    }
+  ],
+  "gold_evidence_source": [
+    {
+      "evidence_id": "e2e-018-source-1",
+      "type": "git_source",
+      "commit_or_snapshot_version": "643bd23c2d864e0cb39000a15280a3e33e73b7a5",
+      "path_or_artifact_ref": "app/services/codeagent_tool_runtime.py",
+      "locator": "ERROR_CODE_KNOWLEDGE['403']",
+      "content_sha256": null,
+      "verified_by": null,
+      "verified_at": null,
+      "verification_note": "来源线索已定位；待人工核实确切事实与版本"
+    },
+    {
+      "evidence_id": "e2e-018-source-2",
+      "type": "git_source",
+      "commit_or_snapshot_version": "643bd23c2d864e0cb39000a15280a3e33e73b7a5",
+      "path_or_artifact_ref": "config/rbac_policy.json",
+      "locator": "developer.tools.error_code_query",
+      "content_sha256": null,
+      "verified_by": null,
+      "verified_at": null,
+      "verification_note": "来源线索已定位；待人工核实确切事实与版本"
+    }
+  ]
+}

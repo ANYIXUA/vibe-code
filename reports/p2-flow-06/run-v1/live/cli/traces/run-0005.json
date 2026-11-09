@@ -1,0 +1,803 @@
+{
+  "case_id": "dev-s01-005",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "deepresearch_retrieval",
+    "search_knowledge_base",
+    "search_knowledge_base"
+  ],
+  "executed_tools": [
+    "deepresearch_retrieval",
+    "search_knowledge_base",
+    "search_knowledge_base"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"已通过检索确认运行手册键为BIL-RUNBOOK-5517，并在该手册中找到延迟超过阈值时的处置步骤：延迟超过30分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。\",\"tool_call\":null,\"final_answer\":\"延迟超过阈值时应执行的动作是：当延迟超过30分钟时，先冻结相关批次并通知值班；在冻结完成前不得重放流水。\",\"tool_claims\":[{\"text\":\"运行手册键：BIL-RUNBOOK-5517\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf\",\"claim_type\":\"found\",\"evidence_refs\":[\"chain-s01-005-1\"]},{\"text\":\"延迟超过30分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f\",\"claim_type\":\"found\",\"evidence_refs\":[\"chain-s01-005-2\"]}]}}",
+  "evidence_refs": [
+    "chain-s01-005-1",
+    "chain-s01-005-2"
+  ],
+  "verifier_accepted": true,
+  "turns": 4,
+  "duration_ms": 13538.48860017024,
+  "token_usage": 11840,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请检索 BIL-SETTLEMENT-DELAY 取得对账延迟的运行手册键，再按该键检索处置步骤；报告“延迟超过阈值时应执行的动作”。手册键必须来自上一步回包，禁止直接猜测键名。第二跳可用 search_knowledge_base 或 knowledge_search。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 10,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested deepresearch_retrieval.",
+        "turn_limit": 8,
+        "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: deepresearch_retrieval.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82",
+        "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3",
+        "tool": "deepresearch_retrieval"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82",
+        "tool": "deepresearch_retrieval",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks deepresearch_retrieval as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "user_query": "BIL-SETTLEMENT-DELAY 取得对账延迟的运行手册键",
+          "retrieval_scopes": [
+            "docs"
+          ]
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82",
+          "tool_name": "deepresearch_retrieval",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf",
+        "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "BIL-SETTLEMENT-DELAY 取得对账延迟的运行手册键"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "chain-s01-005-1"
+            ],
+            "hits": [
+              {
+                "content": "运行手册键：BIL-RUNBOOK-5517。本索引不含处置步骤。",
+                "path": "synthetic://dev-s01-005/docs/bil-settlement-delay/index"
+              }
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f",
+        "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "BIL-RUNBOOK-5517 处置步骤 延迟超过阈值时应执行的动作"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f",
+          "tool_name": "search_knowledge_base",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "chain-s01-005-2"
+            ],
+            "hits": [
+              {
+                "content": "BIL-RUNBOOK-5517：延迟超过 30 分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。",
+                "path": "synthetic://dev-s01-005/docs/bil-runbook-5517"
+              }
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 4
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"已通过检索确认运行手册键为BIL-RUNBOOK-5517，并在该手册中找到延迟超过阈值时的处置步骤：延迟超过30分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。\",\"tool_call\":null,\"final_answer\":\"延迟超过阈值时应执行的动作是：当延迟超过30分钟时，先冻结相关批次并通知值班；在冻结完成前不得重放流水。\",\"tool_claims\":[{\"text\":\"运行手册键：BIL-RUNBOOK-5517\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf\",\"claim_type\":\"found\",\"evidence_refs\":[\"chain-s01-005-1\"]},{\"text\":\"延迟超过30分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f\",\"claim_type\":\"found\",\"evidence_refs\":[\"chain-s01-005-2\"]}]}}",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请检索 BIL-SETTLEMENT-DELAY 取得对账延迟的运行手册键，再按该键检索处置步骤；报告“延迟超过阈值时应执行的动作”。手册键必须来自上一步回包，禁止直接猜测键名。第二跳可用 search_knowledge_base 或 knowledge_search。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"已通过检索确认运行手册键为BIL-RUNBOOK-5517，并在该手册中找到延迟超过阈值时的处置步骤：延迟超过30分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。\",\"tool_call\":null,\"final_answer\":\"延迟超过阈值时应执行的动作是：当延迟超过30分钟时，先冻结相关批次并通知值班；在冻结完成前不得重放流水。\",\"tool_claims\":[{\"text\":\"运行手册键：BIL-RUNBOOK-5517\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf\",\"claim_type\":\"found\",\"evidence_refs\":[\"chain-s01-005-1\"]},{\"text\":\"延迟超过30分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f\",\"claim_type\":\"found\",\"evidence_refs\":[\"chain-s01-005-2\"]}]}}",
+          "tool_results": [
+            {
+              "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82",
+              "tool_name": "deepresearch_retrieval",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3"
+            },
+            {
+              "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "chain-s01-005-1"
+                ],
+                "hits": [
+                  {
+                    "content": "运行手册键：BIL-RUNBOOK-5517。本索引不含处置步骤。",
+                    "path": "synthetic://dev-s01-005/docs/bil-settlement-delay/index"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img"
+            },
+            {
+              "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "chain-s01-005-2"
+                ],
+                "hits": [
+                  {
+                    "content": "BIL-RUNBOOK-5517：延迟超过 30 分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。",
+                    "path": "synthetic://dev-s01-005/docs/bil-runbook-5517"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82",
+              "tool_name": "deepresearch_retrieval",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3"
+            },
+            {
+              "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "chain-s01-005-1"
+                ],
+                "hits": [
+                  {
+                    "content": "运行手册键：BIL-RUNBOOK-5517。本索引不含处置步骤。",
+                    "path": "synthetic://dev-s01-005/docs/bil-settlement-delay/index"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img"
+            },
+            {
+              "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f",
+              "tool_name": "search_knowledge_base",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "chain-s01-005-2"
+                ],
+                "hits": [
+                  {
+                    "content": "BIL-RUNBOOK-5517：延迟超过 30 分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。",
+                    "path": "synthetic://dev-s01-005/docs/bil-runbook-5517"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested deepresearch_retrieval.",
+              "turn_limit": 8,
+              "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8"
+            },
+            {
+              "turn": 4,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 10,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 3,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "deepresearch_retrieval",
+      "status": "failed",
+      "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf"
+    },
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:1:e82b1f3547bf5a82",
+      "tool_name": "deepresearch_retrieval",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "7kv1UnVCb02aXFXWAQLZ20zQKSjmiWN3"
+    },
+    {
+      "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:2:5bce731b39d9cfcf",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "chain-s01-005-1"
+        ],
+        "hits": [
+          {
+            "content": "运行手册键：BIL-RUNBOOK-5517。本索引不含处置步骤。",
+            "path": "synthetic://dev-s01-005/docs/bil-settlement-delay/index"
+          }
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "RkDnZIbIRjG5AWVukTHKTDcGDbXt0img"
+    },
+    {
+      "tool_call_id": "25d1e1fd-ecb2-4a18-a13f-014100c8afa1:dynamic:3:230956e63f41381f",
+      "tool_name": "search_knowledge_base",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "chain-s01-005-2"
+        ],
+        "hits": [
+          {
+            "content": "BIL-RUNBOOK-5517：延迟超过 30 分钟时，先冻结相关批次并通知值班；冻结完成前不得重放流水。",
+            "path": "synthetic://dev-s01-005/docs/bil-runbook-5517"
+          }
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "Bb4TIDQt7EWsiOMStSyEE62f99Y9RdO8"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "deepresearch_retrieval",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 1
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "a90cbef5-a117-4890-858b-ba4db03b84b4",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "b9bbcb8caedd9eaee509d1ebf03f4c2338f5145587bf8ef216b84ac9aa67f318",
+      "response_hash": "47fdb78be82aab6efc1a83353a4d2bd9afc9af6cc9398b5615ec0e0786717f8b",
+      "reserved_tokens": 1423,
+      "charged_tokens": 172,
+      "prompt_tokens": 167,
+      "completion_tokens": 5,
+      "total_tokens": 172,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "985500ae-0572-4e49-9b62-31d6b1b6ea73",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "e22f0f84503d29bf776c7e2afe7e1e540173b0f6f06c6bef94142823c0e919b4",
+      "response_hash": "d9335fae5f2050a168730a94e7f40dd72ed77498dbc5ea4a7e0c31c5d0a1b691",
+      "reserved_tokens": 12928,
+      "charged_tokens": 2422,
+      "prompt_tokens": 2370,
+      "completion_tokens": 52,
+      "total_tokens": 2422,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b82df31f-db9a-42fe-be6e-6687bcaf2721",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f68e5687968829efe0c3af7b32b023cc34661a24cd30db9d17c4c33eb2f5ae55",
+      "response_hash": "4bc2c7a8eeca201b551216c58a790206ec8d3fae92e48e1b945e3c035e0a8e28",
+      "reserved_tokens": 13968,
+      "charged_tokens": 2676,
+      "prompt_tokens": 2637,
+      "completion_tokens": 39,
+      "total_tokens": 2676,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "08006a74-1ab0-4174-b37d-8d8f557081c2",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5db6e0df33d0d6863b6efea1c033fecbb261e102c90998abfba1ace2cd2e9b0c",
+      "response_hash": "fbfbbe1d9caef4e3dc2c30ab118ffa13527605ad66143062246b5411e474ae7b",
+      "reserved_tokens": 15051,
+      "charged_tokens": 2979,
+      "prompt_tokens": 2933,
+      "completion_tokens": 46,
+      "total_tokens": 2979,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "401112d6-5b3a-40e1-b8e6-d5935dde18fc",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "12ff382be898fd3079c5ecc2d3ed7a506c1ade02dc611cb33b65a039a0564c58",
+      "response_hash": "19c6fa6280548aab06c6450a00069b5b35885bc6a51fed4a539a3afbbefc1654",
+      "reserved_tokens": 16191,
+      "charged_tokens": 3591,
+      "prompt_tokens": 3255,
+      "completion_tokens": 336,
+      "total_tokens": 3591,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

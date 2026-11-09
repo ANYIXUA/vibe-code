@@ -1,0 +1,320 @@
+{
+  "case_id": "dev-s01-011",
+  "terminal_status": "human_confirm_required",
+  "stop_reason": "waiting_confirmation",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_output_rejected",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "checkpoint_saved",
+    "human_confirm_required"
+  ],
+  "attempted_tools": [
+    "log_query"
+  ],
+  "executed_tools": [],
+  "policy_actions": [
+    "ask"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [],
+  "verifier_accepted": null,
+  "turns": 2,
+  "duration_ms": 5466.89060004428,
+  "token_usage": 5111,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请分别检索 PERF-CACHE-HIT 与 PERF-QUEUE-LAG 各一次（不要重复查询同一键），并结合两份结果给出综合结论（缓存命中与队列延迟的综合解读）；说明样本时刻（快照日期）。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 10,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 1,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested log_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: log_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+        "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF",
+        "tool": "log_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: ask.",
+      "payload": {
+        "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+        "tool": "log_query",
+        "permission_action": "ask",
+        "requires_human_confirm": true,
+        "risk_tier": "T2",
+        "reason": "Role developer marks log_query as ask; Agent debugger marks it as ask; final action is ask. Domain runtime matched permission tags: runtime:read. Risk tier is T2.",
+        "arguments_summary": {
+          "keyword": "PERF-CACHE-HIT",
+          "limit": 1
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: waiting_confirmation.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+          "tool_name": "log_query",
+          "status": "waiting_confirmation",
+          "permission_action": "ask",
+          "requires_human_confirm": true,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF"
+        }
+      }
+    },
+    {
+      "event": "checkpoint_saved",
+      "stage": "checkpoint",
+      "message": "A resumable checkpoint was saved before confirmation.",
+      "payload": {
+        "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+        "checkpoint_version": 4
+      }
+    },
+    {
+      "event": "human_confirm_required",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent paused for ToolPolicyGateway confirmation.",
+      "payload": {
+        "stop_reason": "waiting_confirmation",
+        "result": {
+          "topic": "请分别检索 PERF-CACHE-HIT 与 PERF-QUEUE-LAG 各一次（不要重复查询同一键），并结合两份结果给出综合结论（缓存命中与队列延迟的综合解读）；说明样本时刻（快照日期）。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "human_confirm_required",
+          "stop_reason": "waiting_confirmation",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+              "tool_name": "log_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+              "tool_name": "log_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested log_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 10,
+            "no_progress_count": 0,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+        "checkpoint_version": 4,
+        "confirmation_token": "[REDACTED]",
+        "confirmation_expires_at": "2026-11-06T06:21:17"
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "log_query",
+      "status": "waiting_confirmation",
+      "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "741be424-732a-46d9-909b-19607eb1c876:dynamic:2:b4438bb5121ed27e",
+      "tool_name": "log_query",
+      "status": "waiting_confirmation",
+      "permission_action": "ask",
+      "requires_human_confirm": true,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "5G8KjzxSOILF8NXGLOvIvVjGZy2pLABF"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "8f91c0f9-f296-4c81-a633-b1a3335a6db8",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5dace7233f6d61b4fdd6f5a170dec622674dfdae75dde59ac70ed3243a6268ab",
+      "response_hash": "233b7b191f05d78ac28be4af59205558cc313b2dc92cb791f1c7af5d4716fe41",
+      "reserved_tokens": 1363,
+      "charged_tokens": 160,
+      "prompt_tokens": 155,
+      "completion_tokens": 5,
+      "total_tokens": 160,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "80af5ac1-4b83-4cb5-9a71-7e1a1a316d82",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d518990205fac0f029fdffcef56a507d1c030a590187578af07ab72c1e08526f",
+      "response_hash": "e53ee315df0e798b02b1fbb5ac227b712454cda1f817f7756a363dff997f9046",
+      "reserved_tokens": 12868,
+      "charged_tokens": 2408,
+      "prompt_tokens": 2358,
+      "completion_tokens": 50,
+      "total_tokens": 2408,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "3a60df8c-d6fe-4a7d-b7d6-361952bf99af",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "0b5e84a29a5e0bfb99e3ed238756f20c033e42564af99fb18c10b47a21fb057c",
+      "response_hash": "d898f8b3bba53e51d34a653e5ef972b6062464e13409b580b3695400e6aa5548",
+      "reserved_tokens": 13605,
+      "charged_tokens": 2543,
+      "prompt_tokens": 2512,
+      "completion_tokens": 31,
+      "total_tokens": 2543,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

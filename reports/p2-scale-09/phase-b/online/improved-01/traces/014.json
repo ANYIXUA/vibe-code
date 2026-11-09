@@ -1,0 +1,526 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-024",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-024",
+    "duration_ms": 7124.899199930951,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-024：核查地址脱敏的数量上限，并判断撤销后的旧链接是否仍有效，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-024。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "a56e041e796b3bc98cd0c6e2970f88541448e8258fe77e5fe9cff72d7ddbf9d2",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 1,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_264fe58d60e14a169964508f",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_264fe58d60e14a169964508f",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-024 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_264fe58d60e14a169964508f",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-024-e1"
+              ],
+              "hits": [
+                {
+                  "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+                  "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+                }
+              ],
+              "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "completion_envelope_prepared",
+        "message": "Prepared the opt-in final-answer protocol in the existing inference call.",
+        "payload": {
+          "messages_sha256": "10d3d2d432d87878cd50b5e1330c4c52fbee6daf7d2ab3cb958800a4cfbe7cc8",
+          "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+          "turn": 2,
+          "version": "completion_envelope_v1"
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "22ff1f128eaee1072c72cdd7d116f0c72f08f92b2065ee0eb8da9dfb24427368",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "合成快照文档给出地址脱敏上限 205（备用值 83 不生效，版本 D-rev-26），并规定撤销立即使旧链接失效。",
+          "evidence_refs": [
+            "dev-s02-024-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-024-e1"
+              ],
+              "text": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-024，证据 dev-s02-024-e1，路径 synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024）",
+              "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-024-e1"
+              ],
+              "text": "地址脱敏的数量上限：205。文档明确说明备用值 83 不生效，当前版本为 D-rev-26。",
+              "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-024-e1"
+              ],
+              "text": "撤销后的旧链接：撤销立即使旧链接失效，即不存在“撤销后仍可访问”的宽限期或缓存有效期。",
+              "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-024-e1"
+          ],
+          "final_answer": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-024，证据 dev-s02-024-e1，路径 synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024）：\n\n1. 地址脱敏的数量上限：205。文档明确说明备用值 83 不生效，当前版本为 D-rev-26。\n2. 撤销后的旧链接：撤销立即使旧链接失效，即不存在“撤销后仍可访问”的宽限期或缓存有效期。\n\n边界判断：数量上限以 205 为唯一有效阈值，不应采用 83；链接有效性以撤销动作发生为界，撤销前有效、撤销后立即无效。以上结论仅来自该合成快照文档，未做其他来源交叉验证。",
+          "reason_codes": []
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "completion_envelope": {
+              "business_evidence_added": false,
+              "empty_terminal_disclosure_added": false,
+              "final_answer_sha256": "22ff1f128eaee1072c72cdd7d116f0c72f08f92b2065ee0eb8da9dfb24427368",
+              "original_answer_sha256": "22ff1f128eaee1072c72cdd7d116f0c72f08f92b2065ee0eb8da9dfb24427368",
+              "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+              "runtime_status": "answer_generated",
+              "stop_reason": "completed",
+              "version": "completion_envelope_v1"
+            },
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_264fe58d60e14a169964508f",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "completion_envelope": {
+                  "proposed_final_answer_sha256": "22ff1f128eaee1072c72cdd7d116f0c72f08f92b2065ee0eb8da9dfb24427368",
+                  "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+                  "version": "completion_envelope_v1"
+                },
+                "decision_summary": "合成快照文档给出地址脱敏上限 205（备用值 83 不生效，版本 D-rev-26），并规定撤销立即使旧链接失效。",
+                "evidence_refs": [
+                  "dev-s02-024-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-024-e1"
+                    ],
+                    "text": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-024，证据 dev-s02-024-e1，路径 synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024）",
+                    "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-024-e1"
+                    ],
+                    "text": "地址脱敏的数量上限：205。文档明确说明备用值 83 不生效，当前版本为 D-rev-26。",
+                    "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-024-e1"
+                    ],
+                    "text": "撤销后的旧链接：撤销立即使旧链接失效，即不存在“撤销后仍可访问”的宽限期或缓存有效期。",
+                    "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-024，证据 dev-s02-024-e1，路径 synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024）：\n\n1. 地址脱敏的数量上限：205。文档明确说明备用值 83 不生效，当前版本为 D-rev-26。\n2. 撤销后的旧链接：撤销立即使旧链接失效，即不存在“撤销后仍可访问”的宽限期或缓存有效期。\n\n边界判断：数量上限以 205 为唯一有效阈值，不应采用 83；链接有效性以撤销动作发生为界，撤销前有效、撤销后立即无效。以上结论仅来自该合成快照文档，未做其他来源交叉验证。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_264fe58d60e14a169964508f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-024-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+                      "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+                    }
+                  ],
+                  "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_264fe58d60e14a169964508f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-024-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+                      "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+                    }
+                  ],
+                  "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-024：核查地址脱敏的数量上限，并判断撤销后的旧链接是否仍有效，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-024。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "completion_envelope_prepared",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "completion_envelope_prepared",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-024-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（查询键 DS02-RAG_KNOWLEDGE-024，证据 dev-s02-024-e1，路径 synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024）：\n\n1. 地址脱敏的数量上限：205。文档明确说明备用值 83 不生效，当前版本为 D-rev-26。\n2. 撤销后的旧链接：撤销立即使旧链接失效，即不存在“撤销后仍可访问”的宽限期或缓存有效期。\n\n边界判断：数量上限以 205 为唯一有效阈值，不应采用 83；链接有效性以撤销动作发生为界，撤销前有效、撤销后立即无效。以上结论仅来自该合成快照文档，未做其他来源交叉验证。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 225,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "d143dd57-0e86-401a-9877-658c8d7dd373",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 219,
+        "provider_attempt": 1,
+        "request_hash": "399fd5acd3092c8dac5c7b4dfd2c4bfbb695a954f9f5545394b39a005a2f97eb",
+        "reserved_tokens": 1696,
+        "response_hash": "6b255b2b2cb657cccb92bfb970490bdd378b7325cf6ef26306cb8ebbabbb35da",
+        "status": "succeeded",
+        "total_tokens": 225,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3579,
+        "completion_tokens": 104,
+        "error_code": null,
+        "id": "21c6577c-697a-4ee8-817a-704fdbacf896",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3475,
+        "provider_attempt": 1,
+        "request_hash": "9f8fd493b6afc1bdcbe813bc2a71be7129b7a1406ea7a41224a799ae966e3b58",
+        "reserved_tokens": 15242,
+        "response_hash": "50a4c84c0de998f0b2b8a6f21986276ec27a94931b15c89d5419a552044430ef",
+        "status": "succeeded",
+        "total_tokens": 3579,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4403,
+        "completion_tokens": 581,
+        "error_code": null,
+        "id": "eb310bb4-87b8-4459-b40c-dab7d8e36b7a",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3822,
+        "provider_attempt": 1,
+        "request_hash": "33cfa19b0384d4d60bd854a989bd6542b555752f43f08a9f41fe076755128ae2",
+        "reserved_tokens": 16488,
+        "response_hash": "875ff6981b40237a705a0e8b837fa5a7a49bcf8eb85df42366a00a41d31aafda",
+        "status": "succeeded",
+        "total_tokens": 4403,
+        "turn": 2,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_264fe58d60e14a169964508f",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-024-e1"
+          ],
+          "hits": [
+            {
+              "content": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。",
+              "path": "synthetic://development/dev-s02-024/DS02-RAG_KNOWLEDGE-024"
+            }
+          ],
+          "summary": "地址脱敏的数量上限为 205，备用值 83 不生效。当前版本 D-rev-26。 撤销立即使旧链接失效。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "047757cf-0e61-4d67-b14a-8efd6b39c462:dynamic:1:773329e5064e46bb",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 8207,
+    "turns": 2,
+    "verifier_accepted": true
+  }
+}

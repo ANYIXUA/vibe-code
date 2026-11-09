@@ -1,0 +1,171 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "completion_envelope": {
+        "business_evidence_added": false,
+        "empty_terminal_disclosure_added": false,
+        "final_answer_sha256": "19c924f8e036c3906901baac6800665c090a41f21f5e67100537e7b164d4c0f3",
+        "original_answer_sha256": "19c924f8e036c3906901baac6800665c090a41f21f5e67100537e7b164d4c0f3",
+        "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+        "runtime_status": "answer_generated",
+        "stop_reason": "completed",
+        "version": "completion_envelope_v1"
+      },
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e730b9e2e0a44e399ebe927b",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "19c924f8e036c3906901baac6800665c090a41f21f5e67100537e7b164d4c0f3",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "合成快照文档给出过期条件 240、备用值 98 不生效、版本 D-rev-31，并说明缺省取默认值而零值表示禁用，故二者不等价。",
+          "evidence_refs": [
+            "dev-s02-029-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-029-e1"
+              ],
+              "text": "仅依据合成快照（synthetic://development/dev-s02-029/DS02-RAG_KNOWLEDGE-029，证据引用 dev-s02-029-e1）：",
+              "tool_call_id": "956c09e9-c72a-412f-9a1f-142c0a545ba9:dynamic:1:318ecf7775bc8f3d",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-029-e1"
+              ],
+              "text": "账单核对的过期条件为 **240**；备用值 **98 不生效**。当前版本为 **D-rev-31**。",
+              "tool_call_id": "956c09e9-c72a-412f-9a1f-142c0a545ba9:dynamic:1:318ecf7775bc8f3d",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-029-e1"
+              ],
+              "text": "文档明确“缺省使用默认值而零值表示禁用”",
+              "tool_call_id": "956c09e9-c72a-412f-9a1f-142c0a545ba9:dynamic:1:318ecf7775bc8f3d",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照（synthetic://development/dev-s02-029/DS02-RAG_KNOWLEDGE-029，证据引用 dev-s02-029-e1）：\n\n1. 过期条件：账单核对的过期条件为 **240**；备用值 **98 不生效**。当前版本为 **D-rev-31**。\n2. 字段缺省与显式零值：**不等价**。文档明确“缺省使用默认值而零值表示禁用”——缺省时回落到默认值（即上述 240 的过期条件），而显式写 0 表示禁用该条件，两者语义不同。\n3. 边界判断：因此配置中省略该字段与显式填 0 不能互相替代；若意图是“使用默认过期条件”，应留空/缺省；若意图是“关闭过期判定”，才显式设为 0。备用值 98 不应作为回退依据。\n\n说明：以上结论仅来自该合成快照文档条目，未做代码或运行时验证。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_e730b9e2e0a44e399ebe927b",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-029-e1"
+            ],
+            "hits": [
+              {
+                "content": "账单核对的过期条件为 240，备用值 98 不生效。当前版本 D-rev-31。 缺省使用默认值而零值表示禁用。",
+                "path": "synthetic://development/dev-s02-029/DS02-RAG_KNOWLEDGE-029"
+              }
+            ],
+            "summary": "账单核对的过期条件为 240，备用值 98 不生效。当前版本 D-rev-31。 缺省使用默认值而零值表示禁用。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "956c09e9-c72a-412f-9a1f-142c0a545ba9:dynamic:1:318ecf7775bc8f3d",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_e730b9e2e0a44e399ebe927b",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-029-e1"
+            ],
+            "hits": [
+              {
+                "content": "账单核对的过期条件为 240，备用值 98 不生效。当前版本 D-rev-31。 缺省使用默认值而零值表示禁用。",
+                "path": "synthetic://development/dev-s02-029/DS02-RAG_KNOWLEDGE-029"
+              }
+            ],
+            "summary": "账单核对的过期条件为 240，备用值 98 不生效。当前版本 D-rev-31。 缺省使用默认值而零值表示禁用。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "956c09e9-c72a-412f-9a1f-142c0a545ba9:dynamic:1:318ecf7775bc8f3d",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "topic": "合成任务 DS02-RAG_KNOWLEDGE-029：核查账单核对的过期条件，并判断字段缺省与显式零值是否等价，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-029。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

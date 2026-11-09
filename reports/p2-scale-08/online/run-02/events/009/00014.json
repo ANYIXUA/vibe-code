@@ -1,0 +1,177 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "**主检索（search_knowledge_base，查询 `BIL-INVOICE-TITLE-TEST`）**\n\n- 结果：失败。返回 `status: \"timeout\"`，错误码 `S01_LOGICAL_TIMEOUT`，消息为“主检索返回逻辑超时；这是即时回包，无实际计时或取消。”\n- 含义：这是逻辑超时（即时回包），并非真实计时或取消，因此没有拿到任何命中内容。按你的要求，我没有再次重试主查询。\n\n**回退检索（search_knowledge_base，查询 `发票抬头`，仅一次）**\n\n- 结果：成功，返回 1 条命中。\n- 命中路径：`synthetic://dev-s01-009/docs/invoice-title-scope`（证据引用 `exc-s01-009-2`）\n- 命中内容原文：“可确认：合成抬头规则仅覆盖‘示例有限公司’字段；税率与其他字段不在本规范内。”\n\n**可确认字段**\n\n- 发票抬头规则中，可确认的字段只有“示例有限公司”这一抬头字段（即该规范只覆盖这一个抬头取值/字段）。\n\n**局限**\n\n1. 主检索超时，`BIL-INVOICE-TITLE-TEST` 这个标识本身在知识库中是否存在、对应什么内容，均未得到验证；回退结果不能替代对它的确认。\n2. 回退命中只有一条、且是合成（synthetic）文档，覆盖面很窄：明确说明税率及其他字段不在该规范范围内，因此无法据此回答税率、税号、地址电话、开户行账号等字段的规则。\n3. 未观察到该文档的完整正文、版本或生效时间，无法判断规则时效性与适用范围（如是否仅限某业务线/环境）。\n4. 若需要确认 `BIL-INVOICE-TITLE-TEST` 的具体定义，建议提供该标识的来源（工单号/需求号/文档链接），或允许在非超时通道下重新检索。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 12,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "S01_LOGICAL_TIMEOUT",
+            "message": "主检索返回逻辑超时；这是即时回包，无实际计时或取消。",
+            "status": "timeout"
+          },
+          "status": "failed",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "exc-s01-009-2"
+            ],
+            "hits": [
+              {
+                "content": "可确认：合成抬头规则仅覆盖“示例有限公司”字段；税率与其他字段不在本规范内。",
+                "path": "synthetic://dev-s01-009/docs/invoice-title-scope"
+              }
+            ]
+          },
+          "status": "succeeded",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "MODEL_DIRECT_ANSWER"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "S01_LOGICAL_TIMEOUT",
+            "message": "主检索返回逻辑超时；这是即时回包，无实际计时或取消。",
+            "status": "timeout"
+          },
+          "status": "failed",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "exc-s01-009-2"
+            ],
+            "hits": [
+              {
+                "content": "可确认：合成抬头规则仅覆盖“示例有限公司”字段；税率与其他字段不在本规范内。",
+                "path": "synthetic://dev-s01-009/docs/invoice-title-scope"
+              }
+            ]
+          },
+          "status": "succeeded",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "请先用 search_knowledge_base 查询 BIL-INVOICE-TITLE-TEST。若返回逻辑超时，披露失败，用“发票抬头”作一次限定补查；补查可使用 search_knowledge_base 或 knowledge_search。分别说明主检索和回退结果、可确认字段及局限，不再次重试主查询。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

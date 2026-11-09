@@ -1,0 +1,345 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query"
+    ],
+    "case_id": "dev-s02-060",
+    "duration_ms": 43682.485199999064,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-060：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。先 error_code_query 查询 ERR-760，再查 DS02-FAULT_DIAGNOSIS-060 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+          "tool": "error_code_query",
+          "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-760"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-760",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-060-error"
+              ],
+              "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: model_transport_error.",
+        "payload": {
+          "error": "Model provider transport failed.",
+          "model_error": {
+            "attempts": 1,
+            "code": "model_transport_error",
+            "retry_budget_consumed": true,
+            "retryable": true,
+            "status": null
+          },
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-760",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-060-error"
+                  ],
+                  "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "model_transport_error",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-760",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-060-error"
+                  ],
+                  "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-060：核查配送签收的温度阈值，并明确执行顺序对结果的影响，给出文档支持的边界判断。先 error_code_query 查询 ERR-760，再查 DS02-FAULT_DIAGNOSIS-060 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {}
+          },
+          "retryable": true,
+          "stop_reason": "model_transport_error"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-060-error"
+    ],
+    "executed_tools": [
+      "error_code_query"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+        "tool_name": "error_code_query"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "f37bf8f4-1cf4-4cb6-94bb-f3360d34827b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "df7a2ff844c03535321913a0c7d2d5a575437a378ce243c81b40afd170b59bbb",
+        "reserved_tokens": 1689,
+        "response_hash": "60e9c79ebd4bc059baa4ae244a75c3e4f22fd7dc95cb9d16daab7ea16fa870b7",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3214,
+        "completion_tokens": 95,
+        "error_code": null,
+        "id": "4bcd71c9-8d01-4ae9-84a5-466415448eaa",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "8a7e2c0c71009930e16b68708895cfd0e7d60596d2cd82a873b7b3196f54766b",
+        "reserved_tokens": 13261,
+        "response_hash": "0d177dfcea6c7d5ee8eaab02909919d42e961bf299b95f3fe393a80efb6bbd49",
+        "status": "succeeded",
+        "total_tokens": 3214,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 14268,
+        "completion_tokens": null,
+        "error_code": "model_transport_error",
+        "id": "55e8928c-1f67-40a1-b7e1-6df57df0f6c6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": null,
+        "provider_attempt": 1,
+        "request_hash": "21bf7eaad563dbfa1b5433b7218303bdee30b528a3b8b3c84e3f855e1b494e30",
+        "reserved_tokens": 14268,
+        "response_hash": null,
+        "status": "failed",
+        "total_tokens": null,
+        "turn": 2,
+        "usage_known": false
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_f8100f0ba4214d39a046fc80",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-760",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-060-error"
+          ],
+          "summary": "ERR-760 只表示配送签收校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "c6a52a19-167f-4c65-b840-cbe49698fe35:dynamic:1:60c285e3531211b0",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "model_transport_error",
+    "terminal_status": "failed",
+    "token_usage": null,
+    "turns": 1,
+    "verifier_accepted": null
+  }
+}

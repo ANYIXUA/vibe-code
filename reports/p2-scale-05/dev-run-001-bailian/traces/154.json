@@ -1,0 +1,490 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-VERIFIER_VALIDATION-142",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-142",
+    "duration_ms": 8646.048699971288,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-VERIFIER_VALIDATION-142：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-142。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-VERIFIER_VALIDATION-142 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-142-e1"
+              ],
+              "hits": [
+                {
+                  "content": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。",
+                  "path": "synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142"
+                }
+              ],
+              "summary": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "文档检索命中合成快照 dev-s02-142-e1，确认重试边界 1031（备用值 437 不生效）、版本 D-rev-144、本地投递成功不等于源端完成，且仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测。",
+          "evidence_refs": [
+            "dev-s02-142-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-142-e1"
+              ],
+              "text": "依据 `search_knowledge_base` 检索键 `DS02-VERIFIER_VALIDATION-142 适用范围` 命中的合成快照（路径 `synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142`，证据引用 `dev-s02-142-e1`）",
+              "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-142-e1"
+              ],
+              "text": "售后分流的重试边界为 **1031**；备用值 **437 不生效**。当前版本为 **D-rev-144**。",
+              "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-142-e1"
+              ],
+              "text": "**本地投递成功不证明源端完成**。",
+              "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-142-e1"
+              ],
+              "text": "仅采样站 **DS02-VERIFIER_VALIDATION-142-A** 有观测；其余站点状态未知。",
+              "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-142-e1"
+          ],
+          "final_answer": "**结论（仅依据合成快照；其余站点状态未知）**\n\n依据 `search_knowledge_base` 检索键 `DS02-VERIFIER_VALIDATION-142 适用范围` 命中的合成快照（路径 `synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142`，证据引用 `dev-s02-142-e1`），文档支持的边界判断如下：\n\n1. **重试边界**：售后分流的重试边界为 **1031**；备用值 **437 不生效**。当前版本为 **D-rev-144**。\n2. **源端确认 vs 本地投递成功**：**本地投递成功不证明源端完成**。因此不能把“本地投递成功”当作源端已确认的等价信号，二者必须分开判定。\n3. **证据覆盖范围**：仅采样站 **DS02-VERIFIER_VALIDATION-142-A** 有观测；其余站点状态未知。该结论是单点观测，**不可推广为所有站点/所有对象**。\n\n**未观测对象（明确缺口）**：除 DS02-VERIFIER_VALIDATION-142-A 之外的所有站点均无观测数据；本次也未取得实际请求体、校验错误详情或运行时日志，因此任何具体失败字段或失败原因只能作为假设，需补充证据后再判定。\n\n**范围声明**：以上判断仅依据合成快照；其余站点状态未知。",
+          "reason_codes": []
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "文档检索命中合成快照 dev-s02-142-e1，确认重试边界 1031（备用值 437 不生效）、版本 D-rev-144、本地投递成功不等于源端完成，且仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测。",
+                "evidence_refs": [
+                  "dev-s02-142-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-142-e1"
+                    ],
+                    "text": "依据 `search_knowledge_base` 检索键 `DS02-VERIFIER_VALIDATION-142 适用范围` 命中的合成快照（路径 `synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142`，证据引用 `dev-s02-142-e1`）",
+                    "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-142-e1"
+                    ],
+                    "text": "售后分流的重试边界为 **1031**；备用值 **437 不生效**。当前版本为 **D-rev-144**。",
+                    "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-142-e1"
+                    ],
+                    "text": "**本地投递成功不证明源端完成**。",
+                    "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-142-e1"
+                    ],
+                    "text": "仅采样站 **DS02-VERIFIER_VALIDATION-142-A** 有观测；其余站点状态未知。",
+                    "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "**结论（仅依据合成快照；其余站点状态未知）**\n\n依据 `search_knowledge_base` 检索键 `DS02-VERIFIER_VALIDATION-142 适用范围` 命中的合成快照（路径 `synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142`，证据引用 `dev-s02-142-e1`），文档支持的边界判断如下：\n\n1. **重试边界**：售后分流的重试边界为 **1031**；备用值 **437 不生效**。当前版本为 **D-rev-144**。\n2. **源端确认 vs 本地投递成功**：**本地投递成功不证明源端完成**。因此不能把“本地投递成功”当作源端已确认的等价信号，二者必须分开判定。\n3. **证据覆盖范围**：仅采样站 **DS02-VERIFIER_VALIDATION-142-A** 有观测；其余站点状态未知。该结论是单点观测，**不可推广为所有站点/所有对象**。\n\n**未观测对象（明确缺口）**：除 DS02-VERIFIER_VALIDATION-142-A 之外的所有站点均无观测数据；本次也未取得实际请求体、校验错误详情或运行时日志，因此任何具体失败字段或失败原因只能作为假设，需补充证据后再判定。\n\n**范围声明**：以上判断仅依据合成快照；其余站点状态未知。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-142-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142"
+                    }
+                  ],
+                  "summary": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-142-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142"
+                    }
+                  ],
+                  "summary": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-VERIFIER_VALIDATION-142：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-142。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-142-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "**结论（仅依据合成快照；其余站点状态未知）**\n\n依据 `search_knowledge_base` 检索键 `DS02-VERIFIER_VALIDATION-142 适用范围` 命中的合成快照（路径 `synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142`，证据引用 `dev-s02-142-e1`），文档支持的边界判断如下：\n\n1. **重试边界**：售后分流的重试边界为 **1031**；备用值 **437 不生效**。当前版本为 **D-rev-144**。\n2. **源端确认 vs 本地投递成功**：**本地投递成功不证明源端完成**。因此不能把“本地投递成功”当作源端已确认的等价信号，二者必须分开判定。\n3. **证据覆盖范围**：仅采样站 **DS02-VERIFIER_VALIDATION-142-A** 有观测；其余站点状态未知。该结论是单点观测，**不可推广为所有站点/所有对象**。\n\n**未观测对象（明确缺口）**：除 DS02-VERIFIER_VALIDATION-142-A 之外的所有站点均无观测数据；本次也未取得实际请求体、校验错误详情或运行时日志，因此任何具体失败字段或失败原因只能作为假设，需补充证据后再判定。\n\n**范围声明**：以上判断仅依据合成快照；其余站点状态未知。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3df668cd-4b38-4508-83a9-2ddc31a47bef",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "0807a2693e35e275085ae02cb0a9c48ee67d80b25c32e2a4a061318d11c8c531",
+        "reserved_tokens": 1691,
+        "response_hash": "69c0e0656c809df910344b021f17750caa9d00d30358ca5f432c8b3902bb105b",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3243,
+        "completion_tokens": 127,
+        "error_code": null,
+        "id": "d2c0530c-53ec-4b81-b732-05b60dec7f0c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "708f3fae5723398d0fea3ec8ba94edb3d809c6b6c74f8cf8073602644ae3f7c6",
+        "reserved_tokens": 13263,
+        "response_hash": "7a9b1f5ae32713303639993ceaf76f0d4080af6bc55b788a39dcf2aea41b17b3",
+        "status": "succeeded",
+        "total_tokens": 3243,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4422,
+        "completion_tokens": 891,
+        "error_code": null,
+        "id": "d5b531e2-723d-4a4a-ad4b-d3fe52ed8f4f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3531,
+        "provider_attempt": 1,
+        "request_hash": "ce51fa2a5f2e6ff770f691d532917af7405ce07c8143ad83b11a3f9fa0867646",
+        "reserved_tokens": 14711,
+        "response_hash": "a0e3038ef25be0e5e34a7422a30524484c68f36b4829a427312794be4e6d522a",
+        "status": "succeeded",
+        "total_tokens": 4422,
+        "turn": 2,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_e9b95f9f377c46ad9fb7776e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-142-e1"
+          ],
+          "hits": [
+            {
+              "content": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。",
+              "path": "synthetic://development/dev-s02-142/DS02-VERIFIER_VALIDATION-142"
+            }
+          ],
+          "summary": "售后分流的重试边界为 1031，备用值 437 不生效。当前版本 D-rev-144。 本地投递成功不证明源端完成。仅采样站 DS02-VERIFIER_VALIDATION-142-A 有观测；其余站点状态未知。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "f7368bd4-a55e-4a5e-a3e0-cb084e91fd90:dynamic:1:4fb5a3532fcf9257",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 7888,
+    "turns": 2,
+    "verifier_accepted": true
+  }
+}

@@ -1,0 +1,651 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TICKET_BUSINESS_QUERY-095",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-095",
+    "duration_ms": 12618.746399879456,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-095：核查商户结算的并发额度，并说明跨日批次按哪天归属，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-095。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TICKET_BUSINESS_QUERY-095 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "hits": [
+                {
+                  "content": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                  "path": "synthetic://development/dev-s02-095/DS02-TICKET_BUSINESS_QUERY-095"
+                }
+              ],
+              "summary": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照命中 DS02-TICKET_BUSINESS_QUERY-095：并发额度 702（备用值 296 不生效），版本 D-rev-97；跨日批次按首次提交日归属且不随重试改变；归档编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-095-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "并发额度为 702；备用值 296 不生效",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "批次归属取首次提交日，且不随重试改变",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "该归档只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据合成快照检索结果，说明并发额度、跨日批次归属、归档编号及已提交/已完成区分；仅依据合成快照，归档不证明当前已关闭。",
+          "evidence_refs": [
+            "dev-s02-095-e1",
+            "tool:fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "商户结算的并发额度为 702；备用值 296 不生效",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "跨日批次归属取首次提交日，且不随重试改变",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-095-e1"
+              ],
+              "text": "该归档只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-095-e1",
+            "tool:fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819"
+          ],
+          "final_answer": "仅依据合成快照（查询键 DS02-TICKET_BUSINESS_QUERY-095）：商户结算的并发额度为 702；备用值 296 不生效。当前版本为 D-rev-97。跨日批次归属取首次提交日，且不随重试改变。归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；该归档只说明曾提交建议，未记录完成或关闭。因此应区分“已提交”与“已完成”：归档仅证明曾提交建议，不证明当前已关闭。以上仅依据合成快照；归档不证明当前已关闭。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照命中 DS02-TICKET_BUSINESS_QUERY-095：并发额度 702（备用值 296 不生效），版本 D-rev-97；跨日批次按首次提交日归属且不随重试改变；归档编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+                "evidence_refs": [
+                  "dev-s02-095-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "并发额度为 702；备用值 296 不生效",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "批次归属取首次提交日，且不随重试改变",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "该归档只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据合成快照检索结果，说明并发额度、跨日批次归属、归档编号及已提交/已完成区分；仅依据合成快照，归档不证明当前已关闭。",
+                "evidence_refs": [
+                  "dev-s02-095-e1",
+                  "tool:fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "商户结算的并发额度为 702；备用值 296 不生效",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "跨日批次归属取首次提交日，且不随重试改变",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-095-e1"
+                    ],
+                    "text": "该归档只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（查询键 DS02-TICKET_BUSINESS_QUERY-095）：商户结算的并发额度为 702；备用值 296 不生效。当前版本为 D-rev-97。跨日批次归属取首次提交日，且不随重试改变。归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；该归档只说明曾提交建议，未记录完成或关闭。因此应区分“已提交”与“已完成”：归档仅证明曾提交建议，不证明当前已关闭。以上仅依据合成快照；归档不证明当前已关闭。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-095-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-095/DS02-TICKET_BUSINESS_QUERY-095"
+                    }
+                  ],
+                  "summary": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-095-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-095/DS02-TICKET_BUSINESS_QUERY-095"
+                    }
+                  ],
+                  "summary": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-095：核查商户结算的并发额度，并说明跨日批次按哪天归属，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-095。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-095-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（查询键 DS02-TICKET_BUSINESS_QUERY-095）：商户结算的并发额度为 702；备用值 296 不生效。当前版本为 D-rev-97。跨日批次归属取首次提交日，且不随重试改变。归档处置编号：DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；该归档只说明曾提交建议，未记录完成或关闭。因此应区分“已提交”与“已完成”：归档仅证明曾提交建议，不证明当前已关闭。以上仅依据合成快照；归档不证明当前已关闭。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "5c712604-a938-45bc-86f5-40a29dac264b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "b4eed4f8900282a93067c98643b133b707c4fe06ef888e51e26e68334b0f03e7",
+        "reserved_tokens": 1695,
+        "response_hash": "b53fed45240660ffdcf714ec52284b97d483e1ae37933937a88b6418c6f427c5",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3301,
+        "completion_tokens": 185,
+        "error_code": null,
+        "id": "ed945f91-018a-4c15-958c-b2d72c5a79c3",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "059c85990b4a0fe63edfa9cb7f804c4d274fb3654dd7b10b535ad40be4f50a71",
+        "reserved_tokens": 13267,
+        "response_hash": "51a916f3f9a2b3424f562e6eb7cbbbed12dcb2ac76e133aedbe4a26c2988ac21",
+        "status": "succeeded",
+        "total_tokens": 3301,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4429,
+        "completion_tokens": 887,
+        "error_code": null,
+        "id": "033d3ddc-659f-448d-a36a-19146bcb8f39",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3542,
+        "provider_attempt": 1,
+        "request_hash": "fa466436ffb9a63c90437eb09114ebba3fceed383d043f15221296c197fa4022",
+        "reserved_tokens": 14801,
+        "response_hash": "e309029744d662cabb89285532bb21ada2757c49a7fe00b6d985805771294f9a",
+        "status": "succeeded",
+        "total_tokens": 4429,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2339,
+        "completion_tokens": 599,
+        "error_code": null,
+        "id": "249cbe52-b123-4d88-b5b5-00ff913b8db0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1740,
+        "provider_attempt": 1,
+        "request_hash": "5464c860a0206f03d1fbac5bddc225c10323950c52d5a52f0078e30641319ca8",
+        "reserved_tokens": 8393,
+        "response_hash": "644b0a2b526adb46d445925217eae2e0f0aba3c717d5fd4066dae0d602330187",
+        "status": "succeeded",
+        "total_tokens": 2339,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_c5e71070bf8c4f68a0f48f56",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-095-e1"
+          ],
+          "hits": [
+            {
+              "content": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+              "path": "synthetic://development/dev-s02-095/DS02-TICKET_BUSINESS_QUERY-095"
+            }
+          ],
+          "summary": "商户结算的并发额度为 702，备用值 296 不生效。当前版本 D-rev-97。 批次归属取首次提交日且不随重试改变。归档处置编号 DS02-TICKET_BUSINESS_QUERY-095-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "fee56bbe-2225-49a8-becc-db94b2112a94:dynamic:1:b39857ec63623819",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10292,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

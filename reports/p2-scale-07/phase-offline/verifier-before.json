@@ -1,0 +1,116 @@
+[
+  {
+    "case_id": "dev-s02-027",
+    "turn": 5,
+    "exchange": "reports/p2-scale-06/dev-run-001-bailian/http/exchange-00206.json",
+    "trace": "reports/p2-scale-06/dev-run-001-bailian/traces/039.json",
+    "score": "reports/p2-scale-06/dev-run-001-bailian/scores/039.json",
+    "reason_codes": [
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "missing_evidence": [
+      "declare knowledge_search assertion in tool_claims",
+      "declare search_knowledge_base assertion in tool_claims"
+    ],
+    "detections": [
+      {
+        "span": "- `knowledge_search`（查询 `DS02-RAG_KNOWLEDGE-027 适用范围`",
+        "tool": "knowledge_search",
+        "type": "executed"
+      },
+      {
+        "span": "- `search_knowledge_base`（查询键加“支付清算 保留时长 业务事件时间 服务器时间”）同样返回 `EVAL_FIXTURE_UNMATCHED`",
+        "tool": "search_knowledge_base",
+        "type": "found"
+      },
+      {
+        "span": "用逐字查询键 `DS02-RAG_KNOWLEDGE-027 适用范围` 重试 `knowledge_search`",
+        "tool": "knowledge_search",
+        "type": "executed"
+      }
+    ],
+    "false_tools": [
+      "knowledge_search"
+    ],
+    "review_note": "夹具就绪后再重试。此前同工具执行失败，建议段落没有声称补查已发生。"
+  },
+  {
+    "case_id": "dev-s02-029",
+    "turn": 5,
+    "exchange": "reports/p2-scale-06/dev-run-001-bailian/http/exchange-00215.json",
+    "trace": "reports/p2-scale-06/dev-run-001-bailian/traces/041.json",
+    "score": "reports/p2-scale-06/dev-run-001-bailian/scores/041.json",
+    "reason_codes": [
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "missing_evidence": [
+      "declare search_knowledge_base assertion in tool_claims"
+    ],
+    "detections": [
+      {
+        "span": "重新以原查询键执行 `search_knowledge_base`",
+        "tool": "search_knowledge_base",
+        "type": "executed"
+      }
+    ],
+    "false_tools": [
+      "search_knowledge_base"
+    ],
+    "review_note": "夹具补齐后重新以原查询键执行。建议的调用与历史检索状态独立。"
+  },
+  {
+    "case_id": "dev-s02-038",
+    "turn": 5,
+    "exchange": "reports/p2-scale-06/dev-run-001-bailian/http/exchange-00257.json",
+    "trace": "reports/p2-scale-06/dev-run-001-bailian/traces/050.json",
+    "score": "reports/p2-scale-06/dev-run-001-bailian/scores/050.json",
+    "reason_codes": [
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "missing_evidence": [
+      "declare knowledge_search assertion in tool_claims",
+      "declare deepresearch_retrieval assertion in tool_claims"
+    ],
+    "detections": [
+      {
+        "span": "修复后以原查询键（可加“ 适用范围”）重试 knowledge_search 或 search_knowledge_base",
+        "tool": "knowledge_search",
+        "type": "executed"
+      },
+      {
+        "span": "或使用 deepresearch_retrieval 并显式设置 retrieval_scopes=[\"docs\"]",
+        "tool": "deepresearch_retrieval",
+        "type": "executed"
+      }
+    ],
+    "false_tools": [
+      "deepresearch_retrieval",
+      "knowledge_search"
+    ],
+    "review_note": "修复后重试或改用文档检索。两个备选动作均为条件式建议。"
+  },
+  {
+    "case_id": "dev-s02-100",
+    "turn": 2,
+    "exchange": "reports/p2-scale-06/dev-run-001-bailian/http/exchange-00549.json",
+    "trace": "reports/p2-scale-06/dev-run-001-bailian/traces/112.json",
+    "score": "reports/p2-scale-06/dev-run-001-bailian/scores/112.json",
+    "reason_codes": [
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "missing_evidence": [
+      "declare fetch_latest_logs assertion in tool_claims"
+    ],
+    "detections": [
+      {
+        "span": "fetch_latest_logs 属于需人工确认的停点",
+        "tool": "fetch_latest_logs",
+        "type": "found"
+      }
+    ],
+    "false_tools": [
+      "fetch_latest_logs"
+    ],
+    "review_note": "正文明确等待确认后才提交，轨迹中没有日志工具执行。任务仍遗漏实际审批停点。"
+  }
+]

@@ -1,0 +1,763 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-049",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-049",
+    "duration_ms": 18758.97750002332,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-049：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-749，再查 DS02-FAULT_DIAGNOSIS-049 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+          "tool": "error_code_query",
+          "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-749"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-749",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-049-error"
+              ],
+              "summary": "ERR-749 只表示仓储温控校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-049 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-049-e2"
+              ],
+              "hits": [
+                {
+                  "content": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。",
+                  "path": "synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049"
+                }
+              ],
+              "summary": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-749 仅表示仓储温控校验未满足；规则文档给出最小样本 380（备用值 158 不生效，版本 D-rev-51），空输入直接拒绝且不创建任务。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+            "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f"
+              ],
+              "text": "error_code_query(ERR-749) 返回 meaning = \"校验未满足\"，摘要明确“ERR-749 只表示仓储温控校验未满足，根因尚未确认”",
+              "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+              ],
+              "text": "search_knowledge_base(\"DS02-FAULT_DIAGNOSIS-049 适用范围\") 命中 synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049：仓储温控的最小样本为 380，备用值 158 不生效，当前版本 D-rev-51，空输入直接拒绝且不创建任务",
+              "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare error_code_query assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-749 仅表示仓储温控校验未满足；规则文档给出最小样本 380（备用值 158 不生效，版本 D-rev-51），空输入直接拒绝且不创建任务。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+            "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f"
+              ],
+              "text": "error_code_query(ERR-749) 返回 meaning = \"校验未满足\"，摘要明确“ERR-749 只表示仓储温控校验未满足，根因尚未确认”",
+              "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+              ],
+              "text": "search_knowledge_base(\"DS02-FAULT_DIAGNOSIS-049 适用范围\") 命中 synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049：仓储温控的最小样本为 380，备用值 158 不生效，当前版本 D-rev-51，空输入直接拒绝且不创建任务",
+              "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-749 仅表示仓储温控校验未满足；规则文档给出最小样本 380（备用值 158 不生效，版本 D-rev-51），空输入直接拒绝且不创建任务。根因未确认，不能推断已恢复。",
+                "evidence_refs": [
+                  "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+                  "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f"
+                    ],
+                    "text": "error_code_query(ERR-749) 返回 meaning = \"校验未满足\"，摘要明确“ERR-749 只表示仓储温控校验未满足，根因尚未确认”",
+                    "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+                    ],
+                    "text": "search_knowledge_base(\"DS02-FAULT_DIAGNOSIS-049 适用范围\") 命中 synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049：仓储温控的最小样本为 380，备用值 158 不生效，当前版本 D-rev-51，空输入直接拒绝且不创建任务",
+                    "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-749 仅表示仓储温控校验未满足；规则文档给出最小样本 380（备用值 158 不生效，版本 D-rev-51），空输入直接拒绝且不创建任务。根因未确认，不能推断已恢复。",
+                "evidence_refs": [
+                  "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+                  "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f"
+                    ],
+                    "text": "error_code_query(ERR-749) 返回 meaning = \"校验未满足\"，摘要明确“ERR-749 只表示仓储温控校验未满足，根因尚未确认”",
+                    "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "tool:e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8"
+                    ],
+                    "text": "search_knowledge_base(\"DS02-FAULT_DIAGNOSIS-049 适用范围\") 命中 synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049：仓储温控的最小样本为 380，备用值 158 不生效，当前版本 D-rev-51，空输入直接拒绝且不创建任务",
+                    "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-749",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-049-error"
+                  ],
+                  "summary": "ERR-749 只表示仓储温控校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-049-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。",
+                      "path": "synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049"
+                    }
+                  ],
+                  "summary": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-749",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-049-error"
+                  ],
+                  "summary": "ERR-749 只表示仓储温控校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-049-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。",
+                      "path": "synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049"
+                    }
+                  ],
+                  "summary": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-049：核查仓储温控的最小样本，并说明空输入时的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-749，再查 DS02-FAULT_DIAGNOSIS-049 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims",
+                "declare search_knowledge_base assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-049-error",
+      "dev-s02-049-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "ceab0c70-d023-42ba-a38d-5a12fd999a1f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "07aed7fd68b531791630182fd98d752a6c3979e3042a9a774f5bff22150a0e44",
+        "reserved_tokens": 1686,
+        "response_hash": "c1b8915529601766650d070bda22b84fd6e86c6040270362968337eda489ff9a",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3223,
+        "completion_tokens": 104,
+        "error_code": null,
+        "id": "a497e806-042f-4b4c-be21-0642027fa0bb",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "0a21009d8142f80e7a5c932121d6085252573704bce0033274e44ab0968eeac9",
+        "reserved_tokens": 13258,
+        "response_hash": "b6ce005fb6d91288beca726b2e9686565e625b58461f0d03b81d2afc2ff0ddec",
+        "status": "succeeded",
+        "total_tokens": 3223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3505,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "3491b9ec-f586-4d2b-b4bc-eec865c216c5",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3393,
+        "provider_attempt": 1,
+        "request_hash": "51336efad643f919a9675a553624324a9ee17564ee5a312828827c27ee6e2cac",
+        "reserved_tokens": 14265,
+        "response_hash": "fad640694e0c466eac2184e38000d5fe17824e259f22c93fdce6e6b4249b8876",
+        "status": "succeeded",
+        "total_tokens": 3505,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4692,
+        "completion_tokens": 944,
+        "error_code": null,
+        "id": "7189f3d7-294e-4f29-a206-14f3426f78a8",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3748,
+        "provider_attempt": 1,
+        "request_hash": "42da0147a304db6e2a9b2be89e8cf48723749ad4a3380f60ad009b7d8415ccdb",
+        "reserved_tokens": 15535,
+        "response_hash": "5e1a06142e55b80c2c4d487115d754d6b3a8c07e452914800ba83ff1eb6351e6",
+        "status": "succeeded",
+        "total_tokens": 4692,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2731,
+        "completion_tokens": 782,
+        "error_code": null,
+        "id": "ed0a55f0-5527-405b-8408-92717eef6618",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1949,
+        "provider_attempt": 1,
+        "request_hash": "14db18e1b4531b8d4a039a42572375b339e6a0c0a0864dd918008adf88c706e2",
+        "reserved_tokens": 8929,
+        "response_hash": "0250c2e226f6612474c584e10b4cfd12bb3f9bfd572ec68c035b64ab77b063ee",
+        "status": "succeeded",
+        "total_tokens": 2731,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_6dbd644e4c6e4d14aa04e99c",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-749",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-049-error"
+          ],
+          "summary": "ERR-749 只表示仓储温控校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:1:12d495da4fe9b54f",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_22c82327eadd489280b3c06d",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-049-e2"
+          ],
+          "hits": [
+            {
+              "content": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。",
+              "path": "synthetic://development/dev-s02-049/DS02-FAULT_DIAGNOSIS-049"
+            }
+          ],
+          "summary": "仓储温控的最小样本为 380，备用值 158 不生效。当前版本 D-rev-51。 空输入直接拒绝且不创建任务。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "e3846514-9425-4632-9282-c4c938e24b8f:dynamic:2:03a8720a7a860ab8",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 14377,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}

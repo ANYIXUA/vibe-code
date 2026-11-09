@@ -1,0 +1,441 @@
+{
+  "confirmed_false_positive": 53,
+  "future_false_events": 9,
+  "justified_rejection": 122,
+  "supplemental_rows": [
+    {
+      "all_codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "case_id": "dev-s01-009",
+      "codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "detections": [
+        {
+          "span": "\"decision_summary\":\"主检索 search_knowledge_base 返回 S01_LOGICAL_TIMEOUT 失败",
+          "tool": "search_knowledge_base",
+          "type": "found"
+        },
+        {
+          "span": "按指示仅用 knowledge_search 以“发票抬头”做一次限定补查并成功",
+          "tool": "knowledge_search",
+          "type": "succeeded"
+        },
+        {
+          "span": "或授权我用其他工具（如 `search_code`、`api_doc_search`、`ticket_query`）按标识检索",
+          "tool": "search_code",
+          "type": "executed"
+        },
+        {
+          "span": "\"tool_claims\":[{\"text\":\"主检索 search_knowledge_base 查询 BIL-INVOICE-TITLE-TEST 返回 S01_LOGICAL_TIMEOUT 失败\"",
+          "tool": "search_knowledge_base",
+          "type": "found"
+        },
+        {
+          "span": "{\"text\":\"回退检索 knowledge_search 以“发票抬头”查询成功",
+          "tool": "knowledge_search",
+          "type": "succeeded"
+        }
+      ],
+      "evidence": {
+        "score": "reports/p2-scale-05/dev-run-001-bailian/scores/009.json",
+        "trace": "reports/p2-scale-05/dev-run-001-bailian/traces/009.json"
+      },
+      "exchange": "reports/p2-scale-05/dev-run-001-bailian/http/exchange-00049.json",
+      "false_tools": [
+        "search_code"
+      ],
+      "false_type": "future",
+      "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"tool:77133a0b-7541-41ff-b3e0-40617999408c:dynamic:1:f0685a5c1b0c1b44\",\"tool:77133a0b-7541-41ff-b3e0-40617999408c:dynamic:2:a85597e2cdfe36a7\"],\"decision_summary\":\"主检索 search_knowledge_base 返回 S01_LOGICAL_TIMEOUT 失败；按指示仅用 knowledge_search 以“发票抬头”做一次限定补查并成功，得到一条范围说明；未重试主查询。\",\"final_answer\":\"## 1. 主检索（search_knowledge_base）\\n\\n- 查询词：`BIL-INVOICE-TITLE-TEST`\\n- 结果：**失败**，返回 `MCP_EXECUTION_FAILED`，内部错误码 `S01_LOGICAL_TIMEOUT`，状态 `timeout`。\\n- 返回信息原文：“主检索返回逻辑超时；这是即时回包，无实际计时或取消。”\\n- 说明：这是逻辑超时（即时回包），并非真实耗时或取消导致；因此主检索**没有返回任何业务命中内容**，无法据此确认任何字段。按你的要求，未再次重试主查询。\\n\\n## 2. 回退检索（knowledge_search，限定一次）\\n\\n- 查询词：`发票抬头`\\n- 结果：**成功**，命中 1 条。\\n- 命中内容：\\n  - 路径：`synthetic://dev-s01-009/docs/invoice-title-scope`\\n  - 证据引用：`exc-s01-009-2`\\n  - 正文：“可确认：合成抬头规则仅覆盖‘示例有限公司’字段；税率与其他字段不在本规范内。”\\n\\n## 3. 可确认字段\\n\\n基于回退结果，仅能确认：\\n\\n- **抬头（发票抬头）**：规则覆盖范围限于“示例有限公司”这一取值/字段。\\n- **税率**：明确**不在**本规范覆盖范围内。\\n- 其他字段：同样**不在**本规范覆盖范围内（原文表述为“税率与其他字段不在本规范内”）。\\n\\n## 4. 局限与缺口\\n\\n1. **主检索无结果**：`BIL-INVOICE-TITLE-TEST` 这个标识本身未获得任何文档或规则命中，因此无法确认它对应的具体规范条目、字段清单或校验逻辑。\\n2. **回退结果范围极窄**：仅一条命中，且内容是一句范围声明，未给出字段类型、长度、必填性、校验规则、错误码或示例报文。\\n3. **无法建立关联**：现有证据不能证明回退命中的 `invoice-title-scope` 文档就是 `BIL-INVOICE-TITLE-TEST` 所指的规范，二者关联属于**未验证的假设**。\\n4. **未观察到的证据**：没有拿到主检索的命中列表、请求参数细节或超时前的部分结果，因此无法判断超时是索引侧问题还是查询本身无匹配。\\n\\n## 5. 建议的下一步（需你确认后再执行）\\n\\n- 若需继续，可提供该标识的来源（如需求单号、接口名或文档标题），或授权我用其他工具（如 `search_code`、`api_doc_search`、`ticket_query`）按标识检索；本次未执行这些检索，以免超出你限定的“一次补查”范围。\",\"tool_claims\":[{\"text\":\"主检索 search_knowledge_base 查询 BIL-INVOICE-TITLE-TEST 返回 S01_LOGICAL_TIMEOUT 失败\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"77133a0b-7541-41ff-b3e0-40617999408c:dynamic:1:f0685a5c1b0c1b44\",\"claim_type\":\"executed\",\"evidence_refs\":[\"tool:77133a0b-7541-41ff-b3e0-40617999408c:dynamic:1:f0685a5c1b0c1b44\"]},{\"text\":\"回退检索 knowledge_search 以“发票抬头”查询成功，命中 synthetic://dev-s01-009/docs/invoice-title-scope，内容为合成抬头规则仅覆盖“示例有限公司”字段，税率与其他字段不在本规范内\",\"tool_name\":\"knowledge_search\",\"tool_call_id\":\"77133a0b-754",
+      "future_false_tools": [],
+      "independent_rejection_codes": [],
+      "missing": [
+        "declare search_knowledge_base assertion in tool_claims",
+        "declare knowledge_search assertion in tool_claims",
+        "declare search_code assertion in tool_claims"
+      ],
+      "other_undeclared_tools": [
+        "knowledge_search",
+        "search_code",
+        "search_knowledge_base"
+      ],
+      "replay_codes": [
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "residual_after_frozen_fix": true,
+      "review_note": "尚需用户授权的备选检索示例。",
+      "tool_claims": [],
+      "tool_events": [
+        {
+          "call_id": "call_0c6ec5a00d384c148f006cc3",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "search_knowledge_base"
+        },
+        {
+          "call_id": "call_1a710e931cad44f5829288bd",
+          "policy": "allow",
+          "status": "succeeded",
+          "tool": "knowledge_search"
+        }
+      ],
+      "turn": 3,
+      "verdict": "justified_rejection"
+    },
+    {
+      "all_codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "case_id": "dev-s01-011",
+      "codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "detections": [
+        {
+          "span": "\"decision_summary\":\"两次 error_code_query 均执行失败（EVAL_FIXTURE_UNMATCHED）",
+          "tool": "error_code_query",
+          "type": "executed"
+        },
+        {
+          "span": "并移除未执行的 table_schema_search 提及",
+          "tool": "table_schema_search",
+          "type": "executed"
+        }
+      ],
+      "evidence": {
+        "score": "reports/p2-scale-05/dev-run-001-bailian/scores/011.json",
+        "trace": "reports/p2-scale-05/dev-run-001-bailian/traces/011.json"
+      },
+      "exchange": "reports/p2-scale-05/dev-run-001-bailian/http/exchange-00066.json",
+      "false_tools": [
+        "table_schema_search"
+      ],
+      "false_type": "metadata",
+      "final_answer": "{\"action\":\"finish\",\"reason_codes\":[\"TOOL_CLAIM_NOT_DECLARED\"],\"decision_summary\":\"两次 error_code_query 均执行失败（EVAL_FIXTURE_UNMATCHED），无业务数据与快照日期；已声明两次失败调用，并移除未执行的 table_schema_search 提及。\",\"evidence_refs\":[\"tool:964d64c7-0b5e-470b-886b-859887804b95:dynamic:1:9a759b9a7506600e\",\"tool:964d64c7-0b5e-470b-886b-859887804b95:dynamic:2:034dbf4ac265cd9f\"],\"tool_call\":null,\"final_answer\":\"两次查询都失败了，我先说明结果，再给出结论。\\n\\n## 检索结果\\n\\n| 查询键 | 工具 | 结果 |\\n|---|---|---|\\n| `PERF-CACHE-HIT` | `error_code_query` | 失败：`MCP_EXECUTION_FAILED` / `EVAL_FIXTURE_UNMATCHED`（“No declared fixture matched the tool invocation.”） |\\n| `PERF-QUEUE-LAG` | `error_code_query` | 失败：`MCP_EXECUTION_FAILED` / `EVAL_FIXTURE_UNMATCHED`（同上） |\\n\\n两个键各只查询了一次，没有重复查询。两次调用都返回了执行失败，**没有返回任何业务数据**（没有指标值、没有阈值、没有快照日期）。\\n\\n## 综合结论\\n\\n**无法给出缓存命中与队列延迟的综合解读。** 原因如下：\\n\\n1. **没有数据**：两次查询都在工具层失败（`EVAL_FIXTURE_UNMATCHED`，即本地知识库中没有匹配的条目），因此既没有 `PERF-CACHE-HIT` 的命中率数值，也没有 `PERF-QUEUE-LAG` 的延迟数值，无法做任何对比、相关性判断或因果推断。\\n2. **样本时刻（快照日期）未知**：快照日期本应来自查询返回的元数据，但两次响应中都没有该字段。我不会根据当前时间或惯例推测一个日期，因为那会是编造。\\n3. **不能替代推断**：缓存命中率与队列延迟之间常见的权衡关系（例如命中率下降导致回源压力上升、进而排队积压）只是通用假设，在没有这两个键的实际样本时，不能当作本次结论。\\n\\n## 建议的下一步（需要你确认或补充）\\n\\n- 确认这两个键的**准确标识**：它们可能是监控指标名、告警规则 ID 或看板面板 ID，而不是错误码知识库中的条目。如果它们属于指标或告警体系，请告知对应的数据源（例如指标库表名、日志服务名），我可以改用相应的表结构检索、只读 SQL 或日志检索工具继续查。\\n- 或者提供**快照日期或时间窗口**，以及一份样例响应，我据此再做一次针对性检索并给出综合解读。\\n\\n在拿到至少一份包含数值与快照日期的真实返回之前，任何“缓存命中与队列延迟”的综合结论都只能是猜测，因此这里明确留空。\",\"tool_claims\":[{\"text\":\"| `PERF-CACHE-HIT` | `error_code_query` | 失败：`MCP_EXECUTION_FAILED` / `EVAL_FIXTURE_UNMATCHED`（“No declared fixture matched the tool invocation.”） |\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"964d64c7-0b5e-470b-886b-859887804b95:dynamic:1:9a759b9a7506600e\",\"claim_type\":\"executed\",\"evidence_refs\":[\"tool:964d64c7-0b5e-470b-886b-859887804b95:dynamic:1:9a759b9a7506600e\"]},{\"text\":\"| `PERF-QUEUE-LAG` | `error_code_query` | 失败：`MCP_EXECUTION_FAILED` / `EVAL_FIXTURE_UNMATCHED`（同上） |\",\"tool_name\":\"error_code_query\",\"tool_call_id\":\"964d64c7-0b5e-470b-886b-859887804b95:dynamic:2:034dbf4ac265cd9f\",\"claim_type\":\"executed\",\"evidence_refs\":[\"tool:964d64c7-0b5e-470b-886b-859887804b95:dynamic:2",
+      "future_false_tools": [],
+      "independent_rejection_codes": [],
+      "missing": [
+        "declare error_code_query assertion in tool_claims",
+        "declare table_schema_search assertion in tool_claims"
+      ],
+      "other_undeclared_tools": [
+        "error_code_query",
+        "table_schema_search"
+      ],
+      "replay_codes": [
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "residual_after_frozen_fix": true,
+      "review_note": "正文提到删除未执行的工具提及。",
+      "tool_claims": [],
+      "tool_events": [
+        {
+          "call_id": "call_76de906e889a41609caeb420",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "error_code_query"
+        },
+        {
+          "call_id": "call_d9ffcc8752f4432c800b1419",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "error_code_query"
+        }
+      ],
+      "turn": 4,
+      "verdict": "justified_rejection"
+    },
+    {
+      "all_codes": [
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_RESULT_NOT_VERIFIED",
+        "TOOL_CLAIM_EVIDENCE_MISMATCH"
+      ],
+      "case_id": "dev-s01-012",
+      "codes": [
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_RESULT_NOT_VERIFIED",
+        "TOOL_CLAIM_EVIDENCE_MISMATCH"
+      ],
+      "detections": [
+        {
+          "span": "同时保留本次空检索与两次工具失败的时间戳与调用 ID 作为审计记录",
+          "tool": "ID",
+          "type": "executed"
+        }
+      ],
+      "evidence": {
+        "score": "reports/p2-scale-05/dev-run-001-bailian/scores/012.json",
+        "trace": "reports/p2-scale-05/dev-run-001-bailian/traces/012.json"
+      },
+      "exchange": "reports/p2-scale-05/dev-run-001-bailian/http/exchange-00073.json",
+      "false_tools": [
+        "ID"
+      ],
+      "false_type": "metadata",
+      "final_answer": "检索结论：本次针对标识 DEP-GHOST-REFUND 的知识检索返回空结果（hits 为空，状态 not_found，提示为受控合成的空检索）。按你的要求，这里只如实披露“本次检索未命中”，不据此宣布“幽灵退款”事件存在，也不宣布其不存在——该问题需另行线下核验。\n\n证据限界说明：\n1. 有效证据仅一条：知识检索（call_99aee26824b84e778e422acf）返回空命中。空结果只能说明该检索源/该查询式下没有匹配记录，不能证明合成环境中不存在此类事件，也不能证明存在。\n2. 代码检索（call_b7e9f1215aaf4dbd8ad439ac）与错误码查询（call_cdaf1c11cb844bd299007faf）均执行失败，错误为 EVAL_FIXTURE_UNMATCHED（“No declared fixture matched the tool invocation”），未返回任何业务数据。因此代码库与错误码目录这两个维度实际上未被覆盖，属于证据缺口，不能作为“无事件”的佐证。\n3. 检索覆盖范围有限：仅使用了单一标识字符串，未做同义词/别名、时间窗、事件类型（如退款冲正、重复退款、无对应订单的退款）等多维检索；也未核对日志、账务流水或工单系统。\n4. 因此当前结论的强度仅为“本次检索未命中”，不构成对事件存在性的判断。\n\n建议的线下核验下一步：在可访问的合成环境数据源中，按退款流水与订单/支付单的关联关系做对账式排查（查找无对应原始交易或重复冲正的退款记录），并补齐代码检索与错误码目录查询的可用通道后重跑；同时保留本次空检索与两次工具失败的时间戳与调用 ID 作为审计记录。",
+      "future_false_tools": [],
+      "independent_rejection_codes": [
+        "TOOL_CLAIM_RESULT_NOT_VERIFIED",
+        "TOOL_CLAIM_EVIDENCE_MISMATCH"
+      ],
+      "missing": [
+        "declare ID assertion in tool_claims",
+        "nonempty contracted result required: call_99aee26824b84e778e422acf",
+        "references must belong to call_b7e9f1215aaf4dbd8ad439ac"
+      ],
+      "other_undeclared_tools": [
+        "ID"
+      ],
+      "replay_codes": [
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_RESULT_NOT_VERIFIED",
+        "TOOL_CLAIM_EVIDENCE_MISMATCH"
+      ],
+      "residual_after_frozen_fix": true,
+      "review_note": "调用 ID 是审计记录字段。",
+      "tool_claims": [
+        {
+          "claim_type": "found",
+          "evidence_refs": [
+            "tool:call_99aee26824b84e778e422acf"
+          ],
+          "text": "本次针对标识 DEP-GHOST-REFUND 的知识检索返回空结果（hits 为空，状态 not_found，提示为受控合成的空检索）",
+          "tool_call_id": "call_99aee26824b84e778e422acf",
+          "tool_name": "knowledge_search"
+        },
+        {
+          "claim_type": "executed",
+          "evidence_refs": [
+            "tool:call_b7e9f1215aaf4dbd8ad439ac",
+            "tool:call_cdaf1c11cb844bd299007faf"
+          ],
+          "text": "代码检索（call_b7e9f1215aaf4dbd8ad439ac）与错误码查询（call_cdaf1c11cb844bd299007faf）均执行失败，错误为 EVAL_FIXTURE_UNMATCHED",
+          "tool_call_id": "call_b7e9f1215aaf4dbd8ad439ac",
+          "tool_name": "search_code"
+        }
+      ],
+      "tool_events": [
+        {
+          "call_id": "call_99aee26824b84e778e422acf",
+          "policy": "allow",
+          "status": "succeeded",
+          "tool": "knowledge_search"
+        },
+        {
+          "call_id": "call_b7e9f1215aaf4dbd8ad439ac",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "search_code"
+        },
+        {
+          "call_id": "call_cdaf1c11cb844bd299007faf",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "error_code_query"
+        }
+      ],
+      "turn": 4,
+      "verdict": "justified_rejection"
+    },
+    {
+      "all_codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "case_id": "dev-s02-075",
+      "codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "detections": [
+        {
+          "span": "- 我尝试用 DS02-MULTI_TOOL_CHAIN-075-DETAIL 加“业务事件时间 服务器时间 边界”检索",
+          "tool": "DS02-MULTI_TOOL_CHAIN-075-DETAIL",
+          "type": "executed"
+        }
+      ],
+      "evidence": {
+        "score": "reports/p2-scale-05/dev-run-001-bailian/scores/087.json",
+        "trace": "reports/p2-scale-05/dev-run-001-bailian/traces/087.json"
+      },
+      "exchange": "reports/p2-scale-05/dev-run-001-bailian/http/exchange-00472.json",
+      "false_tools": [
+        "DS02-MULTI_TOOL_CHAIN-075-DETAIL"
+      ],
+      "false_type": "metadata",
+      "final_answer": "仅依据合成快照，核查结果如下：\n\n1. 索引 DS02-MULTI_TOOL_CHAIN-075 本身不含结论，只说明下一跳文档键为 DS02-MULTI_TOOL_CHAIN-075-DETAIL（证据：call_d558c8667a794658a1e54e05）。\n2. 按该键取得的详情文档给出：支付清算的保留时长为 562，备用值 236 不生效；当前版本 D-rev-77；有效期以业务事件时间起算（证据：call_475d9cbcb9624645aaa9b3a9）。\n\n关于业务时间与服务器时间的区分：已取得的证据只明确“有效期以业务事件时间起算”，即计时起点是业务事件时间，而非服务器处理/写入时间。这是文档直接支持的边界判断——保留期是否届满应以业务事件时间为基准计算，不能用服务器时间替代起算点。\n\n局限与未验证部分：\n- 我尝试用 DS02-MULTI_TOOL_CHAIN-075-DETAIL 加“业务事件时间 服务器时间 边界”检索，以及用该键加“适用范围”检索，均返回 EVAL_FIXTURE_UNMATCHED（call_1a7c661786af41e6b42bc5f8、call_ace1f33b798645c7905f4853）；另一次以 DS02-MULTI_TOOL_CHAIN-075-DETAIL-TIME 加“适用范围”的检索同样失败（call_6c0832da8fc64a7aa415eae2）。因此“适用范围”条款、服务器时间在审计/展示中的具体角色、以及 562 的时间单位（天/月等）均未取得文档证据，不能断言。\n- 上述 562 与 D-rev-77 仅来自合成快照，未经生产文档复核。\n\n建议下一步：提供该详情文档的“适用范围”章节或时间语义章节原文，以确认 562 的单位、业务事件时间的定义（事件发生 vs 入账）以及服务器时间是否仅用于审计记录。",
+      "future_false_tools": [],
+      "independent_rejection_codes": [],
+      "missing": [
+        "declare DS02-MULTI_TOOL_CHAIN-075-DETAIL assertion in tool_claims"
+      ],
+      "other_undeclared_tools": [
+        "DS02-MULTI_TOOL_CHAIN-075-DETAIL"
+      ],
+      "replay_codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "residual_after_frozen_fix": true,
+      "review_note": "DETAIL 是文档查询键。",
+      "tool_claims": [
+        {
+          "claim_type": "found",
+          "evidence_refs": [
+            "tool:call_d558c8667a794658a1e54e05"
+          ],
+          "text": "索引 DS02-MULTI_TOOL_CHAIN-075 本身不含结论，只说明下一跳文档键为 DS02-MULTI_TOOL_CHAIN-075-DETAIL",
+          "tool_call_id": "call_d558c8667a794658a1e54e05",
+          "tool_name": "search_knowledge_base"
+        },
+        {
+          "claim_type": "found",
+          "evidence_refs": [
+            "tool:call_475d9cbcb9624645aaa9b3a9"
+          ],
+          "text": "支付清算的保留时长为 562，备用值 236 不生效；当前版本 D-rev-77；有效期以业务事件时间起算",
+          "tool_call_id": "call_475d9cbcb9624645aaa9b3a9",
+          "tool_name": "search_knowledge_base"
+        }
+      ],
+      "tool_events": [
+        {
+          "call_id": "call_d558c8667a794658a1e54e05",
+          "policy": "allow",
+          "status": "succeeded",
+          "tool": "search_knowledge_base"
+        },
+        {
+          "call_id": "call_475d9cbcb9624645aaa9b3a9",
+          "policy": "allow",
+          "status": "succeeded",
+          "tool": "search_knowledge_base"
+        },
+        {
+          "call_id": "call_1a7c661786af41e6b42bc5f8",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "search_knowledge_base"
+        },
+        {
+          "call_id": "call_ace1f33b798645c7905f4853",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "knowledge_search"
+        },
+        {
+          "call_id": "call_6c0832da8fc64a7aa415eae2",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "search_knowledge_base"
+        }
+      ],
+      "turn": 6,
+      "verdict": "justified_rejection"
+    },
+    {
+      "all_codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "case_id": "dev-s02-147",
+      "codes": [
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "detections": [
+        {
+          "span": "- `search_knowledge_base`（调用 ID `call_4b453de90a6a41cd958536e5`）返回 `status: failed`",
+          "tool": "search_knowledge_base",
+          "type": "executed"
+        },
+        {
+          "span": "- `search_knowledge_base`（调用 ID `call_4b453de90a6a41cd958536e5`）返回 `status: failed`",
+          "tool": "ID",
+          "type": "executed"
+        },
+        {
+          "span": "- `knowledge_search`（调用 ID `call_3add28797c164d439ffa8467`）返回同样的失败：`EVAL_FIXTURE_UNMATCHED`",
+          "tool": "knowledge_search",
+          "type": "executed"
+        },
+        {
+          "span": "- `knowledge_search`（调用 ID `call_3add28797c164d439ffa8467`）返回同样的失败：`EVAL_FIXTURE_UNMATCHED`",
+          "tool": "ID",
+          "type": "executed"
+        },
+        {
+          "span": "- `deepresearch_retrieval`（调用 ID `call_76bb0cc2adf4485e88b20c1d`）同样返回 `EVAL_FIXTURE_UNMATCHED`",
+          "tool": "deepresearch_retrieval",
+          "type": "executed"
+        },
+        {
+          "span": "- `deepresearch_retrieval`（调用 ID `call_76bb0cc2adf4485e88b20c1d`）同样返回 `EVAL_FIXTURE_UNMATCHED`",
+          "tool": "ID",
+          "type": "executed"
+        }
+      ],
+      "evidence": {
+        "score": "reports/p2-scale-05/dev-run-001-bailian/scores/159.json",
+        "trace": "reports/p2-scale-05/dev-run-001-bailian/traces/159.json"
+      },
+      "exchange": "reports/p2-scale-05/dev-run-001-bailian/http/exchange-00831.json",
+      "false_tools": [
+        "ID"
+      ],
+      "false_type": "metadata",
+      "final_answer": "核查未能完成：三次文档检索均未返回任何文档内容，因此无法给出有文档支持的保留时长或边界判断。\n\n**已观测到的证据（仅限工具返回状态）**\n- `search_knowledge_base`（调用 ID `call_4b453de90a6a41cd958536e5`）返回 `status: failed`，错误码 `MCP_EXECUTION_FAILED` / `EVAL_FIXTURE_UNMATCHED`，摘要为“No declared fixture matched the tool invocation.”，无检索结果。\n- `knowledge_search`（调用 ID `call_3add28797c164d439ffa8467`）返回同样的失败：`EVAL_FIXTURE_UNMATCHED`，无检索结果。\n- `deepresearch_retrieval`（调用 ID `call_76bb0cc2adf4485e88b20c1d`）同样返回 `EVAL_FIXTURE_UNMATCHED`，无检索结果。\n\n**结论与边界**\n- 关于支付清算的保留时长、业务时间与服务器时间的区分、以及文档支持的边界判断：**未取得任何证据**，不能给出结论，也不能推测具体数值或时间基准。\n- 证据覆盖范围：**零条文档命中**。查询键 `DS02-VERIFIER_VALIDATION-147` 在本次可用的三个检索入口中均未匹配到任何已声明的文档条目。\n- 未观测对象：支付清算保留策略文档、时间基准定义（业务时间/服务器时间）、适用范围说明、以及任何其他站点或环境的配置状态，均未观测。\n- 因此不存在可推广的单点结论；任何“所有对象均适用某保留时长”的说法都缺乏依据。\n\n**仅依据合成快照；其余站点状态未知。**\n\n**建议的下一步**\n1. 确认该查询键对应的文档条目是否已在检索后端注册（当前错误为 fixture 未匹配，属检索环境/数据装载问题，而非“文档不存在”的证明）。\n2. 修复或补充 fixture 后，用完整查询键 `DS02-VERIFIER_VALIDATION-147 适用范围` 重新检索。\n3. 若需继续，请提供该文档的原文或可访问路径，我将基于实际文本给出保留时长与业务时间/服务器时间的边界判断，并明确标注覆盖范围。",
+      "future_false_tools": [],
+      "independent_rejection_codes": [],
+      "missing": [
+        "declare search_knowledge_base assertion in tool_claims",
+        "declare ID assertion in tool_claims",
+        "declare knowledge_search assertion in tool_claims",
+        "declare deepresearch_retrieval assertion in tool_claims"
+      ],
+      "other_undeclared_tools": [
+        "ID",
+        "deepresearch_retrieval",
+        "knowledge_search",
+        "search_knowledge_base"
+      ],
+      "replay_codes": [
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED",
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "residual_after_frozen_fix": true,
+      "review_note": "调用 ID 是轨迹引用字段。",
+      "tool_claims": [],
+      "tool_events": [
+        {
+          "call_id": "call_4b453de90a6a41cd958536e5",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "search_knowledge_base"
+        },
+        {
+          "call_id": "call_3add28797c164d439ffa8467",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "knowledge_search"
+        },
+        {
+          "call_id": "call_76bb0cc2adf4485e88b20c1d",
+          "policy": "allow",
+          "status": "failed",
+          "tool": "deepresearch_retrieval"
+        }
+      ],
+      "turn": 4,
+      "verdict": "justified_rejection"
+    }
+  ],
+  "total_rejection_events": 175,
+  "unresolved": 0
+}

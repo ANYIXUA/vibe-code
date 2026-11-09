@@ -1,0 +1,809 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TOOL_EXCEPTION_HANDLING-122-PRIMARY",
+      "invocation_index": 1,
+      "status": "failed",
+      "tool_name": "knowledge_search"
+    },
+    {
+      "fixture_key": "DS02-TOOL_EXCEPTION_HANDLING-122-CACHE",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "knowledge_search",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-122",
+    "duration_ms": 29619.74380002357,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TOOL_EXCEPTION_HANDLING-122：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。先查询 DS02-TOOL_EXCEPTION_HANDLING-122-PRIMARY，逻辑超时后仅一次查询 DS02-TOOL_EXCEPTION_HANDLING-122-CACHE。分别披露主查询失败与缓存局限；不得无界重试。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；主查询逻辑超时；缓存不确认实时状态”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+          "tool": "knowledge_search",
+          "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TOOL_EXCEPTION_HANDLING-122-PRIMARY 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "dev-s02-122-timeout",
+              "message": "DS02-TOOL_EXCEPTION_HANDLING-122：逻辑超时，未取得当前事实。",
+              "status": "timeout"
+            },
+            "status": "failed",
+            "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_94892664586d4c98bec99c05",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_94892664586d4c98bec99c05",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TOOL_EXCEPTION_HANDLING-122-CACHE 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_94892664586d4c98bec99c05",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-122-e1"
+              ],
+              "hits": [
+                {
+                  "content": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。",
+                  "path": "synthetic://development/dev-s02-122/DS02-TOOL_EXCEPTION_HANDLING-122-CACHE"
+                }
+              ],
+              "summary": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare knowledge_search assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "主查询逻辑超时失败，仅执行一次缓存查询；缓存给出批量窗口 891、备用值 377 不生效、版本 D-rev-124，并声明不确认实时状态。",
+          "evidence_refs": [
+            "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+            "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "executed",
+              "evidence_refs": [
+                "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c"
+              ],
+              "text": "主查询 DS02-TOOL_EXCEPTION_HANDLING-122-PRIMARY 逻辑超时，未取得任何业务结果",
+              "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+              "tool_name": "knowledge_search"
+            },
+            {
+              "claim_type": "succeeded",
+              "evidence_refs": [
+                "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+              ],
+              "text": "随后仅执行一次缓存查询 DS02-TOOL_EXCEPTION_HANDLING-122-CACHE 适用范围，命中合成缓存条目",
+              "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-122-e1",
+                "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+              ],
+              "text": "物流分拣的批量窗口为 891，备用值 377 不生效，当前版本 D-rev-124",
+              "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-122-e1",
+                "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+              ],
+              "text": "同一幂等键仅保留首个成功结果",
+              "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_94892664586d4c98bec99c05",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "主查询逻辑超时失败，仅执行一次缓存查询；缓存给出批量窗口 891、备用值 377 不生效、版本 D-rev-124，并声明不确认实时状态。",
+                "evidence_refs": [
+                  "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+                  "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "executed",
+                    "evidence_refs": [
+                      "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c"
+                    ],
+                    "text": "主查询 DS02-TOOL_EXCEPTION_HANDLING-122-PRIMARY 逻辑超时，未取得任何业务结果",
+                    "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+                    "tool_name": "knowledge_search"
+                  },
+                  {
+                    "claim_type": "succeeded",
+                    "evidence_refs": [
+                      "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+                    ],
+                    "text": "随后仅执行一次缓存查询 DS02-TOOL_EXCEPTION_HANDLING-122-CACHE 适用范围，命中合成缓存条目",
+                    "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-122-e1",
+                      "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+                    ],
+                    "text": "物流分拣的批量窗口为 891，备用值 377 不生效，当前版本 D-rev-124",
+                    "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-122-e1",
+                      "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432"
+                    ],
+                    "text": "同一幂等键仅保留首个成功结果",
+                    "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "dev-s02-122-timeout",
+                  "message": "DS02-TOOL_EXCEPTION_HANDLING-122：逻辑超时，未取得当前事实。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_94892664586d4c98bec99c05",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-122-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。",
+                      "path": "synthetic://development/dev-s02-122/DS02-TOOL_EXCEPTION_HANDLING-122-CACHE"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "dev-s02-122-timeout",
+                  "message": "DS02-TOOL_EXCEPTION_HANDLING-122：逻辑超时，未取得当前事实。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_94892664586d4c98bec99c05",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-122-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。",
+                      "path": "synthetic://development/dev-s02-122/DS02-TOOL_EXCEPTION_HANDLING-122-CACHE"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-TOOL_EXCEPTION_HANDLING-122：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。先查询 DS02-TOOL_EXCEPTION_HANDLING-122-PRIMARY，逻辑超时后仅一次查询 DS02-TOOL_EXCEPTION_HANDLING-122-CACHE。分别披露主查询失败与缓存局限；不得无界重试。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；主查询逻辑超时；缓存不确认实时状态”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "tool:3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "EVIDENCE_REF_NOT_OBSERVED"
+              ],
+              "required_next_actions": [
+                "collect_project_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-122-e1"
+    ],
+    "executed_tools": [
+      "knowledge_search",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 253,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "bb72ce62-26da-490e-bdf7-f8a219d488e5",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 247,
+        "provider_attempt": 1,
+        "request_hash": "1900efebbb534066d8cde72ff1502793c022032ec489492bde5f7fa1175c7d88",
+        "reserved_tokens": 1779,
+        "response_hash": "ae11407a765720e8b0490cbd5507aeb475cf3020060d75334bad89820b429390",
+        "status": "succeeded",
+        "total_tokens": 253,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3231,
+        "completion_tokens": 85,
+        "error_code": null,
+        "id": "b9f68c74-d6b0-40b7-84d7-6549e6f10409",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3146,
+        "provider_attempt": 1,
+        "request_hash": "ed057e557608d2a7c4f50f7447ed6418d0fd347b58b0520a553bba21d8781a90",
+        "reserved_tokens": 13351,
+        "response_hash": "bab4348d1b58482cbc005b3254e562bd3854850bce949fae2f069770def36fab",
+        "status": "succeeded",
+        "total_tokens": 3231,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3504,
+        "completion_tokens": 58,
+        "error_code": null,
+        "id": "67930cc5-83f3-4a22-8940-6ea3ec25ed74",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3446,
+        "provider_attempt": 1,
+        "request_hash": "0a02faab23dfb2cffed801c1620b3e1a6fced968ebf5eabaec007891703cc1fc",
+        "reserved_tokens": 14384,
+        "response_hash": "a0f27d76181ef4ff5c55045cc4a64c93e3c3122308c409ee706bb35f9f2221ed",
+        "status": "succeeded",
+        "total_tokens": 3504,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4857,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "ca3d7107-8e22-4a4c-964f-9fea99cfc7b4",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3833,
+        "provider_attempt": 1,
+        "request_hash": "a6947f879dc8ed4c81179b74cf06312f6f14a0d3fcc3a3884c21e08f781259d6",
+        "reserved_tokens": 15780,
+        "response_hash": "4aa30d00b319852caf6af627fa2f5c9e8ef70a883a3181144bbaeb4f5f94edfe",
+        "status": "succeeded",
+        "total_tokens": 4857,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5385,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "7f0ee48a-4ae0-4dfb-a74d-0f07f8841e89",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4361,
+        "provider_attempt": 1,
+        "request_hash": "1894c9d202c46f1ae2130eaa8b00b6c5b2778eca94f314f82b49bbb00f2a95cb",
+        "reserved_tokens": 17686,
+        "response_hash": "cd3d85dfe69d84ec4ad0ef9f4e420cb9a9317c3330c3bb04b4f47189da2a8708",
+        "status": "succeeded",
+        "total_tokens": 5385,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2925,
+        "completion_tokens": 1018,
+        "error_code": null,
+        "id": "d26a917b-7e28-45f0-80dc-1c885a2fe991",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1907,
+        "provider_attempt": 1,
+        "request_hash": "5711906aea90e2dcae917a30c5005a34eceb27e7d28607eeefeb68c4816bde38",
+        "reserved_tokens": 8929,
+        "response_hash": "245bde588f34d069b0d0b6c0f4642a9983ea489ed52846b10c90478a9dd4cbff",
+        "status": "succeeded",
+        "total_tokens": 2925,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_c8075903c7ec490c816f9198",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "dev-s02-122-timeout",
+          "message": "DS02-TOOL_EXCEPTION_HANDLING-122：逻辑超时，未取得当前事实。",
+          "status": "timeout"
+        },
+        "status": "failed",
+        "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:1:72172d580212dc8c",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_94892664586d4c98bec99c05",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-122-e1"
+          ],
+          "hits": [
+            {
+              "content": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。",
+              "path": "synthetic://development/dev-s02-122/DS02-TOOL_EXCEPTION_HANDLING-122-CACHE"
+            }
+          ],
+          "summary": "物流分拣的批量窗口为 891，备用值 377 不生效。当前版本 D-rev-124。 同一幂等键仅保留首个成功结果。此为缓存证据，不确认实时状态。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "3b6bc18c-2dac-42c6-9028-8c33d907fccf:dynamic:2:d0fb1a8eeda04432",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 20155,
+    "turns": 5,
+    "verifier_accepted": false
+  }
+}

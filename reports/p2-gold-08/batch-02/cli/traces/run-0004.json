@@ -1,0 +1,409 @@
+{
+  "case_id": "e2e-012",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "error_code_query"
+  ],
+  "executed_tools": [
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "HTTP 404 的含义是：“Route 或 resource not found”（路由或资源未找到）。  \n\n这表示客户端请求的资源在服务器上不存在，可能的原因包括：  \n- 请求的 URL 前缀错误（例如路径拼写错误或缺少前缀）。  \n- 请求的资源 ID 无效或不存在。  \n- 服务器端的路由配置未正确注册该资源。  \n\n为解决此问题，建议：  \n1. 检查 URL 的前缀是否正确（如是否遗漏了 `/api/` 或其他路径前缀）。  \n2. 验证资源 ID 是否准确无误。  \n3. 确认服务器端是否已正确配置该路由或资源。  \n\n此信息来自本地错误码知识库（证据引用：eval-local-012）。",
+  "evidence_refs": [
+    "eval-local-012"
+  ],
+  "verifier_accepted": true,
+  "turns": 2,
+  "duration_ms": 5863.357600057498,
+  "token_usage": 5232,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请先调用 error_code_query 查询 HTTP 404，再用所见证据解释其含义。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59",
+        "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "404"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "404",
+              "meaning": "Route or resource not found.",
+              "suggestions": [
+                "Check URL prefix and resource id."
+              ]
+            },
+            "evidence_refs": [
+              "eval-local-012"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "HTTP 404 的含义是：“Route 或 resource not found”（路由或资源未找到）。  \n\n这表示客户端请求的资源在服务器上不存在，可能的原因包括：  \n- 请求的 URL 前缀错误（例如路径拼写错误或缺少前缀）。  \n- 请求的资源 ID 无效或不存在。  \n- 服务器端的路由配置未正确注册该资源。  \n\n为解决此问题，建议：  \n1. 检查 URL 的前缀是否正确（如是否遗漏了 `/api/` 或其他路径前缀）。  \n2. 验证资源 ID 是否准确无误。  \n3. 确认服务器端是否已正确配置该路由或资源。  \n\n此信息来自本地错误码知识库（证据引用：eval-local-012）。",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请先调用 error_code_query 查询 HTTP 404，再用所见证据解释其含义。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "HTTP 404 的含义是：“Route 或 resource not found”（路由或资源未找到）。  \n\n这表示客户端请求的资源在服务器上不存在，可能的原因包括：  \n- 请求的 URL 前缀错误（例如路径拼写错误或缺少前缀）。  \n- 请求的资源 ID 无效或不存在。  \n- 服务器端的路由配置未正确注册该资源。  \n\n为解决此问题，建议：  \n1. 检查 URL 的前缀是否正确（如是否遗漏了 `/api/` 或其他路径前缀）。  \n2. 验证资源 ID 是否准确无误。  \n3. 确认服务器端是否已正确配置该路由或资源。  \n\n此信息来自本地错误码知识库（证据引用：eval-local-012）。",
+          "tool_results": [
+            {
+              "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "404",
+                  "meaning": "Route or resource not found.",
+                  "suggestions": [
+                    "Check URL prefix and resource id."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-012"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "404",
+                  "meaning": "Route or resource not found.",
+                  "suggestions": [
+                    "Check URL prefix and resource id."
+                  ]
+                },
+                "evidence_refs": [
+                  "eval-local-012"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "cccc32fe-423b-4a4b-850d-efadfa3f422d:dynamic:1:a98d3bc635d6fe59",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "404",
+          "meaning": "Route or resource not found.",
+          "suggestions": [
+            "Check URL prefix and resource id."
+          ]
+        },
+        "evidence_refs": [
+          "eval-local-012"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "F0Jiaav6aJZUDPcfFRwohLjhcXbJ26sK"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "35815658-79e2-450f-b9ab-396852b29a0d",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f21d66a53aa82c67e663809beb83943fe1b26f4287ceb03e89eda6d3f6018499",
+      "response_hash": "426b6e40f98894d00326cbe706f9ef9beb096d285e1f580c3ef95e028c4b1e3b",
+      "reserved_tokens": 12739,
+      "charged_tokens": 2350,
+      "prompt_tokens": 2326,
+      "completion_tokens": 24,
+      "total_tokens": 2350,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "79120555-5db4-4c59-8fae-8899cd744159",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "6cae243a1368bac81d1a6024fbf8eb2c2c9e8c5387ae1ad47c73d75294cd97b8",
+      "response_hash": "6311f3e872a748d4210328db93caf91051a4e650f2ae81eeaaf9a25b573a9e26",
+      "reserved_tokens": 1235,
+      "charged_tokens": 129,
+      "prompt_tokens": 124,
+      "completion_tokens": 5,
+      "total_tokens": 129,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "8ec1c8bf-d0bb-4b5d-bead-de07a7e12c78",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "bc30f4f3255952e1635d753d6f420cd9b85a28bc63d8f5f9bf4c923acc4f046b",
+      "response_hash": "70f2a38553a6e4f80d50fc82d4921644757451ee2e9cbd1af912bf55aee93e26",
+      "reserved_tokens": 13728,
+      "charged_tokens": 2753,
+      "prompt_tokens": 2581,
+      "completion_tokens": 172,
+      "total_tokens": 2753,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

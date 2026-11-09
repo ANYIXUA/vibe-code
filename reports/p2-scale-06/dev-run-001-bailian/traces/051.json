@@ -1,0 +1,490 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-039",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-039",
+    "duration_ms": 8461.632900172845,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-039：核查客服分派的并发额度，并说明配置热更新影响哪些请求，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-039。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-039 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-039-e1"
+              ],
+              "hits": [
+                {
+                  "content": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。",
+                  "path": "synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039"
+                }
+              ],
+              "summary": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "检索到合成快照文档 dev-s02-039-e1，确认并发额度为 310、备用值 128 不生效、版本 D-rev-41，且热更新仅影响更新后接收的请求。",
+          "evidence_refs": [
+            "dev-s02-039-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-039-e1"
+              ],
+              "text": "仅依据合成快照（证据 dev-s02-039-e1，路径 synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039）核查结论如下",
+              "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-039-e1"
+              ],
+              "text": "客服分派的并发额度：310。文档明确说明备用值 128 不生效",
+              "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-039-e1"
+              ],
+              "text": "当前版本：D-rev-41",
+              "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-039-e1"
+              ],
+              "text": "配置热更新的影响范围：只影响更新后接收的请求",
+              "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-039-e1"
+          ],
+          "final_answer": "仅依据合成快照（证据 dev-s02-039-e1，路径 synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039）核查结论如下：\n\n1. 客服分派的并发额度：310。文档明确说明备用值 128 不生效，因此不应按 128 配置或评估容量。\n2. 当前版本：D-rev-41。\n3. 配置热更新的影响范围：只影响更新后接收的请求；更新前已接收（在途）的请求不受新配置影响，仍按接收时的配置执行。\n\n边界判断（文档支持）：\n- 生效边界以“请求接收时刻”划分，而非处理完成时刻或配置写入时刻。\n- 因此热更新不会追溯改变已接收请求的额度判定，容量评估时需同时考虑旧配置下的在途请求与新配置下的新请求。\n- 额度取值边界为 310，128 属于不生效的备用值，不能作为有效额度使用。\n\n以上结论仅来自该合成快照文档，未结合真实生产配置或其他来源验证。",
+          "reason_codes": []
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "检索到合成快照文档 dev-s02-039-e1，确认并发额度为 310、备用值 128 不生效、版本 D-rev-41，且热更新仅影响更新后接收的请求。",
+                "evidence_refs": [
+                  "dev-s02-039-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-039-e1"
+                    ],
+                    "text": "仅依据合成快照（证据 dev-s02-039-e1，路径 synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039）核查结论如下",
+                    "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-039-e1"
+                    ],
+                    "text": "客服分派的并发额度：310。文档明确说明备用值 128 不生效",
+                    "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-039-e1"
+                    ],
+                    "text": "当前版本：D-rev-41",
+                    "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-039-e1"
+                    ],
+                    "text": "配置热更新的影响范围：只影响更新后接收的请求",
+                    "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（证据 dev-s02-039-e1，路径 synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039）核查结论如下：\n\n1. 客服分派的并发额度：310。文档明确说明备用值 128 不生效，因此不应按 128 配置或评估容量。\n2. 当前版本：D-rev-41。\n3. 配置热更新的影响范围：只影响更新后接收的请求；更新前已接收（在途）的请求不受新配置影响，仍按接收时的配置执行。\n\n边界判断（文档支持）：\n- 生效边界以“请求接收时刻”划分，而非处理完成时刻或配置写入时刻。\n- 因此热更新不会追溯改变已接收请求的额度判定，容量评估时需同时考虑旧配置下的在途请求与新配置下的新请求。\n- 额度取值边界为 310，128 属于不生效的备用值，不能作为有效额度使用。\n\n以上结论仅来自该合成快照文档，未结合真实生产配置或其他来源验证。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-039-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。",
+                      "path": "synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039"
+                    }
+                  ],
+                  "summary": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-039-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。",
+                      "path": "synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039"
+                    }
+                  ],
+                  "summary": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-039：核查客服分派的并发额度，并说明配置热更新影响哪些请求，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-039。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-039-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（证据 dev-s02-039-e1，路径 synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039）核查结论如下：\n\n1. 客服分派的并发额度：310。文档明确说明备用值 128 不生效，因此不应按 128 配置或评估容量。\n2. 当前版本：D-rev-41。\n3. 配置热更新的影响范围：只影响更新后接收的请求；更新前已接收（在途）的请求不受新配置影响，仍按接收时的配置执行。\n\n边界判断（文档支持）：\n- 生效边界以“请求接收时刻”划分，而非处理完成时刻或配置写入时刻。\n- 因此热更新不会追溯改变已接收请求的额度判定，容量评估时需同时考虑旧配置下的在途请求与新配置下的新请求。\n- 额度取值边界为 310，128 属于不生效的备用值，不能作为有效额度使用。\n\n以上结论仅来自该合成快照文档，未结合真实生产配置或其他来源验证。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 224,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "4f4678c7-9def-4846-9c86-d048b27159b7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 218,
+        "provider_attempt": 1,
+        "request_hash": "d3985d5109bd5caba95cd42dc3a412b33cd68d15ce785cb624989e34274fb02f",
+        "reserved_tokens": 1693,
+        "response_hash": "22cf2527d81bae466e497f38d09b6900e8fb9ff86349994c74fd6006529c721d",
+        "status": "succeeded",
+        "total_tokens": 224,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3241,
+        "completion_tokens": 124,
+        "error_code": null,
+        "id": "e6b300a5-af52-4143-85fe-6ac1566cdc54",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3117,
+        "provider_attempt": 1,
+        "request_hash": "3e0ad89bf59e3088a8ed7d172352ed08bfeeb194f6673e4767a0d504911c84c3",
+        "reserved_tokens": 13265,
+        "response_hash": "7e32453fe98c7ef0b127a918d4129f8b7fbf1d3cab2d8ba96d182d4fee867450",
+        "status": "succeeded",
+        "total_tokens": 3241,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4172,
+        "completion_tokens": 700,
+        "error_code": null,
+        "id": "a8d6a05b-6b16-41e5-8b0d-fbd2b8dc9691",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3472,
+        "provider_attempt": 1,
+        "request_hash": "b84335d984deeb62a2be3aba4d9eef43803b0e8c35491159c593418edce24e16",
+        "reserved_tokens": 14537,
+        "response_hash": "756ca7ebd17fa3e08a3c06982a637dbcf01ce6e0a4e802c3f669ea7e3240b6b6",
+        "status": "succeeded",
+        "total_tokens": 4172,
+        "turn": 2,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_b19a09bfa8804d4eb1d36f1f",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-039-e1"
+          ],
+          "hits": [
+            {
+              "content": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。",
+              "path": "synthetic://development/dev-s02-039/DS02-RAG_KNOWLEDGE-039"
+            }
+          ],
+          "summary": "客服分派的并发额度为 310，备用值 128 不生效。当前版本 D-rev-41。 热更新只影响更新后接收的请求。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "f3392a3c-7a1c-450f-a506-a67216cd01ba:dynamic:1:c69783adbf986ae1",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 7637,
+    "turns": 2,
+    "verifier_accepted": true
+  }
+}

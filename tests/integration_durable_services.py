@@ -208,7 +208,7 @@ def test_postgres_full_history_and_durable_migration_preserve_old_records(bound_
         connection.execute(sa.text("INSERT INTO model_quota_buckets VALUES ('legacy-quota')"))
     command.upgrade(config, "head")
     with runtime.engine.begin() as connection:
-        assert connection.scalar(sa.text("SELECT version_num FROM alembic_version")) == "20261103_0012"
+        assert connection.scalar(sa.text("SELECT version_num FROM alembic_version")) == "20261103_0013"
         assert connection.scalar(sa.text('SELECT legacy_payload FROM model_calls')) == 'preserved'
         assert connection.scalar(sa.text('SELECT count(*) FROM usage_records')) == 1
         assert connection.scalar(sa.text('SELECT legacy_key FROM model_quota_buckets')) == 'legacy-quota'

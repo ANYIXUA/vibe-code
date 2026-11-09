@@ -1,0 +1,950 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-061",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "knowledge_search"
+    ],
+    "case_id": "dev-s02-061",
+    "duration_ms": 24661.513400031254,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-061：核查结算对账的过期条件，并确认金额精度和舍入发生的位置，给出文档支持的边界判断。先 error_code_query 查询 ERR-761，再查 DS02-FAULT_DIAGNOSIS-061 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+          "tool": "error_code_query",
+          "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-761"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-761",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-061-error"
+              ],
+              "summary": "ERR-761 只表示结算对账校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-061 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-061-e2"
+              ],
+              "hits": [
+                {
+                  "content": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。",
+                  "path": "synthetic://development/dev-s02-061/DS02-FAULT_DIAGNOSIS-061"
+                }
+              ],
+              "summary": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+          "tool": "knowledge_search",
+          "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-061 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 4
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-761 仅表示结算对账校验未满足；规则文档给出过期条件 464（备用值 194 不生效）、版本 D-rev-63、仅在最终汇总时四舍五入到分。根因未确认，仅依据合成快照。",
+          "evidence_refs": [
+            "dev-s02-061-error",
+            "dev-s02-061-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-061-error"
+              ],
+              "text": "ERR-761 的含义是“校验未满足”",
+              "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-061-e2"
+              ],
+              "text": "规则文档 DS02-FAULT_DIAGNOSIS-061 明确“结算对账的过期条件为 464，备用值 194 不生效”",
+              "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-061-e2"
+              ],
+              "text": "同一规则文档说明“仅在最终汇总时四舍五入到分”",
+              "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-061-e2"
+              ],
+              "text": "当前适用版本为 D-rev-63",
+              "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 5,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 0,
+          "correction_scheduled": false,
+          "turn": 6
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-761 仅表示结算对账校验未满足；规则文档给出过期条件 464（备用值 194 不生效）、版本 D-rev-63、仅在最终汇总时四舍五入到分。根因未确认，仅依据合成快照。",
+                "evidence_refs": [
+                  "dev-s02-061-error",
+                  "dev-s02-061-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-061-error"
+                    ],
+                    "text": "ERR-761 的含义是“校验未满足”",
+                    "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-061-e2"
+                    ],
+                    "text": "规则文档 DS02-FAULT_DIAGNOSIS-061 明确“结算对账的过期条件为 464，备用值 194 不生效”",
+                    "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-061-e2"
+                    ],
+                    "text": "同一规则文档说明“仅在最终汇总时四舍五入到分”",
+                    "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-061-e2"
+                    ],
+                    "text": "当前适用版本为 D-rev-63",
+                    "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": false,
+                "protocol_terminal_reason": "verifier_correction_exhausted",
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 6,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 1,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-761",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-061-error"
+                  ],
+                  "summary": "ERR-761 只表示结算对账校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-061-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。",
+                      "path": "synthetic://development/dev-s02-061/DS02-FAULT_DIAGNOSIS-061"
+                    }
+                  ],
+                  "summary": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-761",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-061-error"
+                  ],
+                  "summary": "ERR-761 只表示结算对账校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-061-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。",
+                      "path": "synthetic://development/dev-s02-061/DS02-FAULT_DIAGNOSIS-061"
+                    }
+                  ],
+                  "summary": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-061：核查结算对账的过期条件，并确认金额精度和舍入发生的位置，给出文档支持的边界判断。先 error_code_query 查询 ERR-761，再查 DS02-FAULT_DIAGNOSIS-061 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {}
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_decision",
+      "verification_failed",
+      "model_output_rejected",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-061-error",
+      "dev-s02-061-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "knowledge_search"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "knowledge_search"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 3223,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "4b06f793-de6e-40e0-91ab-2357dc6c9d4b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3122,
+        "provider_attempt": 1,
+        "request_hash": "1823a4fc39cde36bfc65aa93e1240c1df2e5439b3903f00f2aac403299ee6fc9",
+        "reserved_tokens": 13267,
+        "response_hash": "69afd2d2da5aa649751d780baade5d138903e6ae339be847cc11a3738092adfd",
+        "status": "succeeded",
+        "total_tokens": 3223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 229,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "e2c94271-dc4e-4f50-9a68-b68b77f6b131",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 223,
+        "provider_attempt": 1,
+        "request_hash": "9e2231679031365b380f2dfe8a3e0daba31d16524ee08c835cf15e37c0ecfeda",
+        "reserved_tokens": 1695,
+        "response_hash": "697cac4434cdf5e67e9639d6c9b2975ed69f9e114770e72b65193f85bc20a40c",
+        "status": "succeeded",
+        "total_tokens": 229,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3507,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "93277fa1-11fd-4c25-ad8c-905a933990ac",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3395,
+        "provider_attempt": 1,
+        "request_hash": "2b03791f23778d78d4acf09806ee4c19512e7751a9aee0d1f0e7f7009a11cc86",
+        "reserved_tokens": 14274,
+        "response_hash": "54d0f372b768975e28c1e23dc95c387fd6ada8fa02f41f44d18aac5fc48c2eb0",
+        "status": "succeeded",
+        "total_tokens": 3507,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3829,
+        "completion_tokens": 68,
+        "error_code": null,
+        "id": "9ff405cf-52a0-414f-9297-aa9e59e11bc8",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3761,
+        "provider_attempt": 1,
+        "request_hash": "e6ec782ed28776a712a670d8b9cb8fcd36cfb277e67f9dd9ffd32cfe9a1a1fb2",
+        "reserved_tokens": 15544,
+        "response_hash": "5c8ffd38f1701f6e97b8fa27400d095d9024511855ca8cf6fdc8878479fa2d03",
+        "status": "succeeded",
+        "total_tokens": 3829,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5064,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "148d8d6e-c533-4f48-97b0-6369b39a219c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4040,
+        "provider_attempt": 1,
+        "request_hash": "76b7b85bdc4873f5b7a21aa81d81b9236376233b9624feb363557ec0e0e523e4",
+        "reserved_tokens": 16513,
+        "response_hash": "43ba2e3c8fc97ccacd7281bdedee08dbb723789e9237b7b2f9d854e689369240",
+        "status": "succeeded",
+        "total_tokens": 5064,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 5090,
+        "completion_tokens": 890,
+        "error_code": null,
+        "id": "c310dbf1-58df-4805-8536-5808b69a5c81",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4200,
+        "provider_attempt": 1,
+        "request_hash": "e55971a9b1ecaa99f29c5349687f722c037182fb05893ae2dddf1c0650089a03",
+        "reserved_tokens": 17250,
+        "response_hash": "1be67c3527e771ac9fdc80b75be3b6602c42a385096add59cea0e5d7665c1161",
+        "status": "succeeded",
+        "total_tokens": 5090,
+        "turn": 5,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2767,
+        "completion_tokens": 790,
+        "error_code": null,
+        "id": "4385e640-4b89-4ce7-993d-5dfa1851f964",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1977,
+        "provider_attempt": 1,
+        "request_hash": "b50a4e288673041ff89d49efa820d7cee1e73a0f70b944f82cedb9af465f9ef8",
+        "reserved_tokens": 8755,
+        "response_hash": "3d701e185cf61e1cb96ba394397893091c2884ccc654d47b37e63f9f1398bd9c",
+        "status": "succeeded",
+        "total_tokens": 2767,
+        "turn": 6,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_d74eb3509aa04a1ca84ed3b7",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-761",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-061-error"
+          ],
+          "summary": "ERR-761 只表示结算对账校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:1:b5fd67a804acb1cf",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_7c6b1e0961394d868134a9ef",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-061-e2"
+          ],
+          "hits": [
+            {
+              "content": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。",
+              "path": "synthetic://development/dev-s02-061/DS02-FAULT_DIAGNOSIS-061"
+            }
+          ],
+          "summary": "结算对账的过期条件为 464，备用值 194 不生效。当前版本 D-rev-63。 仅在最终汇总时四舍五入到分。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:2:d0c34352efbeb0c7",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_f53c9edb0aa74b689dfbbd90",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "1d39148e-3da0-441b-9ffd-e633baf6c2f1:dynamic:3:68a6be5681e1d67a",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 3
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 23709,
+    "turns": 6,
+    "verifier_accepted": null
+  }
+}

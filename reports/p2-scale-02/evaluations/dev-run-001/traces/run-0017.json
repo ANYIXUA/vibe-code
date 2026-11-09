@@ -1,0 +1,1029 @@
+{
+  "case_id": "dev-s02-005",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_output_rejected",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "grep_search_pattern",
+    "view_source_code",
+    "search_knowledge_base",
+    "knowledge_search"
+  ],
+  "executed_tools": [
+    "grep_search_pattern",
+    "view_source_code",
+    "search_knowledge_base",
+    "knowledge_search"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow",
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The query regarding the expiration condition of bill reconciliation, equivalence between default values and explicit zero values, and boundary judgment was addressed by direct source code observation. The source code confirms that the expiration condition is set to 72 (limit_5 = 72), with a version of D-rev-7. The default value is used for missing fields, while an explicit zero value indicates disabled behavior. No supporting documentation was found in the knowledge base or docs search due to fixture mismatch, but the source code provides the definitive value and logic. All assertions are grounded in the observed synthetic snapshot.\",\"tool_call\":null,\"final_answer\":\"在合成快照中，账单核对的过期条件由 limit_5 = 72 定义，当前版本为 D-rev-7。备用值 26 不生效。字段缺省使用默认值，而显式零值表示禁用。此逻辑直接来源于文件 synthetic/development/账单核对/limit_5.py 的第1行内容。由于知识库与文档检索因未匹配声明的fixture而失败，该边界判断的文档支持缺失，但源码提供了明确的值与前提。\",\"tool_claims\":[{\"text\":\"账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"dev-s02-005-source\"]}]}}",
+  "evidence_refs": [
+    "dev-s02-005-source"
+  ],
+  "verifier_accepted": true,
+  "turns": 6,
+  "duration_ms": 28736.4232998807,
+  "token_usage": 20082,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-CODE_RETRIEVAL-005：核查账单核对的过期条件，并判断字段缺省与显式零值是否等价，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_5，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 8,
+        "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d",
+        "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "limit_5"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/账单核对/limit_5.py",
+                "line_number": 1,
+                "text": "limit_5"
+              }
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf",
+        "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "synthetic/development/账单核对/limit_5.py",
+          "line_start": 1,
+          "line_end": 1
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf",
+          "tool_name": "view_source_code",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-005-source"
+            ],
+            "file_path": "synthetic/development/账单核对/limit_5.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+              }
+            ],
+            "summary": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested search_knowledge_base.",
+        "turn_limit": 8,
+        "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: search_knowledge_base.",
+      "payload": {
+        "turn": 3,
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd",
+        "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov",
+        "tool": "search_knowledge_base"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd",
+        "tool": "search_knowledge_base",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "账单核对 过期条件 字段缺省 显式零值 等价性 边界判断"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 3,
+        "observation": {
+          "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd",
+          "tool_name": "search_knowledge_base",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 3,
+          "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 4,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested knowledge_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: knowledge_search.",
+      "payload": {
+        "turn": 4,
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7",
+        "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt",
+        "tool": "knowledge_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7",
+        "tool": "knowledge_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "账单核对 过期条件 字段缺省 显式零值 等价性 边界判断",
+          "top_k": 3
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 4,
+        "observation": {
+          "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7",
+          "tool_name": "knowledge_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 4,
+          "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt"
+        }
+      }
+    },
+    {
+      "event": "model_output_rejected",
+      "stage": "agent_runtime",
+      "message": "Model response rejected without execution.",
+      "payload": {
+        "turn": 5,
+        "correction_scheduled": true,
+        "correction_budget_remaining": 1
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 6,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 6
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The query regarding the expiration condition of bill reconciliation, equivalence between default values and explicit zero values, and boundary judgment was addressed by direct source code observation. The source code confirms that the expiration condition is set to 72 (limit_5 = 72), with a version of D-rev-7. The default value is used for missing fields, while an explicit zero value indicates disabled behavior. No supporting documentation was found in the knowledge base or docs search due to fixture mismatch, but the source code provides the definitive value and logic. All assertions are grounded in the observed synthetic snapshot.\",\"tool_call\":null,\"final_answer\":\"在合成快照中，账单核对的过期条件由 limit_5 = 72 定义，当前版本为 D-rev-7。备用值 26 不生效。字段缺省使用默认值，而显式零值表示禁用。此逻辑直接来源于文件 synthetic/development/账单核对/limit_5.py 的第1行内容。由于知识库与文档检索因未匹配声明的fixture而失败，该边界判断的文档支持缺失，但源码提供了明确的值与前提。\",\"tool_claims\":[{\"text\":\"账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"dev-s02-005-source\"]}]}}",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "合成任务 DS02-CODE_RETRIEVAL-005：核查账单核对的过期条件，并判断字段缺省与显式零值是否等价，给出文档支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_5，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The query regarding the expiration condition of bill reconciliation, equivalence between default values and explicit zero values, and boundary judgment was addressed by direct source code observation. The source code confirms that the expiration condition is set to 72 (limit_5 = 72), with a version of D-rev-7. The default value is used for missing fields, while an explicit zero value indicates disabled behavior. No supporting documentation was found in the knowledge base or docs search due to fixture mismatch, but the source code provides the definitive value and logic. All assertions are grounded in the observed synthetic snapshot.\",\"tool_call\":null,\"final_answer\":\"在合成快照中，账单核对的过期条件由 limit_5 = 72 定义，当前版本为 D-rev-7。备用值 26 不生效。字段缺省使用默认值，而显式零值表示禁用。此逻辑直接来源于文件 synthetic/development/账单核对/limit_5.py 的第1行内容。由于知识库与文档检索因未匹配声明的fixture而失败，该边界判断的文档支持缺失，但源码提供了明确的值与前提。\",\"tool_claims\":[{\"text\":\"账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf\",\"claim_type\":\"succeeded\",\"evidence_refs\":[\"dev-s02-005-source\"]}]}}",
+          "tool_results": [
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [],
+                "matches": [
+                  {
+                    "file_path": "synthetic/development/账单核对/limit_5.py",
+                    "line_number": 1,
+                    "text": "limit_5"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l"
+            },
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-005-source"
+                ],
+                "file_path": "synthetic/development/账单核对/limit_5.py",
+                "lines": [
+                  {
+                    "line_number": 1,
+                    "text": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+                  }
+                ],
+                "summary": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I"
+            },
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov"
+            },
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [],
+                "matches": [
+                  {
+                    "file_path": "synthetic/development/账单核对/limit_5.py",
+                    "line_number": 1,
+                    "text": "limit_5"
+                  }
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l"
+            },
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "dev-s02-005-source"
+                ],
+                "file_path": "synthetic/development/账单核对/limit_5.py",
+                "lines": [
+                  {
+                    "line_number": 1,
+                    "text": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+                  }
+                ],
+                "summary": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I"
+            },
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd",
+              "tool_name": "search_knowledge_base",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 3,
+              "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov"
+            },
+            {
+              "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7",
+              "tool_name": "knowledge_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "error_code": "EVAL_FIXTURE_UNMATCHED",
+                "summary": "No declared fixture matched the tool invocation."
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 4,
+              "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 8,
+              "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I"
+            },
+            {
+              "turn": 3,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested search_knowledge_base.",
+              "turn_limit": 8,
+              "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov"
+            },
+            {
+              "turn": 4,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested knowledge_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt"
+            },
+            {
+              "turn": 5,
+              "action": "protocol_error",
+              "reason_codes": [
+                "MODEL_PROTOCOL_REJECTED"
+              ],
+              "turn_limit": 8,
+              "correction_scheduled": true
+            },
+            {
+              "turn": 6,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 2,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd"
+    },
+    {
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7"
+    },
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:1:cb35b8244e72c92d",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [],
+        "matches": [
+          {
+            "file_path": "synthetic/development/账单核对/limit_5.py",
+            "line_number": 1,
+            "text": "limit_5"
+          }
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "Fgs53tOrQf9eikQ1TjHwoZU8DFLL4J6l"
+    },
+    {
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:2:f20dca8984ed4ddf",
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "dev-s02-005-source"
+        ],
+        "file_path": "synthetic/development/账单核对/limit_5.py",
+        "lines": [
+          {
+            "line_number": 1,
+            "text": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+          }
+        ],
+        "summary": "limit_5 = 72  # 账单核对的过期条件为 72，备用值 26 不生效。当前版本 D-rev-7。 缺省使用默认值而零值表示禁用。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "CBsPt073gVXY0j8luBHmLCIrhQxzrv8I"
+    },
+    {
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:3:09e7ad8cf10cf3cd",
+      "tool_name": "search_knowledge_base",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 3,
+      "model_tool_call_id": "QA6d69ayKaBGy7m8IGFAWgOwTOGZ1Kov"
+    },
+    {
+      "tool_call_id": "a7172b31-b88d-483a-8210-f561ef73bab4:dynamic:4:dc7eec8d83b266f7",
+      "tool_name": "knowledge_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "error_code": "EVAL_FIXTURE_UNMATCHED",
+        "summary": "No declared fixture matched the tool invocation."
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 4,
+      "model_tool_call_id": "0DSch4qxszNz6rOtHsSfqDWWQYBJA2bt"
+    }
+  ],
+  "fixture_unmatched_records": [
+    {
+      "tool_name": "search_knowledge_base",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 3
+    },
+    {
+      "tool_name": "knowledge_search",
+      "mismatch_reason": "tool_undeclared",
+      "invocation_index": 4
+    }
+  ],
+  "model_call_records": [
+    {
+      "id": "246a1cba-55ff-473c-b202-6ee753e78643",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f3bb7622fb7309e7071e65f3e20fd30c1314bcbd83de9cc50e9057f0f549f900",
+      "response_hash": "a9d74a08a168271f246206dd1c244d165a061325d392b3bda4469fd80c7a2d6b",
+      "reserved_tokens": 13130,
+      "charged_tokens": 2446,
+      "prompt_tokens": 2423,
+      "completion_tokens": 23,
+      "total_tokens": 2446,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "b9e4cdec-8a61-4095-8eb1-aae14c83965c",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "1c2613f0334f247ca339c4550f2634f52d4446c897035bf1423a6756d9a04802",
+      "response_hash": "ff603ed2d8c340a786036f657a8c2f93824c7b7f9f29cfb611b49d02c7b910d2",
+      "reserved_tokens": 1625,
+      "charged_tokens": 225,
+      "prompt_tokens": 220,
+      "completion_tokens": 5,
+      "total_tokens": 225,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "62b9ec9e-957c-4c79-8366-43943d711708",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "781ae03d53a2948e48a7db5b2d8947a69fdc91fba652e65a973ab776678e6f69",
+      "response_hash": "add7677c8bc45fc7a432b26b1064a49f98ec2d76d37bb5b05b60c8f6a99eed94",
+      "reserved_tokens": 14095,
+      "charged_tokens": 2728,
+      "prompt_tokens": 2679,
+      "completion_tokens": 49,
+      "total_tokens": 2728,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "fbfe30d9-281d-473c-af09-77de4cab03dd",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "5c4e24d235befc317ac0ab4fd5d44862091746c07c24836b1b4d256f34667383",
+      "response_hash": "6e501f34acbb4c4b3f069865089e3b41817eada08fd2745e9fd77f79b9fca440",
+      "reserved_tokens": 15451,
+      "charged_tokens": 3119,
+      "prompt_tokens": 3072,
+      "completion_tokens": 47,
+      "total_tokens": 3119,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "068122f5-5d84-476e-b8c2-9721cbe78a0f",
+      "turn": 4,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "9cc8a676d337e9046a877eced119f5c9c550ca86cbeb884cb635386fd8611255",
+      "response_hash": "c78cfe262aa0dd2e71083d9031c702505a1890da90b95699f102446db8a50b2d",
+      "reserved_tokens": 16466,
+      "charged_tokens": 3385,
+      "prompt_tokens": 3333,
+      "completion_tokens": 52,
+      "total_tokens": 3385,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "1c3cc11c-b27d-4617-847f-1ab212a0efe6",
+      "turn": 5,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "3e0d3f2f64298c1857317d3dfbeede440ce399b2140b2c42a571aef692f042d1",
+      "response_hash": "46c5fb61931df189cb6d6bb202aef4c547ab32854e13c0a62827c931360ad1e3",
+      "reserved_tokens": 17480,
+      "charged_tokens": 4217,
+      "prompt_tokens": 3597,
+      "completion_tokens": 620,
+      "total_tokens": 4217,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "9f7b9630-63ad-495c-bf89-f89c565b6a16",
+      "turn": 6,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "9c126d6343dc7ff35a9e57ee514c858e5719375b335923503c4d10bad195bdc9",
+      "response_hash": "365409ef26dcdbcb5d548d20e53d724b4bc876c8369efd7981eff82dfeb9ce37",
+      "reserved_tokens": 17497,
+      "charged_tokens": 3962,
+      "prompt_tokens": 3570,
+      "completion_tokens": 392,
+      "total_tokens": 3962,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

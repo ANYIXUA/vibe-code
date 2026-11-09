@@ -1,0 +1,855 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-059",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "knowledge_search"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "knowledge_search"
+    ],
+    "case_id": "dev-s02-059",
+    "duration_ms": 25849.24090001732,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-059：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。先 error_code_query 查询 ERR-759，再查 DS02-FAULT_DIAGNOSIS-059 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+          "tool": "error_code_query",
+          "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-759"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-759",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-059-error"
+              ],
+              "summary": "ERR-759 只表示发货限流校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+          "tool": "knowledge_search",
+          "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-059 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-059-e2"
+              ],
+              "hits": [
+                {
+                  "content": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。",
+                  "path": "synthetic://development/dev-s02-059/DS02-FAULT_DIAGNOSIS-059"
+                }
+              ],
+              "summary": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_output_rejected",
+        "message": "Model response rejected without execution.",
+        "payload": {
+          "correction_budget_remaining": 1,
+          "correction_scheduled": true,
+          "turn": 3
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-759 仅表示发货限流校验未满足；合成快照文档给出保留时长 450（备用值 188 不生效，版本 D-rev-61），并区分迟到数据进入补算、重复数据被丢弃。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-059-error",
+            "dev-s02-059-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-059-error"
+              ],
+              "text": "ERR-759 的含义是“校验未满足”",
+              "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-059-e2"
+              ],
+              "text": "发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61；迟到数据进入补算而重复数据被丢弃",
+              "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+              "tool_name": "knowledge_search"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "ERR-759 仅表示发货限流校验未满足；合成快照文档给出保留时长 450（备用值 188 不生效，版本 D-rev-61），并区分迟到数据进入补算、重复数据被丢弃。根因未确认，不能推断已恢复。",
+          "evidence_refs": [
+            "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+            "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-059-error",
+                "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d"
+              ],
+              "text": "ERR-759 的含义是“校验未满足”",
+              "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-059-e2",
+                "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+              ],
+              "text": "发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61",
+              "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+              "tool_name": "knowledge_search"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-059-e2",
+                "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+              ],
+              "text": "迟到数据进入补算而重复数据被丢弃",
+              "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+              "tool_name": "knowledge_search"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 5,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+            "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-759 的含义是“校验未满足”，这是错误码层面的定义，不等于已定位到具体根因。\n\n2) 发货限流保留时长：发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61。\n\n3) 迟到数据与重复数据的边界：迟到数据进入补算而重复数据被丢弃。\n\n4) 边界判断：保留时长以 450 为准（188 为不生效的备用值，版本 D-rev-61）；在保留窗口内到达的迟到数据走补算路径，重复数据则被丢弃。\n\n5) 结论限制：以上仅为合成快照中的文档口径，ERR-759 只说明校验未满足，不能据此推断具体根因，也不能推断系统已恢复。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "protocol_error",
+                "correction_scheduled": true,
+                "reason_codes": [
+                  "MODEL_PROTOCOL_REJECTED"
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-759 仅表示发货限流校验未满足；合成快照文档给出保留时长 450（备用值 188 不生效，版本 D-rev-61），并区分迟到数据进入补算、重复数据被丢弃。根因未确认，不能推断已恢复。",
+                "evidence_refs": [
+                  "dev-s02-059-error",
+                  "dev-s02-059-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-059-error"
+                    ],
+                    "text": "ERR-759 的含义是“校验未满足”",
+                    "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-059-e2"
+                    ],
+                    "text": "发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61；迟到数据进入补算而重复数据被丢弃",
+                    "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+                    "tool_name": "knowledge_search"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-759 仅表示发货限流校验未满足；合成快照文档给出保留时长 450（备用值 188 不生效，版本 D-rev-61），并区分迟到数据进入补算、重复数据被丢弃。根因未确认，不能推断已恢复。",
+                "evidence_refs": [
+                  "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+                  "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-059-error",
+                      "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d"
+                    ],
+                    "text": "ERR-759 的含义是“校验未满足”",
+                    "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-059-e2",
+                      "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+                    ],
+                    "text": "发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61",
+                    "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+                    "tool_name": "knowledge_search"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-059-e2",
+                      "tool:ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a"
+                    ],
+                    "text": "迟到数据进入补算而重复数据被丢弃",
+                    "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+                    "tool_name": "knowledge_search"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-759 的含义是“校验未满足”，这是错误码层面的定义，不等于已定位到具体根因。\n\n2) 发货限流保留时长：发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61。\n\n3) 迟到数据与重复数据的边界：迟到数据进入补算而重复数据被丢弃。\n\n4) 边界判断：保留时长以 450 为准（188 为不生效的备用值，版本 D-rev-61）；在保留窗口内到达的迟到数据走补算路径，重复数据则被丢弃。\n\n5) 结论限制：以上仅为合成快照中的文档口径，ERR-759 只说明校验未满足，不能据此推断具体根因，也不能推断系统已恢复。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-759",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-059-error"
+                  ],
+                  "summary": "ERR-759 只表示发货限流校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-059-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。",
+                      "path": "synthetic://development/dev-s02-059/DS02-FAULT_DIAGNOSIS-059"
+                    }
+                  ],
+                  "summary": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-759",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-059-error"
+                  ],
+                  "summary": "ERR-759 只表示发货限流校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-059-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。",
+                      "path": "synthetic://development/dev-s02-059/DS02-FAULT_DIAGNOSIS-059"
+                    }
+                  ],
+                  "summary": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-059：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。先 error_code_query 查询 ERR-759，再查 DS02-FAULT_DIAGNOSIS-059 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_output_rejected",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-059-error",
+      "dev-s02-059-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "knowledge_search"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-759 的含义是“校验未满足”，这是错误码层面的定义，不等于已定位到具体根因。\n\n2) 发货限流保留时长：发货限流的保留时长为 450，备用值 188 不生效；当前版本 D-rev-61。\n\n3) 迟到数据与重复数据的边界：迟到数据进入补算而重复数据被丢弃。\n\n4) 边界判断：保留时长以 450 为准（188 为不生效的备用值，版本 D-rev-61）；在保留窗口内到达的迟到数据走补算路径，重复数据则被丢弃。\n\n5) 结论限制：以上仅为合成快照中的文档口径，ERR-759 只说明校验未满足，不能据此推断具体根因，也不能推断系统已恢复。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+        "tool_name": "knowledge_search"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "68555b89-9ac1-4117-9baf-6906761973ec",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "a82afd9987ff51144d88a87e0bc1d2fc642a7361243c252e13054334309ef56a",
+        "reserved_tokens": 1686,
+        "response_hash": "7402e05c3c05305ed8ef65e15aa6e22808cd023338fff5b707e39c55ec692468",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3220,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "3bdbeb88-7700-4908-b424-e28c4fe3e331",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "bd089247d748ce2b0ab4814894efcc703c9a660c8c4e21e05a7f8963636d919c",
+        "reserved_tokens": 13258,
+        "response_hash": "79358b6f531faa70368ec5cbe15bfd89fbc2cb70d70c5ebd6b985dca5bb387bd",
+        "status": "succeeded",
+        "total_tokens": 3220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3505,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "799fa640-a4cf-4657-ae62-a62a17c8aac1",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3393,
+        "provider_attempt": 1,
+        "request_hash": "abb7525961d6879be03296899f366613d3d23c2f73149d80e492916d50d2a3e2",
+        "reserved_tokens": 14265,
+        "response_hash": "8b68078bb0d8bda49e841c412818a4a1bcc3e5a79a0404931d8a92b9bbf3bd9b",
+        "status": "succeeded",
+        "total_tokens": 3505,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4792,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "0872bb8e-db36-457f-9b28-e47c0de6022b",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3768,
+        "provider_attempt": 1,
+        "request_hash": "ef222fc2f180755e1eae76fde8cb4e5c8b0fbf773301c9652fd727e0cd61ea75",
+        "reserved_tokens": 15553,
+        "response_hash": "77c2ea83da4e6f634095abf2d18a4e9222d14213f257f31eb389f761a0520d9a",
+        "status": "succeeded",
+        "total_tokens": 4792,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4612,
+        "completion_tokens": 684,
+        "error_code": null,
+        "id": "84e29435-1aff-45cf-916c-2a7d97d66c96",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3928,
+        "provider_attempt": 1,
+        "request_hash": "ad5ec88d731a28b4f84e360b730b6d3d4f7c6acd41c9e9a14a4c59a9dd5bffe9",
+        "reserved_tokens": 16290,
+        "response_hash": "04fa8f8696d18c2c5cd48cd6abde2317d93083554e70c10a0aee6ceda1b923a6",
+        "status": "succeeded",
+        "total_tokens": 4612,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2641,
+        "completion_tokens": 784,
+        "error_code": null,
+        "id": "ffb8a7a2-e52e-4469-9b56-986ab1527a90",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1857,
+        "provider_attempt": 1,
+        "request_hash": "3f981538a170d06425673313a33c98ed9bcc82ab5370d5a5e882a66fd932c9b6",
+        "reserved_tokens": 8872,
+        "response_hash": "3ec6edbf5c42232a0581b8c268468bf79b5d903199d8426add56a25b40cd8d86",
+        "status": "succeeded",
+        "total_tokens": 2641,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_97a73c057dbf4e46832039c6",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-759",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-059-error"
+          ],
+          "summary": "ERR-759 只表示发货限流校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:1:f7709f6d6833ad1d",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_f0cbcc48b56746fb9d2c0a9b",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-059-e2"
+          ],
+          "hits": [
+            {
+              "content": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。",
+              "path": "synthetic://development/dev-s02-059/DS02-FAULT_DIAGNOSIS-059"
+            }
+          ],
+          "summary": "发货限流的保留时长为 450，备用值 188 不生效。当前版本 D-rev-61。 迟到数据进入补算而重复数据被丢弃。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "ab849f32-7b8c-4da2-87bc-8577b8d96f05:dynamic:2:01bd829fbd958f4a",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 18996,
+    "turns": 5,
+    "verifier_accepted": true
+  }
+}

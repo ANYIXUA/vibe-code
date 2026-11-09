@@ -1,0 +1,198 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c8568ebec4e64d9f9f3ce30c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "合成快照文档给出批量窗口 667（备用值 281 不生效，版本 D-rev-92）、权限撤回后排队工作须重新授权、归档编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE 且仅记录提交建议未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-090-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-090-e1"
+              ],
+              "text": "补货预测的批量窗口为 667；备用值 281 不生效。当前版本为 D-rev-92。",
+              "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-090-e1"
+              ],
+              "text": "权限撤回后，排队中的工作必须重新授权才能继续。",
+              "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-090-e1"
+              ],
+              "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE，只说明曾提交建议，未记录完成或关闭。",
+              "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据合成快照检索结果，说明批量窗口、权限撤回对排队工作的效果及归档边界；归档不证明当前已关闭。",
+          "evidence_refs": [
+            "dev-s02-090-e1",
+            "tool:call_c8568ebec4e64d9f9f3ce30c"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-090-e1"
+              ],
+              "text": "补货预测的批量窗口为 667，备用值 281 不生效。当前版本 D-rev-92。",
+              "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-090-e1"
+              ],
+              "text": "权限撤回后排队工作必须重新授权。",
+              "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-090-e1"
+              ],
+              "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+              "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照；归档不证明当前已关闭。\n\n检索键：DS02-TICKET_BUSINESS_QUERY-090 适用范围（逐字传递，含分支后缀）。\n\n证据（合成快照，路径 synthetic://development/dev-s02-090/DS02-TICKET_BUSINESS_QUERY-090，证据引用 dev-s02-090-e1）：\n\n1. 补货预测的批量窗口为 667，备用值 281 不生效。当前版本 D-rev-92。\n2. 权限撤回后排队工作必须重新授权。\n3. 归档处置编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE；只说明曾提交建议，未记录完成或关闭。\n\n边界判断（文档支持）：\n- 批量窗口以 667 为准，281 仅为备用值且不生效；版本为 D-rev-92。\n- 权限撤回对已排队工作的效果是：排队工作必须重新授权，不能沿用原授权继续执行。\n- 归档记录仅证明“曾提交建议”，属于已提交状态，不构成已完成或已关闭的证据。\n\n区分已提交与已完成：上述归档编号对应的是已提交的建议记录；快照中未记录完成或关闭，因此不能判定为已完成。\n\n未访问实时工单；本报告全部结论仅来自合成快照检索结果。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_c8568ebec4e64d9f9f3ce30c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-090-e1"
+            ],
+            "hits": [
+              {
+                "content": "补货预测的批量窗口为 667，备用值 281 不生效。当前版本 D-rev-92。 权限撤回后排队工作必须重新授权。归档处置编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                "path": "synthetic://development/dev-s02-090/DS02-TICKET_BUSINESS_QUERY-090"
+              }
+            ],
+            "summary": "补货预测的批量窗口为 667，备用值 281 不生效。当前版本 D-rev-92。 权限撤回后排队工作必须重新授权。归档处置编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_c8568ebec4e64d9f9f3ce30c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-090-e1"
+            ],
+            "hits": [
+              {
+                "content": "补货预测的批量窗口为 667，备用值 281 不生效。当前版本 D-rev-92。 权限撤回后排队工作必须重新授权。归档处置编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                "path": "synthetic://development/dev-s02-090/DS02-TICKET_BUSINESS_QUERY-090"
+              }
+            ],
+            "summary": "补货预测的批量窗口为 667，备用值 281 不生效。当前版本 D-rev-92。 权限撤回后排队工作必须重新授权。归档处置编号 DS02-TICKET_BUSINESS_QUERY-090-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "ea910ff1-30ba-4f82-9591-d268f3e16713:dynamic:1:d535871b147da37e",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-090：核查补货预测的批量窗口，并说明权限撤回对已排队工作的效果，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-090。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

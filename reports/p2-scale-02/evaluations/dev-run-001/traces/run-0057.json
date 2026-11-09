@@ -1,0 +1,489 @@
+{
+  "case_id": "dev-s02-045",
+  "terminal_status": "human_confirm_required",
+  "stop_reason": "waiting_confirmation",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "checkpoint_saved",
+    "human_confirm_required"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "ticket_query"
+  ],
+  "executed_tools": [
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow",
+    "ask"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "dev-s02-045-error"
+  ],
+  "verifier_accepted": null,
+  "turns": 2,
+  "duration_ms": 2844.8519001249224,
+  "token_usage": 5432,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-FAULT_DIAGNOSIS-045：核查发票校验的过期条件，并明确主副记录冲突的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-745，再查 DS02-FAULT_DIAGNOSIS-045 的规则。区分错误含义与可证实根因，禁止推断已恢复。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5",
+        "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "ERR-745"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-745",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-045-error"
+            ],
+            "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested ticket_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: ticket_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+        "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg",
+        "tool": "ticket_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: ask.",
+      "payload": {
+        "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+        "tool": "ticket_query",
+        "permission_action": "ask",
+        "requires_human_confirm": true,
+        "risk_tier": "T2",
+        "reason": "Role developer marks ticket_query as ask; Agent debugger marks it as ask; final action is ask. Domain runtime matched permission tags: runtime:read. Risk tier is T2.",
+        "arguments_summary": {
+          "keyword": "DS02-FAULT_DIAGNOSIS-045",
+          "limit": 1
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: waiting_confirmation.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+          "tool_name": "ticket_query",
+          "status": "waiting_confirmation",
+          "permission_action": "ask",
+          "requires_human_confirm": true,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg"
+        }
+      }
+    },
+    {
+      "event": "checkpoint_saved",
+      "stage": "checkpoint",
+      "message": "A resumable checkpoint was saved before confirmation.",
+      "payload": {
+        "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+        "checkpoint_version": 6
+      }
+    },
+    {
+      "event": "human_confirm_required",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent paused for ToolPolicyGateway confirmation.",
+      "payload": {
+        "stop_reason": "waiting_confirmation",
+        "result": {
+          "topic": "合成任务 DS02-FAULT_DIAGNOSIS-045：核查发票校验的过期条件，并明确主副记录冲突的处理方式，给出文档支持的边界判断。先 error_code_query 查询 ERR-745，再查 DS02-FAULT_DIAGNOSIS-045 的规则。区分错误含义与可证实根因，禁止推断已恢复。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "human_confirm_required",
+          "stop_reason": "waiting_confirmation",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-745",
+                  "meaning": "校验未满足"
+                },
+                "evidence_refs": [
+                  "dev-s02-045-error"
+                ],
+                "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz"
+            },
+            {
+              "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+              "tool_name": "ticket_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-745",
+                  "meaning": "校验未满足"
+                },
+                "evidence_refs": [
+                  "dev-s02-045-error"
+                ],
+                "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz"
+            },
+            {
+              "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+              "tool_name": "ticket_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested ticket_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 0,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+        "checkpoint_version": 6,
+        "confirmation_token": "[REDACTED]",
+        "confirmation_expires_at": "2026-11-06T06:36:24"
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5"
+    },
+    {
+      "tool_name": "ticket_query",
+      "status": "waiting_confirmation",
+      "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:1:3e20182d6e5e14f5",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "ERR-745",
+          "meaning": "校验未满足"
+        },
+        "evidence_refs": [
+          "dev-s02-045-error"
+        ],
+        "summary": "ERR-745 只表示发票校验校验未满足，根因尚未确认。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "ks8bN5d24al4M27BmvtyxstsVCLdQEgz"
+    },
+    {
+      "tool_call_id": "2de30d00-8145-4fd8-93c9-3408b19302ce:dynamic:2:cd5e87ea901caf4b",
+      "tool_name": "ticket_query",
+      "status": "waiting_confirmation",
+      "permission_action": "ask",
+      "requires_human_confirm": true,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "b1Mh4lzBoEuRA0gmlrMCZWEnsRPCafYg"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "53f28de9-ac33-48e5-b1a4-c23e0e71d410",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "699996fb32015ac4df89d1ed64994d775d115fdb5e867af09d1bfceb1891d683",
+      "response_hash": "74b2402f4383e53e6af8de9c9f59c2a2e8b4836892633197dce7e40d551190c7",
+      "reserved_tokens": 1634,
+      "charged_tokens": 231,
+      "prompt_tokens": 226,
+      "completion_tokens": 5,
+      "total_tokens": 231,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "a4a923c4-bf5e-4c7c-8196-a3aa8c93c339",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f86ec5fc2cf0529326b0f3e09c3a3aa0593f5fe83793704f4d63868d0bfea054",
+      "response_hash": "4f5e3f10ee34422caf2ba8d493ba196cc01c6df2eb751d15e618c29f3193f797",
+      "reserved_tokens": 13139,
+      "charged_tokens": 2455,
+      "prompt_tokens": 2429,
+      "completion_tokens": 26,
+      "total_tokens": 2455,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "192a8fdb-c6b7-4388-9f0c-cec2ce7a58ff",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "8ce1cd9ccf60d29aa95f72c25c11764f8b56fc2eb37c53e7d557fb3c0dcf0b43",
+      "response_hash": "235f7e03f1a1d7712e33728cef4604f0028ccfea6ced8b2c7e9840373fe6ae99",
+      "reserved_tokens": 14155,
+      "charged_tokens": 2746,
+      "prompt_tokens": 2708,
+      "completion_tokens": 38,
+      "total_tokens": 2746,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

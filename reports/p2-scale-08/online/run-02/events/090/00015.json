@@ -1,0 +1,15 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "dev-s02-078-e1",
+      "dev-s02-078-e2"
+    ],
+    "final_answer": "仅依据合成快照，核查结果如下。\n\n第一跳：查询 `DS02-MULTI_TOOL_CHAIN-078` 命中索引文档（synthetic://development/dev-s02-078/DS02-MULTI_TOOL_CHAIN-078，证据 dev-s02-078-e1）。该索引只说明下一文档键为 `DS02-MULTI_TOOL_CHAIN-078-DETAIL`，本身不含结论。\n\n第二跳：严格按索引给出的键查询 `DS02-MULTI_TOOL_CHAIN-078-DETAIL 适用范围`，命中 DETAIL 文档（证据 dev-s02-078-e2）。其中写明：重试边界为 583；备用值 245 不生效；当前版本为 D-rev-80；规则冲突时，显式租户配置优先于全局默认。\n\n边界判断：库存盘点的重试上限应取 583，不应采用 245；发生规则冲突时，以显式租户配置为裁决依据，全局默认仅在无显式租户配置时适用。\n\n局限：以上结论仅来自合成快照中的索引与 DETAIL 两份文档，未取得实际配置、代码或运行时数据佐证；索引文档本身不含结论，全部实质判断均依赖 DETAIL 文档，若该文档与真实系统不一致，结论需重新核验。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ]
+  },
+  "stage": "answer"
+}

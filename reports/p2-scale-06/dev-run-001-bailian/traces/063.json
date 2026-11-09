@@ -1,0 +1,958 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-051",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "knowledge_search",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-051",
+    "duration_ms": 12328.641100088134,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-051：核查支付清算的保留时长，并区分业务时间与服务器时间，给出文档支持的边界判断。先 error_code_query 查询 ERR-751，再查 DS02-FAULT_DIAGNOSIS-051 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+          "tool": "error_code_query",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-751"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-751",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-051-error"
+              ],
+              "summary": "ERR-751 只表示支付清算校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-051 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-051-e2"
+              ],
+              "hits": [
+                {
+                  "content": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。",
+                  "path": "synthetic://development/dev-s02-051/DS02-FAULT_DIAGNOSIS-051"
+                }
+              ],
+              "summary": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+          "tool": "knowledge_search",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-051 适用范围 保留时长 业务事件时间 服务器时间 边界",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+          "turn": 4
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-051 适用范围 服务器时间 业务事件时间 边界判断"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 4
+          },
+          "turn": 4
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_f5492fc0d4184b60a92e9db3",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: duplicate_tool_call.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_f5492fc0d4184b60a92e9db3",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 5,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 2,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-751",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-051-error"
+                  ],
+                  "summary": "ERR-751 只表示支付清算校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-051-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。",
+                      "path": "synthetic://development/dev-s02-051/DS02-FAULT_DIAGNOSIS-051"
+                    }
+                  ],
+                  "summary": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 4
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "duplicate_tool_call",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-751",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-051-error"
+                  ],
+                  "summary": "ERR-751 只表示支付清算校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-051-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。",
+                      "path": "synthetic://development/dev-s02-051/DS02-FAULT_DIAGNOSIS-051"
+                    }
+                  ],
+                  "summary": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 3
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 4
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-051：核查支付清算的保留时长，并区分业务时间与服务器时间，给出文档支持的边界判断。先 error_code_query 查询 ERR-751，再查 DS02-FAULT_DIAGNOSIS-051 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {}
+          },
+          "stop_reason": "duplicate_tool_call"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-051-error",
+      "dev-s02-051-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "knowledge_search",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 3,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "invocation_index": 4,
+        "mismatch_reason": "fixture_exhausted",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 226,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "68238bfd-87ad-4da5-ba1e-8e457d1c282f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 220,
+        "provider_attempt": 1,
+        "request_hash": "1db5e2290220329c7b93d185bc9c33199c63159570e76cc40cd28342f889cc5d",
+        "reserved_tokens": 1689,
+        "response_hash": "feedfc4b62dbee02478d9783afaf6e7d19ab6277ec21a7a58c27f147dfd701d8",
+        "status": "succeeded",
+        "total_tokens": 226,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3220,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "7b06ac24-df22-487d-9e01-7f238abaa911",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3119,
+        "provider_attempt": 1,
+        "request_hash": "4c3f6a93dd8cc542d6362ad615c4eae343afb73bd4c6b64ccaaefa63fb6e0f78",
+        "reserved_tokens": 13261,
+        "response_hash": "218a8b4bcf83490e529359c2fa451a850d79d8d8f0204b67978452325c12572b",
+        "status": "succeeded",
+        "total_tokens": 3220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3501,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "50658b04-e0fd-48cc-aa84-9f3569dd81a4",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3389,
+        "provider_attempt": 1,
+        "request_hash": "94d8ffd802ee1be23ece37ce5935b57a861fdf87dff78d536fdd26b96ccc7a30",
+        "reserved_tokens": 14268,
+        "response_hash": "93e46cb76c09bbd22446cc14b709648c34955ca152b1f8754368487f90e17d4c",
+        "status": "succeeded",
+        "total_tokens": 3501,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3822,
+        "completion_tokens": 80,
+        "error_code": null,
+        "id": "b889ff52-bf84-4635-857c-8754153860f7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3742,
+        "provider_attempt": 1,
+        "request_hash": "eef39fcc3ae07a4e65c64eeb5f138ba3f5bf51e4c04646434bc524082a52ab64",
+        "reserved_tokens": 15532,
+        "response_hash": "bf2f142032ea4ef4eab5d309e3c70968518e074136b3d34a9dcba1eb991d9f15",
+        "status": "succeeded",
+        "total_tokens": 3822,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4093,
+        "completion_tokens": 64,
+        "error_code": null,
+        "id": "1d0f7b50-a3f9-490e-9d2b-b66ef0cfc6f5",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4029,
+        "provider_attempt": 1,
+        "request_hash": "073a098817b8f6216abd939395fadbeac17f77ae2714fd3a5ad52dba08fc9c64",
+        "reserved_tokens": 16556,
+        "response_hash": "10f5b4cf4ad5ce467ea8ac5fcf7c4bde9d513e8580815f8259ccb6c48e3481eb",
+        "status": "succeeded",
+        "total_tokens": 4093,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4360,
+        "completion_tokens": 54,
+        "error_code": null,
+        "id": "49fc309c-359c-4d14-81f1-3320da0f3ca9",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 4306,
+        "provider_attempt": 1,
+        "request_hash": "5a8a3ea52866a1316f1949b9097508de25a1762d3fad54f2292e5eb61331e148",
+        "reserved_tokens": 17573,
+        "response_hash": "7f65f6dafeb1530316de4e7947c7131b78709024bdb976394bd3de1ee407c9e1",
+        "status": "succeeded",
+        "total_tokens": 4360,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_d29e0cbacedc49bea19ed28e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-751",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-051-error"
+          ],
+          "summary": "ERR-751 只表示支付清算校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:1:46ebdbd9eceebbb1",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_aaab27c57c50418db75bb841",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-051-e2"
+          ],
+          "hits": [
+            {
+              "content": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。",
+              "path": "synthetic://development/dev-s02-051/DS02-FAULT_DIAGNOSIS-051"
+            }
+          ],
+          "summary": "支付清算的保留时长为 394，备用值 164 不生效。当前版本 D-rev-53。 有效期以业务事件时间起算。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:2:196b1a19903f15cc",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_33a4f236259b4f6480554d3d",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:3:438535d9cb277831",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 3
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_fedd93f715cf47d0ac47aa96",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "4cd379e2-2228-4bb5-84fd-4ea02e4deb2b:dynamic:4:7eac5d5ee8f1f5bb",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 4
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "duplicate_tool_call",
+    "terminal_status": "failed",
+    "token_usage": 19222,
+    "turns": 5,
+    "verifier_accepted": null
+  }
+}

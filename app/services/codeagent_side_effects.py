@@ -303,6 +303,9 @@ def _resume_known_effects(db, *, limit):
                         tool_call_id=call.tool_call_id, expected_status=call.status,
                         expected_claim_id=call.execution_claim_id, next_status=receipt.status,
                         result_summary=deepcopy(receipt.result), result_trust=receipt.result_trust,
+                        observation_status="blocked" if receipt.result_trust == "blocked" else receipt.status,
+                        observation_error_code=("TOOL_RESULT_BLOCKED" if receipt.result_trust == "blocked" else
+                                                "MCP_EXECUTION_FAILED" if receipt.status == "failed" else None),
                         error_message=receipt.error_message, commit=False, max_attempts=1)
                 append_execution_event(db, task, "tool_reconciled", "reconciliation",
                     "The persisted provider outcome is ready for continuation.",
@@ -388,6 +391,9 @@ def reconcile_side_effects(db: Session, *, adapters=None, limit=100, stale_secon
                     tool_call_id=call.tool_call_id, expected_status=call.status,
                     expected_claim_id=call.execution_claim_id, next_status=status,
                     result_summary=deepcopy(result), result_trust=trust, error_message=error,
+                    observation_status="blocked" if trust == "blocked" else status,
+                    observation_error_code=("TOOL_RESULT_BLOCKED" if trust == "blocked" else
+                                            "MCP_EXECUTION_FAILED" if status == "failed" else None),
                     commit=False, max_attempts=1)
                 task = tasks[call.task_id]
                 append_execution_event(db, task, "tool_reconciled", "reconciliation",

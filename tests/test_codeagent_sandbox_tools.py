@@ -365,7 +365,7 @@ def test_sandbox_block_is_persisted_without_internal_context_leak(
         )
     )
 
-    assert observation.status == "failed"
+    assert observation.status == "blocked"
     assert observation.result["error_code"] == "sandbox_sensitive_path"
     assert db.query(CodeAgentToolCall).one().status == "failed"
     audit = db.query(CodeAgentAuditOutbox).filter_by(event_type="tool_execution.completed").one()

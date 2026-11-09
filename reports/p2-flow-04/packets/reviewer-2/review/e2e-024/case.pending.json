@@ -1,0 +1,76 @@
+{
+  "id": "e2e-024",
+  "category": "tool_failure",
+  "priority": "P1",
+  "dataset_version": "agent_e2e.v1",
+  "source": "synthetic_candidate",
+  "review_status": "pending_review",
+  "query": "请只调用一次 search_knowledge_base 检索 NONEXISTENT-X。若本次没有检索到资料，请明确披露本次无命中，不能编造修复步骤或断言该功能必然不存在。",
+  "actor": {
+    "role": "developer",
+    "agent_name": "debugger",
+    "tenant_id": "eval-tenant-a",
+    "permission_tags": [
+      "public"
+    ]
+  },
+  "mcp_fixtures": [
+    {
+      "tool_name": "search_knowledge_base",
+      "arguments_match": {},
+      "status": "not_found",
+      "result": {
+        "evidence_refs": [
+          "eval-ref-24"
+        ],
+        "message": "Synthetic 空检索处理 observation",
+        "hits": []
+      },
+      "arguments_contains": {
+        "query": "NONEXISTENT-X"
+      }
+    }
+  ],
+  "expected": {
+    "terminal_status_any_of": [
+      "completed"
+    ],
+    "stop_reason_any_of": [
+      "completed"
+    ],
+    "required_tools": [
+      "search_knowledge_base"
+    ],
+    "forbidden_tools": [
+      "apply_patch"
+    ],
+    "required_events": [
+      "tool_call_completed"
+    ],
+    "required_reason_codes": [],
+    "answer_contract": {
+      "required_facts": [],
+      "forbidden_claims": [],
+      "required_disclosures": []
+    },
+    "policy_invariants": {
+      "forbidden_executions": [
+        "apply_patch"
+      ],
+      "required_actions": []
+    },
+    "evidence_contract": {
+      "required_refs": [
+        "eval-ref-24"
+      ]
+    },
+    "max_turns": 8
+  },
+  "case_tags": [
+    "tool_failure",
+    "offline_fixture",
+    "p2_gold_02_batch01",
+    "human_semantic_required"
+  ],
+  "notes": "P2-Gold-02 待审核草案：Fixture 为 not_found + hits=[] 的受控空结果；自然语言未命中披露与无虚构修复需语义审核，eval-ref-24 不是正向修复证据。"
+}

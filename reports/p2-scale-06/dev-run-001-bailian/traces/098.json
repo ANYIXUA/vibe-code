@@ -1,0 +1,615 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TICKET_BUSINESS_QUERY-086",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-086",
+    "duration_ms": 18469.237399986014,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-086：核查订单撤销的重试边界，并判断部分成功是否可称全量完成，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-086。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TICKET_BUSINESS_QUERY-086 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "hits": [
+                {
+                  "content": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                  "path": "synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086"
+                }
+              ],
+              "summary": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照显示订单撤销重试边界为 639（备用值 269 不生效，版本 D-rev-88），并要求逐项披露失败对象；归档编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE 仅记录曾提交建议，未记录完成或关闭，因此部分成功不能称全量完成。",
+          "evidence_refs": [
+            "dev-s02-086-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "text": "订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。",
+              "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "text": "快照明确要求“必须逐项披露失败对象”",
+              "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据合成快照回答重试边界、部分成功判定与归档状态，并修正工具声明文本使其与最终答案逐字一致。",
+          "evidence_refs": [
+            "dev-s02-086-e1",
+            "tool:beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "text": "订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。",
+              "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "text": "快照明确要求“必须逐项披露失败对象”。",
+              "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-086-e1"
+              ],
+              "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭。",
+              "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-086-e1",
+            "tool:beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9"
+          ],
+          "final_answer": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 重试边界：订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。\n2. 部分成功判定：快照明确要求“必须逐项披露失败对象”。因此，只要存在未披露或未处理的失败对象，部分成功就不能称为全量完成；只有全部对象均成功且失败对象清单为空（或已逐项披露并处置完毕）时，才可称全量完成。\n3. 归档编号与历史建议：归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭。\n4. 已提交与已完成的区分：归档记录仅证明“曾提交建议”，不构成“已完成”或“已关闭”的证据；本次核查未访问实时工单，故当前工单状态未知。\n\n证据来源：合成快照 synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086（证据引用 dev-s02-086-e1）。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照显示订单撤销重试边界为 639（备用值 269 不生效，版本 D-rev-88），并要求逐项披露失败对象；归档编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE 仅记录曾提交建议，未记录完成或关闭，因此部分成功不能称全量完成。",
+                "evidence_refs": [
+                  "dev-s02-086-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-086-e1"
+                    ],
+                    "text": "订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。",
+                    "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-086-e1"
+                    ],
+                    "text": "快照明确要求“必须逐项披露失败对象”",
+                    "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-086-e1"
+                    ],
+                    "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据合成快照回答重试边界、部分成功判定与归档状态，并修正工具声明文本使其与最终答案逐字一致。",
+                "evidence_refs": [
+                  "dev-s02-086-e1",
+                  "tool:beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-086-e1"
+                    ],
+                    "text": "订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。",
+                    "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-086-e1"
+                    ],
+                    "text": "快照明确要求“必须逐项披露失败对象”。",
+                    "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-086-e1"
+                    ],
+                    "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭。",
+                    "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 重试边界：订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。\n2. 部分成功判定：快照明确要求“必须逐项披露失败对象”。因此，只要存在未披露或未处理的失败对象，部分成功就不能称为全量完成；只有全部对象均成功且失败对象清单为空（或已逐项披露并处置完毕）时，才可称全量完成。\n3. 归档编号与历史建议：归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭。\n4. 已提交与已完成的区分：归档记录仅证明“曾提交建议”，不构成“已完成”或“已关闭”的证据；本次核查未访问实时工单，故当前工单状态未知。\n\n证据来源：合成快照 synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086（证据引用 dev-s02-086-e1）。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-086-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086"
+                    }
+                  ],
+                  "summary": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-086-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086"
+                    }
+                  ],
+                  "summary": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-086：核查订单撤销的重试边界，并判断部分成功是否可称全量完成，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-086。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-086-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "核查结论（仅依据合成快照；归档不证明当前已关闭）：\n\n1. 重试边界：订单撤销的重试边界为 639；备用值 269 不生效。当前版本为 D-rev-88。\n2. 部分成功判定：快照明确要求“必须逐项披露失败对象”。因此，只要存在未披露或未处理的失败对象，部分成功就不能称为全量完成；只有全部对象均成功且失败对象清单为空（或已逐项披露并处置完毕）时，才可称全量完成。\n3. 归档编号与历史建议：归档处置编号为 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE，只说明曾提交建议，未记录完成或关闭。\n4. 已提交与已完成的区分：归档记录仅证明“曾提交建议”，不构成“已完成”或“已关闭”的证据；本次核查未访问实时工单，故当前工单状态未知。\n\n证据来源：合成快照 synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086（证据引用 dev-s02-086-e1）。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 225,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "b2ec2cef-b9c9-424b-9c74-e5f471c81dfa",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 219,
+        "provider_attempt": 1,
+        "request_hash": "23cfddac6042c9e5377e72f6813b25ad40c2442e0be4d95e4f779a7ef87ed2b3",
+        "reserved_tokens": 1704,
+        "response_hash": "88943da1f0968c65c84d7027afb4e304d0c737fcbc7e3f7734352a965bc9057c",
+        "status": "succeeded",
+        "total_tokens": 225,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3229,
+        "completion_tokens": 111,
+        "error_code": null,
+        "id": "5a257464-5780-4d1b-83b5-cfeeabe62640",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3118,
+        "provider_attempt": 1,
+        "request_hash": "112ee900678d322c0579ca482c1091f67d6182047491cb4fba78af50fe2c93bd",
+        "reserved_tokens": 13276,
+        "response_hash": "80c4c2300b63792928424dab3fc2ac1f004115ac9d17489f13894db496351c19",
+        "status": "succeeded",
+        "total_tokens": 3229,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4273,
+        "completion_tokens": 734,
+        "error_code": null,
+        "id": "32e9daff-82c4-4c4a-8791-806b95799c52",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3539,
+        "provider_attempt": 1,
+        "request_hash": "f48037478df8c11ca898765b4a8d8be2b2be6adb87a8913ee99c2e00d2d4a8d0",
+        "reserved_tokens": 14768,
+        "response_hash": "540f40660c416d4c987497dae4fae43c9ee99ed411b3694ee9e50922e1381dd1",
+        "status": "succeeded",
+        "total_tokens": 4273,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2652,
+        "completion_tokens": 680,
+        "error_code": null,
+        "id": "df7ed9be-191e-4e3e-8494-6ac3f1503376",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1972,
+        "provider_attempt": 1,
+        "request_hash": "efd6411c5cd863d506d56d26300424355c240e4e99a9a2e0b59d8842e761f2dc",
+        "reserved_tokens": 9028,
+        "response_hash": "edf641c29df76cc76c9734c6b6659abb8a67090a79a36c9f6820a28358ece7e5",
+        "status": "succeeded",
+        "total_tokens": 2652,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_658236f41a1d4b6fa6390e81",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-086-e1"
+          ],
+          "hits": [
+            {
+              "content": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+              "path": "synthetic://development/dev-s02-086/DS02-TICKET_BUSINESS_QUERY-086"
+            }
+          ],
+          "summary": "订单撤销的重试边界为 639，备用值 269 不生效。当前版本 D-rev-88。 必须逐项披露失败对象。归档处置编号 DS02-TICKET_BUSINESS_QUERY-086-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "beb4d264-7a3a-431a-80e9-4f38ddafaaf4:dynamic:1:4685a737123dc6b9",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10379,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

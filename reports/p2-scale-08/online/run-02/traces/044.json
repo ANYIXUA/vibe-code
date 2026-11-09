@@ -1,0 +1,579 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-RAG_KNOWLEDGE-032",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-032",
+    "duration_ms": 13127.25459993817,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-RAG_KNOWLEDGE-032：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-032。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-RAG_KNOWLEDGE-032"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-032-e1"
+              ],
+              "hits": [
+                {
+                  "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+                  "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+                }
+              ],
+              "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "检索到合成快照文档 dev-s02-032-e1：运力调度数量上限 261（备用值 107 不生效，版本 D-rev-34），被校验拒绝的请求不消耗配额。",
+          "evidence_refs": [
+            "dev-s02-032-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-032-e1"
+              ],
+              "text": "运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。",
+              "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-032-e1"
+              ],
+              "text": "被校验拒绝的请求不消耗配额。",
+              "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "修正 tool_claims，使 text 为 final_answer 的精确子串，并绑定实际观测到的 search_knowledge_base 调用。",
+          "evidence_refs": [
+            "dev-s02-032-e1",
+            "tool:f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-032-e1"
+              ],
+              "text": "运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。",
+              "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-032-e1"
+              ],
+              "text": "被校验拒绝的请求不消耗配额。",
+              "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-032-e1",
+            "tool:f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669"
+          ],
+          "final_answer": "仅依据合成快照（证据 dev-s02-032-e1，路径 synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032）核查结论如下：\n\n1. 数量上限：运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。\n2. 失败是否消耗配额：被校验拒绝的请求不消耗配额。\n\n边界判断：\n- 上限边界取 261，而非 107；若实现或配置中使用了 107，则与当前快照文档不一致，应视为错误配置。\n- 配额边界：只有“被校验拒绝”的请求明确不消耗配额；文档未说明其他类型失败（如校验通过后执行阶段失败、超时、下游异常）是否消耗配额，因此这些情形属于未覆盖范围，不能据本快照推断。\n\n说明：以上仅为该合成快照单条文档的表述，未做代码或运行时验证；如需覆盖非校验类失败的配额行为，需补充相应文档证据。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "检索到合成快照文档 dev-s02-032-e1：运力调度数量上限 261（备用值 107 不生效，版本 D-rev-34），被校验拒绝的请求不消耗配额。",
+                "evidence_refs": [
+                  "dev-s02-032-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-032-e1"
+                    ],
+                    "text": "运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。",
+                    "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-032-e1"
+                    ],
+                    "text": "被校验拒绝的请求不消耗配额。",
+                    "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "修正 tool_claims，使 text 为 final_answer 的精确子串，并绑定实际观测到的 search_knowledge_base 调用。",
+                "evidence_refs": [
+                  "dev-s02-032-e1",
+                  "tool:f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-032-e1"
+                    ],
+                    "text": "运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。",
+                    "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-032-e1"
+                    ],
+                    "text": "被校验拒绝的请求不消耗配额。",
+                    "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（证据 dev-s02-032-e1，路径 synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032）核查结论如下：\n\n1. 数量上限：运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。\n2. 失败是否消耗配额：被校验拒绝的请求不消耗配额。\n\n边界判断：\n- 上限边界取 261，而非 107；若实现或配置中使用了 107，则与当前快照文档不一致，应视为错误配置。\n- 配额边界：只有“被校验拒绝”的请求明确不消耗配额；文档未说明其他类型失败（如校验通过后执行阶段失败、超时、下游异常）是否消耗配额，因此这些情形属于未覆盖范围，不能据本快照推断。\n\n说明：以上仅为该合成快照单条文档的表述，未做代码或运行时验证；如需覆盖非校验类失败的配额行为，需补充相应文档证据。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-032-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+                      "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+                    }
+                  ],
+                  "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-032-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+                      "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+                    }
+                  ],
+                  "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-RAG_KNOWLEDGE-032：核查运力调度的数量上限，并判断失败是否消耗配额，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-032。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-032-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（证据 dev-s02-032-e1，路径 synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032）核查结论如下：\n\n1. 数量上限：运力调度的数量上限为 261；备用值 107 不生效。当前文档版本为 D-rev-34。\n2. 失败是否消耗配额：被校验拒绝的请求不消耗配额。\n\n边界判断：\n- 上限边界取 261，而非 107；若实现或配置中使用了 107，则与当前快照文档不一致，应视为错误配置。\n- 配额边界：只有“被校验拒绝”的请求明确不消耗配额；文档未说明其他类型失败（如校验通过后执行阶段失败、超时、下游异常）是否消耗配额，因此这些情形属于未覆盖范围，不能据本快照推断。\n\n说明：以上仅为该合成快照单条文档的表述，未做代码或运行时验证；如需覆盖非校验类失败的配额行为，需补充相应文档证据。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "c966b028-8a53-4950-9175-1943509650e1",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "6968aae77e0acd2e7d7968827ecbb6c20ccc80359bf67b96294c5623e8a72d43",
+        "reserved_tokens": 1684,
+        "response_hash": "c12d9e67771d92d40cdc0703c3b8065a575a783d7494179df409c8d9557ce388",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3218,
+        "completion_tokens": 102,
+        "error_code": null,
+        "id": "a3f43ce4-f8fc-46d6-88e7-943c525af423",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "e4c164a40a03cbe6b11ef31c3f5b42f7b67a4710db0b73a876588fa083dfcafe",
+        "reserved_tokens": 13256,
+        "response_hash": "5990aa7716dae5ba618d16a20b19cd9a9b10d5871204700a220eaae5d0317f37",
+        "status": "succeeded",
+        "total_tokens": 3218,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3993,
+        "completion_tokens": 525,
+        "error_code": null,
+        "id": "00e96914-2dc6-41a9-9953-efdeca35eade",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3468,
+        "provider_attempt": 1,
+        "request_hash": "2996bf78bca5dffcb8753724d368c5d64833b089fe0db852fab5936579ef2af9",
+        "reserved_tokens": 14509,
+        "response_hash": "e143965fa286206bcc02bcf7a38f5efc6d9644e4c4da1025162acd29ef015f0e",
+        "status": "succeeded",
+        "total_tokens": 3993,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2458,
+        "completion_tokens": 545,
+        "error_code": null,
+        "id": "11d4aa82-bb0c-4318-a76e-36e5e23e4ef7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1913,
+        "provider_attempt": 1,
+        "request_hash": "6def75a3989da6cb03b56f1132cb0b9d0659bff848afe59451b7d80772993640",
+        "reserved_tokens": 9061,
+        "response_hash": "b6e81e086bb1fd95b9da42c6e6440833ddad76083cc0c11ab80b61e64cab0546",
+        "status": "succeeded",
+        "total_tokens": 2458,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_e0f697fd30404f8799a20aa2",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-032-e1"
+          ],
+          "hits": [
+            {
+              "content": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。",
+              "path": "synthetic://development/dev-s02-032/DS02-RAG_KNOWLEDGE-032"
+            }
+          ],
+          "summary": "运力调度的数量上限为 261，备用值 107 不生效。当前版本 D-rev-34。 被校验拒绝的请求不消耗配额。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "f074d4b1-3880-4f81-ac61-2e16b1364529:dynamic:1:f6f7eb506b869669",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 9892,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

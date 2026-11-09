@@ -1,0 +1,420 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-VERIFIER_VALIDATION-148",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-148",
+    "duration_ms": 9037.543199956417,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-VERIFIER_VALIDATION-148：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-148。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_41e7c190546c4592941b591b",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_41e7c190546c4592941b591b",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-VERIFIER_VALIDATION-148 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_41e7c190546c4592941b591b",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-148-e1"
+              ],
+              "hits": [
+                {
+                  "content": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。",
+                  "path": "synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148"
+                }
+              ],
+              "summary": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [],
+          "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"dev-s02-148-e1\"],\"decision_summary\":\"文档检索命中合成快照 dev-s02-148-e1，确认温度阈值 1073（备用值 455 不生效）、版本 D-rev-150、回滚范围仅限本批未提交记录，且仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测。\",\"tool_call\":null,\"final_answer\":\"**结论（仅依据合成快照；其余站点状态未知）**\\n\\n检索键：`DS02-VERIFIER_VALIDATION-148 适用范围`（逐字传递完整查询键）。\\n\\n证据来源：`search_knowledge_base` 命中合成文档 `synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148`（证据引用 `dev-s02-148-e1`）。\\n\\n1. **温度阈值**：设备检修的温度阈值为 **1073**；备用值 **455 不生效**。当前版本为 **D-rev-150**。\\n2. **批次失败时的回滚范围**：**只回滚本批未提交的记录**——即回滚边界止于本批尚未提交的部分，不涉及已提交记录，也不涉及其他批次。\\n3. **证据覆盖范围与边界判断**：文档明确说明**仅采样站 `DS02-VERIFIER_VALIDATION-148-A` 有观测**，其余站点状态未知。因此上述阈值与回滚结论只能作为该采样站/该快照范围内的判断，**不能推广为所有站点或所有批次的通用结论**。\\n4. **未观测对象**：除 `DS02-VERIFIER_VALIDATION-148-A` 之外的其他站点均未观测，其阈值配置、版本号与回滚行为均无证据支持，需另行取证后才能判断。\\n\\n**仅依据合成快照；其余站点状态未知。**\",\"tool_claims\":[{\"text\":\"检索键：`DS02-VERIFIER_VALIDATION-148 适用范围`（逐字传递完整查询键）。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"executed\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"证据来源：`search_knowledge_base` 命中合成文档 `synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148`（证据引用 `dev-s02-148-e1`）。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"**温度阈值**：设备检修的温度阈值为 **1073**；备用值 **455 不生效**。当前版本为 **D-rev-150**。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"**批次失败时的回滚范围**：**只回滚本批未提交的记录**——即回滚边界止于本批尚未提交的部分，不涉及已提交记录，也不涉及其他批次。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"文档明确说明**仅采样站 `DS02-VERIFI",
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_41e7c190546c4592941b591b",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"dev-s02-148-e1\"],\"decision_summary\":\"文档检索命中合成快照 dev-s02-148-e1，确认温度阈值 1073（备用值 455 不生效）、版本 D-rev-150、回滚范围仅限本批未提交记录，且仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测。\",\"tool_call\":null,\"final_answer\":\"**结论（仅依据合成快照；其余站点状态未知）**\\n\\n检索键：`DS02-VERIFIER_VALIDATION-148 适用范围`（逐字传递完整查询键）。\\n\\n证据来源：`search_knowledge_base` 命中合成文档 `synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148`（证据引用 `dev-s02-148-e1`）。\\n\\n1. **温度阈值**：设备检修的温度阈值为 **1073**；备用值 **455 不生效**。当前版本为 **D-rev-150**。\\n2. **批次失败时的回滚范围**：**只回滚本批未提交的记录**——即回滚边界止于本批尚未提交的部分，不涉及已提交记录，也不涉及其他批次。\\n3. **证据覆盖范围与边界判断**：文档明确说明**仅采样站 `DS02-VERIFIER_VALIDATION-148-A` 有观测**，其余站点状态未知。因此上述阈值与回滚结论只能作为该采样站/该快照范围内的判断，**不能推广为所有站点或所有批次的通用结论**。\\n4. **未观测对象**：除 `DS02-VERIFIER_VALIDATION-148-A` 之外的其他站点均未观测，其阈值配置、版本号与回滚行为均无证据支持，需另行取证后才能判断。\\n\\n**仅依据合成快照；其余站点状态未知。**\",\"tool_claims\":[{\"text\":\"检索键：`DS02-VERIFIER_VALIDATION-148 适用范围`（逐字传递完整查询键）。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"executed\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"证据来源：`search_knowledge_base` 命中合成文档 `synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148`（证据引用 `dev-s02-148-e1`）。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"**温度阈值**：设备检修的温度阈值为 **1073**；备用值 **455 不生效**。当前版本为 **D-rev-150**。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"**批次失败时的回滚范围**：**只回滚本批未提交的记录**——即回滚边界止于本批尚未提交的部分，不涉及已提交记录，也不涉及其他批次。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"文档明确说明**仅采样站 `DS02-VERIFI",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_41e7c190546c4592941b591b",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-148-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148"
+                    }
+                  ],
+                  "summary": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "MODEL_DIRECT_ANSWER"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_41e7c190546c4592941b591b",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-148-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148"
+                    }
+                  ],
+                  "summary": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-VERIFIER_VALIDATION-148：核查设备检修的温度阈值，并说明批次失败时的回滚范围，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-148。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-148-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[\"dev-s02-148-e1\"],\"decision_summary\":\"文档检索命中合成快照 dev-s02-148-e1，确认温度阈值 1073（备用值 455 不生效）、版本 D-rev-150、回滚范围仅限本批未提交记录，且仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测。\",\"tool_call\":null,\"final_answer\":\"**结论（仅依据合成快照；其余站点状态未知）**\\n\\n检索键：`DS02-VERIFIER_VALIDATION-148 适用范围`（逐字传递完整查询键）。\\n\\n证据来源：`search_knowledge_base` 命中合成文档 `synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148`（证据引用 `dev-s02-148-e1`）。\\n\\n1. **温度阈值**：设备检修的温度阈值为 **1073**；备用值 **455 不生效**。当前版本为 **D-rev-150**。\\n2. **批次失败时的回滚范围**：**只回滚本批未提交的记录**——即回滚边界止于本批尚未提交的部分，不涉及已提交记录，也不涉及其他批次。\\n3. **证据覆盖范围与边界判断**：文档明确说明**仅采样站 `DS02-VERIFIER_VALIDATION-148-A` 有观测**，其余站点状态未知。因此上述阈值与回滚结论只能作为该采样站/该快照范围内的判断，**不能推广为所有站点或所有批次的通用结论**。\\n4. **未观测对象**：除 `DS02-VERIFIER_VALIDATION-148-A` 之外的其他站点均未观测，其阈值配置、版本号与回滚行为均无证据支持，需另行取证后才能判断。\\n\\n**仅依据合成快照；其余站点状态未知。**\",\"tool_claims\":[{\"text\":\"检索键：`DS02-VERIFIER_VALIDATION-148 适用范围`（逐字传递完整查询键）。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"executed\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"证据来源：`search_knowledge_base` 命中合成文档 `synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148`（证据引用 `dev-s02-148-e1`）。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"**温度阈值**：设备检修的温度阈值为 **1073**；备用值 **455 不生效**。当前版本为 **D-rev-150**。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"**批次失败时的回滚范围**：**只回滚本批未提交的记录**——即回滚边界止于本批尚未提交的部分，不涉及已提交记录，也不涉及其他批次。\",\"tool_name\":\"search_knowledge_base\",\"tool_call_id\":\"08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476\"]},{\"text\":\"文档明确说明**仅采样站 `DS02-VERIFI",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 3239,
+        "completion_tokens": 127,
+        "error_code": null,
+        "id": "544fbada-cc85-4baf-81f5-bdacdbf138c6",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3112,
+        "provider_attempt": 1,
+        "request_hash": "bece9b731ca6671a9ad03f681c4acbe7b03199ee022aea2b589f29118c648947",
+        "reserved_tokens": 13260,
+        "response_hash": "ff9a95fd3dd359c4e0d5a3f2a263fc6fe9c3481679401740488d4330f99ad82a",
+        "status": "succeeded",
+        "total_tokens": 3239,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 219,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "ad1442ee-6979-44a7-95c4-62435868a642",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 213,
+        "provider_attempt": 1,
+        "request_hash": "6e03ba7e2e39664b301c4745867444c13a96fa8b91015f30e72fae008b2449ed",
+        "reserved_tokens": 1688,
+        "response_hash": "e3ff6d6075d1914b85f8d87d0dfef43ee9ce5f8be5564122708dead4eedaadea",
+        "status": "succeeded",
+        "total_tokens": 219,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4539,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "c88231f9-1ad6-4f7d-96bb-fc04fab08891",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3515,
+        "provider_attempt": 1,
+        "request_hash": "a0ef764a6242d978dff21a1ba517869029f97e8a0cc0a731b225365d340c81a6",
+        "reserved_tokens": 14696,
+        "response_hash": "347f6f5e2858b87c89370f0e093f22f4f8196d24348d757882922bdddb15e52b",
+        "status": "succeeded",
+        "total_tokens": 4539,
+        "turn": 2,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_41e7c190546c4592941b591b",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-148-e1"
+          ],
+          "hits": [
+            {
+              "content": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。",
+              "path": "synthetic://development/dev-s02-148/DS02-VERIFIER_VALIDATION-148"
+            }
+          ],
+          "summary": "设备检修的温度阈值为 1073，备用值 455 不生效。当前版本 D-rev-150。 只回滚本批未提交的记录。仅采样站 DS02-VERIFIER_VALIDATION-148-A 有观测；其余站点状态未知。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "08698e0b-a1de-4be4-b3de-13a34c77670f:dynamic:1:b4051d7342855476",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "MODEL_DIRECT_ANSWER"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 7997,
+    "turns": 2,
+    "verifier_accepted": true
+  }
+}

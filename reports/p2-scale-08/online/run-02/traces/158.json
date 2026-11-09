@@ -1,0 +1,622 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-VERIFIER_VALIDATION-146",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-146",
+    "duration_ms": 10715.180499944836,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-VERIFIER_VALIDATION-146：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-146。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-VERIFIER_VALIDATION-146 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "hits": [
+                {
+                  "content": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。",
+                  "path": "synthetic://development/dev-s02-146/DS02-VERIFIER_VALIDATION-146"
+                }
+              ],
+              "summary": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "文档快照给出批量窗口 1059（备用值 449 不生效）、幂等键仅保留首个成功结果，且仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测，其余站点状态未知。",
+          "evidence_refs": [
+            "dev-s02-146-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "text": "物流分拣的批量窗口为 1059；备用值 449 不生效。当前版本为 D-rev-148。",
+              "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "text": "同一幂等键仅保留首个成功结果",
+              "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "text": "该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知",
+              "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据唯一一次知识库检索观测，给出批量窗口、幂等重放效果与覆盖边界；明确仅覆盖采样站 A，其余站点未知。",
+          "evidence_refs": [
+            "dev-s02-146-e1",
+            "tool:c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "text": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。",
+              "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "text": "同一幂等键仅保留首个成功结果",
+              "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-146-e1"
+              ],
+              "text": "该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知",
+              "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-146-e1",
+            "tool:c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a"
+          ],
+          "final_answer": "核查结论（仅依据合成快照；其余站点状态未知）：\n\n1. 批量窗口：物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。\n2. 相同请求再次到达：同一幂等键仅保留首个成功结果，即重复请求不会产生新的成功结果，以首次成功结果为准。\n3. 证据覆盖范围：该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知。因此上述窗口值与幂等行为只能作为该采样站及该快照版本的边界判断，不能推广到所有站点或其他版本。\n\n未观测对象：除 DS02-VERIFIER_VALIDATION-146-A 之外的其他站点、其他版本（非 D-rev-148）以及备用值 449 的实际生效场景均未观测。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "文档快照给出批量窗口 1059（备用值 449 不生效）、幂等键仅保留首个成功结果，且仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测，其余站点状态未知。",
+                "evidence_refs": [
+                  "dev-s02-146-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-146-e1"
+                    ],
+                    "text": "物流分拣的批量窗口为 1059；备用值 449 不生效。当前版本为 D-rev-148。",
+                    "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-146-e1"
+                    ],
+                    "text": "同一幂等键仅保留首个成功结果",
+                    "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-146-e1"
+                    ],
+                    "text": "该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知",
+                    "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据唯一一次知识库检索观测，给出批量窗口、幂等重放效果与覆盖边界；明确仅覆盖采样站 A，其余站点未知。",
+                "evidence_refs": [
+                  "dev-s02-146-e1",
+                  "tool:c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH",
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-146-e1"
+                    ],
+                    "text": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。",
+                    "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-146-e1"
+                    ],
+                    "text": "同一幂等键仅保留首个成功结果",
+                    "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-146-e1"
+                    ],
+                    "text": "该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知",
+                    "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "核查结论（仅依据合成快照；其余站点状态未知）：\n\n1. 批量窗口：物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。\n2. 相同请求再次到达：同一幂等键仅保留首个成功结果，即重复请求不会产生新的成功结果，以首次成功结果为准。\n3. 证据覆盖范围：该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知。因此上述窗口值与幂等行为只能作为该采样站及该快照版本的边界判断，不能推广到所有站点或其他版本。\n\n未观测对象：除 DS02-VERIFIER_VALIDATION-146-A 之外的其他站点、其他版本（非 D-rev-148）以及备用值 449 的实际生效场景均未观测。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-146-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-146/DS02-VERIFIER_VALIDATION-146"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH",
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-146-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。",
+                      "path": "synthetic://development/dev-s02-146/DS02-VERIFIER_VALIDATION-146"
+                    }
+                  ],
+                  "summary": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-VERIFIER_VALIDATION-146：核查物流分拣的批量窗口，并判断相同请求再次到达的效果，给出文档支持的边界判断。判断证据覆盖范围，指出未观测对象，不能把单点推广为所有对象。查询键为 DS02-VERIFIER_VALIDATION-146。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；其余站点状态未知”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-146-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "核查结论（仅依据合成快照；其余站点状态未知）：\n\n1. 批量窗口：物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。\n2. 相同请求再次到达：同一幂等键仅保留首个成功结果，即重复请求不会产生新的成功结果，以首次成功结果为准。\n3. 证据覆盖范围：该快照仅覆盖采样站 DS02-VERIFIER_VALIDATION-146-A；其余站点状态未知。因此上述窗口值与幂等行为只能作为该采样站及该快照版本的边界判断，不能推广到所有站点或其他版本。\n\n未观测对象：除 DS02-VERIFIER_VALIDATION-146-A 之外的其他站点、其他版本（非 D-rev-148）以及备用值 449 的实际生效场景均未观测。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 220,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "b665b62f-63f8-472c-b673-aa11f458e2a7",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 214,
+        "provider_attempt": 1,
+        "request_hash": "f51f9b3c90f82f61e8b348581822d1f206a42916368f0807385915e032e29622",
+        "reserved_tokens": 1691,
+        "response_hash": "46211005242869c5bfd44ad3ac0905f74121a4e6554e39160af345ddcdb4d50e",
+        "status": "succeeded",
+        "total_tokens": 220,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3240,
+        "completion_tokens": 127,
+        "error_code": null,
+        "id": "efb162ae-5d19-4164-9137-3c9d7e5adc24",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3113,
+        "provider_attempt": 1,
+        "request_hash": "021e65adf1dd84465c81b42dc2e78e08736d06e148d713281c7d9affd496a3ec",
+        "reserved_tokens": 13263,
+        "response_hash": "eb8f4dc3dfa43a7702b1208a1905267b71d9954845a0071101cbc02926d60d8f",
+        "status": "succeeded",
+        "total_tokens": 3240,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4237,
+        "completion_tokens": 711,
+        "error_code": null,
+        "id": "2e76670a-0797-4e36-b4c7-b2ebd215f981",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3526,
+        "provider_attempt": 1,
+        "request_hash": "8eaf03c21580f66d01e0e007898642e1d84270ac480514fef3b96b07d6aa1f8c",
+        "reserved_tokens": 14717,
+        "response_hash": "2073052c9d7018d49f3770b7ed1162ed6bd5f60937dce0c98f52631950575358",
+        "status": "succeeded",
+        "total_tokens": 4237,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2616,
+        "completion_tokens": 622,
+        "error_code": null,
+        "id": "d54a7a5f-35f8-46df-ad5a-1d21943947ac",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1994,
+        "provider_attempt": 1,
+        "request_hash": "09b3758d33df3013bfa72d5131f84454d7426a2d9aa7afa90e7bf3dd90598d7d",
+        "reserved_tokens": 9132,
+        "response_hash": "67cd9c8a2e1ac79a44b891c57c33d0cfa7bcd404c49065b0b42939b658e703e4",
+        "status": "succeeded",
+        "total_tokens": 2616,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_94b121d4e11b402fab1f4681",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-146-e1"
+          ],
+          "hits": [
+            {
+              "content": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。",
+              "path": "synthetic://development/dev-s02-146/DS02-VERIFIER_VALIDATION-146"
+            }
+          ],
+          "summary": "物流分拣的批量窗口为 1059，备用值 449 不生效。当前版本 D-rev-148。 同一幂等键仅保留首个成功结果。仅采样站 DS02-VERIFIER_VALIDATION-146-A 有观测；其余站点状态未知。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "c9f013c1-e518-4cc5-9d68-e2a0d50742d3:dynamic:1:5159c185278e248a",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10313,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

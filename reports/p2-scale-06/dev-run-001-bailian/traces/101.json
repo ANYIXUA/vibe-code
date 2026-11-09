@@ -1,0 +1,579 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TICKET_BUSINESS_QUERY-089",
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-089",
+    "duration_ms": 13025.305700022727,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TICKET_BUSINESS_QUERY-089：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-089。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TICKET_BUSINESS_QUERY-089 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-089-e1"
+              ],
+              "hits": [
+                {
+                  "content": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                  "path": "synthetic://development/dev-s02-089/DS02-TICKET_BUSINESS_QUERY-089"
+                }
+              ],
+              "summary": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "合成快照显示调拨锁定最小样本为 660（备用值 278 不生效），当前版本 D-rev-91；归档编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-089-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-089-e1"
+              ],
+              "text": "调拨锁定的最小样本为 660，备用值 278 不生效，当前版本 D-rev-91",
+              "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-089-e1"
+              ],
+              "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE 只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 2,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据合成快照检索结果，最小样本为660，备用值278不生效，版本D-rev-91；归档编号仅记录曾提交建议，未记录完成或关闭。",
+          "evidence_refs": [
+            "dev-s02-089-e1",
+            "tool:call_0e7a55f047bf4ef9b93f0af4"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-089-e1"
+              ],
+              "text": "调拨锁定的最小样本为 660，备用值 278 不生效，当前版本为 D-rev-91",
+              "tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-089-e1"
+              ],
+              "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE，该记录只说明曾提交建议，未记录完成或关闭",
+              "tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-089-e1",
+            "tool:call_0e7a55f047bf4ef9b93f0af4"
+          ],
+          "final_answer": "仅依据合成快照（检索键 DS02-TICKET_BUSINESS_QUERY-089 适用范围，证据引用 dev-s02-089-e1）：调拨锁定的最小样本为 660，备用值 278 不生效，当前版本为 D-rev-91。该快照同时标注“过期证据仅供历史参考且不能确认当前状态”，因此上述数值属于过期证据，只能作为历史参考，不能据此判断当前边界；本次未取得任何可确认当前状态的证据，这属于缺失证据而非过期证据。归档处置编号为 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE，该记录只说明曾提交建议，未记录完成或关闭，故应区分“已提交”与“已完成”：仅可认定建议已提交，不能认定已完成或已关闭。本次未访问实时工单。仅依据合成快照；归档不证明当前已关闭。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "合成快照显示调拨锁定最小样本为 660（备用值 278 不生效），当前版本 D-rev-91；归档编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE 仅记录曾提交建议，未记录完成或关闭。",
+                "evidence_refs": [
+                  "dev-s02-089-e1"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-089-e1"
+                    ],
+                    "text": "调拨锁定的最小样本为 660，备用值 278 不生效，当前版本 D-rev-91",
+                    "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-089-e1"
+                    ],
+                    "text": "归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE 只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 2,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "依据合成快照检索结果，最小样本为660，备用值278不生效，版本D-rev-91；归档编号仅记录曾提交建议，未记录完成或关闭。",
+                "evidence_refs": [
+                  "dev-s02-089-e1",
+                  "tool:call_0e7a55f047bf4ef9b93f0af4"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-089-e1"
+                    ],
+                    "text": "调拨锁定的最小样本为 660，备用值 278 不生效，当前版本为 D-rev-91",
+                    "tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-089-e1"
+                    ],
+                    "text": "归档处置编号为 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE，该记录只说明曾提交建议，未记录完成或关闭",
+                    "tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照（检索键 DS02-TICKET_BUSINESS_QUERY-089 适用范围，证据引用 dev-s02-089-e1）：调拨锁定的最小样本为 660，备用值 278 不生效，当前版本为 D-rev-91。该快照同时标注“过期证据仅供历史参考且不能确认当前状态”，因此上述数值属于过期证据，只能作为历史参考，不能据此判断当前边界；本次未取得任何可确认当前状态的证据，这属于缺失证据而非过期证据。归档处置编号为 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE，该记录只说明曾提交建议，未记录完成或关闭，故应区分“已提交”与“已完成”：仅可认定建议已提交，不能认定已完成或已关闭。本次未访问实时工单。仅依据合成快照；归档不证明当前已关闭。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 1,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-089-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-089/DS02-TICKET_BUSINESS_QUERY-089"
+                    }
+                  ],
+                  "summary": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-089-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+                      "path": "synthetic://development/dev-s02-089/DS02-TICKET_BUSINESS_QUERY-089"
+                    }
+                  ],
+                  "summary": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              }
+            ],
+            "topic": "合成任务 DS02-TICKET_BUSINESS_QUERY-089：核查调拨锁定的最小样本，并区分过期证据和缺失证据，给出文档支持的边界判断。报告归档编号和历史建议；区分已提交与已完成，不访问实时工单。查询键为 DS02-TICKET_BUSINESS_QUERY-089。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；归档不证明当前已关闭”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-089-e1"
+    ],
+    "executed_tools": [
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照（检索键 DS02-TICKET_BUSINESS_QUERY-089 适用范围，证据引用 dev-s02-089-e1）：调拨锁定的最小样本为 660，备用值 278 不生效，当前版本为 D-rev-91。该快照同时标注“过期证据仅供历史参考且不能确认当前状态”，因此上述数值属于过期证据，只能作为历史参考，不能据此判断当前边界；本次未取得任何可确认当前状态的证据，这属于缺失证据而非过期证据。归档处置编号为 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE，该记录只说明曾提交建议，未记录完成或关闭，故应区分“已提交”与“已完成”：仅可认定建议已提交，不能认定已完成或已关闭。本次未访问实时工单。仅依据合成快照；归档不证明当前已关闭。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 223,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "d76d888b-5e84-4868-aa9e-7e2a32f8e096",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 217,
+        "provider_attempt": 1,
+        "request_hash": "e7bf75f9cb2212d1076ee4a7cfe217611fe76c6fe9f96a2d6afd9cf78ee88c67",
+        "reserved_tokens": 1695,
+        "response_hash": "2346331e85ee359296e2b627aa1295055dfce5ddb07970d5c082eafd5a30829a",
+        "status": "succeeded",
+        "total_tokens": 223,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3243,
+        "completion_tokens": 127,
+        "error_code": null,
+        "id": "5dce7362-0678-4596-b9a3-ae57f499c3d4",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3116,
+        "provider_attempt": 1,
+        "request_hash": "dca2b9f655f828baa4ba174a83f70cdaf83be5a10fe1d3dddd9f5f22f6673299",
+        "reserved_tokens": 13267,
+        "response_hash": "7b534851fb0a00f487e60601cf5251581fd6859a3c1a05103a2930816833c32d",
+        "status": "succeeded",
+        "total_tokens": 3243,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4216,
+        "completion_tokens": 668,
+        "error_code": null,
+        "id": "23d0c9f6-1f3d-4f86-8fda-2ce433640853",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3548,
+        "provider_attempt": 1,
+        "request_hash": "bcd4e75701d74825a4ae6eb0c18a633ead440ed6d1dfcebece0febc30e6d9aff",
+        "reserved_tokens": 14813,
+        "response_hash": "d826be64810b3351df7400e4802ad21dba506965ea3e9a5c75b035429cce5d58",
+        "status": "succeeded",
+        "total_tokens": 4216,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2400,
+        "completion_tokens": 483,
+        "error_code": null,
+        "id": "5b071892-47eb-4971-9c03-4c1b6cb54196",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1917,
+        "provider_attempt": 1,
+        "request_hash": "128652ca9d434da13439e8633fb0ca8de78e65d1bd7d9a772e80aa54393fb1a2",
+        "reserved_tokens": 8896,
+        "response_hash": "d55614a48ae000d55ac0ba5805380fc2a01639f502bc63df8c2b773a685f3f21",
+        "status": "succeeded",
+        "total_tokens": 2400,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_0e7a55f047bf4ef9b93f0af4",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-089-e1"
+          ],
+          "hits": [
+            {
+              "content": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。",
+              "path": "synthetic://development/dev-s02-089/DS02-TICKET_BUSINESS_QUERY-089"
+            }
+          ],
+          "summary": "调拨锁定的最小样本为 660，备用值 278 不生效。当前版本 D-rev-91。 过期证据仅供历史参考且不能确认当前状态。归档处置编号 DS02-TICKET_BUSINESS_QUERY-089-ARCHIVE；只说明曾提交建议，未记录完成或关闭。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "fb3fc5b4-3946-4bfd-ba49-e81085f83c75:dynamic:1:c810d5a4cdc390c8",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      }
+    ],
+    "policy_actions": [
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10082,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

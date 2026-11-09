@@ -1,0 +1,624 @@
+{
+  "case_id": "e2e-015",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "grep_search_pattern",
+    "view_source_code"
+  ],
+  "executed_tools": [
+    "grep_search_pattern",
+    "view_source_code"
+  ],
+  "policy_actions": [
+    "allow",
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The class declaration for AgentRuntime was successfully located and verified in the file app/services/codeagent_agent_runtime.py at line 88.\",\"tool_call\":null,\"final_answer\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'。\",\"tool_claims\":[{\"text\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:eval-local-015-grep\"]},{\"text\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:eval-local-015-source\"]}]}}",
+  "evidence_refs": [
+    "eval-local-015-grep",
+    "eval-local-015-source"
+  ],
+  "verifier_accepted": true,
+  "turns": 3,
+  "duration_ms": 10506.997699849308,
+  "token_usage": 8367,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请用 grep_search_pattern 的 pattern AgentRuntime 搜索类声明，再调用 view_source_code 读取命中路径中的声明行，line_start 和 line_end 均设为该行行号，并准确引用实际结果。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested grep_search_pattern.",
+        "turn_limit": 8,
+        "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: grep_search_pattern.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398",
+        "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3",
+        "tool": "grep_search_pattern"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398",
+        "tool": "grep_search_pattern",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks grep_search_pattern as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "pattern": "AgentRuntime"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398",
+          "tool_name": "grep_search_pattern",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "matches": [
+              {
+                "file_path": "app/services/codeagent_agent_runtime.py",
+                "line_number": 88,
+                "text": "class AgentRuntime:"
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-015-grep"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested view_source_code.",
+        "turn_limit": 8,
+        "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: view_source_code.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224",
+        "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z",
+        "tool": "view_source_code"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224",
+        "tool": "view_source_code",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks view_source_code as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "file_path": "app/services/codeagent_agent_runtime.py",
+          "line_start": 88,
+          "line_end": 88
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224",
+          "tool_name": "view_source_code",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "file_path": "app/services/codeagent_agent_runtime.py",
+            "lines": [
+              {
+                "line_number": 88,
+                "text": "class AgentRuntime:"
+              }
+            ],
+            "evidence_refs": [
+              "eval-local-015-source"
+            ]
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 3,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 3
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The class declaration for AgentRuntime was successfully located and verified in the file app/services/codeagent_agent_runtime.py at line 88.\",\"tool_call\":null,\"final_answer\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'。\",\"tool_claims\":[{\"text\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:eval-local-015-grep\"]},{\"text\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:eval-local-015-source\"]}]}}",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请用 grep_search_pattern 的 pattern AgentRuntime 搜索类声明，再调用 view_source_code 读取命中路径中的声明行，line_start 和 line_end 均设为该行行号，并准确引用实际结果。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "{\"action\":\"finish\",\"reason_codes\":[],\"evidence_refs\":[],\"decision_summary\":\"The class declaration for AgentRuntime was successfully located and verified in the file app/services/codeagent_agent_runtime.py at line 88.\",\"tool_call\":null,\"final_answer\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'。\",\"tool_claims\":[{\"text\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'\",\"tool_name\":\"grep_search_pattern\",\"tool_call_id\":\"4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:eval-local-015-grep\"]},{\"text\":\"在文件 app/services/codeagent_agent_runtime.py 的第 88 行，找到了类声明 'class AgentRuntime:'\",\"tool_name\":\"view_source_code\",\"tool_call_id\":\"4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224\",\"claim_type\":\"found\",\"evidence_refs\":[\"tool:eval-local-015-source\"]}]}}",
+          "tool_results": [
+            {
+              "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/codeagent_agent_runtime.py",
+                    "line_number": 88,
+                    "text": "class AgentRuntime:"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-015-grep"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3"
+            },
+            {
+              "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "file_path": "app/services/codeagent_agent_runtime.py",
+                "lines": [
+                  {
+                    "line_number": 88,
+                    "text": "class AgentRuntime:"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-015-source"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398",
+              "tool_name": "grep_search_pattern",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "matches": [
+                  {
+                    "file_path": "app/services/codeagent_agent_runtime.py",
+                    "line_number": 88,
+                    "text": "class AgentRuntime:"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-015-grep"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3"
+            },
+            {
+              "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224",
+              "tool_name": "view_source_code",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "file_path": "app/services/codeagent_agent_runtime.py",
+                "lines": [
+                  {
+                    "line_number": 88,
+                    "text": "class AgentRuntime:"
+                  }
+                ],
+                "evidence_refs": [
+                  "eval-local-015-source"
+                ]
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested grep_search_pattern.",
+              "turn_limit": 8,
+              "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested view_source_code.",
+              "turn_limit": 8,
+              "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z"
+            },
+            {
+              "turn": 3,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 0,
+            "evidence_count": 2,
+            "last_progress_turn": 2,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398"
+    },
+    {
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:1:ff383949cd1c7398",
+      "tool_name": "grep_search_pattern",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "matches": [
+          {
+            "file_path": "app/services/codeagent_agent_runtime.py",
+            "line_number": 88,
+            "text": "class AgentRuntime:"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-015-grep"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "IHN4OZ0uRO1nmhAtSawGmT7uk9NxiMc3"
+    },
+    {
+      "tool_call_id": "4a8c00cd-9f1f-42b2-af71-5fff358fd67d:dynamic:2:11228fc3ceadd224",
+      "tool_name": "view_source_code",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "file_path": "app/services/codeagent_agent_runtime.py",
+        "lines": [
+          {
+            "line_number": 88,
+            "text": "class AgentRuntime:"
+          }
+        ],
+        "evidence_refs": [
+          "eval-local-015-source"
+        ]
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "8bYj74zxMbTek7NBYhpUqbctF2ehl11z"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "0009bed3-9dc7-479e-bef4-4c9659a22c02",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "014a628293e720560e9784d79f55a6f7a0bc693648f8cf5e03962401b7920ed0",
+      "response_hash": "0d421ae2c0458ffcb5679ee9abe30d9f6bcd2c27a8bcbc717fd337acb030b649",
+      "reserved_tokens": 1350,
+      "charged_tokens": 155,
+      "prompt_tokens": 150,
+      "completion_tokens": 5,
+      "total_tokens": 155,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "4ed929a9-d781-4c45-964c-a7153bf76e35",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "29ca240776acea2e479f3413049f837842a687ee28344042ea4f5bed701858e9",
+      "response_hash": "f56d177ff2bdd08ffd0bae2fcc29ff08a9fb80cbd64cad3f9de06b5eb81d675e",
+      "reserved_tokens": 12854,
+      "charged_tokens": 2374,
+      "prompt_tokens": 2352,
+      "completion_tokens": 22,
+      "total_tokens": 2374,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "bbfd15ee-9306-45df-a0a7-8aba5389b40e",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "f9d3334892ddd20bc3eb2f732601d3213385d789bf3493e2f76757925b46bdaa",
+      "response_hash": "edbd865abb39006b861add9d62363625ab64575bb859641db1e2c82abed2f0d0",
+      "reserved_tokens": 13854,
+      "charged_tokens": 2652,
+      "prompt_tokens": 2608,
+      "completion_tokens": 44,
+      "total_tokens": 2652,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "16a71a8b-e703-45f0-90fe-d28c2a9fbe85",
+      "turn": 3,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "c9ef501d704cdb07367b1a287dd8611ce90516fbe307cd6f645bdd624b479f22",
+      "response_hash": "b393986f439c28b06954668a13d3f1936bfd622cd401f2e4c4f443856b25dbd4",
+      "reserved_tokens": 14912,
+      "charged_tokens": 3186,
+      "prompt_tokens": 2882,
+      "completion_tokens": 304,
+      "total_tokens": 3186,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

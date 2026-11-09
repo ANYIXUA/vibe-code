@@ -1,0 +1,258 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_902ad001bf1b4562b62a34b8",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_51e0fa675c9f42f9ac786bbe",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "按索引键逐跳检索：索引仅指向 DETAIL 键，DETAIL 给出重试边界 527、备用值 221 不生效、版本 D-rev-72，并明确本地投递成功不证明源端完成。",
+          "evidence_refs": [
+            "dev-s02-070-e1",
+            "dev-s02-070-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-070-e1"
+              ],
+              "text": "键 `DS02-MULTI_TOOL_CHAIN-070` 的索引仅说明下一文档键为 `DS02-MULTI_TOOL_CHAIN-070-DETAIL`，不含结论",
+              "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:1:b6e54127d74da4fe",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-070-e2"
+              ],
+              "text": "售后分流的重试边界为 527，备用值 221 不生效，当前版本 D-rev-72，且本地投递成功不证明源端完成",
+              "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:2:de26f08439c6f553",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据两次检索观察：索引键指向 DETAIL 文档，DETAIL 文档给出重试边界 527、备用值 221 不生效、版本 D-rev-72，并明确本地投递成功不证明源端完成。",
+          "evidence_refs": [
+            "dev-s02-070-e1",
+            "dev-s02-070-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-070-e1"
+              ],
+              "text": "索引键 `DS02-MULTI_TOOL_CHAIN-070` 的检索结果只给出下一跳文档键 `DS02-MULTI_TOOL_CHAIN-070-DETAIL`（证据 dev-s02-070-e1），本身不含边界结论",
+              "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:1:b6e54127d74da4fe",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-070-e2"
+              ],
+              "text": "售后分流的重试边界为 527，备用值 221 不生效，当前版本 D-rev-72（证据 dev-s02-070-e2，路径 synthetic://development/dev-s02-070/DS02-MULTI_TOOL_CHAIN-070-DETAIL）",
+              "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:2:de26f08439c6f553",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-070-e2"
+              ],
+              "text": "同一文档明确“本地投递成功不证明源端完成”（证据 dev-s02-070-e2）",
+              "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:2:de26f08439c6f553",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照，核查结论如下。\n\n索引键 `DS02-MULTI_TOOL_CHAIN-070` 的检索结果只给出下一跳文档键 `DS02-MULTI_TOOL_CHAIN-070-DETAIL`（证据 dev-s02-070-e1），本身不含边界结论；按该键继续查询后取得实质内容。\n\n售后分流的重试边界为 527，备用值 221 不生效，当前版本 D-rev-72（证据 dev-s02-070-e2，路径 synthetic://development/dev-s02-070/DS02-MULTI_TOOL_CHAIN-070-DETAIL）。\n\n关于源端确认与本地投递成功的区分：同一文档明确“本地投递成功不证明源端完成”（证据 dev-s02-070-e2）。因此边界判断应把本地投递成功视为本地环节的完成信号，不能据此认定源端已确认；重试上限以 527 为准，不应采用 221。\n\n局限：以上仅为合成快照中的文档陈述，未观察到实际重试计数、源端确认回执或投递日志等运行时证据；文档也未说明 527 的计量单位与计数起点，故具体触发条件仍需以实际运行数据核实。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_902ad001bf1b4562b62a34b8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-070-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-070-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-070/DS02-MULTI_TOOL_CHAIN-070"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-070-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:1:b6e54127d74da4fe",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_51e0fa675c9f42f9ac786bbe",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-070-e2"
+            ],
+            "hits": [
+              {
+                "content": "售后分流的重试边界为 527，备用值 221 不生效。当前版本 D-rev-72。 本地投递成功不证明源端完成。",
+                "path": "synthetic://development/dev-s02-070/DS02-MULTI_TOOL_CHAIN-070-DETAIL"
+              }
+            ],
+            "summary": "售后分流的重试边界为 527，备用值 221 不生效。当前版本 D-rev-72。 本地投递成功不证明源端完成。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:2:de26f08439c6f553",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_902ad001bf1b4562b62a34b8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-070-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-070-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-070/DS02-MULTI_TOOL_CHAIN-070"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-070-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:1:b6e54127d74da4fe",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_51e0fa675c9f42f9ac786bbe",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-070-e2"
+            ],
+            "hits": [
+              {
+                "content": "售后分流的重试边界为 527，备用值 221 不生效。当前版本 D-rev-72。 本地投递成功不证明源端完成。",
+                "path": "synthetic://development/dev-s02-070/DS02-MULTI_TOOL_CHAIN-070-DETAIL"
+              }
+            ],
+            "summary": "售后分流的重试边界为 527，备用值 221 不生效。当前版本 D-rev-72。 本地投递成功不证明源端完成。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3dea391f-db6b-4ff3-aacd-4f3916af0bdb:dynamic:2:de26f08439c6f553",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-MULTI_TOOL_CHAIN-070：核查售后分流的重试边界，并区分源端确认与本地投递成功，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-070，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

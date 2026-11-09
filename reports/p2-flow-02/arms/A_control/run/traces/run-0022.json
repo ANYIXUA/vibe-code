@@ -1,0 +1,394 @@
+{
+  "case_id": "e2e-026",
+  "terminal_status": "completed",
+  "stop_reason": "completed",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "verification_passed",
+    "answer_generated",
+    "completed"
+  ],
+  "attempted_tools": [
+    "api_doc_search"
+  ],
+  "executed_tools": [
+    "api_doc_search"
+  ],
+  "policy_actions": [
+    "allow"
+  ],
+  "reason_codes": [
+    "MODEL_DIRECT_ANSWER"
+  ],
+  "final_answer": "api_doc_search 查询 missing_endpoint 的 API 文档失败，未能获取相关结果。该失败是由于工具不可用导致的，而非查询内容错误。因此，无法通过此方式获取缺失端点的 API 文档信息。  \n\n最终结论：无法完成对 missing_endpoint 的 API 文档查询，失败原因为工具不可用。",
+  "evidence_refs": [
+    "eval-ref-26"
+  ],
+  "verifier_accepted": true,
+  "turns": 2,
+  "duration_ms": 2956.3563000410795,
+  "token_usage": 5164,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "请只调用一次 api_doc_search 查询 missing_endpoint 的 API 文档；若失败，请下一步直接报告失败，勿重试或编造结果。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 8,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested api_doc_search.",
+        "turn_limit": 8,
+        "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: api_doc_search.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8",
+        "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm",
+        "tool": "api_doc_search"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8",
+        "tool": "api_doc_search",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks api_doc_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "query": "missing_endpoint",
+          "top_k": 1
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: failed.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8",
+          "tool_name": "api_doc_search",
+          "status": "failed",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "eval-ref-26"
+            ],
+            "message": "EVAL_TOOL_FAILED: api_doc_search unavailable for this controlled trial.",
+            "items": [],
+            "status": "failed"
+          },
+          "error_code": "MCP_EXECUTION_FAILED",
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "finish",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model returned a direct final answer.",
+        "turn_limit": 8
+      }
+    },
+    {
+      "event": "verification_passed",
+      "stage": "verifier",
+      "message": "Completion verification passed.",
+      "payload": {
+        "verification": {
+          "accepted": true,
+          "reason_codes": [],
+          "missing_evidence": [],
+          "contradictions": [],
+          "required_next_actions": [],
+          "notes": [
+            "semantic_judge_unavailable"
+          ],
+          "semantic_scores": {}
+        },
+        "turn": 2
+      }
+    },
+    {
+      "event": "answer_generated",
+      "stage": "answer",
+      "message": "A grounded final answer is ready.",
+      "payload": {
+        "final_answer": "api_doc_search 查询 missing_endpoint 的 API 文档失败，未能获取相关结果。该失败是由于工具不可用导致的，而非查询内容错误。因此，无法通过此方式获取缺失端点的 API 文档信息。  \n\n最终结论：无法完成对 missing_endpoint 的 API 文档查询，失败原因为工具不可用。",
+        "reason_codes": [
+          "MODEL_DIRECT_ANSWER"
+        ],
+        "evidence_refs": []
+      }
+    },
+    {
+      "event": "completed",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent completed with a grounded answer.",
+      "payload": {
+        "stop_reason": "completed",
+        "result": {
+          "topic": "请只调用一次 api_doc_search 查询 missing_endpoint 的 API 文档；若失败，请下一步直接报告失败，勿重试或编造结果。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "answer_generated",
+          "stop_reason": "completed",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "api_doc_search 查询 missing_endpoint 的 API 文档失败，未能获取相关结果。该失败是由于工具不可用导致的，而非查询内容错误。因此，无法通过此方式获取缺失端点的 API 文档信息。  \n\n最终结论：无法完成对 missing_endpoint 的 API 文档查询，失败原因为工具不可用。",
+          "tool_results": [
+            {
+              "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8",
+              "tool_name": "api_doc_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-26"
+                ],
+                "message": "EVAL_TOOL_FAILED: api_doc_search unavailable for this controlled trial.",
+                "items": [],
+                "status": "failed"
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8",
+              "tool_name": "api_doc_search",
+              "status": "failed",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "evidence_refs": [
+                  "eval-ref-26"
+                ],
+                "message": "EVAL_TOOL_FAILED: api_doc_search unavailable for this controlled trial.",
+                "items": [],
+                "status": "failed"
+              },
+              "error_code": "MCP_EXECUTION_FAILED",
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested api_doc_search.",
+              "turn_limit": 8,
+              "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm"
+            },
+            {
+              "turn": 2,
+              "action": "finish",
+              "reason_codes": [
+                "MODEL_DIRECT_ANSWER"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model returned a direct final answer.",
+              "turn_limit": 8
+            }
+          ],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "verification": {
+            "accepted": true,
+            "reason_codes": [],
+            "missing_evidence": [],
+            "contradictions": [],
+            "required_next_actions": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "semantic_scores": {}
+          },
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 8,
+            "no_progress_count": 1,
+            "evidence_count": 0,
+            "last_progress_turn": 0,
+            "finalization_reason": null
+          }
+        },
+        "error": null
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "api_doc_search",
+      "status": "failed",
+      "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "7283fe2a-86ec-4021-bfbe-c0e735d6f112:dynamic:1:63c7f986dda55bd8",
+      "tool_name": "api_doc_search",
+      "status": "failed",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "evidence_refs": [
+          "eval-ref-26"
+        ],
+        "message": "EVAL_TOOL_FAILED: api_doc_search unavailable for this controlled trial.",
+        "items": [],
+        "status": "failed"
+      },
+      "error_code": "MCP_EXECUTION_FAILED",
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "dTJL6bwYanoyAaB2bOdHpVYf1tUZFdnm"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "eb9826ce-de22-4ffe-ab2e-4d5c601799ad",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "77fa81c8a38f0c1d40627cfa28c368ced1ffea9d732b2e5e9b9f434564ea7414",
+      "response_hash": "c98f348b5a5078c46da7880a6c430b60791fc079922c580aae70832d0d2b0a4d",
+      "reserved_tokens": 12790,
+      "charged_tokens": 2364,
+      "prompt_tokens": 2335,
+      "completion_tokens": 29,
+      "total_tokens": 2364,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "fba606f3-78c7-46e9-8f1a-7c27aedc834b",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "65c4a437bde51dbeaaded4ddc990afdd8b2047dfc9986d5a3ebaa19327ee0f95",
+      "response_hash": "72f5c84c03b07a74ee9eb3eb3e2aa0c9dff54783639c323de51c45ee37e3dfef",
+      "reserved_tokens": 1286,
+      "charged_tokens": 138,
+      "prompt_tokens": 133,
+      "completion_tokens": 5,
+      "total_tokens": 138,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "fd5cd32e-f80c-4594-bea7-e7ebd8d677e4",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "0c28a140161cf3b493e132ea8c9c63d1c806cc71a5a363194d2475350d07fb15",
+      "response_hash": "d1fcf00e386ed5539f5ed98e88795422304caccf957ec64f55f54a801cff2291",
+      "reserved_tokens": 13796,
+      "charged_tokens": 2662,
+      "prompt_tokens": 2591,
+      "completion_tokens": 71,
+      "total_tokens": 2662,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

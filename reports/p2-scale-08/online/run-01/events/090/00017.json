@@ -1,0 +1,258 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_0c5424e7d0b843739a065be7",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_c8ea9807f43c420a866b90bf",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "protocol_error",
+          "correction_scheduled": true,
+          "reason_codes": [
+            "MODEL_PROTOCOL_REJECTED"
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "索引键指向 DETAIL 文档；DETAIL 给出重试边界 583、备用值 245 不生效、版本 D-rev-80，以及显式租户配置优先于全局默认的裁决依据。",
+          "evidence_refs": [
+            "dev-s02-078-e1",
+            "dev-s02-078-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-078-e1"
+              ],
+              "text": "查询 DS02-MULTI_TOOL_CHAIN-078 命中索引文档，其内容仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。",
+              "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:1:c083d19354e17eb4",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-078-e2"
+              ],
+              "text": "查询 DS02-MULTI_TOOL_CHAIN-078-DETAIL 适用范围 命中 DETAIL 文档，内容为：库存盘点的重试边界为 583，备用值 245 不生效，当前版本 D-rev-80，显式租户配置优先于全局默认。",
+              "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:2:50ce367ce87c59be",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "索引键指向 DETAIL 文档；DETAIL 给出重试边界 583、备用值 245 不生效、版本 D-rev-80，以及显式租户配置优先于全局默认的裁决依据。",
+          "evidence_refs": [
+            "dev-s02-078-e1",
+            "dev-s02-078-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-078-e1"
+              ],
+              "text": "查询 DS02-MULTI_TOOL_CHAIN-078 命中索引文档，其内容仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。",
+              "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:1:c083d19354e17eb4",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-078-e2"
+              ],
+              "text": "查询 DS02-MULTI_TOOL_CHAIN-078-DETAIL 适用范围 命中 DETAIL 文档，内容为：库存盘点的重试边界为 583，备用值 245 不生效，当前版本 D-rev-80，显式租户配置优先于全局默认。",
+              "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:2:50ce367ce87c59be",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照：查询 DS02-MULTI_TOOL_CHAIN-078 命中索引文档，其内容仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。查询 DS02-MULTI_TOOL_CHAIN-078-DETAIL 适用范围 命中 DETAIL 文档，内容为：库存盘点的重试边界为 583，备用值 245 不生效，当前版本 D-rev-80，显式租户配置优先于全局默认。\n\n边界判断：重试上限应取 583；备用值 245 不生效，不应作为边界。规则冲突时，裁决依据是显式租户配置优先于全局默认。\n\n局限：以上仅为合成快照中的文档陈述，未观察到实际配置、运行时行为或验证数据；文档未说明 583 的计量单位与适用条件细节，也未给出冲突裁决的完整优先级链。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_0c5424e7d0b843739a065be7",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-078-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-078/DS02-MULTI_TOOL_CHAIN-078"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:1:c083d19354e17eb4",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_c8ea9807f43c420a866b90bf",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-078-e2"
+            ],
+            "hits": [
+              {
+                "content": "库存盘点的重试边界为 583，备用值 245 不生效。当前版本 D-rev-80。 显式租户配置优先于全局默认。",
+                "path": "synthetic://development/dev-s02-078/DS02-MULTI_TOOL_CHAIN-078-DETAIL"
+              }
+            ],
+            "summary": "库存盘点的重试边界为 583，备用值 245 不生效。当前版本 D-rev-80。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:2:50ce367ce87c59be",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_0c5424e7d0b843739a065be7",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-078-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-078/DS02-MULTI_TOOL_CHAIN-078"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-078-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:1:c083d19354e17eb4",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_c8ea9807f43c420a866b90bf",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-078-e2"
+            ],
+            "hits": [
+              {
+                "content": "库存盘点的重试边界为 583，备用值 245 不生效。当前版本 D-rev-80。 显式租户配置优先于全局默认。",
+                "path": "synthetic://development/dev-s02-078/DS02-MULTI_TOOL_CHAIN-078-DETAIL"
+              }
+            ],
+            "summary": "库存盘点的重试边界为 583，备用值 245 不生效。当前版本 D-rev-80。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "ef16a54b-50f4-49e9-90c2-30e2df900016:dynamic:2:50ce367ce87c59be",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-MULTI_TOOL_CHAIN-078：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-078，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -11,7 +12,8 @@ from typing import Any, Literal
 from app.core.config import Settings
 from app.core.codeagent_limits import MAX_AGENT_TURNS
 from app.core.network_policy import assert_network_allowed
-from app.services.model_errors import ModelGatewayError
+from app.services.model_errors import ModelGatewayError, ModelProtocolError
+from app.services.codeagent_tool_claims import ToolExecutionClaim, parse_tool_claims
 from app.services.model_governance import ModelAccounting, current_model_context, model_call_context, redact_payload, price_for
 
 
@@ -37,6 +39,7 @@ class ModelAgentDecision:
     decision_summary: str
     tool_call: ModelToolCall | None
     final_answer: str | None
+    tool_claims: tuple[ToolExecutionClaim, ...] = ()
 
 
 AgentDecision = ModelAgentDecision
@@ -124,6 +127,7 @@ class ModelGateway:
         if tools:
             payload['tools'] = [self._openai_tool(tool) for tool in tools]
             payload['tool_choice'] = 'auto'
+            payload['parallel_tool_calls'] = False
         raw = self._post_json(
             self.settings.model_chat_path,
             payload,
@@ -159,7 +163,20 @@ class ModelGateway:
     # 严格解析单个原生工具调用或结构化决策，将普通文本答案转换为 finish。
     @classmethod
     def _parse_agent_decision(cls, message: dict[str, object]) -> ModelAgentDecision:
-        raw_tool_calls = message.get("tool_calls") or []
+        try:
+            return cls._parse_agent_message(message)
+        except ModelGatewayError as exc:
+            raise ModelProtocolError(str(exc)) from exc
+
+    @classmethod
+    def _parse_agent_message(cls, message: dict[str, object]) -> ModelAgentDecision:
+        if not isinstance(message, dict):
+            raise ModelGatewayError("Model assistant message must be an object.")
+        raw_tool_calls = message.get("tool_calls")
+        if raw_tool_calls is None:
+            raw_tool_calls = []
+        if not isinstance(raw_tool_calls, list):
+            raise ModelGatewayError("Model tool_calls must be an array.")
         if raw_tool_calls:
             if not isinstance(raw_tool_calls, list) or len(raw_tool_calls) != 1:
                 raise ModelGatewayError("Model must request exactly one tool per turn.")
@@ -179,14 +196,14 @@ class ModelGateway:
             ):
                 raise ModelGatewayError("Model tool call index must be a non-negative integer.")
             function = raw_call.get("function")
-            if raw_call.get("type") not in {None, "function"}:
+            if raw_call.get("type") not in (None, "function"):
                 raise ModelGatewayError("Model tool call type must be function.")
             if not isinstance(function, dict) or set(function) - {"name", "arguments"}:
                 raise ModelGatewayError("Model function call contains unknown fields.")
             arguments = cls._parse_tool_arguments(function.get("arguments"))
             tool_call = ModelToolCall(
-                id=str(raw_call.get("id") or ""),
-                name=str(function.get("name") or ""),
+                id=cls._tool_identifier(raw_call.get("id"), "id"),
+                name=cls._tool_identifier(function.get("name"), "name"),
                 arguments=arguments,
             )
             return ModelAgentDecision(
@@ -205,22 +222,6 @@ class ModelGateway:
         if (stripped.startswith(('<tool_call>', '<function_call>')) or
                 stripped.endswith(('</tool_call>', '</function_call>'))):
             raise ModelGatewayError('Model returned text tool-call markup instead of a final answer.')
-        try:
-            raw_decision = json.loads(content)
-        except json.JSONDecodeError:
-            # OpenAI 兼容的原生工具调用通过 ``tool_calls`` 表示动作，普通助手正文表示直接回答。
-            # 纯文本答案可解释为 ``finish``，因为它不会触发副作用，
-            # 且必须经过 Runtime 验证器才能成为最终结果。
-            return ModelAgentDecision(
-                action="finish",
-                reason_codes=("MODEL_DIRECT_ANSWER",),
-                evidence_refs=(),
-                decision_summary="Model returned a direct final answer.",
-                tool_call=None,
-                final_answer=content.strip(),
-            )
-        if not isinstance(raw_decision, dict):
-            raise ModelGatewayError("Model decision must be a JSON object.")
         allowed = {
             "turn",
             "action",
@@ -229,7 +230,25 @@ class ModelGateway:
             "decision_summary",
             "tool_call",
             "final_answer",
+            "tool_claims",
         }
+        try:
+            raw_decision = json.loads(content)
+        except json.JSONDecodeError as exc:
+            # 破损的结构化决策交给 Runtime 协议纠正，保留纯文本的直接回答路径。
+            first_field = re.match(r'^\{\s*"([a-z_]+)"\s*:', stripped)
+            if first_field and first_field.group(1) in allowed:
+                raise ModelGatewayError("Model returned a malformed structured Agent decision.") from exc
+            return ModelAgentDecision(
+                action="finish",
+                reason_codes=("MODEL_DIRECT_ANSWER",),
+                evidence_refs=(),
+                decision_summary="Model returned a direct final answer.",
+                tool_call=None,
+                final_answer=stripped,
+            )
+        if not isinstance(raw_decision, dict):
+            raise ModelGatewayError("Model decision must be a JSON object.")
         unknown = set(raw_decision) - allowed
         if unknown:
             raise ModelGatewayError(f"Model decision contains unknown fields: {sorted(unknown)}")
@@ -252,8 +271,8 @@ class ModelGateway:
             if not isinstance(raw_call, dict) or set(raw_call) - {"id", "name", "arguments"}:
                 raise ModelGatewayError("Structured tool_call is invalid or contains unknown fields.")
             tool_call = ModelToolCall(
-                id=str(raw_call.get("id") or ""),
-                name=str(raw_call.get("name") or ""),
+                id=cls._tool_identifier(raw_call.get("id"), "id"),
+                name=cls._tool_identifier(raw_call.get("name"), "name"),
                 arguments=cls._parse_tool_arguments(raw_call.get("arguments")),
             )
         final_answer = raw_decision.get("final_answer")
@@ -265,6 +284,9 @@ class ModelGateway:
             raise ModelGatewayError("Only call_tool decisions may include tool_call.")
         if action == "finish" and not str(final_answer or "").strip():
             raise ModelGatewayError("finish decision requires final_answer.")
+        tool_claims = parse_tool_claims(raw_decision.get("tool_claims", []))
+        if tool_claims and action != "finish":
+            raise ModelGatewayError("Only finish decisions may include tool_claims.")
         return ModelAgentDecision(
             action=action,  # type: ignore[arg-type]
             reason_codes=reason_codes,
@@ -272,7 +294,16 @@ class ModelGateway:
             decision_summary=summary,
             tool_call=tool_call,
             final_answer=final_answer,
+            tool_claims=tool_claims,
         )
+
+    @staticmethod
+    def _tool_identifier(value: object, field: str) -> str:
+        # IDs are opaque bounded ASCII tokens; names follow the function-name grammar.
+        pattern = r"[A-Za-z0-9_.:-]{1,200}" if field == "id" else r"[A-Za-z0-9_-]{1,64}"
+        if not isinstance(value, str) or re.fullmatch(pattern, value) is None:
+            raise ModelGatewayError(f"Model tool call {field} must be a legal nonempty identifier.")
+        return value
 
     # 兼容 JSON 文本与字典参数，拒绝其他类型以保持工具参数对象边界。
     @staticmethod
@@ -384,7 +415,7 @@ class ModelGateway:
             raw, error = None, None
             try:
                 request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
-                with urllib.request.urlopen(
+                with self._open_request(
                     request,
                     timeout=remaining,
                 ) as response:
@@ -414,6 +445,9 @@ class ModelGateway:
                 raise error
             time.sleep(delay)
         raise ModelGatewayError("Model retry budget exhausted.", code="model_unavailable")
+
+    def _open_request(self, request: urllib.request.Request, *, timeout: float):
+        return urllib.request.urlopen(request, timeout=timeout)
 
     # 兼容完整接口 URL 与相对路径，构造当前提供方的请求地址。
     def _endpoint(self, path: str) -> str:

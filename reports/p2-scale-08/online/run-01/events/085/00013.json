@@ -1,0 +1,13 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "dev-s02-073-e1",
+      "dev-s02-073-e2"
+    ],
+    "final_answer": "仅依据合成快照（synthetic://development/dev-s02-073/），核查结果如下。\n\n**检索链（严格按观察到的键逐跳，未猜测）**\n1. 先查索引键 `DS02-MULTI_TOOL_CHAIN-073`：该文档只说明“下一文档键为 DS02-MULTI_TOOL_CHAIN-073-DETAIL，不含结论”（证据 dev-s02-073-e1，路径 synthetic://development/dev-s02-073/DS02-MULTI_TOOL_CHAIN-073）。\n2. 按观察给出的键继续查 `DS02-MULTI_TOOL_CHAIN-073-DETAIL 适用范围`（证据 dev-s02-073-e2，路径 synthetic://development/dev-s02-073/DS02-MULTI_TOOL_CHAIN-073-DETAIL）。\n\n**结论（来自 DETAIL 文档）**\n- 仓储温控的最小样本为 **548**；备用值 **230 不生效**。\n- 当前版本为 **D-rev-75**。\n- 空输入的处理方式：**直接拒绝，且不创建任务**。\n\n**边界判断与局限**\n- 边界：最小样本的下界即 548，低于该值的样本不在本快照支持范围内；230 作为备用值被明确排除，不能作为替代下界使用。空输入属于被拒绝的边界情形，不会产生任务记录，因此不存在“空输入任务”可核查。\n- 局限：以上全部内容仅来自合成快照中的两份文档，索引文档本身不含结论，结论完全依赖 DETAIL 文档；快照未提供样本统计口径、单位、适用仓储类型或版本 D-rev-75 的变更说明，也未给出“空输入”的具体判定形式（如空字符串、空列表或缺失字段），这些均无法从现有证据确认。",
+    "reason_codes": []
+  },
+  "stage": "answer"
+}

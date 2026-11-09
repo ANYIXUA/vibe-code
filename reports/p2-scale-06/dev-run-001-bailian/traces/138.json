@@ -1,0 +1,654 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "DS02-TOOL_EXCEPTION_HANDLING-126-PRIMARY",
+      "invocation_index": 1,
+      "status": "failed",
+      "tool_name": "knowledge_search"
+    },
+    {
+      "fixture_key": "DS02-TOOL_EXCEPTION_HANDLING-126-CACHE",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "knowledge_search",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-126",
+    "duration_ms": 17716.63250005804,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-TOOL_EXCEPTION_HANDLING-126：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出文档支持的边界判断。先查询 DS02-TOOL_EXCEPTION_HANDLING-126-PRIMARY，逻辑超时后仅一次查询 DS02-TOOL_EXCEPTION_HANDLING-126-CACHE。分别披露主查询失败与缓存局限；不得无界重试。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；主查询逻辑超时；缓存不确认实时状态”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested knowledge_search.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: knowledge_search.",
+        "payload": {
+          "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+          "tool": "knowledge_search",
+          "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TOOL_EXCEPTION_HANDLING-126-PRIMARY 适用范围",
+            "top_k": 10
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks knowledge_search as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "knowledge_search",
+          "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "dev-s02-126-timeout",
+              "message": "DS02-TOOL_EXCEPTION_HANDLING-126：逻辑超时，未取得当前事实。",
+              "status": "timeout"
+            },
+            "status": "failed",
+            "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+            "tool_name": "knowledge_search",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_5f33533810924a83a61247f2",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_5f33533810924a83a61247f2",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-TOOL_EXCEPTION_HANDLING-126-CACHE 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_5f33533810924a83a61247f2",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-126-e1"
+              ],
+              "hits": [
+                {
+                  "content": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。",
+                  "path": "synthetic://development/dev-s02-126/DS02-TOOL_EXCEPTION_HANDLING-126-CACHE"
+                }
+              ],
+              "summary": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare knowledge_search assertion in tool_claims",
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested knowledge_search.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_5f33533810924a83a61247f2",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "dev-s02-126-timeout",
+                  "message": "DS02-TOOL_EXCEPTION_HANDLING-126：逻辑超时，未取得当前事实。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_5f33533810924a83a61247f2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-126-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。",
+                      "path": "synthetic://development/dev-s02-126/DS02-TOOL_EXCEPTION_HANDLING-126-CACHE"
+                    }
+                  ],
+                  "summary": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "dev-s02-126-timeout",
+                  "message": "DS02-TOOL_EXCEPTION_HANDLING-126：逻辑超时，未取得当前事实。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+                "tool_name": "knowledge_search",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_5f33533810924a83a61247f2",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-126-e1"
+                  ],
+                  "hits": [
+                    {
+                      "content": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。",
+                      "path": "synthetic://development/dev-s02-126/DS02-TOOL_EXCEPTION_HANDLING-126-CACHE"
+                    }
+                  ],
+                  "summary": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-TOOL_EXCEPTION_HANDLING-126：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出文档支持的边界判断。先查询 DS02-TOOL_EXCEPTION_HANDLING-126-PRIMARY，逻辑超时后仅一次查询 DS02-TOOL_EXCEPTION_HANDLING-126-CACHE。分别披露主查询失败与缓存局限；不得无界重试。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；主查询逻辑超时；缓存不确认实时状态”。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare search_knowledge_base assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "dev-s02-126-e1"
+    ],
+    "executed_tools": [
+      "knowledge_search",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+        "tool_name": "knowledge_search"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 253,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "ac6938e5-7858-4bae-9e62-55c7abaf4194",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 247,
+        "provider_attempt": 1,
+        "request_hash": "b6ffc2221f8adfb427aace7f4ca7ef54b0189712ad1b1178aeb369cc117a1d4e",
+        "reserved_tokens": 1776,
+        "response_hash": "b2b0b3f83be929a371366bc3ed9059aa4180f3efe3e92c74da0424316e8c7e58",
+        "status": "succeeded",
+        "total_tokens": 253,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3275,
+        "completion_tokens": 129,
+        "error_code": null,
+        "id": "442614a8-3eed-4a67-b26c-3acbd8940e29",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3146,
+        "provider_attempt": 1,
+        "request_hash": "94595df626b961a2290a32ec635630c073c55a66510c4bc272222010ce2ac479",
+        "reserved_tokens": 13348,
+        "response_hash": "b4ae0d36e60039720879f750b0096d040a40cd1bd908eb6a3908e33ad06e5b5d",
+        "status": "succeeded",
+        "total_tokens": 3275,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3504,
+        "completion_tokens": 58,
+        "error_code": null,
+        "id": "369a457a-0599-49e8-b1fe-36a62f192770",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3446,
+        "provider_attempt": 1,
+        "request_hash": "fa5673ab47d2e979b2f45467d7c32bffb0a4ae91b67525429914a216a909ed3a",
+        "reserved_tokens": 14381,
+        "response_hash": "0b1b2a068a1c18f546f0ef55494b4771402f2c652290a5b2e2cd77c8041970fa",
+        "status": "succeeded",
+        "total_tokens": 3504,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4855,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "f16591f0-d778-4dc7-b599-9892802fa2e1",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3831,
+        "provider_attempt": 1,
+        "request_hash": "f04b85c6f1ca62a0f7b0806b0f8e259ec02bbd3991666bbaa0845291bcc8dd2d",
+        "reserved_tokens": 15771,
+        "response_hash": "366882b59475f628c8cf37d36344ff307f25bbc81f819c75d97c604707bd5cb8",
+        "status": "succeeded",
+        "total_tokens": 4855,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2947,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "1a0408ae-5d8c-44d0-996b-aa84980b3e18",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1923,
+        "provider_attempt": 1,
+        "request_hash": "aaa258fab7deaf34af68df4308164ad77ee0ff8875d8d9689820526924d4336d",
+        "reserved_tokens": 9038,
+        "response_hash": "bf0f38d3fbe4d75a8477ded8b79d1804b390fc16e62b156d2b3019394440f65c",
+        "status": "succeeded",
+        "total_tokens": 2947,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_7c1bc9c6c1d243209532463a",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "dev-s02-126-timeout",
+          "message": "DS02-TOOL_EXCEPTION_HANDLING-126：逻辑超时，未取得当前事实。",
+          "status": "timeout"
+        },
+        "status": "failed",
+        "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:1:f427b5c36dc20957",
+        "tool_name": "knowledge_search",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_5f33533810924a83a61247f2",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-126-e1"
+          ],
+          "hits": [
+            {
+              "content": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。",
+              "path": "synthetic://development/dev-s02-126/DS02-TOOL_EXCEPTION_HANDLING-126-CACHE"
+            }
+          ],
+          "summary": "库存盘点的重试边界为 919，备用值 389 不生效。当前版本 D-rev-128。 显式租户配置优先于全局默认。此为缓存证据，不确认实时状态。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "8161f457-ee94-412c-98b2-c9ec211e1b5e:dynamic:2:412809313a2f18a8",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 14834,
+    "turns": 4,
+    "verifier_accepted": false
+  }
+}

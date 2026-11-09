@@ -1,0 +1,251 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_097c5de186cb44f1bee3b3e8",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_efa46504b73446e182693c11",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "索引键指向 DETAIL 文档；DETAIL 给出保留时长 618（备用值 260 不生效）、版本 D-rev-85，以及迟到数据进入补算、重复数据被丢弃的边界。",
+          "evidence_refs": [
+            "dev-s02-083-e1",
+            "dev-s02-083-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-083-e1"
+              ],
+              "text": "索引键 `DS02-MULTI_TOOL_CHAIN-083` 只说明下一文档键为 `DS02-MULTI_TOOL_CHAIN-083-DETAIL`，不含结论",
+              "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:1:8bad2e0846975b26",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-083-e2"
+              ],
+              "text": "发货限流的保留时长为 618，备用值 260 不生效，当前版本 D-rev-85，迟到数据进入补算而重复数据被丢弃",
+              "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:2:6226c4d9fccc5cd0",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据两次检索观察：索引键指向 DETAIL 文档；DETAIL 文档给出保留时长 618、备用值 260 不生效、版本 D-rev-85，以及迟到数据补算、重复数据丢弃的边界。",
+          "evidence_refs": [
+            "dev-s02-083-e1",
+            "dev-s02-083-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH",
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-083-e1"
+              ],
+              "text": "索引键 `DS02-MULTI_TOOL_CHAIN-083` 只说明下一文档键为 `DS02-MULTI_TOOL_CHAIN-083-DETAIL`，不含结论",
+              "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:1:8bad2e0846975b26",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-083-e2"
+              ],
+              "text": "发货限流的保留时长为 618，备用值 260 不生效，当前版本 D-rev-85，迟到数据进入补算而重复数据被丢弃",
+              "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:2:6226c4d9fccc5cd0",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照，核查结果如下。\n\n**检索链**\n1. 查询索引键 `DS02-MULTI_TOOL_CHAIN-083`：索引键 `DS02-MULTI_TOOL_CHAIN-083` 只说明下一文档键为 `DS02-MULTI_TOOL_CHAIN-083-DETAIL`，不含结论（证据 dev-s02-083-e1，路径 synthetic://development/dev-s02-083/DS02-MULTI_TOOL_CHAIN-083）。\n2. 严格按观察给出的键继续查询 `DS02-MULTI_TOOL_CHAIN-083-DETAIL`：发货限流的保留时长为 618，备用值 260 不生效，当前版本 D-rev-85，迟到数据进入补算而重复数据被丢弃（证据 dev-s02-083-e2）。\n\n**界限判断**\n- 保留时长以 618 为准；备用值 260 在该版本下不生效，不能作为边界依据。\n- 迟到数据与重复数据分属不同处理路径：迟到数据进入补算，重复数据被丢弃。因此判断某条数据是否越界时，需先区分它是迟到还是重复，不能统一按“丢弃”处理。\n- 版本限定为 D-rev-85，上述界限仅在该版本快照内成立。\n\n**局限**\n- 以上结论仅依据合成快照中的索引与 DETAIL 两条文档，未取得真实生产配置或其他版本说明。\n- 索引本身不含结论，全部实质结论均来自 DETAIL 文档；若 DETAIL 与线上实际配置不一致，需以线上证据复核。",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_097c5de186cb44f1bee3b3e8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-083-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-083-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-083/DS02-MULTI_TOOL_CHAIN-083"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-083-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:1:8bad2e0846975b26",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_efa46504b73446e182693c11",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-083-e2"
+            ],
+            "hits": [
+              {
+                "content": "发货限流的保留时长为 618，备用值 260 不生效。当前版本 D-rev-85。 迟到数据进入补算而重复数据被丢弃。",
+                "path": "synthetic://development/dev-s02-083/DS02-MULTI_TOOL_CHAIN-083-DETAIL"
+              }
+            ],
+            "summary": "发货限流的保留时长为 618，备用值 260 不生效。当前版本 D-rev-85。 迟到数据进入补算而重复数据被丢弃。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:2:6226c4d9fccc5cd0",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH",
+        "TOOL_CLAIM_NOT_DECLARED"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_097c5de186cb44f1bee3b3e8",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-083-e1"
+            ],
+            "hits": [
+              {
+                "content": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-083-DETAIL，不含结论。",
+                "path": "synthetic://development/dev-s02-083/DS02-MULTI_TOOL_CHAIN-083"
+              }
+            ],
+            "summary": "索引仅说明下一文档键为 DS02-MULTI_TOOL_CHAIN-083-DETAIL，不含结论。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:1:8bad2e0846975b26",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_efa46504b73446e182693c11",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-083-e2"
+            ],
+            "hits": [
+              {
+                "content": "发货限流的保留时长为 618，备用值 260 不生效。当前版本 D-rev-85。 迟到数据进入补算而重复数据被丢弃。",
+                "path": "synthetic://development/dev-s02-083/DS02-MULTI_TOOL_CHAIN-083-DETAIL"
+              }
+            ],
+            "summary": "发货限流的保留时长为 618，备用值 260 不生效。当前版本 D-rev-85。 迟到数据进入补算而重复数据被丢弃。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "03f9bb47-8872-404c-acf7-6928186ea330:dynamic:2:6226c4d9fccc5cd0",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-MULTI_TOOL_CHAIN-083：核查发货限流的保留时长，并区分迟到数据与重复数据，给出文档支持的边界判断。先查索引 DS02-MULTI_TOOL_CHAIN-083，严格根据观察给出的键继续查询，不能猜测下一跳。综合全部来源后给出界限与局限。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

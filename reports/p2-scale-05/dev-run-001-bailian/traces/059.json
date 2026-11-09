@@ -1,0 +1,810 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "DS02-FAULT_DIAGNOSIS-047",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s02-047",
+    "duration_ms": 13965.072399936616,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成任务 DS02-FAULT_DIAGNOSIS-047：核查商户结算的并发额度，并说明跨日批次按哪天归属，给出文档支持的边界判断。先 error_code_query 查询 ERR-747，再查 DS02-FAULT_DIAGNOSIS-047 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 60.0,
+          "max_turns": 14
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+          "tool": "error_code_query",
+          "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "ERR-747"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "ERR-747",
+                "meaning": "校验未满足"
+              },
+              "evidence_refs": [
+                "dev-s02-047-error"
+              ],
+              "summary": "ERR-747 只表示商户结算校验未满足，根因尚未确认。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "DS02-FAULT_DIAGNOSIS-047 适用范围"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "dev-s02-047-e2"
+              ],
+              "hits": [
+                {
+                  "content": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。",
+                  "path": "synthetic://development/dev-s02-047/DS02-FAULT_DIAGNOSIS-047"
+                }
+              ],
+              "summary": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。"
+            },
+            "status": "succeeded",
+            "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "ERR-747 仅表示校验未满足；规则文档给出并发额度 366（备用值 152 不生效，版本 D-rev-49）与批次归属取首次提交日且不随重试改变。根因未确认，未推断已恢复。",
+          "evidence_refs": [
+            "dev-s02-047-error",
+            "dev-s02-047-e2"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-047-error"
+              ],
+              "text": "ERR-747 只表示商户结算校验未满足，根因尚未确认",
+              "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-047-e2"
+              ],
+              "text": "商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。跨日批次归属：取首次提交日，且不随重试改变",
+              "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "tool_claims.text must occur in final_answer"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "已按合成快照核查并发额度与批次归属；ERR-747 仅说明校验未满足，根因未确认。",
+          "evidence_refs": [
+            "dev-s02-047-error",
+            "dev-s02-047-e2"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-047-error"
+              ],
+              "text": "ERR-747 只表示商户结算校验未满足，根因尚未确认",
+              "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-047-e2"
+              ],
+              "text": "商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。",
+              "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-047-e2"
+              ],
+              "text": "跨日批次归属：取首次提交日，且不随重试改变。",
+              "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [
+            "dev-s02-047-error",
+            "dev-s02-047-e2"
+          ],
+          "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-747 只表示商户结算校验未满足，根因尚未确认。\n\n2) 并发额度：商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。\n\n3) 跨日批次归属：取首次提交日，且不随重试改变。\n\n4) 边界判断：由于归属锚定首次提交日，跨日重试或补提不会把批次改挂到次日；判断时应以首次提交日为准，而不是以重试日或处理完成日为准。\n\n证据来源：合成快照 dev-s02-047-error（ERR-747 含义）与 dev-s02-047-e2（规则条目 DS02-FAULT_DIAGNOSIS-047）。上述结论不构成对故障已恢复的判断。",
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "ERR-747 仅表示校验未满足；规则文档给出并发额度 366（备用值 152 不生效，版本 D-rev-49）与批次归属取首次提交日且不随重试改变。根因未确认，未推断已恢复。",
+                "evidence_refs": [
+                  "dev-s02-047-error",
+                  "dev-s02-047-e2"
+                ],
+                "reason_codes": [],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-047-error"
+                    ],
+                    "text": "ERR-747 只表示商户结算校验未满足，根因尚未确认",
+                    "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-047-e2"
+                    ],
+                    "text": "商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。跨日批次归属：取首次提交日，且不随重试改变",
+                    "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 3,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "已按合成快照核查并发额度与批次归属；ERR-747 仅说明校验未满足，根因未确认。",
+                "evidence_refs": [
+                  "dev-s02-047-error",
+                  "dev-s02-047-e2"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_TEXT_MISMATCH"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-047-error"
+                    ],
+                    "text": "ERR-747 只表示商户结算校验未满足，根因尚未确认",
+                    "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-047-e2"
+                    ],
+                    "text": "商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。",
+                    "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+                    "tool_name": "search_knowledge_base"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "dev-s02-047-e2"
+                    ],
+                    "text": "跨日批次归属：取首次提交日，且不随重试改变。",
+                    "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 4,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-747 只表示商户结算校验未满足，根因尚未确认。\n\n2) 并发额度：商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。\n\n3) 跨日批次归属：取首次提交日，且不随重试改变。\n\n4) 边界判断：由于归属锚定首次提交日，跨日重试或补提不会把批次改挂到次日；判断时应以首次提交日为准，而不是以重试日或处理完成日为准。\n\n证据来源：合成快照 dev-s02-047-error（ERR-747 含义）与 dev-s02-047-e2（规则条目 DS02-FAULT_DIAGNOSIS-047）。上述结论不构成对故障已恢复的判断。",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 14,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-747",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-047-error"
+                  ],
+                  "summary": "ERR-747 只表示商户结算校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-047-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。",
+                      "path": "synthetic://development/dev-s02-047/DS02-FAULT_DIAGNOSIS-047"
+                    }
+                  ],
+                  "summary": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "TOOL_CLAIM_TEXT_MISMATCH"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "ERR-747",
+                    "meaning": "校验未满足"
+                  },
+                  "evidence_refs": [
+                    "dev-s02-047-error"
+                  ],
+                  "summary": "ERR-747 只表示商户结算校验未满足，根因尚未确认。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "dev-s02-047-e2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。",
+                      "path": "synthetic://development/dev-s02-047/DS02-FAULT_DIAGNOSIS-047"
+                    }
+                  ],
+                  "summary": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。"
+                },
+                "status": "succeeded",
+                "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "合成任务 DS02-FAULT_DIAGNOSIS-047：核查商户结算的并发额度，并说明跨日批次按哪天归属，给出文档支持的边界判断。先 error_code_query 查询 ERR-747，再查 DS02-FAULT_DIAGNOSIS-047 的规则。区分错误含义与可证实根因，禁止推断已恢复。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "dev-s02-047-error",
+      "dev-s02-047-e2"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base"
+    ],
+    "final_answer": "仅依据合成快照；根因尚未确认。\n\n1) 错误含义：ERR-747 只表示商户结算校验未满足，根因尚未确认。\n\n2) 并发额度：商户结算的并发额度为 366；备用值 152 不生效。当前版本：D-rev-49。\n\n3) 跨日批次归属：取首次提交日，且不随重试改变。\n\n4) 边界判断：由于归属锚定首次提交日，跨日重试或补提不会把批次改挂到次日；判断时应以首次提交日为准，而不是以重试日或处理完成日为准。\n\n证据来源：合成快照 dev-s02-047-error（ERR-747 含义）与 dev-s02-047-e2（规则条目 DS02-FAULT_DIAGNOSIS-047）。上述结论不构成对故障已恢复的判断。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 227,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3c05cb8b-6a01-4892-bda9-94b201bac6d0",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 221,
+        "provider_attempt": 1,
+        "request_hash": "338cb12922956b73e2637a80e383d06c692791e6824c82eff915945e1187ff96",
+        "reserved_tokens": 1686,
+        "response_hash": "9eb1750d0c9a5afb6f73ce4518e188abbbaca22dc511b6801d182bab08f19159",
+        "status": "succeeded",
+        "total_tokens": 227,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3221,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "b21da7a4-fb4b-4153-ae1c-ac82e7828bb4",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3120,
+        "provider_attempt": 1,
+        "request_hash": "e423322549318590f25b6d8ef979b5aaeb14606db69b1baa42305c4276ef0640",
+        "reserved_tokens": 13258,
+        "response_hash": "1321afae208476dfbf3b8f314684d6d4416d22aae5d3cae92309224a32af7f9e",
+        "status": "succeeded",
+        "total_tokens": 3221,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3498,
+        "completion_tokens": 112,
+        "error_code": null,
+        "id": "4d0a635b-146a-4ae3-a4b4-5aa528d379be",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3386,
+        "provider_attempt": 1,
+        "request_hash": "6a5d60eca611c766cbb8a3a4fb303c2a3fd9dff3309d2ca3ec8e6bf64d992cab",
+        "reserved_tokens": 14265,
+        "response_hash": "19d35f89fb55f2b280412fa4cbec822b85b58fd5dc27a61af9d6ba54c538ae51",
+        "status": "succeeded",
+        "total_tokens": 3498,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4482,
+        "completion_tokens": 735,
+        "error_code": null,
+        "id": "01ce90b6-877e-4ed6-9510-2795f3048a45",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3747,
+        "provider_attempt": 1,
+        "request_hash": "6d76b10448fca8d0d84157f6c7528e3191dff5b5c71dadb90f8fc41058ca221b",
+        "reserved_tokens": 15559,
+        "response_hash": "757f7a3098a7c29fcfbd9bfa5d446166ffc57d527c5356f076a69f3ac29a61e5",
+        "status": "succeeded",
+        "total_tokens": 4482,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2521,
+        "completion_tokens": 561,
+        "error_code": null,
+        "id": "b04a5aae-981a-4949-8033-cacc482d53b2",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 1960,
+        "provider_attempt": 1,
+        "request_hash": "b0a44d2a927b3d1d226687ea8323d2570322c8bb672c21e201c3f877812dadfc",
+        "reserved_tokens": 9021,
+        "response_hash": "154ee96b5ef26a496ed855d58c2d56ac70e3576e8fe9470a2075a2a332d7356d",
+        "status": "succeeded",
+        "total_tokens": 2521,
+        "turn": 4,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_a7e12c05d2914b0db690934e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "ERR-747",
+            "meaning": "校验未满足"
+          },
+          "evidence_refs": [
+            "dev-s02-047-error"
+          ],
+          "summary": "ERR-747 只表示商户结算校验未满足，根因尚未确认。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:1:e475f30eb493047d",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_2615d46ae57d4cf28fe28741",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "dev-s02-047-e2"
+          ],
+          "hits": [
+            {
+              "content": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。",
+              "path": "synthetic://development/dev-s02-047/DS02-FAULT_DIAGNOSIS-047"
+            }
+          ],
+          "summary": "商户结算的并发额度为 366，备用值 152 不生效。当前版本 D-rev-49。 批次归属取首次提交日且不随重试改变。"
+        },
+        "status": "succeeded",
+        "tool_call_id": "078e5660-d2bf-4420-a608-627d6767d9c6:dynamic:2:1dc41c8266e72638",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 13949,
+    "turns": 4,
+    "verifier_accepted": true
+  }
+}

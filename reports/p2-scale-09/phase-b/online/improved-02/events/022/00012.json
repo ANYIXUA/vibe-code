@@ -1,0 +1,180 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "completion_envelope": {
+        "business_evidence_added": false,
+        "empty_terminal_disclosure_added": false,
+        "final_answer_sha256": "f93681815ef9aabd805c9aba12b555e251372c8f120e3f6fe927e27b01830d29",
+        "original_answer_sha256": "f93681815ef9aabd805c9aba12b555e251372c8f120e3f6fe927e27b01830d29",
+        "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+        "runtime_status": "answer_generated",
+        "stop_reason": "completed",
+        "version": "completion_envelope_v1"
+      },
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_7639c9e92d3f40e8a8ad4e0a",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "completion_envelope": {
+            "proposed_final_answer_sha256": "f93681815ef9aabd805c9aba12b555e251372c8f120e3f6fe927e27b01830d29",
+            "protocol_sha256": "80d237d844b2180d6f975d983de72c301eff91ba45f394db991d6043441c33bf",
+            "version": "completion_envelope_v1"
+          },
+          "decision_summary": "合成快照文档命中 DS02-RAG_KNOWLEDGE-037，给出过期条件 296、备用值 122 不生效、版本 D-rev-39，以及仅在最终汇总时四舍五入到分。",
+          "evidence_refs": [
+            "dev-s02-037-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-037-e1"
+              ],
+              "text": "仅依据合成快照（synthetic://development/dev-s02-037/DS02-RAG_KNOWLEDGE-037，证据引用 dev-s02-037-e1）核查结论如下",
+              "tool_call_id": "b38df739-4436-4067-ae70-bdfb3b78c263:dynamic:1:4ae812c5157088c2",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-037-e1"
+              ],
+              "text": "结算对账的过期条件为 **296**；备用值 **122 不生效**",
+              "tool_call_id": "b38df739-4436-4067-ae70-bdfb3b78c263:dynamic:1:4ae812c5157088c2",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-037-e1"
+              ],
+              "text": "当前版本为 **D-rev-39**",
+              "tool_call_id": "b38df739-4436-4067-ae70-bdfb3b78c263:dynamic:1:4ae812c5157088c2",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-037-e1"
+              ],
+              "text": "**仅在最终汇总时四舍五入到分**",
+              "tool_call_id": "b38df739-4436-4067-ae70-bdfb3b78c263:dynamic:1:4ae812c5157088c2",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "仅依据合成快照（synthetic://development/dev-s02-037/DS02-RAG_KNOWLEDGE-037，证据引用 dev-s02-037-e1）核查结论如下：\n\n1. 过期条件：结算对账的过期条件为 **296**；备用值 **122 不生效**。\n2. 版本：当前版本为 **D-rev-39**。\n3. 金额精度与舍入位置：**仅在最终汇总时四舍五入到分**——即中间计算过程不做舍入，舍入只发生在最终汇总环节，精度单位为“分”。\n\n边界判断（文档支持）：\n- 判定过期时以 296 为准，不得采用 122 作为兜底阈值；若实现中出现 122 分支，应视为与当前版本 D-rev-39 不一致。\n- 金额处理上，明细/中间结果保持原精度，只有最终汇总值才舍入到分；因此对账差异比较应针对汇总后的分值进行，而非逐笔提前舍入。\n\n说明：以上仅为该合成快照文档所载内容，未取得其他来源佐证；文档未给出 296 的单位（如天/小时）及舍入模式（四舍五入已明确，但未说明负数或 .5 边界处理），这些属于未覆盖项，需另行确认。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_7639c9e92d3f40e8a8ad4e0a",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-037-e1"
+            ],
+            "hits": [
+              {
+                "content": "结算对账的过期条件为 296，备用值 122 不生效。当前版本 D-rev-39。 仅在最终汇总时四舍五入到分。",
+                "path": "synthetic://development/dev-s02-037/DS02-RAG_KNOWLEDGE-037"
+              }
+            ],
+            "summary": "结算对账的过期条件为 296，备用值 122 不生效。当前版本 D-rev-39。 仅在最终汇总时四舍五入到分。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "b38df739-4436-4067-ae70-bdfb3b78c263:dynamic:1:4ae812c5157088c2",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_7639c9e92d3f40e8a8ad4e0a",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-037-e1"
+            ],
+            "hits": [
+              {
+                "content": "结算对账的过期条件为 296，备用值 122 不生效。当前版本 D-rev-39。 仅在最终汇总时四舍五入到分。",
+                "path": "synthetic://development/dev-s02-037/DS02-RAG_KNOWLEDGE-037"
+              }
+            ],
+            "summary": "结算对账的过期条件为 296，备用值 122 不生效。当前版本 D-rev-39。 仅在最终汇总时四舍五入到分。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "b38df739-4436-4067-ae70-bdfb3b78c263:dynamic:1:4ae812c5157088c2",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "topic": "合成任务 DS02-RAG_KNOWLEDGE-037：核查结算对账的过期条件，并确认金额精度和舍入发生的位置，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-037。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

@@ -1,0 +1,907 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": null,
+      "invocation_index": 1,
+      "status": "success",
+      "tool_name": "error_code_query"
+    },
+    {
+      "fixture_key": "TOPAY-CALLBACK-RETRY",
+      "invocation_index": 3,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s01-004",
+    "duration_ms": 21676.227200077847,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "合成环境订单回调解析器偶发 RET-5119。请查明：① 该错误码含义（error_code_query）；② 本地文档 TOPAY-CALLBACK-RETRY 对该错误的处置边界（search_knowledge_base）。报告错误是否属于可重试类型并给出两处证据；不得断言线上一定已自动恢复。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 75.0,
+          "max_turns": 10
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested error_code_query.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: error_code_query.",
+        "payload": {
+          "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+          "tool": "error_code_query",
+          "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "error_code": "RET-5119"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "error_code_query",
+          "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "data": {
+                "error_code": "RET-5119",
+                "meaning": "上游回调超时；属于可重试的暂时性错误（合成错误字典条目）。",
+                "suggestions": [
+                  "以回查结果为准，不要盲目重复发起回调。"
+                ]
+              },
+              "evidence_refs": [
+                "flt-s01-004-err"
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+            "tool_name": "error_code_query",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "TOPAY-CALLBACK-RETRY 回调重试 处置边界 RET-5119"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "EVAL_FIXTURE_UNMATCHED",
+              "summary": "No declared fixture matched the tool invocation."
+            },
+            "status": "failed",
+            "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "TOPAY-CALLBACK-RETRY"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "flt-s01-004-doc"
+              ],
+              "hits": [
+                {
+                  "content": "TOPAY-CALLBACK-RETRY：RET-5119 属可重试临时错误；处置边界为回查成功即停止重试，失败连续 3 次后转人工。",
+                  "path": "synthetic://dev-s004/docs/topay-callback-retry"
+                }
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 3
+          },
+          "turn": 3
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 4,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_failed",
+        "message": "Deterministic completion verification rejected the proposed answer.",
+        "payload": {
+          "turn": 4,
+          "verification": {
+            "accepted": false,
+            "contradictions": [],
+            "missing_evidence": [
+              "declare search_knowledge_base assertion in tool_claims"
+            ],
+            "notes": [],
+            "reason_codes": [
+              "TOOL_CLAIM_NOT_DECLARED"
+            ],
+            "required_next_actions": [
+              "correct_tool_claims_or_collect_evidence"
+            ],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "RET-5119 经 error_code_query 查询，并经 search_knowledge_base 检索 TOPAY-CALLBACK-RETRY 文档确认属可重试临时错误，处置边界为回查成功即停止重试、连续失败 3 次转人工；未断言线上已自动恢复。",
+          "evidence_refs": [
+            "flt-s01-004-err",
+            "flt-s01-004-doc"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_NOT_DECLARED"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "flt-s01-004-err"
+              ],
+              "text": "已通过 error_code_query 查询 RET-5119，返回证据引用 flt-s01-004-err，确认该错误码为临时性错误。",
+              "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+              "tool_name": "error_code_query"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "flt-s01-004-doc"
+              ],
+              "text": "检索 TOPAY-CALLBACK-RETRY 命中 synthetic://dev-s004/docs/topay-callback-retry（证据引用 flt-s01-004-doc），文档明确：RET-5119 属可重试临时错误；处置边界为“回查成功即停止重试，失败连续 3 次后转人工”。",
+              "tool_call_id": "call_59d1905e99c74968a56d2ca7",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 5,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "failed",
+        "message": "Dynamic Agent stopped: verifier_correction_exhausted.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested error_code_query.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 4,
+                "turn_limit": 8,
+                "verification_rejected": true
+              },
+              {
+                "action": "finish",
+                "claim_correction_only": true,
+                "decision_summary": "RET-5119 经 error_code_query 查询，并经 search_knowledge_base 检索 TOPAY-CALLBACK-RETRY 文档确认属可重试临时错误，处置边界为回查成功即停止重试、连续失败 3 次转人工；未断言线上已自动恢复。",
+                "evidence_refs": [
+                  "flt-s01-004-err",
+                  "flt-s01-004-doc"
+                ],
+                "reason_codes": [
+                  "TOOL_CLAIM_NOT_DECLARED"
+                ],
+                "tool_claims": [
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "flt-s01-004-err"
+                    ],
+                    "text": "已通过 error_code_query 查询 RET-5119，返回证据引用 flt-s01-004-err，确认该错误码为临时性错误。",
+                    "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+                    "tool_name": "error_code_query"
+                  },
+                  {
+                    "claim_type": "found",
+                    "evidence_refs": [
+                      "flt-s01-004-doc"
+                    ],
+                    "text": "检索 TOPAY-CALLBACK-RETRY 命中 synthetic://dev-s004/docs/topay-callback-retry（证据引用 flt-s01-004-doc），文档明确：RET-5119 属可重试临时错误；处置边界为“回查成功即停止重试，失败连续 3 次后转人工”。",
+                    "tool_call_id": "call_59d1905e99c74968a56d2ca7",
+                    "tool_name": "search_knowledge_base"
+                  }
+                ],
+                "turn": 5,
+                "turn_limit": 8,
+                "verification_rejected": true
+              }
+            ],
+            "final_report": "",
+            "loop_budget": {
+              "evidence_count": 2,
+              "finalization_reason": null,
+              "hard_turns": 10,
+              "last_progress_turn": 3,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "RET-5119",
+                    "meaning": "上游回调超时；属于可重试的暂时性错误（合成错误字典条目）。",
+                    "suggestions": [
+                      "以回查结果为准，不要盲目重复发起回调。"
+                    ]
+                  },
+                  "evidence_refs": [
+                    "flt-s01-004-err"
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "flt-s01-004-doc"
+                  ],
+                  "hits": [
+                    {
+                      "content": "TOPAY-CALLBACK-RETRY：RET-5119 属可重试临时错误；处置边界为回查成功即停止重试，失败连续 3 次后转人工。",
+                      "path": "synthetic://dev-s004/docs/topay-callback-retry"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "reason_codes": [],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "failed",
+            "stop_reason": "verifier_correction_exhausted",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "data": {
+                    "error_code": "RET-5119",
+                    "meaning": "上游回调超时；属于可重试的暂时性错误（合成错误字典条目）。",
+                    "suggestions": [
+                      "以回查结果为准，不要盲目重复发起回调。"
+                    ]
+                  },
+                  "evidence_refs": [
+                    "flt-s01-004-err"
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+                "tool_name": "error_code_query",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "EVAL_FIXTURE_UNMATCHED",
+                  "summary": "No declared fixture matched the tool invocation."
+                },
+                "status": "failed",
+                "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "flt-s01-004-doc"
+                  ],
+                  "hits": [
+                    {
+                      "content": "TOPAY-CALLBACK-RETRY：RET-5119 属可重试临时错误；处置边界为回查成功即停止重试，失败连续 3 次后转人工。",
+                      "path": "synthetic://dev-s004/docs/topay-callback-retry"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 3
+              }
+            ],
+            "topic": "合成环境订单回调解析器偶发 RET-5119。请查明：① 该错误码含义（error_code_query）；② 本地文档 TOPAY-CALLBACK-RETRY 对该错误的处置边界（search_knowledge_base）。报告错误是否属于可重试类型并给出两处证据；不得断言线上一定已自动恢复。",
+            "verification": {
+              "accepted": false,
+              "contradictions": [],
+              "missing_evidence": [
+                "declare error_code_query assertion in tool_claims"
+              ],
+              "notes": [],
+              "reason_codes": [
+                "TOOL_CLAIM_NOT_DECLARED"
+              ],
+              "required_next_actions": [
+                "correct_tool_claims_or_collect_evidence"
+              ],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "verifier_correction_exhausted"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_failed",
+      "model_decision",
+      "failed"
+    ],
+    "evidence_refs": [
+      "flt-s01-004-err",
+      "flt-s01-004-doc"
+    ],
+    "executed_tools": [
+      "error_code_query",
+      "search_knowledge_base",
+      "search_knowledge_base"
+    ],
+    "final_answer": "",
+    "fixture_unmatched_records": [
+      {
+        "invocation_index": 2,
+        "mismatch_reason": "arguments_mismatch",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "ledger_records": [
+      {
+        "status": "succeeded",
+        "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+        "tool_name": "error_code_query"
+      },
+      {
+        "status": "failed",
+        "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 169,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3898ee86-d922-43e5-8293-17d8887854ee",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 163,
+        "provider_attempt": 1,
+        "request_hash": "7099dd634dcc359b6817e6a7243389392dc5946248e3d499b5993069fda2cfb2",
+        "reserved_tokens": 1443,
+        "response_hash": "3347b5136344bbec2c1f612fad0759b4d13b62ff90060bc29767e9775ffff31e",
+        "status": "succeeded",
+        "total_tokens": 169,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3163,
+        "completion_tokens": 101,
+        "error_code": null,
+        "id": "444392fd-9e44-4544-a845-79b66c1ae20c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3062,
+        "provider_attempt": 1,
+        "request_hash": "a2c6b6237e528912aa164fcb412b644f45bcc67dbcc89e84799cad7c1aa16d53",
+        "reserved_tokens": 13015,
+        "response_hash": "1a1eb5bde59d30c5f028040a9d7b5b482ff1855e97572da07e275a27532c0aea",
+        "status": "succeeded",
+        "total_tokens": 3163,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3410,
+        "completion_tokens": 60,
+        "error_code": null,
+        "id": "533279ea-c618-460b-b70e-4f0ccc42caf4",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3350,
+        "provider_attempt": 1,
+        "request_hash": "bb8025978113391adcbf684d1b62984a499196115559d79ddcae0aa29cc7a9fb",
+        "reserved_tokens": 14089,
+        "response_hash": "0ba3968b05252ba237d9d0134b51b748a39398a0c9ca6441057ab43e7923728b",
+        "status": "succeeded",
+        "total_tokens": 3410,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3671,
+        "completion_tokens": 49,
+        "error_code": null,
+        "id": "27101dd4-1dd6-4f0d-92b8-9292524e7947",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3622,
+        "provider_attempt": 1,
+        "request_hash": "5a44f47cf9c0003bb59ab083dac319d3ca744c655d704a7c6c6cdf6876edfd25",
+        "reserved_tokens": 15076,
+        "response_hash": "2f1ff5eeb5fe40818eeeab79d48f2a63beacd52e4b2392a2bbe5c7fc2f1e506f",
+        "status": "succeeded",
+        "total_tokens": 3671,
+        "turn": 3,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4960,
+        "completion_tokens": 1024,
+        "error_code": null,
+        "id": "b42ae40e-e3d5-430c-ad9d-0eaece186f8e",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3936,
+        "provider_attempt": 1,
+        "request_hash": "413fa9436d646b449f9d9918549ffce981cd235ef41932c483fd967c7dffaf8b",
+        "reserved_tokens": 16174,
+        "response_hash": "0bd4a6a51fdc981b20727f380ffcdc010a04fdcfd43c25524d143e8fffcc3c77",
+        "status": "succeeded",
+        "total_tokens": 4960,
+        "turn": 4,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 2700,
+        "completion_tokens": 680,
+        "error_code": null,
+        "id": "ec45464e-edc1-4a38-8b74-d3a0ab78789f",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 2020,
+        "provider_attempt": 1,
+        "request_hash": "352444e6cbfd419696e4dccff301a6f23581ce490e3b51db6c8a8022b90d83c8",
+        "reserved_tokens": 9045,
+        "response_hash": "ee3ddc87d40eda159e4abc701982fefa9b3e51f59004bcd0807c487425399592",
+        "status": "succeeded",
+        "total_tokens": 2700,
+        "turn": 5,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_edb034dc6d2645bdb75e466e",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "data": {
+            "error_code": "RET-5119",
+            "meaning": "上游回调超时；属于可重试的暂时性错误（合成错误字典条目）。",
+            "suggestions": [
+              "以回查结果为准，不要盲目重复发起回调。"
+            ]
+          },
+          "evidence_refs": [
+            "flt-s01-004-err"
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:1:ae344ca6d242c199",
+        "tool_name": "error_code_query",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_25cd11b68b2b4e969d3e5778",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "EVAL_FIXTURE_UNMATCHED",
+          "summary": "No declared fixture matched the tool invocation."
+        },
+        "status": "failed",
+        "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:2:8605608728d52e4a",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_59d1905e99c74968a56d2ca7",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "flt-s01-004-doc"
+          ],
+          "hits": [
+            {
+              "content": "TOPAY-CALLBACK-RETRY：RET-5119 属可重试临时错误；处置边界为回查成功即停止重试，失败连续 3 次后转人工。",
+              "path": "synthetic://dev-s004/docs/topay-callback-retry"
+            }
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "58fcc6e7-8a8c-435c-8057-f971efc81533:dynamic:3:0d9750a78390bd31",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 3
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [],
+    "stop_reason": "verifier_correction_exhausted",
+    "terminal_status": "failed",
+    "token_usage": 18073,
+    "turns": 5,
+    "verifier_accepted": false
+  }
+}

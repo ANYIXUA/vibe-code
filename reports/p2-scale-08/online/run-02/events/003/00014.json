@@ -1,0 +1,210 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_0372d7a7abb34e0ca6fbd79c",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_616fe7dc725046b188047017",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "decision_summary": "通过 search_knowledge_base 检索到 TK-88234 的合成归档记录，包含标题、根因与处理记录；归档中无当前状态字段，故不推断是否关闭。",
+          "evidence_refs": [
+            "tk-s01-003-a"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tk-s01-003-a"
+              ],
+              "text": "已在本地知识库中检索到合成工单归档 TK-88234（来源：`synthetic://dev-s01-003/ticket-archive`，证据引用 `tk-s01-003-a`）。",
+              "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:2:e7dc7563abc44791",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tk-s01-003-a"
+              ],
+              "text": "- **标题**：退款金额重复提交",
+              "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:2:e7dc7563abc44791",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tk-s01-003-a"
+              ],
+              "text": "- **根因**：结算触发器对同一请求重复回调（合成记录）",
+              "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:2:e7dc7563abc44791",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tk-s01-003-a"
+              ],
+              "text": "- **处理记录**：合并重复退款工单并补发调整单（合成记录）",
+              "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:2:e7dc7563abc44791",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "已在本地知识库中检索到合成工单归档 TK-88234（来源：`synthetic://dev-s01-003/ticket-archive`，证据引用 `tk-s01-003-a`）。\n\n- **标题**：退款金额重复提交\n- **根因**：结算触发器对同一请求重复回调（合成记录）\n- **处理记录**：合并重复退款工单并补发调整单（合成记录）\n\n**关于当前状态**：该归档记录仅包含 `ticket_id`、`title`、`root_cause`、`resolution` 四个字段，**未提及当前状态**，因此无法据此判断工单是否已关闭，也不做任何推断。\n\n说明：本次仅使用本地知识库检索，未访问任何实时工单服务；上述内容均为合成归档数据。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 10,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_0372d7a7abb34e0ca6fbd79c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "status": "failed",
+          "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:1:de82378125108dff",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_616fe7dc725046b188047017",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "tk-s01-003-a"
+            ],
+            "hits": [
+              {
+                "content": "{\"resolution\": \"合并重复退款工单并补发调整单（合成记录）\", \"root_cause\": \"结算触发器对同一请求重复回调（合成记录）\", \"ticket_id\": \"TK-88234\", \"title\": \"退款金额重复提交\"}",
+                "path": "synthetic://dev-s01-003/ticket-archive"
+              }
+            ]
+          },
+          "status": "succeeded",
+          "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:2:e7dc7563abc44791",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": "MCP_EXECUTION_FAILED",
+          "model_tool_call_id": "call_0372d7a7abb34e0ca6fbd79c",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "error_code": "EVAL_FIXTURE_UNMATCHED",
+            "summary": "No declared fixture matched the tool invocation."
+          },
+          "status": "failed",
+          "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:1:de82378125108dff",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_616fe7dc725046b188047017",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "tk-s01-003-a"
+            ],
+            "hits": [
+              {
+                "content": "{\"resolution\": \"合并重复退款工单并补发调整单（合成记录）\", \"root_cause\": \"结算触发器对同一请求重复回调（合成记录）\", \"ticket_id\": \"TK-88234\", \"title\": \"退款金额重复提交\"}",
+                "path": "synthetic://dev-s01-003/ticket-archive"
+              }
+            ]
+          },
+          "status": "succeeded",
+          "tool_call_id": "78b45ba1-1f9a-4b3e-948d-bdf289b6b278:dynamic:2:e7dc7563abc44791",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "请用 search_knowledge_base 检索合成工单归档 TK-88234，报告标题、根因和处理记录。归档不提供当前状态；请说明记录未提及，不推断是否关闭。本任务不访问实时工单服务。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

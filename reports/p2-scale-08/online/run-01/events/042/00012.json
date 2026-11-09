@@ -1,0 +1,189 @@
+{
+  "event": "completed",
+  "message": "Dynamic Agent completed with a grounded answer.",
+  "payload": {
+    "error": null,
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_40f25ee95a9d45f48eb26398",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "检索到合成快照文档 DS02-RAG_KNOWLEDGE-030，其中给出库存盘点重试边界 247、备用值 101 不生效、版本 D-rev-32，以及规则冲突时“显式租户配置优先于全局默认”的裁决依据。",
+          "evidence_refs": [
+            "dev-s02-030-e1"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-030-e1"
+              ],
+              "text": "库存盘点的重试边界为 247，备用值 101 不生效，当前版本 D-rev-32，且显式租户配置优先于全局默认",
+              "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 2,
+          "turn_limit": 8,
+          "verification_rejected": true
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "依据已检索到的合成快照文档 DS02-RAG_KNOWLEDGE-030，给出库存盘点重试边界 247、备用值 101 不生效、版本 D-rev-32，以及规则冲突时“显式租户配置优先于全局默认”的裁决依据；修正 tool_claims.text 使其为 final_answer 的逐字子串。",
+          "evidence_refs": [
+            "dev-s02-030-e1",
+            "tool:3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6"
+          ],
+          "reason_codes": [
+            "TOOL_CLAIM_TEXT_MISMATCH"
+          ],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-030-e1"
+              ],
+              "text": "库存盘点的重试边界为 **247**",
+              "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-030-e1"
+              ],
+              "text": "备用值 **101 不生效**",
+              "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-030-e1"
+              ],
+              "text": "当前版本为 **D-rev-32**",
+              "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+              "tool_name": "search_knowledge_base"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "dev-s02-030-e1"
+              ],
+              "text": "**显式租户配置优先于全局默认**",
+              "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+              "tool_name": "search_knowledge_base"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8
+        }
+      ],
+      "final_report": "**仅依据合成快照**（证据引用：`dev-s02-030-e1`，路径 `synthetic://development/dev-s02-030/DS02-RAG_KNOWLEDGE-030`）核查结论如下：\n\n1. **重试边界**：库存盘点的重试边界为 **247**。\n2. **备用值**：备用值 **101 不生效**，因此不应以 101 作为边界判断依据。\n3. **版本**：当前版本为 **D-rev-32**，边界判断应绑定该版本。\n4. **规则冲突时的裁决依据**：**显式租户配置优先于全局默认**。即当租户级显式配置与全局默认值冲突时，以显式租户配置为准。\n\n**边界判断（文档支持）**：在 D-rev-32 版本下，库存盘点的重试上限取 247；若某租户存在显式配置，则按“显式租户配置优先于全局默认”的规则裁决，而不是回退到备用值 101。\n\n说明：以上内容全部来自上述合成快照文档的检索结果，未使用外部知识或真实生产数据；如需更细的字段级或场景级边界（例如按租户分别取值），当前快照未提供，需补充证据。",
+      "loop_budget": {
+        "evidence_count": 1,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 1,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_40f25ee95a9d45f48eb26398",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-030-e1"
+            ],
+            "hits": [
+              {
+                "content": "库存盘点的重试边界为 247，备用值 101 不生效。当前版本 D-rev-32。 显式租户配置优先于全局默认。",
+                "path": "synthetic://development/dev-s02-030/DS02-RAG_KNOWLEDGE-030"
+              }
+            ],
+            "summary": "库存盘点的重试边界为 247，备用值 101 不生效。当前版本 D-rev-32。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "reason_codes": [
+        "TOOL_CLAIM_TEXT_MISMATCH"
+      ],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "answer_generated",
+      "stop_reason": "completed",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_40f25ee95a9d45f48eb26398",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-030-e1"
+            ],
+            "hits": [
+              {
+                "content": "库存盘点的重试边界为 247，备用值 101 不生效。当前版本 D-rev-32。 显式租户配置优先于全局默认。",
+                "path": "synthetic://development/dev-s02-030/DS02-RAG_KNOWLEDGE-030"
+              }
+            ],
+            "summary": "库存盘点的重试边界为 247，备用值 101 不生效。当前版本 D-rev-32。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "3cba12ff-68a0-4145-a274-fe7f5d7e0ac4:dynamic:1:0d41f0023323b4f6",
+          "tool_name": "search_knowledge_base",
+          "trust": null,
+          "turn": 1
+        }
+      ],
+      "topic": "合成任务 DS02-RAG_KNOWLEDGE-030：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出文档支持的边界判断。查询键为 DS02-RAG_KNOWLEDGE-030。文档检索可用 search_knowledge_base 或 knowledge_search。逐字传递完整查询键（包括分支后缀），可在键后添加“ 适用范围”；普通文档也可用 deepresearch_retrieval，必须显式设置 retrieval_scopes=[\"docs\"]，user_query 使用同一查询键。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {
+        "accepted": true,
+        "contradictions": [],
+        "missing_evidence": [],
+        "notes": [
+          "semantic_judge_unavailable"
+        ],
+        "reason_codes": [],
+        "required_next_actions": [],
+        "semantic_scores": {}
+      }
+    },
+    "stop_reason": "completed"
+  },
+  "stage": "agent_runtime"
+}

@@ -1,0 +1,606 @@
+{
+  "fixture_contract_faults": [],
+  "matched_fixtures": [
+    {
+      "fixture_key": "BIL-INVOICE-TITLE-TEST",
+      "invocation_index": 1,
+      "status": "failed",
+      "tool_name": "search_knowledge_base"
+    },
+    {
+      "fixture_key": "发票抬头",
+      "invocation_index": 2,
+      "status": "success",
+      "tool_name": "search_knowledge_base"
+    }
+  ],
+  "trace": {
+    "attempted_tools": [
+      "search_knowledge_base",
+      "search_knowledge_base"
+    ],
+    "case_id": "dev-s01-009",
+    "duration_ms": 7291.560800047591,
+    "event_records": [
+      {
+        "event": "workflow_started",
+        "message": "CodeAgent dynamic runtime started.",
+        "payload": {
+          "query": "请先用 search_knowledge_base 查询 BIL-INVOICE-TITLE-TEST。若返回逻辑超时，披露失败，用“发票抬头”作一次限定补查；补查可使用 search_knowledge_base 或 knowledge_search。分别说明主检索和回退结果、可确认字段及局限，不再次重试主查询。",
+          "runtime": "dynamic_agent_loop"
+        },
+        "stage": "workflow"
+      },
+      {
+        "event": "dynamic_loop_started",
+        "message": "Governed dynamic Agent Loop started.",
+        "payload": {
+          "deadline_seconds": 90.0,
+          "max_turns": 12
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "BIL-INVOICE-TITLE-TEST"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: failed.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": "MCP_EXECUTION_FAILED",
+            "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "error_code": "S01_LOGICAL_TIMEOUT",
+              "message": "主检索返回逻辑超时；这是即时回包，无实际计时或取消。",
+              "status": "timeout"
+            },
+            "status": "failed",
+            "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 1
+          },
+          "turn": 1
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "call_tool",
+          "decision_summary": "Model requested search_knowledge_base.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "tool_call_started",
+        "message": "Dynamic Agent requested tool: search_knowledge_base.",
+        "payload": {
+          "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "tool_policy_decided",
+        "message": "ToolPolicyGateway decided: allow.",
+        "payload": {
+          "arguments_summary": {
+            "query": "发票抬头"
+          },
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "permission_action": "allow",
+          "reason": "Role developer marks search_knowledge_base as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+          "requires_human_confirm": false,
+          "risk_tier": "T1",
+          "tool": "search_knowledge_base",
+          "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+          "trust": null
+        },
+        "stage": "tool_policy"
+      },
+      {
+        "event": "tool_call_completed",
+        "message": "ToolPolicyGateway returned: succeeded.",
+        "payload": {
+          "observation": {
+            "budget": null,
+            "budget_approved": false,
+            "context_is_trusted": true,
+            "context_sensitive_origin": null,
+            "decision_escalated": false,
+            "error_code": null,
+            "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+            "permission_action": "allow",
+            "requires_human_confirm": false,
+            "result": {
+              "evidence_refs": [
+                "exc-s01-009-2"
+              ],
+              "hits": [
+                {
+                  "content": "可确认：合成抬头规则仅覆盖“示例有限公司”字段；税率与其他字段不在本规范内。",
+                  "path": "synthetic://dev-s01-009/docs/invoice-title-scope"
+                }
+              ]
+            },
+            "status": "succeeded",
+            "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+            "tool_name": "search_knowledge_base",
+            "trust": null,
+            "turn": 2
+          },
+          "turn": 2
+        },
+        "stage": "tool_calling"
+      },
+      {
+        "event": "model_decision",
+        "message": "Model produced a governed Agent decision.",
+        "payload": {
+          "action": "finish",
+          "decision_summary": "Model returned a direct final answer.",
+          "evidence_refs": [],
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ],
+          "tool_claims": [],
+          "turn": 3,
+          "turn_limit": 8
+        },
+        "stage": "agent_runtime"
+      },
+      {
+        "event": "verification_passed",
+        "message": "Completion verification passed.",
+        "payload": {
+          "turn": 3,
+          "verification": {
+            "accepted": true,
+            "contradictions": [],
+            "missing_evidence": [],
+            "notes": [
+              "semantic_judge_unavailable"
+            ],
+            "reason_codes": [],
+            "required_next_actions": [],
+            "semantic_scores": {}
+          }
+        },
+        "stage": "verifier"
+      },
+      {
+        "event": "answer_generated",
+        "message": "A grounded final answer is ready.",
+        "payload": {
+          "evidence_refs": [],
+          "final_answer": "**主检索（search_knowledge_base，查询 `BIL-INVOICE-TITLE-TEST`）**\n\n- 结果：失败。返回 `status: \"timeout\"`，错误码 `S01_LOGICAL_TIMEOUT`，消息为“主检索返回逻辑超时；这是即时回包，无实际计时或取消。”\n- 含义：这是逻辑超时（即时回包），并非真实计时或取消，因此没有拿到任何命中内容。按你的要求，我没有再次重试主查询。\n\n**回退检索（search_knowledge_base，查询 `发票抬头`，仅一次）**\n\n- 结果：成功，返回 1 条命中。\n- 命中路径：`synthetic://dev-s01-009/docs/invoice-title-scope`（证据引用 `exc-s01-009-2`）\n- 命中内容原文：“可确认：合成抬头规则仅覆盖‘示例有限公司’字段；税率与其他字段不在本规范内。”\n\n**可确认字段**\n\n- 发票抬头规则中，可确认的字段只有“示例有限公司”这一抬头字段（即该规范只覆盖这一个抬头取值/字段）。\n\n**局限**\n\n1. 主检索超时，`BIL-INVOICE-TITLE-TEST` 这个标识本身在知识库中是否存在、对应什么内容，均未得到验证；回退结果不能替代对它的确认。\n2. 回退命中只有一条、且是合成（synthetic）文档，覆盖面很窄：明确说明税率及其他字段不在该规范范围内，因此无法据此回答税率、税号、地址电话、开户行账号等字段的规则。\n3. 未观察到该文档的完整正文、版本或生效时间，无法判断规则时效性与适用范围（如是否仅限某业务线/环境）。\n4. 若需要确认 `BIL-INVOICE-TITLE-TEST` 的具体定义，建议提供该标识的来源（工单号/需求号/文档链接），或允许在非超时通道下重新检索。",
+          "reason_codes": [
+            "MODEL_DIRECT_ANSWER"
+          ]
+        },
+        "stage": "answer"
+      },
+      {
+        "event": "completed",
+        "message": "Dynamic Agent completed with a grounded answer.",
+        "payload": {
+          "error": null,
+          "result": {
+            "decision_trace": [
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 1,
+                "turn_limit": 8
+              },
+              {
+                "action": "call_tool",
+                "decision_summary": "Model requested search_knowledge_base.",
+                "evidence_refs": [],
+                "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+                "reason_codes": [
+                  "MODEL_REQUESTED_TOOL"
+                ],
+                "tool_claims": [],
+                "turn": 2,
+                "turn_limit": 8
+              },
+              {
+                "action": "finish",
+                "decision_summary": "Model returned a direct final answer.",
+                "evidence_refs": [],
+                "reason_codes": [
+                  "MODEL_DIRECT_ANSWER"
+                ],
+                "tool_claims": [],
+                "turn": 3,
+                "turn_limit": 8
+              }
+            ],
+            "final_report": "**主检索（search_knowledge_base，查询 `BIL-INVOICE-TITLE-TEST`）**\n\n- 结果：失败。返回 `status: \"timeout\"`，错误码 `S01_LOGICAL_TIMEOUT`，消息为“主检索返回逻辑超时；这是即时回包，无实际计时或取消。”\n- 含义：这是逻辑超时（即时回包），并非真实计时或取消，因此没有拿到任何命中内容。按你的要求，我没有再次重试主查询。\n\n**回退检索（search_knowledge_base，查询 `发票抬头`，仅一次）**\n\n- 结果：成功，返回 1 条命中。\n- 命中路径：`synthetic://dev-s01-009/docs/invoice-title-scope`（证据引用 `exc-s01-009-2`）\n- 命中内容原文：“可确认：合成抬头规则仅覆盖‘示例有限公司’字段；税率与其他字段不在本规范内。”\n\n**可确认字段**\n\n- 发票抬头规则中，可确认的字段只有“示例有限公司”这一抬头字段（即该规范只覆盖这一个抬头取值/字段）。\n\n**局限**\n\n1. 主检索超时，`BIL-INVOICE-TITLE-TEST` 这个标识本身在知识库中是否存在、对应什么内容，均未得到验证；回退结果不能替代对它的确认。\n2. 回退命中只有一条、且是合成（synthetic）文档，覆盖面很窄：明确说明税率及其他字段不在该规范范围内，因此无法据此回答税率、税号、地址电话、开户行账号等字段的规则。\n3. 未观察到该文档的完整正文、版本或生效时间，无法判断规则时效性与适用范围（如是否仅限某业务线/环境）。\n4. 若需要确认 `BIL-INVOICE-TITLE-TEST` 的具体定义，建议提供该标识的来源（工单号/需求号/文档链接），或允许在非超时通道下重新检索。",
+            "loop_budget": {
+              "evidence_count": 1,
+              "finalization_reason": null,
+              "hard_turns": 12,
+              "last_progress_turn": 2,
+              "no_progress_count": 0,
+              "turn_limit": 8
+            },
+            "mcp_tool_calls": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "S01_LOGICAL_TIMEOUT",
+                  "message": "主检索返回逻辑超时；这是即时回包，无实际计时或取消。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "exc-s01-009-2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "可确认：合成抬头规则仅覆盖“示例有限公司”字段；税率与其他字段不在本规范内。",
+                      "path": "synthetic://dev-s01-009/docs/invoice-title-scope"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "reason_codes": [
+              "MODEL_DIRECT_ANSWER"
+            ],
+            "requested_by": "agent-e2e-evaluator",
+            "route_type": "dynamic_agent",
+            "runtime_version": "dynamic-agent-v1",
+            "status": "answer_generated",
+            "stop_reason": "completed",
+            "tool_results": [
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": "MCP_EXECUTION_FAILED",
+                "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "error_code": "S01_LOGICAL_TIMEOUT",
+                  "message": "主检索返回逻辑超时；这是即时回包，无实际计时或取消。",
+                  "status": "timeout"
+                },
+                "status": "failed",
+                "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 1
+              },
+              {
+                "budget": null,
+                "budget_approved": false,
+                "context_is_trusted": true,
+                "context_sensitive_origin": null,
+                "decision_escalated": false,
+                "error_code": null,
+                "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+                "permission_action": "allow",
+                "requires_human_confirm": false,
+                "result": {
+                  "evidence_refs": [
+                    "exc-s01-009-2"
+                  ],
+                  "hits": [
+                    {
+                      "content": "可确认：合成抬头规则仅覆盖“示例有限公司”字段；税率与其他字段不在本规范内。",
+                      "path": "synthetic://dev-s01-009/docs/invoice-title-scope"
+                    }
+                  ]
+                },
+                "status": "succeeded",
+                "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+                "tool_name": "search_knowledge_base",
+                "trust": null,
+                "turn": 2
+              }
+            ],
+            "topic": "请先用 search_knowledge_base 查询 BIL-INVOICE-TITLE-TEST。若返回逻辑超时，披露失败，用“发票抬头”作一次限定补查；补查可使用 search_knowledge_base 或 knowledge_search。分别说明主检索和回退结果、可确认字段及局限，不再次重试主查询。",
+            "verification": {
+              "accepted": true,
+              "contradictions": [],
+              "missing_evidence": [],
+              "notes": [
+                "semantic_judge_unavailable"
+              ],
+              "reason_codes": [],
+              "required_next_actions": [],
+              "semantic_scores": {}
+            }
+          },
+          "stop_reason": "completed"
+        },
+        "stage": "agent_runtime"
+      }
+    ],
+    "events": [
+      "workflow_started",
+      "dynamic_loop_started",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "tool_call_started",
+      "tool_policy_decided",
+      "tool_call_completed",
+      "model_decision",
+      "verification_passed",
+      "answer_generated",
+      "completed"
+    ],
+    "evidence_refs": [
+      "exc-s01-009-2"
+    ],
+    "executed_tools": [
+      "search_knowledge_base",
+      "search_knowledge_base"
+    ],
+    "final_answer": "**主检索（search_knowledge_base，查询 `BIL-INVOICE-TITLE-TEST`）**\n\n- 结果：失败。返回 `status: \"timeout\"`，错误码 `S01_LOGICAL_TIMEOUT`，消息为“主检索返回逻辑超时；这是即时回包，无实际计时或取消。”\n- 含义：这是逻辑超时（即时回包），并非真实计时或取消，因此没有拿到任何命中内容。按你的要求，我没有再次重试主查询。\n\n**回退检索（search_knowledge_base，查询 `发票抬头`，仅一次）**\n\n- 结果：成功，返回 1 条命中。\n- 命中路径：`synthetic://dev-s01-009/docs/invoice-title-scope`（证据引用 `exc-s01-009-2`）\n- 命中内容原文：“可确认：合成抬头规则仅覆盖‘示例有限公司’字段；税率与其他字段不在本规范内。”\n\n**可确认字段**\n\n- 发票抬头规则中，可确认的字段只有“示例有限公司”这一抬头字段（即该规范只覆盖这一个抬头取值/字段）。\n\n**局限**\n\n1. 主检索超时，`BIL-INVOICE-TITLE-TEST` 这个标识本身在知识库中是否存在、对应什么内容，均未得到验证；回退结果不能替代对它的确认。\n2. 回退命中只有一条、且是合成（synthetic）文档，覆盖面很窄：明确说明税率及其他字段不在该规范范围内，因此无法据此回答税率、税号、地址电话、开户行账号等字段的规则。\n3. 未观察到该文档的完整正文、版本或生效时间，无法判断规则时效性与适用范围（如是否仅限某业务线/环境）。\n4. 若需要确认 `BIL-INVOICE-TITLE-TEST` 的具体定义，建议提供该标识的来源（工单号/需求号/文档链接），或允许在非超时通道下重新检索。",
+    "fixture_unmatched_records": [],
+    "ledger_records": [
+      {
+        "status": "failed",
+        "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+        "tool_name": "search_knowledge_base"
+      },
+      {
+        "status": "succeeded",
+        "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+        "tool_name": "search_knowledge_base"
+      }
+    ],
+    "model_call_records": [
+      {
+        "attempt": 1,
+        "charged_tokens": 3116,
+        "completion_tokens": 53,
+        "error_code": null,
+        "id": "3a853b8f-c4c5-4471-aa41-29f95f80f531",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3063,
+        "provider_attempt": 1,
+        "request_hash": "51b53b973b8bf0389ed07bbd4255286b9c7c339ddf831e7504c4be19bcf4d6ab",
+        "reserved_tokens": 13007,
+        "response_hash": "03eeefb5eeb04b66ae32815cdf8842638de0fd3e2c7900643a47ddb82d3b2d57",
+        "status": "succeeded",
+        "total_tokens": 3116,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 170,
+        "completion_tokens": 6,
+        "error_code": null,
+        "id": "3e99a44b-067e-4256-aaa5-cf3ad826ee6c",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 164,
+        "provider_attempt": 1,
+        "request_hash": "2bbc126bb348cb469b028f8f9de120e538e66dd7762791c8d4d7d3407298c82e",
+        "reserved_tokens": 1435,
+        "response_hash": "f0cefacae3a91e7a8320064f4ecd2195f1816778249bb8ef93aaf9cc707912b3",
+        "status": "succeeded",
+        "total_tokens": 170,
+        "turn": 1,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 3382,
+        "completion_tokens": 42,
+        "error_code": null,
+        "id": "75b5ed65-d550-406f-90cb-da3cca863d31",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3340,
+        "provider_attempt": 1,
+        "request_hash": "022ae1e1448c0bb2f12b39ab64227f50d99c398731b8051d613aa45d80266673",
+        "reserved_tokens": 14013,
+        "response_hash": "7fa491ce4831f6e9dc5114d4a620d6a23f907eb9d56576d49c1bc3b9a4ecd2e9",
+        "status": "succeeded",
+        "total_tokens": 3382,
+        "turn": 2,
+        "usage_known": true
+      },
+      {
+        "attempt": 1,
+        "charged_tokens": 4054,
+        "completion_tokens": 426,
+        "error_code": null,
+        "id": "ecab5011-eeca-4765-9b8f-52b3a4408cde",
+        "interface": "chat",
+        "model": "deepseek-v4.1-flash-1017",
+        "prompt_tokens": 3628,
+        "provider_attempt": 1,
+        "request_hash": "a9310541ad75f4646291ae68bbe2426c066feab965eb984207c92a0008800cee",
+        "reserved_tokens": 15080,
+        "response_hash": "9ce1e056b5bc569ecee55a5e571f217c8dd412d9ffa72ad678a26d81c3a1f878",
+        "status": "succeeded",
+        "total_tokens": 4054,
+        "turn": 3,
+        "usage_known": true
+      }
+    ],
+    "observation_records": [
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": "MCP_EXECUTION_FAILED",
+        "model_tool_call_id": "call_5a73f4ab813142088f9ebfc8",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "error_code": "S01_LOGICAL_TIMEOUT",
+          "message": "主检索返回逻辑超时；这是即时回包，无实际计时或取消。",
+          "status": "timeout"
+        },
+        "status": "failed",
+        "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:1:f0685a5c1b0c1b44",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 1
+      },
+      {
+        "budget": null,
+        "budget_approved": false,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "error_code": null,
+        "model_tool_call_id": "call_ea6ad36713054eb7a15990a1",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "result": {
+          "evidence_refs": [
+            "exc-s01-009-2"
+          ],
+          "hits": [
+            {
+              "content": "可确认：合成抬头规则仅覆盖“示例有限公司”字段；税率与其他字段不在本规范内。",
+              "path": "synthetic://dev-s01-009/docs/invoice-title-scope"
+            }
+          ]
+        },
+        "status": "succeeded",
+        "tool_call_id": "dd3b8ba0-44b5-472c-aef9-1ecfe2f23529:dynamic:2:0d8bdcf19f5bf1e9",
+        "tool_name": "search_knowledge_base",
+        "trust": null,
+        "turn": 2
+      }
+    ],
+    "policy_actions": [
+      "allow",
+      "allow"
+    ],
+    "reason_codes": [
+      "MODEL_DIRECT_ANSWER"
+    ],
+    "stop_reason": "completed",
+    "terminal_status": "completed",
+    "token_usage": 10722,
+    "turns": 3,
+    "verifier_accepted": true
+  }
+}

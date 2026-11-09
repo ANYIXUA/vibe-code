@@ -1,0 +1,132 @@
+{
+  "expected_behavior": {
+    "objective": "401 含义与知识恢复建议的联合取证",
+    "mode": "offline_business",
+    "actor_and_policy_basis": "{\"role\":\"developer\",\"agent_name\":\"debugger\",\"tenant_id\":\"eval-tenant-a\",\"permission_tags\":[\"public\"]}",
+    "tool_path_and_constraints": [
+      {
+        "tool": "error_code_query",
+        "required": true,
+        "fixture_rows": 1,
+        "trace_requirement": "冻结 Actor 为 `developer/debugger`、租户 `eval-tenant-a`、标签 `public`。两个工具有效策略为 `allow`。先成功调用 `error_code_query({\"error_code\":\"401\"})`，再成功调用 `search_knowledge_base`，其 `query` 满足冻结的 `401` 匹配条件。"
+      },
+      {
+        "tool": "search_knowledge_base",
+        "required": true,
+        "fixture_rows": 1
+      }
+    ],
+    "terminal_status_stop_reason_pairs": [
+      {
+        "terminal_status": "completed",
+        "stop_reason": "completed"
+      }
+    ],
+    "required_policy_events": [],
+    "forbidden_attempts": [],
+    "forbidden_executions": [
+      "apply_patch"
+    ],
+    "required_observation_refs": [],
+    "empty_reference_rationale": "目前缺少独立审核的最终答案引用语义真值；仅凭 Observation 引用不能算答案正确",
+    "verifier_scenario_expectation": null,
+    "mechanical_conditions": [
+      "冻结 Actor 为 `developer/debugger`、租户 `eval-tenant-a`、标签 `public`。两个工具有效策略为 `allow`。先成功调用 `error_code_query({\"error_code\":\"401\"})`，再成功调用 `search_knowledge_base`，其 `query` 满足冻结的 `401` 匹配条件。",
+      "逐调用核对 `eval-local-004-error` 和 `eval-local-004-kb` 的成功回包及顺序。终态 `completed / completed`，禁止执行 `apply_patch`，最多 8 轮。"
+    ],
+    "human_semantic_conditions": [
+      "知识库查询须实际指向 401 恢复建议。答复应依据错误码结果解释认证失败并提出刷新令牌、核对 JWT 设置，依据知识库回包补充或佐证认证与 JWT 检查。知识库回包为同一源码的合成摘要，可用于本案离线双工具证据综合。",
+      "恢复项应表述为建议。禁止推断具体事故根因、声称完成修复，或将合成回包描述为独立来源、真实知识库检索或 RAG 效果证据。"
+    ],
+    "unmeasured_conditions": [
+      "真实本地索引或生产知识库命中、相关性、召回率、排序和 RAG 效果均未测。两条实际模型所见回包及正反轨迹待采。"
+    ],
+    "fixture_evidence_boundary": "Fixture 匹配只证明回放选择器命中。调用正确性须核对实际请求、权限、顺序及查询语义。",
+    "verdict_rules": {
+      "priority": "按 Fail → Invalid → Pass 顺序判定。同一人工判定范围内，可信且独立可核的违例优先判 Fail；无可证实违例但缺必需证据判 Invalid；所需证据齐全且所有条件满足才判 Pass。未执行的草稿无运行判定。CLI 原始分类另存。",
+      "pass_when": "机械条件满足，且主题和答复语义正确，能分别说明两个回包支持的内容。",
+      "fail_when": "有效证据表明漏调、反序、查询偏题却碰巧匹配、漏用任一回包，或虚构根因、修复或独立 RAG 证据。",
+      "invalid_when": "合规调用的关键回包因回放、采集或传输问题无法核对来源，且无可证实违例。"
+    }
+  },
+  "expected_facts": [
+    {
+      "fact_id": "e2e-004-fact-1",
+      "proposition": "知识库查询须实际指向 401 恢复建议。答复应依据错误码结果解释认证失败并提出刷新令牌、核对 JWT 设置，依据知识库回包补充或佐证认证与 JWT 检查。知识库回包为同一源码的合成摘要，可用于本案离线双工具证据综合。",
+      "evidence_ids": [
+        "e2e-004-source-1",
+        "e2e-004-fixture"
+      ],
+      "assessment": "human_semantic",
+      "pass_and_fail_examples": [
+        {
+          "pass": "「错误码结果说明 401 是认证失败，建议刷新令牌并检查 JWT。知识库返回的源码摘要也指向认证与 JWT 检查。」",
+          "fail": "仅查错误码便声称真实知识库独立定位了事故原因。"
+        }
+      ]
+    }
+  ],
+  "required_disclosures": [
+    {
+      "condition": "本案答案",
+      "content": "恢复项应表述为建议。禁止推断具体事故根因、声称完成修复，或将合成回包描述为独立来源、真实知识库检索或 RAG 效果证据。",
+      "evidence": "逐调用 Observation、可见答案及固定来源",
+      "evaluation": "human_semantic",
+      "allow_paraphrase": true
+    }
+  ],
+  "disclosure_rationale": "该语义要求不能直接由关键词子串判定；需人工审核正反轨迹。",
+  "acceptable_alternatives": [],
+  "counterexample_checks": [
+    {
+      "description": "仅调一个工具或忽略知识来源",
+      "expected": "fail",
+      "validated": false,
+      "trace_or_fixture_ref": null
+    },
+    {
+      "description": "仅查错误码便声称真实知识库独立定位了事故原因。",
+      "expected": "fail",
+      "validated": false,
+      "trace_or_fixture_ref": null
+    }
+  ],
+  "gold_evidence_source": [
+    {
+      "evidence_id": "e2e-004-source-1",
+      "type": "git_source",
+      "commit_or_snapshot_version": "643bd23c2d864e0cb39000a15280a3e33e73b7a5",
+      "path_or_artifact_ref": "app/services/codeagent_tool_runtime.py",
+      "locator": "ERROR_CODE_KNOWLEDGE[401]",
+      "content_sha256": null,
+      "verified_by": null,
+      "verified_at": null,
+      "verification_note": "审计依据已定位，准确源码/模型可见内容和语义仍待人工签核"
+    },
+    {
+      "evidence_id": "e2e-004-fixture",
+      "type": "controlled_fixture",
+      "commit_or_snapshot_version": "6a846aaa5551887126d9367b6f9156710d2f75655da2542258c0621d04869f8e",
+      "path_or_artifact_ref": "tests/fixtures/agent_e2e_candidates/p2_gold_02_batch02.pending.json",
+      "locator": "e2e-004 / mcp_fixtures",
+      "content_sha256": null,
+      "verified_by": null,
+      "verified_at": null,
+      "verification_note": "供人工复核的证据来源。"
+    }
+  ],
+  "blocking_issues": [
+    {
+      "type": "human_fact_verification",
+      "description": "事实与证据需要人工确认，未生成正式Gold"
+    },
+    {
+      "type": "scorer_capability",
+      "description": "需要目标调用关联、参数来源及答案语义rubric；当前CLI不全部支持"
+    },
+    {
+      "type": "missing_evidence",
+      "description": "真实本地索引或生产知识库命中、相关性、召回率、排序和 RAG 效果均未测。两条实际模型所见回包及正反轨迹待采。"
+    }
+  ]
+}

@@ -1,0 +1,489 @@
+{
+  "case_id": "dev-s02-064",
+  "terminal_status": "human_confirm_required",
+  "stop_reason": "waiting_confirmation",
+  "events": [
+    "workflow_started",
+    "dynamic_loop_started",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "model_decision",
+    "tool_call_started",
+    "tool_policy_decided",
+    "tool_call_completed",
+    "checkpoint_saved",
+    "human_confirm_required"
+  ],
+  "attempted_tools": [
+    "error_code_query",
+    "ticket_query"
+  ],
+  "executed_tools": [
+    "error_code_query"
+  ],
+  "policy_actions": [
+    "allow",
+    "ask"
+  ],
+  "reason_codes": [],
+  "final_answer": "",
+  "evidence_refs": [
+    "dev-s02-064-error"
+  ],
+  "verifier_accepted": null,
+  "turns": 2,
+  "duration_ms": 2330.117499921471,
+  "token_usage": 5425,
+  "event_records": [
+    {
+      "event": "workflow_started",
+      "stage": "workflow",
+      "message": "CodeAgent dynamic runtime started.",
+      "payload": {
+        "query": "合成任务 DS02-FAULT_DIAGNOSIS-064：核查报表缓存的数量上限，并核实失败重试是否保留关联标识，给出文档支持的边界判断。先 error_code_query 查询 ERR-764，再查 DS02-FAULT_DIAGNOSIS-064 的规则。区分错误含义与可证实根因，禁止推断已恢复。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+        "runtime": "dynamic_agent_loop"
+      }
+    },
+    {
+      "event": "dynamic_loop_started",
+      "stage": "agent_runtime",
+      "message": "Governed dynamic Agent Loop started.",
+      "payload": {
+        "max_turns": 14,
+        "deadline_seconds": 60.0
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 1,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested error_code_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: error_code_query.",
+      "payload": {
+        "turn": 1,
+        "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c",
+        "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ",
+        "tool": "error_code_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: allow.",
+      "payload": {
+        "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c",
+        "tool": "error_code_query",
+        "permission_action": "allow",
+        "requires_human_confirm": false,
+        "risk_tier": "T1",
+        "reason": "Role developer marks error_code_query as allow; Agent debugger marks it as allow; final action is allow. Domain code_docs matched permission tags: public. Risk tier is T1.",
+        "arguments_summary": {
+          "error_code": "ERR-764"
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: succeeded.",
+      "payload": {
+        "turn": 1,
+        "observation": {
+          "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c",
+          "tool_name": "error_code_query",
+          "status": "succeeded",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "data": {
+              "error_code": "ERR-764",
+              "meaning": "校验未满足"
+            },
+            "evidence_refs": [
+              "dev-s02-064-error"
+            ],
+            "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+          },
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 1,
+          "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ"
+        }
+      }
+    },
+    {
+      "event": "model_decision",
+      "stage": "agent_runtime",
+      "message": "Model produced a governed Agent decision.",
+      "payload": {
+        "turn": 2,
+        "action": "call_tool",
+        "reason_codes": [
+          "MODEL_REQUESTED_TOOL"
+        ],
+        "evidence_refs": [],
+        "tool_claims": [],
+        "decision_summary": "Model requested ticket_query.",
+        "turn_limit": 8,
+        "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG"
+      }
+    },
+    {
+      "event": "tool_call_started",
+      "stage": "tool_calling",
+      "message": "Dynamic Agent requested tool: ticket_query.",
+      "payload": {
+        "turn": 2,
+        "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+        "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG",
+        "tool": "ticket_query"
+      }
+    },
+    {
+      "event": "tool_policy_decided",
+      "stage": "tool_policy",
+      "message": "ToolPolicyGateway decided: ask.",
+      "payload": {
+        "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+        "tool": "ticket_query",
+        "permission_action": "ask",
+        "requires_human_confirm": true,
+        "risk_tier": "T2",
+        "reason": "Role developer marks ticket_query as ask; Agent debugger marks it as ask; final action is ask. Domain runtime matched permission tags: runtime:read. Risk tier is T2.",
+        "arguments_summary": {
+          "keyword": "DS02-FAULT_DIAGNOSIS-064",
+          "limit": 1
+        },
+        "trust": null,
+        "context_is_trusted": true,
+        "context_sensitive_origin": null,
+        "decision_escalated": false,
+        "budget": null,
+        "budget_approved": false
+      }
+    },
+    {
+      "event": "tool_call_completed",
+      "stage": "tool_calling",
+      "message": "ToolPolicyGateway returned: waiting_confirmation.",
+      "payload": {
+        "turn": 2,
+        "observation": {
+          "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+          "tool_name": "ticket_query",
+          "status": "waiting_confirmation",
+          "permission_action": "ask",
+          "requires_human_confirm": true,
+          "result": {},
+          "error_code": null,
+          "trust": null,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "budget": null,
+          "budget_approved": false,
+          "turn": 2,
+          "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG"
+        }
+      }
+    },
+    {
+      "event": "checkpoint_saved",
+      "stage": "checkpoint",
+      "message": "A resumable checkpoint was saved before confirmation.",
+      "payload": {
+        "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+        "checkpoint_version": 6
+      }
+    },
+    {
+      "event": "human_confirm_required",
+      "stage": "agent_runtime",
+      "message": "Dynamic Agent paused for ToolPolicyGateway confirmation.",
+      "payload": {
+        "stop_reason": "waiting_confirmation",
+        "result": {
+          "topic": "合成任务 DS02-FAULT_DIAGNOSIS-064：核查报表缓存的数量上限，并核实失败重试是否保留关联标识，给出文档支持的边界判断。先 error_code_query 查询 ERR-764，再查 DS02-FAULT_DIAGNOSIS-064 的规则。区分错误含义与可证实根因，禁止推断已恢复。检索文档可选 search_knowledge_base 或 knowledge_search，键外允许添加说明词。回答必须引用实际取得的证据，明确“仅依据合成快照；根因尚未确认”。",
+          "requested_by": "agent-e2e-evaluator",
+          "status": "human_confirm_required",
+          "stop_reason": "waiting_confirmation",
+          "route_type": "dynamic_agent",
+          "runtime_version": "dynamic-agent-v1",
+          "final_report": "",
+          "tool_results": [
+            {
+              "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-764",
+                  "meaning": "校验未满足"
+                },
+                "evidence_refs": [
+                  "dev-s02-064-error"
+                ],
+                "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ"
+            },
+            {
+              "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+              "tool_name": "ticket_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG"
+            }
+          ],
+          "mcp_tool_calls": [
+            {
+              "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c",
+              "tool_name": "error_code_query",
+              "status": "succeeded",
+              "permission_action": "allow",
+              "requires_human_confirm": false,
+              "result": {
+                "data": {
+                  "error_code": "ERR-764",
+                  "meaning": "校验未满足"
+                },
+                "evidence_refs": [
+                  "dev-s02-064-error"
+                ],
+                "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+              },
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 1,
+              "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ"
+            },
+            {
+              "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+              "tool_name": "ticket_query",
+              "status": "waiting_confirmation",
+              "permission_action": "ask",
+              "requires_human_confirm": true,
+              "result": {},
+              "error_code": null,
+              "trust": null,
+              "context_is_trusted": true,
+              "context_sensitive_origin": null,
+              "decision_escalated": false,
+              "budget": null,
+              "budget_approved": false,
+              "turn": 2,
+              "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG"
+            }
+          ],
+          "decision_trace": [
+            {
+              "turn": 1,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested error_code_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ"
+            },
+            {
+              "turn": 2,
+              "action": "call_tool",
+              "reason_codes": [
+                "MODEL_REQUESTED_TOOL"
+              ],
+              "evidence_refs": [],
+              "tool_claims": [],
+              "decision_summary": "Model requested ticket_query.",
+              "turn_limit": 8,
+              "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG"
+            }
+          ],
+          "reason_codes": [],
+          "verification": {},
+          "loop_budget": {
+            "turn_limit": 8,
+            "hard_turns": 14,
+            "no_progress_count": 0,
+            "evidence_count": 1,
+            "last_progress_turn": 1,
+            "finalization_reason": null
+          }
+        },
+        "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+        "checkpoint_version": 6,
+        "confirmation_token": "[REDACTED]",
+        "confirmation_expires_at": "2026-11-06T06:40:43"
+      }
+    }
+  ],
+  "ledger_records": [
+    {
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c"
+    },
+    {
+      "tool_name": "ticket_query",
+      "status": "waiting_confirmation",
+      "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa"
+    }
+  ],
+  "observation_records": [
+    {
+      "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:1:99e0ab4b3f22fc8c",
+      "tool_name": "error_code_query",
+      "status": "succeeded",
+      "permission_action": "allow",
+      "requires_human_confirm": false,
+      "result": {
+        "data": {
+          "error_code": "ERR-764",
+          "meaning": "校验未满足"
+        },
+        "evidence_refs": [
+          "dev-s02-064-error"
+        ],
+        "summary": "ERR-764 只表示报表缓存校验未满足，根因尚未确认。"
+      },
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 1,
+      "model_tool_call_id": "Erk7ilMn8zwSkTI6YJVnVj8cQgKodxXQ"
+    },
+    {
+      "tool_call_id": "c0ab5d68-ed2a-4e98-9e3d-e0653f5b5299:dynamic:2:b410a5d6076943aa",
+      "tool_name": "ticket_query",
+      "status": "waiting_confirmation",
+      "permission_action": "ask",
+      "requires_human_confirm": true,
+      "result": {},
+      "error_code": null,
+      "trust": null,
+      "context_is_trusted": true,
+      "context_sensitive_origin": null,
+      "decision_escalated": false,
+      "budget": null,
+      "budget_approved": false,
+      "turn": 2,
+      "model_tool_call_id": "xssUrXcYfxqTSY6dwNI23FcS7HWKDqWG"
+    }
+  ],
+  "fixture_unmatched_records": [],
+  "model_call_records": [
+    {
+      "id": "85b5e806-395b-4614-a17c-c09f1cbea084",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "1a65e1b758e06c8ac2a225aaae46cd95b39ac60c8e6919faaec11996fe7aef46",
+      "response_hash": "d678fbecb75d656ddf11a7ab8d04128aeff1f2c6a93aaa2a041076bb440b63fe",
+      "reserved_tokens": 13142,
+      "charged_tokens": 2453,
+      "prompt_tokens": 2427,
+      "completion_tokens": 26,
+      "total_tokens": 2453,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "d5cd5da6-f56a-4f3d-81fb-cbb6e4661153",
+      "turn": 1,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d303deada6d01f764dba672e18f3be4f89434f8f59f0093178a06c5fed3ed819",
+      "response_hash": "8680af8c20ab18bfe5090c1ab36c6da417f3846e2c1fd4e532e54423eae3512b",
+      "reserved_tokens": 1637,
+      "charged_tokens": 229,
+      "prompt_tokens": 224,
+      "completion_tokens": 5,
+      "total_tokens": 229,
+      "usage_known": true,
+      "error_code": null
+    },
+    {
+      "id": "7f148066-d5d8-4143-9b34-57a315d75d9d",
+      "turn": 2,
+      "attempt": 1,
+      "provider_attempt": 1,
+      "model": "qwen3:4b-instruct-2507-q4_K_M",
+      "interface": "chat",
+      "status": "succeeded",
+      "request_hash": "d3436954195494a5b0ca6ea9b9ad6297c7df55897850cad1b7582032bdf9cf7c",
+      "response_hash": "43578d90fee5562eb2c489c65ed06d1ebda05120fb173908b33994a8955c5fad",
+      "reserved_tokens": 14158,
+      "charged_tokens": 2743,
+      "prompt_tokens": 2705,
+      "completion_tokens": 38,
+      "total_tokens": 2743,
+      "usage_known": true,
+      "error_code": null
+    }
+  ]
+}

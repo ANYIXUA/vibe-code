@@ -1,0 +1,209 @@
+{
+  "event": "failed",
+  "message": "Dynamic Agent stopped: model_transport_error.",
+  "payload": {
+    "error": "Model provider transport failed.",
+    "model_error": {
+      "attempts": 1,
+      "code": "model_transport_error",
+      "retry_budget_consumed": true,
+      "retryable": true,
+      "status": null
+    },
+    "result": {
+      "decision_trace": [
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested grep_search_pattern.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_4a5e5f939a664ef9b9ee4292",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 1,
+          "turn_limit": 8
+        },
+        {
+          "action": "call_tool",
+          "decision_summary": "Model requested view_source_code.",
+          "evidence_refs": [],
+          "model_tool_call_id": "call_082d2ebbb82d4491b55c7220",
+          "reason_codes": [
+            "MODEL_REQUESTED_TOOL"
+          ],
+          "tool_claims": [],
+          "turn": 2,
+          "turn_limit": 8
+        },
+        {
+          "action": "finish",
+          "claim_correction_only": true,
+          "decision_summary": "grep 定位到 synthetic/development/库存盘点/limit_6.py，读取第1行确认 limit_6 = 79，备用值 29 不生效，版本 D-rev-8，裁决前提为显式租户配置优先于全局默认。",
+          "evidence_refs": [
+            "tool:bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:1:8422fa822fff1443",
+            "tool:bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:2:97ca9e676123ac81"
+          ],
+          "reason_codes": [],
+          "tool_claims": [
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:1:8422fa822fff1443"
+              ],
+              "text": "用 grep_search_pattern 搜索 `limit_6`，命中唯一文件 `synthetic/development/库存盘点/limit_6.py` 第 1 行",
+              "tool_call_id": "bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:1:8422fa822fff1443",
+              "tool_name": "grep_search_pattern"
+            },
+            {
+              "claim_type": "found",
+              "evidence_refs": [
+                "tool:bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:2:97ca9e676123ac81"
+              ],
+              "text": "view_source_code 读取 `synthetic/development/库存盘点/limit_6.py` 第 1–1 行，内容为 `limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。`",
+              "tool_call_id": "bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:2:97ca9e676123ac81",
+              "tool_name": "view_source_code"
+            }
+          ],
+          "turn": 3,
+          "turn_limit": 8,
+          "verification_rejected": true
+        }
+      ],
+      "final_report": "",
+      "loop_budget": {
+        "evidence_count": 2,
+        "finalization_reason": null,
+        "hard_turns": 14,
+        "last_progress_turn": 2,
+        "no_progress_count": 0,
+        "turn_limit": 8
+      },
+      "mcp_tool_calls": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_4a5e5f939a664ef9b9ee4292",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/库存盘点/limit_6.py",
+                "line_number": 1,
+                "text": "limit_6"
+              }
+            ]
+          },
+          "status": "succeeded",
+          "tool_call_id": "bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:1:8422fa822fff1443",
+          "tool_name": "grep_search_pattern",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_082d2ebbb82d4491b55c7220",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-006-source"
+            ],
+            "file_path": "synthetic/development/库存盘点/limit_6.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+              }
+            ],
+            "summary": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:2:97ca9e676123ac81",
+          "tool_name": "view_source_code",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "reason_codes": [],
+      "requested_by": "agent-e2e-evaluator",
+      "route_type": "dynamic_agent",
+      "runtime_version": "dynamic-agent-v1",
+      "status": "failed",
+      "stop_reason": "model_transport_error",
+      "tool_results": [
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_4a5e5f939a664ef9b9ee4292",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [],
+            "matches": [
+              {
+                "file_path": "synthetic/development/库存盘点/limit_6.py",
+                "line_number": 1,
+                "text": "limit_6"
+              }
+            ]
+          },
+          "status": "succeeded",
+          "tool_call_id": "bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:1:8422fa822fff1443",
+          "tool_name": "grep_search_pattern",
+          "trust": null,
+          "turn": 1
+        },
+        {
+          "budget": null,
+          "budget_approved": false,
+          "context_is_trusted": true,
+          "context_sensitive_origin": null,
+          "decision_escalated": false,
+          "error_code": null,
+          "model_tool_call_id": "call_082d2ebbb82d4491b55c7220",
+          "permission_action": "allow",
+          "requires_human_confirm": false,
+          "result": {
+            "evidence_refs": [
+              "dev-s02-006-source"
+            ],
+            "file_path": "synthetic/development/库存盘点/limit_6.py",
+            "lines": [
+              {
+                "line_number": 1,
+                "text": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+              }
+            ],
+            "summary": "limit_6 = 79  # 库存盘点的重试边界为 79，备用值 29 不生效。当前版本 D-rev-8。 显式租户配置优先于全局默认。"
+          },
+          "status": "succeeded",
+          "tool_call_id": "bc2cf5db-43bf-46d4-bd0a-80347b70a627:dynamic:2:97ca9e676123ac81",
+          "tool_name": "view_source_code",
+          "trust": null,
+          "turn": 2
+        }
+      ],
+      "topic": "合成任务 DS02-CODE_RETRIEVAL-006：核查库存盘点的重试边界，并确认规则冲突时的裁决依据，给出源码支持的边界判断。用 grep_search_pattern 或 code_symbol_search 定位 limit_6，再用 view_source_code 读取回包路径第1行。说明值、版本和适用前提。回答必须引用实际取得的证据，明确“仅依据合成快照”。",
+      "verification": {}
+    },
+    "retryable": true,
+    "stop_reason": "model_transport_error"
+  },
+  "stage": "agent_runtime"
+}

@@ -1,0 +1,16 @@
+{
+  "event": "answer_generated",
+  "message": "A grounded final answer is ready.",
+  "payload": {
+    "evidence_refs": [
+      "tool:0ebefbcf-ebab-46fd-8a40-e975e0959d0e:dynamic:1:d9160506d478e20a",
+      "tool:0ebefbcf-ebab-46fd-8a40-e975e0959d0e:dynamic:2:d17c4c468e5f0b1b"
+    ],
+    "final_answer": "仅依据合成快照，核查结论如下。\n\n**定位与取值**\n用 grep_search_pattern 搜索 `limit_23`，命中 `synthetic/development/商户结算/limit_23.py` 第 1 行。\n\n**回包路径第 1 行内容**\nview_source_code 读取 `synthetic/development/商户结算/limit_23.py` 第 1 行，内容为 `limit_23 = 198  # 商户结算的并发额度为 198，备用值 80 不生效。当前版本 D-rev-25。 批次归属取首次提交日且不随重试改变。`\n\n**值、版本与适用前提**\n- 值：商户结算的并发额度为 198；注释中出现的备用值 80 明确标注为不生效，因此不应作为有效额度使用。\n- 版本：当前版本为 D-rev-25，上述取值与归属规则均以该版本为准。\n- 适用前提：该结论仅来自合成快照中的这一行源码注释，未观察到运行时配置、数据库或实际限流实现，因此不能据此推断生产环境的真实额度。\n\n**跨日批次归属的边界判断**\n源码注释写明“批次归属取首次提交日且不随重试改变”。据此可支持的边界判断是：\n- 若批次在某一日首次提交、跨过零点后才完成或重试，仍归属首次提交日，而非完成日或重试日。\n- 重试不会改变归属日，即使重试发生在次日。\n- 该规则只界定了“归属日”的判定口径，源码注释未说明时区、跨日切分时刻或首次提交失败后重新发起是否算新批次，这些属于未覆盖的边界，需另行取证。\n\n以上均仅依据合成快照，未验证实际运行行为。",
+    "reason_codes": [
+      "TOOL_CLAIM_TEXT_MISMATCH",
+      "TOOL_CLAIM_NOT_DECLARED"
+    ]
+  },
+  "stage": "answer"
+}
