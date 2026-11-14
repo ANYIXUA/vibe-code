@@ -33,6 +33,7 @@ TOOL_DOMAINS: dict[str, str] = {
     "grep_search_pattern": "code_docs",
     "view_source_code": "code_docs",
     "read_file": "workspace_read",
+    "get_tool_result": "code_docs",
     "git_diff": "workspace_read",
     "apply_patch": "workspace_write",
     "run_test": "workspace_write",

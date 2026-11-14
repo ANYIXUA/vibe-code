@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from app.services.codeagent_sandbox import (
+    MAX_CAPTURED_COMMAND_BYTES,
     SAFE_EXPLICIT_ENV_KEYS,
     SAFE_PARENT_ENV_KEYS,
     SENSITIVE_ENV_PATTERN,
@@ -145,7 +146,7 @@ def _run_bounded_process(
     allow_final_drain = threading.Event()
     capture_lock = threading.Lock()
     total_captured = 0
-    stdout_capture = _StreamingChannelCapture(max_output_bytes)
+    stdout_capture = _StreamingChannelCapture(max_output_bytes, exact_limit=MAX_CAPTURED_COMMAND_BYTES)
     stderr_capture = _StreamingChannelCapture(
         max_output_bytes,
         exact_limit=capture_limit * 2,
@@ -277,6 +278,7 @@ def _format_streaming_output(
     combined_hasher.update(b"\n")
     combined_hasher.update(exact_stderr)
     output_digest = combined_hasher.hexdigest()
+    exact_stdout = stdout.exact_payload()
     total_channels = stdout.byte_count + stderr.byte_count
     if stderr.byte_count == 0:
         stdout_budget, stderr_budget = max_bytes, 0
@@ -296,6 +298,9 @@ def _format_streaming_output(
         mode="middle",
         original_bytes=original_bytes,
         sha256=output_digest,
+        captured_output=(exact_stdout.decode("utf-8", errors="replace"),
+                         exact_stderr.decode("utf-8", errors="replace"))
+        if exact_stdout is not None and original_bytes <= MAX_CAPTURED_COMMAND_BYTES else None,
     )
 
 
@@ -471,6 +476,7 @@ class LocalSandboxProvider:
             truncation_mode=output.mode or ("middle" if output_limit_exceeded else None),
             original_output_bytes=max(output.original_bytes, captured_output_bytes),
             output_limit_exceeded=output_limit_exceeded,
+            captured_output=None if output_limit_exceeded else output.captured_output,
         )
 
     # 通过挂载对应的工作区边界，读取有限头部或指定行窗口。
@@ -734,6 +740,7 @@ class DockerSandboxProvider:
             truncation_mode=output.mode or ("middle" if output_limit_exceeded else None),
             original_output_bytes=max(output.original_bytes, captured_output_bytes),
             output_limit_exceeded=output_limit_exceeded,
+            captured_output=None if output_limit_exceeded else output.captured_output,
         )
 
     # 复用宿主挂载的安全读取逻辑，按行数和字节上限返回文件内容。

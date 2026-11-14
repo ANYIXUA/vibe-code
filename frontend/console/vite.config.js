@@ -12,12 +12,6 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: "../../app/static/console",
       emptyOutDir: true,
-      rollupOptions: {
-        input: {
-          main: resolve(__dirname, "index.html"),
-          progress: resolve(__dirname, "progress.html"),
-        },
-      },
     },
     server: {
       proxy: {

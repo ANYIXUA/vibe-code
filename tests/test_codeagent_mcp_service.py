@@ -71,7 +71,7 @@ def test_independent_mcp_server_uses_same_tool_registry() -> None:
     server_names = {tool["name"] for tool in build_tool_catalog()}
     registry_names = {tool.name for tool in list_mcp_tools()}
 
-    assert registry_names == server_names
+    assert registry_names - {"get_tool_result"} == server_names
     assert create_mcp_server() is not None
 
     read_file = next(tool for tool in build_tool_catalog() if tool["name"] == "read_file")

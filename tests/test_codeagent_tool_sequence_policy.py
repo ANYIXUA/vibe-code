@@ -34,6 +34,32 @@ def test_verifier_requires_diff_and_test_or_build_after_successful_patch() -> No
     assert result.required_next_actions == ("git_diff", "run_test_or_build")
 
 
+def test_verifier_requires_checks_after_patch_outside_recent_observations() -> None:
+    observations = [
+        {"tool_call_id": "old-diff", "tool_name": "git_diff", "status": "succeeded", "result": {}},
+        {"tool_call_id": "old-test", "tool_name": "run_test", "status": "succeeded", "result": {}},
+        _patch_observation(),
+        *(
+            {
+                "tool_call_id": f"search-{index}",
+                "tool_name": "search_code",
+                "status": "succeeded",
+                "result": {"hits": [{"path": f"app/source{index}.py", "content": "source evidence"}]},
+            }
+            for index in range(12)
+        ),
+    ]
+
+    result = verify_completion(
+        _context(observations), "修改已经完成。", tool_observations=iter(observations)
+    )
+
+    assert result.accepted is False
+    assert "PATCH_DIFF_NOT_VERIFIED" in result.reason_codes
+    assert "PATCH_TEST_NOT_VERIFIED" in result.reason_codes
+    assert result.required_next_actions == ("git_diff", "run_test_or_build")
+
+
 def test_verifier_still_requires_test_after_diff() -> None:
     result = verify_completion(
         _context(

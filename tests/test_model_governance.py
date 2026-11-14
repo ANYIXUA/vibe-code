@@ -8,7 +8,7 @@ from app.services.model_gateway import evaluate_model_governance, model_status
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "model-governance.md"
 README = ROOT / "README.md"
-PROGRESS = ROOT / "frontend" / "console" / "src" / "projectProgress.js"
+PROGRESS = ROOT / "docs" / "project-progress.js"
 ENV_EXAMPLE = ROOT / ".env.example"
 ENV_PRODUCTION_EXAMPLE = ROOT / ".env.production.example"
 

@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "config" / "rbac_policy.json"
 DOC = ROOT / "docs" / "rbac-policy.md"
 README = ROOT / "README.md"
-PROGRESS = ROOT / "frontend" / "console" / "src" / "projectProgress.js"
+PROGRESS = ROOT / "docs" / "project-progress.js"
 ENV_EXAMPLE = ROOT / ".env.example"
 ENV_PRODUCTION_EXAMPLE = ROOT / ".env.production.example"
 

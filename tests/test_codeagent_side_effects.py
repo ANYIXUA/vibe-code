@@ -114,6 +114,36 @@ def test_unknown_outcome_is_not_resent_even_from_another_task(effect_db):
     assert {task.status for task in db.query(CodeAgentTask)} == {"waiting_confirmation"}
 
 
+@pytest.mark.parametrize("code", [
+    "mcp_call_timeout", "mcp_generation_expired", "mcp_call_failed",
+    "mcp_unreadable_response",
+])
+def test_mcp_client_transport_failure_preserves_unknown_outcome(effect_db, code):
+    from app.db.models import CodeAgentSideEffectReceipt
+    from app.services.codeagent_mcp_client import _failed_result
+
+    db = effect_db
+    provider = EffectProvider()
+
+    def uncertain(name, arguments):
+        provider.effects += 1
+        return _failed_result(name, arguments, "Outcome unavailable", error_code=code)
+
+    gateway = ToolPolicyGateway(db=db, mcp_call=uncertain,
+                               side_effect_adapters={"apply_patch": adapter(provider, lookup=False)})
+    request = effect_request(db)
+    first = approve_and_execute(db, gateway, request)
+    replay = gateway.execute(request)
+    second = approve_and_execute(db, gateway, effect_request(db))
+
+    assert first.status == replay.status == second.status == "manual_review"
+    assert first.error_code == replay.error_code == second.error_code == "SIDE_EFFECT_OUTCOME_UNKNOWN"
+    assert {call.status for call in db.query(CodeAgentToolCall)} == {"outcome_unknown"}
+    assert db.query(CodeAgentSideEffectReceipt).one().status == "outcome_unknown"
+    assert {task.status for task in db.query(CodeAgentTask)} == {"waiting_confirmation"}
+    assert provider.effects == 1
+
+
 def test_lookup_repairs_half_success_without_calling_sender(effect_db):
     from app.services.codeagent_side_effects import reconcile_side_effects
     db = effect_db
@@ -173,16 +203,37 @@ def test_stale_task_claim_never_dispatches_approved_effect(effect_db):
     assert provider.effects == 0
 
 
-def test_known_failed_command_result_is_recorded_without_uncertainty(effect_db):
+@pytest.mark.parametrize("data", [None, "unavailable", [], {"error_code": "mcp_call_timeout"}])
+def test_known_failed_command_result_is_recorded_without_uncertainty(effect_db, data):
     db = effect_db
     provider = EffectProvider()
     def failed(name, arguments):
         provider.effects += 1
-        return MCPToolResult(name, arguments, "failed", {"exit_code": 1, "error_code": "sandbox_command_failed", "summary": "Command completed unsuccessfully"})
+        return MCPToolResult(name, arguments, "failed", {"exit_code": 1, "error_code": "sandbox_command_failed", "summary": "Command completed unsuccessfully", "data": data})
     gateway = ToolPolicyGateway(db=db, mcp_call=failed, side_effect_adapters={"apply_patch": adapter(provider)})
     result = approve_and_execute(db, gateway, effect_request(db))
     assert result.status == "failed"
     assert db.query(CodeAgentToolCall).one().status == "failed"
+
+
+@pytest.mark.parametrize("data", [
+    None, "unavailable", [], {},
+    {"error_code": "sandbox_patch_conflict"}, {"error_code": "MCP_INVALID_ARGUMENTS"},
+])
+def test_non_transport_failure_data_does_not_require_manual_review(effect_db, data):
+    from app.db.models import CodeAgentSideEffectReceipt
+
+    db = effect_db
+    provider = EffectProvider()
+
+    def failed(name, arguments):
+        return MCPToolResult(name, arguments, "failed", {"summary": "Rejected", "data": data})
+
+    gateway = ToolPolicyGateway(db=db, mcp_call=failed,
+                               side_effect_adapters={"apply_patch": adapter(provider)})
+    assert approve_and_execute(db, gateway, effect_request(db)).status == "failed"
+    assert db.query(CodeAgentToolCall).one().status == "failed"
+    assert db.query(CodeAgentSideEffectReceipt).one().status == "failed"
 
 
 @pytest.mark.parametrize("code", ["sandbox_transport_failed", "sandbox_timeout", "sandbox_execution_failed", "sandbox_output_limit"])

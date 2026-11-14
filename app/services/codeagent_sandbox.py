@@ -6,7 +6,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Protocol, runtime_checkable
 
@@ -19,6 +19,8 @@ from app.services.codeagent_workspace import WorkspaceViolation
 
 
 logger = logging.getLogger(__name__)
+MAX_CAPTURED_COMMAND_BYTES = 1024 * 1024
+CAPTURED_COMMAND_OUTPUT = "captured_command_output"
 
 
 SENSITIVE_ENV_PATTERN = re.compile(
@@ -58,6 +60,7 @@ class SandboxResult:
     truncation_mode: str | None = None
     original_output_bytes: int = 0
     output_limit_exceeded: bool = False
+    captured_output: tuple[str, str] | None = field(default=None, repr=False, compare=False)
 
     # 同时检查退出码、超时和输出溢出状态，判断命令是否成功。
     @property
@@ -66,7 +69,7 @@ class SandboxResult:
 
     # 将沙盒命令结果序列化为字典。
     def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+        return {name: value for name, value in vars(self).items() if name != "captured_output"}
 
 
 @dataclass(frozen=True)
@@ -178,6 +181,7 @@ class SandboxOutput:
     mode: str | None
     original_bytes: int
     sha256: str
+    captured_output: tuple[str, str] | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -261,6 +265,7 @@ def truncate_command_output(stdout: str, stderr: str, *, max_bytes: int) -> Sand
         mode="middle",
         original_bytes=len(combined),
         sha256=digest,
+        captured_output=(stdout, stderr) if len(combined) <= MAX_CAPTURED_COMMAND_BYTES else None,
     )
 
 

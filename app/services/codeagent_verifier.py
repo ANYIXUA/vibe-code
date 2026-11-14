@@ -70,26 +70,28 @@ def verify_completion(
     contradictions: list[str] = []
     actions: list[str] = []
 
+    # 补丁与验收的先后关系基于完整执行记录，避免旧补丁滑出上下文窗口后漏检。
+    execution_observations = (
+        context.recent_observations if tool_observations is None else tuple(tool_observations)
+    )
     claim_reasons, claim_missing, claim_actions = verify_tool_claims(
-        answer, tool_claims,
-        context.recent_observations if tool_observations is None else tool_observations,
+        answer, tool_claims, execution_observations,
         trace_complete=tool_observations is not None or not context.compacted,
     )
     reasons.extend(claim_reasons)
     missing.extend(claim_missing)
     actions.extend(claim_actions)
 
-    observations = list(context.recent_observations)
     successful_statuses = {"success", "succeeded"}
     successful_patch_indexes = [
         index
-        for index, item in enumerate(observations)
+        for index, item in enumerate(execution_observations)
         if item.get("tool_name") == "apply_patch"
         and str(item.get("status") or "") in successful_statuses
     ]
     if successful_patch_indexes:
         # 只认可最后一次成功修改之后的差异和测试，旧验证不能证明新补丁有效。
-        after_patch = observations[successful_patch_indexes[-1] + 1 :]
+        after_patch = execution_observations[successful_patch_indexes[-1] + 1 :]
         diff_verified = any(
             item.get("tool_name") == "git_diff"
             and str(item.get("status") or "") in successful_statuses

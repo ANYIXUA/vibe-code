@@ -499,6 +499,8 @@ def test_streaming_capture_keeps_command_head_tail_and_full_digest(tmp_path: Pat
     assert result.stdout.startswith("HEAD-")
     assert result.stdout.endswith("-TAIL")
     assert result.output_sha256 == hashlib.sha256((payload + "\n").encode()).hexdigest()
+    assert result.captured_output == (payload, "")
+    assert "captured_output" not in result.to_dict()
 
 
 def test_streaming_capture_keeps_exact_digest_when_both_channels_are_large(

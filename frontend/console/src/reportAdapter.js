@@ -62,11 +62,6 @@ function toSentence(value) {
   return /[。！？]$/.test(text) ? text : `${text}。`;
 }
 
-// 按公开消息优先级提取事件摘要。
-function eventMessage(event) {
-  return firstText(event?.customer_message, event?.public_message, event?.message, event?.summary);
-}
-
 // 兼容不同事件结构，提取最具体的错误码或停止原因。
 function eventErrorCode(event) {
   return firstText(
@@ -304,10 +299,12 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
 // 从最近事件中提取最多四条有效说明句。
 function collectEventSentences(events) {
   return (Array.isArray(events) ? events : [])
-    .map(eventMessage)
-    .map(toSentence)
-    .filter(Boolean)
-    .slice(-4);
+    .slice(-4)
+    .map(publicEventMessage);
+}
+
+export function getDeliveredAnswer({ answerEvent, result, task } = {}) {
+  return firstText(answerEvent?.final_answer, result?.final_report, result?.final_answer, task?.final_answer);
 }
 
 // 优先使用事件摘要，缺失时根据证据质量生成处理过程文本。
@@ -342,7 +339,12 @@ function buildResultText({ finalAnswer, finalResult, output }) {
   if (error) {
     return toSentence(`处理失败：${error}`) || "处理失败，但未返回可展示的错误说明。";
   }
-  return toSentence(result) || FALLBACK_RESULT_TEXT;
+  return result || FALLBACK_RESULT_TEXT;
+}
+
+export function formatCustomerReportDownload(report) {
+  const sections = report.customerView.sections.map(({ title, text }) => `## ${title}\n\n${text}`);
+  return ["# 客户可读报告", ...sections].join("\n\n") + "\n";
 }
 
 // 将处理过程与最终结果组装为客户报告章节。

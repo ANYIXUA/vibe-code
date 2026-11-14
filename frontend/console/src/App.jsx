@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { responseError } from "./apiErrors.js";
-import { createCustomerReport, createTaskPresentation } from "./reportAdapter.js";
+import {
+  createCustomerReport,
+  createTaskPresentation,
+  formatCustomerReportDownload,
+  getDeliveredAnswer,
+} from "./reportAdapter.js";
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 
-const DEFAULT_QUERY = "接口 /api/v1/code-agent/tasks 报错 422，帮我排查并说明上线风险。";
 const RECENT_TASKS_KEY = "codeagent.recentTasks";
+const FINISHED_TASK_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 const FALLBACK_AGENTS = [
   {
@@ -29,16 +34,8 @@ const DIAGNOSTICS = [
 ];
 
 const WORK_MODES = [
-  {
-    id: "agent",
-    label: "Agent 模式",
-    description: "Planner 规划任务，Executor 执行单步动作并回报观察结果。",
-  },
-  {
-    id: "rag",
-    label: "RAG 模式",
-    description: "聚焦检索证据、证据质量和回答生成，适合知识问答与文档溯源。",
-  },
+  { id: "agent", label: "Agent 模式" },
+  { id: "rag", label: "RAG 模式" },
 ];
 
 const WORKFLOW_STEPS = [
@@ -235,10 +232,13 @@ export default function App() {
   const [roleSummary, setRoleSummary] = useState(null);
   const [agents, setAgents] = useState(FALLBACK_AGENTS);
   const [agentName, setAgentName] = useState("general");
-  const [query, setQuery] = useState(DEFAULT_QUERY);
+  const [query, setQuery] = useState("");
   const [events, setEvents] = useState([]);
   const [output, setOutput] = useState({});
   const [activeTask, setActiveTask] = useState(null);
+  const [previousTurns, setPreviousTurns] = useState([]);
+  const [composerError, setComposerError] = useState("");
+  const [composerBusy, setComposerBusy] = useState(false);
   const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
   const [diagnostics, setDiagnostics] = useState({});
@@ -248,7 +248,10 @@ export default function App() {
   const [highlightedStep, setHighlightedStep] = useState("");
   const [confirmationSubmitting, setConfirmationSubmitting] = useState(false);
   const [confirmationOutcome, setConfirmationOutcome] = useState("");
+  const queryInput = useRef(null);
+  const conversationMessages = useRef(null);
   const activeStream = useRef(null);
+  const composerOperation = useRef(null);
   const highlightTimer = useRef(null);
   const confirmationInFlight = useRef(false);
 
@@ -275,17 +278,27 @@ export default function App() {
     () => buildStepCards(taskPresentation.timeline, finalResult),
     [finalResult, taskPresentation.timeline],
   );
-  // 将内部结果整理成客户可读报告，供正式报告区域复用。
+  const finalAnswer = getDeliveredAnswer({ answerEvent: finalAnswerEvent, result: finalResult, task: activeTask });
+  const errorText = firstText(output.error, finalResult.error);
+  const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
+  const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
+  const submitLabel = activeTask ? "发送追问" : "提交并追踪";
+  const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
+  const activeTaskId = activeTask?.task_id;
+  const visibleSteps = workMode === "rag"
+    ? stepCards.filter((step) => ["retrieval", "finalizer"].includes(step.id))
+    : stepCards;
+  // 根据当前任务的公开事件和最终回复生成报告。
   const customerReport = useMemo(
     () =>
       createCustomerReport({
         events,
         output,
         finalResult,
-        finalAnswer: finalAnswerEvent?.final_answer,
+        finalAnswer,
         contextEvent,
       }),
-    [contextEvent, events, finalAnswerEvent, finalResult, output],
+    [contextEvent, events, finalAnswer, finalResult, output],
   );
 
   // 页面挂载时检查服务健康，卸载时释放事件流连接。
@@ -293,6 +306,11 @@ export default function App() {
     checkHealth();
     return () => cancelActiveStream();
   }, []);
+
+  useEffect(() => {
+    const messages = conversationMessages.current;
+    if (messages) messages.scrollTop = messages.scrollHeight;
+  }, [activeTaskId]);
 
   // 为接口请求附加认证信息，并统一解析响应及错误。
   async function request(path, options = {}, tokenOverride = "") {
@@ -368,6 +386,7 @@ export default function App() {
 
   // 关闭事件连接并清理当前登录会话及浏览器任务缓存。
   function handleLogout() {
+    composerOperation.current = null;
     cancelActiveStream();
     setAuth({ token: "", user: null, state: "signed_out", pill: "未登录" });
     setRoleSummary(null);
@@ -376,6 +395,10 @@ export default function App() {
     setEvents([]);
     setOutput({});
     setActiveTask(null);
+    setPreviousTurns([]);
+    setComposerError("");
+    setComposerBusy(false);
+    setQuery("");
     setRecentTasks([]);
     setStreamState({ text: "Idle", state: "idle" });
     setDiagnostics({});
@@ -388,21 +411,27 @@ export default function App() {
 
   // 停止当前事件追踪，并重置任务输入与结果展示。
   function resetTaskComposer() {
+    if (composerOperation.current || confirmationInFlight.current) return;
     cancelActiveStream();
-    setQuery(DEFAULT_QUERY);
+    setQuery("");
     setEvents([]);
     setOutput({});
     setActiveTask(null);
+    setPreviousTurns([]);
+    setComposerError("");
     setStreamState({ text: "Idle", state: "idle" });
     setHighlightedStep("");
     setConfirmationOutcome("");
     setConfirmationSubmitting(false);
+    queryInput.current?.focus();
   }
 
-  // 按任务标识去重，保存最近八条任务到状态和浏览器缓存。
+  // 每个会话保留最近一轮作为历史入口。
   function saveRecentTask(task) {
     setRecentTasks((current) => {
-      const next = [task, ...current.filter((item) => item.task_id !== task.task_id)].slice(0, 8);
+      const next = [task, ...current.filter((item) =>
+        item.task_id !== task.task_id && (!task.session_id || task.session_id !== item.session_id)
+      )].slice(0, 8);
       localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(next));
       return next;
     });
@@ -413,7 +442,7 @@ export default function App() {
     if (!tokenOverride) {
       return null;
     }
-    const body = await request("/api/v1/code-agent/tasks?limit=8", { method: "GET" }, tokenOverride);
+    const body = await request("/api/v1/code-agent/tasks?limit=8&latest_per_session=true", { method: "GET" }, tokenOverride);
     const tasks = body.tasks || [];
     setRecentTasks(tasks);
     localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(tasks));
@@ -439,27 +468,39 @@ export default function App() {
     }
   }
 
-  // 提交所选 Agent 的任务，记录最近任务并启动实时事件追踪。
+  // 在当前会话追加一轮，或从空白编辑器创建新会话。
   async function queueTask(event) {
     event.preventDefault();
-    if (!auth.token) {
-      setOutput({ error: "请先登录，再提交 CodeAgent 任务。" });
-      return;
-    }
+    const question = query.trim();
+    if (!auth.token || !question || !canSend || composerOperation.current) return;
+
+    const operation = {};
+    composerOperation.current = operation;
+    setComposerBusy(true);
+    setComposerError("");
+    const parentId = activeTask?.task_id;
+    const tasksPath = "/api/v1/code-agent/tasks";
     try {
       const agent = selectedAgentName(agentName);
-      const body = await request("/api/v1/code-agent/tasks", {
+      const body = await request(parentId ? `${tasksPath}/${encodeURIComponent(parentId)}/fork` : tasksPath, {
         method: "POST",
-        body: JSON.stringify({ query, agent }),
+        body: JSON.stringify({ query: question, agent }),
       });
-      const task = body.task || {};
-      setActiveTask(task);
+      if (composerOperation.current !== operation) return;
+      const task = body.task;
+      if (!task?.task_id) throw new Error("服务端未返回任务编号。");
+      const history = body.previous_turns || [];
+      setActiveTask({ ...task, query: task.query ?? question });
+      setPreviousTurns(history);
+      setQuery("");
       setEvents([]);
       setOutput(body);
       setConfirmationOutcome("");
       saveRecentTask({
         task_id: task.task_id,
-        query,
+        session_id: task.session_id,
+        session_title: recentTasks.find((item) => item.session_id === task.session_id)?.session_title || history[0]?.query,
+        query: task.query ?? question,
         agent,
         status: task.status || "queued",
         created_at: task.created_at || new Date().toISOString(),
@@ -470,14 +511,15 @@ export default function App() {
         message: `任务已提交，正在追踪 ${agent} 的真实事件流。`,
         task_id: task.task_id,
       });
-      loadServerTasks(auth.token).catch(() => {});
       refreshRuntimeStatus(auth.token).catch(() => {});
-      if (task.task_id) {
-        autoStartTaskStream(task.task_id, auth.token);
-      }
+      autoStartTaskStream(task.task_id, auth.token);
     } catch (error) {
-      setOutput({ error: String(error.message || error) });
-      setStreamState({ text: "Rejected", state: "error" });
+      if (composerOperation.current === operation) setComposerError(String(error.message || error));
+    } finally {
+      if (composerOperation.current === operation) {
+        composerOperation.current = null;
+        setComposerBusy(false);
+      }
     }
   }
 
@@ -490,18 +532,22 @@ export default function App() {
 
   // 恢复任务快照与首批历史事件，然后继续回放剩余事件。
   async function restoreTaskFromServer(taskId) {
-    if (!auth.token) {
-      setOutput({ error: "请先登录，再回放任务事件。" });
-      return;
-    }
+    if (!auth.token || composerOperation.current || confirmationInFlight.current) return;
+    const operation = {};
+    composerOperation.current = operation;
+    setComposerBusy(true);
+    setComposerError("");
     try {
-      cancelActiveStream();
-      setStreamState({ text: "Restoring", state: "running" });
-      const snapshot = await request(`/api/v1/code-agent/tasks/${taskId}`, { method: "GET" });
-      const eventResponse = await request(`/api/v1/code-agent/tasks/${taskId}/events`, { method: "GET" });
+      const path = `/api/v1/code-agent/tasks/${encodeURIComponent(taskId)}`;
+      const [snapshot, eventResponse] = await Promise.all([request(path), request(`${path}/events`)]);
+      if (composerOperation.current !== operation) return;
       const restoredEvents = (eventResponse.events || []).map(normalizeTaskEvent);
-      const task = snapshot.task || {};
+      const task = snapshot.task;
+      if (!task?.task_id) throw new Error("服务端未返回任务快照。");
       setActiveTask(task);
+      setPreviousTurns(snapshot.previous_turns || []);
+      if (agents.some((agent) => agent.name === task.agent)) setAgentName(task.agent);
+      setQuery("");
       setEvents(restoredEvents);
       setOutput(snapshot);
       setConfirmationOutcome("");
@@ -509,9 +555,35 @@ export default function App() {
       // REST 响应仅包含一页事件；暂停或已结束的任务也要继续回放其余历史。
       autoStartTaskStream(taskId, auth.token, lastSequence);
     } catch (error) {
-      setStreamState({ text: "Restore failed", state: "error" });
-      setOutput({ error: String(error.message || error) });
+      if (composerOperation.current === operation) setComposerError(String(error.message || error));
+    } finally {
+      if (composerOperation.current === operation) {
+        composerOperation.current = null;
+        setComposerBusy(false);
+      }
     }
+  }
+
+  async function loadHistoricalReport(turn) {
+    const path = `/api/v1/code-agent/tasks/${encodeURIComponent(turn.task_id)}/events`;
+    const pageSize = 200;
+    const events = [];
+    let afterSequence = 0;
+    while (true) {
+      const response = await request(`${path}?after_sequence=${afterSequence}&limit=${pageSize}`);
+      const page = (response.events || []).map(normalizeTaskEvent);
+      events.push(...page);
+      if (page.length < pageSize) break;
+      const nextSequence = lastPersistedSequence(page);
+      if (nextSequence <= afterSequence) throw new Error("无法读取完整的报告事件。");
+      afterSequence = nextSequence;
+    }
+    return createCustomerReport({
+      events,
+      contextEvent: lastMatchingEvent(events, "context_retrieved"),
+      finalResult: lastMatchingEvent(events, "completed")?.result,
+      finalAnswer: turn.final_answer,
+    });
   }
 
   // 将任务事件流回调接入控制台状态、时间线和重连提示。
@@ -523,11 +595,11 @@ export default function App() {
       afterSequence,
       buildUrl: websocketUrl,
       onReady: () => setStreamState({ text: "Streaming", state: "running" }),
-      onTaskEvent: handleWebSocketTaskEvent,
+      onTaskEvent: (payload) => handleWebSocketTaskEvent(payload, taskId),
       onTaskState: ({ status, streamState: nextState }) => {
-        setActiveTask((current) => ({ ...(current || {}), status }));
+        setActiveTask((current) => current?.task_id === taskId ? { ...current, status } : current);
         setStreamState(nextState);
-        updateRecentTaskStatus(status);
+        updateRecentTaskStatus(taskId, status);
       },
       onReconnect: ({ attempt, afterSequence: resumeSequence }) => {
         setStreamState({ text: `Reconnecting (${attempt})`, state: "running" });
@@ -548,7 +620,7 @@ export default function App() {
   }
 
   // 追加实时事件，并处理回答、人工确认与任务终态。
-  function handleWebSocketTaskEvent(payload) {
+  function handleWebSocketTaskEvent(payload, taskId) {
     appendEvent(payload);
     if (payload.event === "answer_generated") {
       setOutput({ final_answer: payload.final_answer });
@@ -556,20 +628,22 @@ export default function App() {
     if (["human_confirm_required", "waiting_confirmation"].includes(payload.event) && !payload.task_status) {
       setActiveTask((current) => ({ ...(current || {}), status: "waiting_confirmation" }));
       setStreamState({ text: "等待确认", state: "waiting" });
-      updateRecentTaskStatus("waiting_confirmation");
+      updateRecentTaskStatus(taskId, "waiting_confirmation");
       return "pause";
     }
     if (payload.event === "completed") {
       setOutput(payload.result || payload);
       setStreamState({ text: "Completed", state: "ok" });
-      updateRecentTaskStatus(payload.result?.status || "completed");
+      setActiveTask((current) => current?.task_id === taskId ? { ...current, status: "completed" } : current);
+      updateRecentTaskStatus(taskId, "completed");
       refreshRuntimeStatus(auth.token).catch(() => {});
       return "terminal";
     }
     if (payload.event === "failed" && (!payload.task_status || payload.task_status === "failed")) {
       setOutput(payload);
       setStreamState({ text: "Failed", state: "error" });
-      updateRecentTaskStatus("failed");
+      setActiveTask((current) => current?.task_id === taskId ? { ...current, status: "failed" } : current);
+      updateRecentTaskStatus(taskId, "failed");
       refreshRuntimeStatus(auth.token).catch(() => {});
       return "terminal";
     }
@@ -577,12 +651,9 @@ export default function App() {
   }
 
   // 同步当前任务在最近任务列表和浏览器缓存中的状态。
-  function updateRecentTaskStatus(status) {
-    if (!activeTask?.task_id) {
-      return;
-    }
+  function updateRecentTaskStatus(taskId, status) {
     setRecentTasks((current) => {
-      const next = current.map((task) => (task.task_id === activeTask.task_id ? { ...task, status } : task));
+      const next = current.map((task) => (task.task_id === taskId ? { ...task, status } : task));
       localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(next));
       return next;
     });
@@ -738,182 +809,131 @@ export default function App() {
   }
 
   return (
-    <main className="product-shell agent-console-shell">
+    <main className="agent-console-shell">
       <header className="console-topbar">
         <div className="console-brand-lockup">
           <span aria-hidden="true">CA</span>
           <div>
-            <strong>CodeAgent</strong>
-            <h1>CodeAgent 研发排障工作台</h1>
+            <h1>CodeAgent</h1>
             <small>Enterprise Console</small>
           </div>
           <em>v2.0-workbench</em>
         </div>
-        <div className="topbar-actions">
-          <a className="progress-link" href="/console/progress.html">
-            项目进展
-          </a>
-          <span className={`status ${health.state}`}>{health.text}</span>
-          <button type="button" className="icon-button" title="刷新健康状态" onClick={checkHealth}>
-            ↻
-          </button>
-          <UserCluster auth={auth} roleSummary={roleSummary} onLogout={handleLogout} />
-        </div>
       </header>
 
       <section className="agent-console-grid">
-        <aside className="product-sidebar session-sidebar" aria-label="会话控制">
-          <button type="button" className="primary-action" onClick={resetTaskComposer}>
+        <aside className="session-sidebar" aria-label="会话控制">
+          <button type="button" className="primary-action" disabled={composerBusy || confirmationSubmitting} onClick={resetTaskComposer}>
             + 新建任务
           </button>
 
           <section className="sidebar-section">
             <div className="section-heading">
-              <h2>历史任务</h2>
-              <button type="button" className="text-button" onClick={() => loadServerTasks(auth.token)}>
+              <h2>历史对话</h2>
+              <button type="button" className="text-button" disabled={composerBusy} onClick={() => loadServerTasks(auth.token).catch((error) => setComposerError(error.message))}>
                 刷新
               </button>
             </div>
             <div className="recent-list">
-              {recentTasks.length === 0 ? <p className="muted">提交任务后会从后端恢复最近 8 条记录。</p> : null}
+              {recentTasks.length === 0 ? <p className="muted">暂无历史对话</p> : null}
               {recentTasks.map((task) => (
-                <button type="button" className="recent-item" key={task.task_id} onClick={() => restoreTaskFromServer(task.task_id)}>
-                  <strong>{task.query}</strong>
-                  <span>{task.agent} · {task.status || "queued"}</span>
+                <button
+                  type="button"
+                  className="recent-item"
+                  aria-current={activeTask?.task_id === task.task_id ? "true" : undefined}
+                  disabled={composerBusy || confirmationSubmitting}
+                  key={task.task_id}
+                  onClick={() => restoreTaskFromServer(task.task_id)}
+                >
+                  <strong>{task.session_title || task.query}</strong>
+                  <span>{task.agent} - {task.status || "queued"}</span>
                 </button>
               ))}
             </div>
           </section>
 
-          <section className="sidebar-section" id="new-task">
-            <h2>模式选择</h2>
-            <WorkModeTabs workMode={workMode} onChange={setWorkMode} />
-          </section>
-
-          <section className="sidebar-section">
-            <h2>{workMode === "agent" ? "Agent 模式配置" : "RAG 模式配置"}</h2>
-            <label htmlFor="agent-select">Agent Profile</label>
-            <select id="agent-select" value={agentName} onChange={(event) => setAgentName(event.target.value)}>
-              {agents.map((agent) => (
-                <option value={agent.name} key={agent.name}>
-                  {agent.name}
-                </option>
-              ))}
-            </select>
-            <p className="muted">
-              {workMode === "agent"
-                ? activeAgent.description || "完整 CodeAgent 链路会展示每一步执行信息。"
-                : "RAG 模式聚焦检索、证据聚合和回答生成，提交仍复用当前任务通道。"}
-            </p>
-          </section>
-
-          <section className="sidebar-section runtime-panel">
-            <h2>本次会话</h2>
-            <div className="session-metrics">
-              <MetricCard label="Task" value={activeTask?.task_id || "-"} note={activeTask?.status || "尚未提交"} />
-              <MetricCard label="Events" value={events.length} note={streamState.text} />
-            </div>
-            <div className="task-status-strip">
-              <span>模式: {workMode === "agent" ? "Agent" : "RAG"}</span>
-              <span>角色: {roleSummary?.name || auth.user?.role || "pending"}</span>
-            </div>
-          </section>
+          <UserCluster auth={auth} roleSummary={roleSummary} onLogout={handleLogout} />
         </aside>
 
-        <section className="product-content console-mainstream">
-          <section className="conversation-panel anchor-panel" id="task-stream">
-            <div className="message-row user-message">
-              <div className="avatar">U</div>
-              <div>
-                <span className="message-author">用户</span>
-                <div className="message-bubble">{query || "请输入要排查的工程问题。"}</div>
-              </div>
-            </div>
-
-            <div className="message-row agent-message">
-              <div className="avatar agent-avatar">CA</div>
-              <div className="agent-response">
-                <div className="section-heading">
-                  <div>
-                    <span className="message-author">CodeAgent</span>
-                    <p className="muted">
-                      {activeTask?.task_id ? `Task ${activeTask.task_id}` : "提交任务后自动连接真实事件流。"}
-                    </p>
-                  </div>
-                  <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
-                </div>
-                <div className="execution-strip" aria-live="polite">
-                  {stepCards.slice(0, workMode === "rag" ? 3 : stepCards.length).map((step) => (
-                    <span className={step.eventCount ? "active" : ""} key={step.id}>
-                      {step.label}: {step.status}
-                    </span>
-                  ))}
-                </div>
-                {taskPresentation.contextTrust?.isSensitive ? (
-                  <div className="context-trust-badge" role="status">
-                    <strong>{taskPresentation.contextTrust.label}</strong>
-                    <span>{taskPresentation.contextTrust.boundaryToolName || "受控工具结果"}</span>
-                  </div>
-                ) : null}
-                <ExecutionStateRail activeState={taskPresentation.state} />
-                {pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome ? (
-                  <ConfirmationCard
-                    pending={pendingConfirmation.card}
-                    confirmationSubmitting={confirmationSubmitting}
-                    onApprove={() => handleConfirmation("approve")}
-                    onReject={() => handleConfirmation("reject")}
-                  />
-                ) : null}
-                <ol className="timeline">
-                  {taskPresentation.timeline.length === 0 ? (
-                    <li className="timeline-empty">还没有事件。提交任务后，这里会实时显示 planner、executor 和 retrieval 等步骤。</li>
+        <section className="conversation-panel" aria-labelledby="conversation-title">
+          <h2 className="conversation-title" id="conversation-title">任务对话</h2>
+          <div className="conversation-messages" ref={conversationMessages} role="region" aria-label="对话消息" tabIndex={0}>
+            {conversationTurns.length === 0 ? <p className="muted">提交问题后，回复会显示在这里。</p> : null}
+            {conversationTurns.map((turn) => {
+              if (turn.task_id !== activeTask?.task_id) {
+                return (
+                  <ConversationTurn key={turn.task_id} query={turn.query}>
+                    <div className="message-bubble agent-answer">
+                      {turn.final_answer || "这轮对话未生成最终回复。"}
+                    </div>
+                    <ReportDownloadButton taskId={turn.task_id} loadReport={() => loadHistoricalReport(turn)} />
+                  </ConversationTurn>
+                );
+              }
+              return (
+                <ConversationTurn key={turn.task_id} query={turn.query}>
+                  {errorText ? (
+                    <div className="message-bubble result-alert danger" role="alert">
+                      <strong>处理失败</strong>
+                      <p>{errorText}</p>
+                    </div>
                   ) : null}
-                  {taskPresentation.timeline.map((item, index) => {
-                    const stepId = stepIdForEvent(item);
-                    return (
-                      <TimelineItem
-                        payload={item}
-                        stepId={stepId}
-                        highlighted={highlightedStep === stepId}
-                        key={eventKey(item, index)}
-                      />
-                    );
-                  })}
-                </ol>
-              </div>
-            </div>
-          </section>
+                  {finalAnswer ? (
+                    <div className="message-bubble agent-answer">{finalAnswer}</div>
+                  ) : !errorText ? (
+                    <div className="message-bubble agent-answer" role="status">
+                      {showConfirmation ? (
+                        <a href="#confirmation-title">等待确认操作</a>
+                      ) : taskPresentation.state.label}
+                    </div>
+                  ) : null}
+                  <details className="conversation-report">
+                    <summary>客户可读报告</summary>
+                    <CustomerFormalReport report={customerReport} />
+                  </details>
+                  {FINISHED_TASK_STATUSES.has(activeTask.status) ? (
+                    <ReportDownloadButton taskId={turn.task_id} report={customerReport} />
+                  ) : null}
+                </ConversationTurn>
+              );
+            })}
+          </div>
 
-          <section className="customer-report-panel" id="customer-report">
-            <div className="section-heading">
-              <h2>客户可读报告</h2>
-              <span className="pill">{finalResult.status || "pending"}</span>
-            </div>
-            <CustomerResultPanel report={customerReport} output={output} finalResult={finalResult} />
-          </section>
-
-          <form className="composer-bar" onSubmit={queueTask}>
-            <label className="sr-only" htmlFor="query">
-              工程问题
-            </label>
-            <div className="composer-control">
-              <textarea
-                id="query"
-                rows="2"
-                value={query}
-                placeholder={workMode === "agent" ? "描述工程问题、接口报错或上线风险..." : "输入要检索的知识问题或文档线索..."}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <div className="composer-tags" aria-label="当前提交设置">
-                <span>{workMode === "agent" ? "Agent 全链路" : "RAG 检索问答"}</span>
-                <span>{selectedAgentName(agentName)}</span>
-              </div>
+          <form className="composer-bar" id="new-task" onSubmit={queueTask} aria-busy={composerBusy}>
+            <label className="sr-only" htmlFor="query">工程问题</label>
+            <textarea
+              ref={queryInput}
+              id="query"
+              rows="1"
+              maxLength={4000}
+              value={query}
+              readOnly={composerBusy}
+              placeholder={activeTask ? "在当前对话中追问…" : workMode === "agent"
+                ? "描述工程问题、接口报错或上线风险..." : "输入要检索的知识问题或文档线索..."}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
+            <div className="composer-toolbar">
+              <label className="sr-only" htmlFor="work-mode">工作模式</label>
+              <select id="work-mode" value={workMode} onChange={(event) => setWorkMode(event.target.value)}>
+                {WORK_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+              </select>
+              <details className="agent-profile">
+                <summary title="选择 Agent Profile">{selectedAgentName(agentName)}</summary>
+                <div className="agent-profile-options">
+                  <label htmlFor="agent-select">Agent Profile</label>
+                  <select id="agent-select" value={agentName} onChange={(event) => setAgentName(event.target.value)}>
+                    {agents.map((agent) => <option key={agent.name} value={agent.name}>{agent.name}</option>)}
+                  </select>
+                  {activeAgent.description ? <p className="muted">{activeAgent.description}</p> : null}
+                </div>
+              </details>
               <button
                 type="submit"
                 className="composer-submit-button"
-                aria-label="提交并追踪"
-                title="提交并追踪"
-                disabled={!auth.token || health.state === "error"}
+                aria-label={submitLabel}
+                title={canSend ? submitLabel : "当前任务结束后可继续追问"}
+                disabled={!auth.token || !query.trim() || !canSend || composerBusy}
               >
                 <span aria-hidden="true">→</span>
               </button>
@@ -921,8 +941,57 @@ export default function App() {
           </form>
         </section>
 
-        <aside className="rightbar step-inspector" aria-label="步骤执行信息">
-          <StepInspectorPanel stepCards={stepCards} workMode={workMode} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+        <aside className="execution-panel" aria-labelledby="execution-title">
+          <div className="section-heading">
+            <div className="execution-heading">
+              <h2 id="execution-title">{workMode === "agent" ? "Agent 执行链路" : "RAG 执行链路"}</h2>
+              {activeTask?.task_id ? <p className="muted">Task {activeTask.task_id}</p> : null}
+            </div>
+            <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
+          </div>
+          <div className="execution-strip" aria-live="polite">
+            {visibleSteps.map((step) => (
+              <span className={`execution-chip ${step.eventCount ? "active" : ""}`} data-step={step.id} key={step.id}>
+                <code>{step.label}:</code> {step.status}
+              </span>
+            ))}
+          </div>
+          <ExecutionStateRail activeState={taskPresentation.state} />
+          {taskPresentation.contextTrust?.isSensitive ? (
+            <div className="context-trust-badge" role="status">
+              <strong>{taskPresentation.contextTrust.label}</strong>
+              <span>{taskPresentation.contextTrust.boundaryToolName || "受控工具结果"}</span>
+            </div>
+          ) : null}
+          {showConfirmation ? (
+            <ConfirmationCard
+              pending={pendingConfirmation.card}
+              confirmationSubmitting={confirmationSubmitting}
+              onApprove={() => handleConfirmation("approve")}
+              onReject={() => handleConfirmation("reject")}
+            />
+          ) : null}
+          <section aria-labelledby="timeline-title">
+            <h3 id="timeline-title">事件时间线</h3>
+            <ol className="timeline">
+              {taskPresentation.timeline.length === 0 ? <li className="timeline-empty">暂无任务事件</li> : null}
+              {taskPresentation.timeline.map((item, index) => {
+                const stepId = stepIdForEvent(item);
+                return (
+                  <TimelineItem
+                    payload={item}
+                    stepId={stepId}
+                    highlighted={Boolean(stepId) && highlightedStep === stepId}
+                    key={eventKey(item, index)}
+                  />
+                );
+              })}
+            </ol>
+          </section>
+          <details className="step-inspector">
+            <summary>步骤执行信息 <span className="muted">· {events.length} 条事件</span></summary>
+            <StepInspectorPanel stepCards={visibleSteps} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+          </details>
         </aside>
       </section>
     </main>
@@ -1004,50 +1073,18 @@ function ConfirmationCard({ pending, confirmationSubmitting, onApprove, onReject
   );
 }
 
-// 展示 Agent 与 RAG 工作模式切换入口。
-function WorkModeTabs({ workMode, onChange }) {
-  return (
-    <div className="work-mode-tabs" role="tablist" aria-label="选择工作模式">
-      {WORK_MODES.map((mode) => (
-        <button
-          type="button"
-          role="tab"
-          id={`work-mode-${mode.id}`}
-          aria-selected={workMode === mode.id}
-          aria-controls={`work-mode-panel-${mode.id}`}
-          className={workMode === mode.id ? "active" : ""}
-          key={mode.id}
-          onClick={() => onChange(mode.id)}
-        >
-          <span>{mode.label}</span>
-          <small>{mode.description}</small>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // 按工作模式展示步骤摘要，并关联事件定位操作。
-function StepInspectorPanel({ stepCards, workMode, highlightedStep, onRevealStep }) {
-  const visibleSteps = workMode === "rag" ? stepCards.filter((step) => ["retrieval", "finalizer"].includes(step.id)) : stepCards;
+function StepInspectorPanel({ stepCards, highlightedStep, onRevealStep }) {
   return (
     <div className="step-inspector-panel">
-      <div className="step-inspector-header">
-        <div>
-          <p className="eyebrow">Execution Trace</p>
-          <h2>步骤执行信息</h2>
-        </div>
-        <span className="pill">{workMode === "agent" ? "Agent" : "RAG"}</span>
-      </div>
       <div className="step-card-list">
-        {visibleSteps.map((step, index) => (
+        {stepCards.map((step) => (
           <article
             className={`step-card ${step.eventCount ? "has-event" : "pending"}`}
             data-step-id={step.id}
             data-highlighted={highlightedStep === step.id ? "true" : "false"}
             key={step.id}
           >
-            <div className="step-card-number">{String(index + 1).padStart(2, "0")}</div>
             <div className="step-card-header">
               <div>
                 <span>{step.label}</span>
@@ -1069,6 +1106,64 @@ function StepInspectorPanel({ stepCards, workMode, highlightedStep, onRevealStep
   );
 }
 
+function ConversationTurn({ query, children }) {
+  return (
+    <>
+      {query ? (
+        <div className="message-row user-message">
+          <div className="user-message-content">
+            <span className="message-author">用户</span>
+            <div className="message-bubble">{query}</div>
+          </div>
+          <div className="avatar" aria-hidden="true">U</div>
+        </div>
+      ) : null}
+      <div className="message-row agent-message">
+        <div className="avatar agent-avatar" aria-hidden="true">CA</div>
+        <div className="agent-response">
+          <span className="message-author">CodeAgent</span>
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ReportDownloadButton({ taskId, report, loadReport }) {
+  const [preparedReport, setPreparedReport] = useState(null);
+  const [preparing, setPreparing] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const readyReport = report ?? preparedReport;
+  const downloadUrl = readyReport
+    ? `data:text/markdown;charset=utf-8,${encodeURIComponent(formatCustomerReportDownload(readyReport))}`
+    : "";
+
+  async function prepareReport() {
+    setPreparing(true);
+    setDownloadError("");
+    try {
+      setPreparedReport(await loadReport());
+    } catch (error) {
+      setDownloadError(`报告准备失败。${error.message || "请重试。"}`);
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  return (
+    <div className="report-download">
+      {downloadUrl ? (
+        <a href={downloadUrl} download={`CodeAgent-报告-${taskId}.md`}>下载报告（Markdown）</a>
+      ) : (
+        <button type="button" className="text-button" onClick={prepareReport} disabled={preparing}>
+          {preparing ? "正在准备报告…" : "准备下载报告"}
+        </button>
+      )}
+      {downloadError ? <p className="muted" role="alert">{downloadError}</p> : null}
+    </div>
+  );
+}
+
 // 按报告章节展示处理过程与最终回答。
 function CustomerFormalReport({ report }) {
   const sections = report?.customerView?.sections || [];
@@ -1085,53 +1180,12 @@ function CustomerFormalReport({ report }) {
           <article className={sectionClass} key={section.id}>
             <span>{section.kind}</span>
             <h3>{section.title}</h3>
-            <FormattedReport text={section.text} />
+            {section.id === "result" ? (
+              <p className="report-answer">{section.text}</p>
+            ) : <FormattedReport text={section.text} />}
           </article>
         );
       })}
-    </div>
-  );
-}
-
-// 组合错误提示、正式报告与结果为空时的说明。
-function CustomerResultPanel({ report, output, finalResult }) {
-  const errorText = output?.error || finalResult?.error || "";
-  const hasOutput = getObjectSize(output) > 0;
-
-  return (
-    <div className="customer-result">
-      {errorText ? (
-        <div className="result-alert danger">
-          <strong>处理失败</strong>
-          <p>{errorText}</p>
-        </div>
-      ) : null}
-
-      {hasOutput || report ? (
-        <CustomerFormalReport report={report} />
-      ) : (
-        <CustomerEmptyResult hasOutput={hasOutput} user={output?.user} agents={output?.agents} />
-      )}
-    </div>
-  );
-}
-
-// 根据用户加载状态展示任务开始前的引导。
-function CustomerEmptyResult({ hasOutput, user, agents }) {
-  if (user) {
-    return (
-      <div className="result-empty ready">
-        <strong>工作台已准备好</strong>
-        <p>
-          已为 {user.username || "当前用户"} 加载 {agents?.length || 0} 个 Agent Profile。提交任务后，这里会显示客户可读报告、证据摘要和风险提示。
-        </p>
-      </div>
-    );
-  }
-  return (
-    <div className="result-empty">
-      <strong>{hasOutput ? "等待报告生成" : "还没有任务结果"}</strong>
-      <p>提交问题后，系统会把事件流、检索证据和最终回答整理成演示友好的报告。</p>
     </div>
   );
 }
@@ -1369,7 +1423,7 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
 // 显示当前用户和角色，并提供退出入口。
 function UserCluster({ auth, roleSummary, onLogout }) {
   return (
-    <div className="user-cluster">
+    <section className="user-cluster" aria-label="当前用户">
       <div>
         <strong>{auth.user?.username || "已登录"}</strong>
         <span>{roleSummary?.name || auth.user?.role || "role pending"}</span>
@@ -1377,18 +1431,7 @@ function UserCluster({ auth, roleSummary, onLogout }) {
       <button type="button" className="text-button" onClick={onLogout}>
         退出
       </button>
-    </div>
-  );
-}
-
-// 以统一卡片展示指标名称、数值和补充说明。
-function MetricCard({ label, value, note }) {
-  return (
-    <article className="metric-card">
-      <span className="metric-label">{label}</span>
-      <strong>{value}</strong>
-      <span className="metric-note">{note}</span>
-    </article>
+    </section>
   );
 }
 

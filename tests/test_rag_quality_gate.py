@@ -17,7 +17,7 @@ THRESHOLDS = ROOT / "config" / "rag_quality_gate.json"
 CASES = ROOT / "tests" / "fixtures" / "rag_eval_cases.json"
 DOC = ROOT / "docs" / "rag-quality-gate.md"
 README = ROOT / "README.md"
-PROGRESS = ROOT / "frontend" / "console" / "src" / "projectProgress.js"
+PROGRESS = ROOT / "docs" / "project-progress.js"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
 

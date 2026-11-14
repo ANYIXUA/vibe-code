@@ -23,13 +23,17 @@ from app.services.codeagent_side_effects import (
 )
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
+    GET_TOOL_RESULT,
     MCPToolDefinition,
     MCPToolResult,
     SANDBOX_TOOL_NAMES,
     SENSITIVE_TOOLS,
+    archive_tool_result,
     bound_mcp_result_payload,
     get_mcp_tool_definition,
     redact_sensitive_data,
+    safe_tool_observation,
+    validate_tool_result_archive,
 )
 from app.services.codeagent_budget_ledger import (
     BudgetCheck,
@@ -771,12 +775,15 @@ class ToolPolicyGateway:
                 self._sandbox_execution_context(request.context)
             )
         transport_failure = False
+        archived_result = None
         try:
             if replay_result is not None:
                 mcp_result = replay_result
             elif adapter is not None and adapter.send is not None:
                 mcp_result = invoke_side_effect(adapter, request.tool_name, execution_arguments,
                                                 request.context, effect_operation_key)
+            elif request.tool_name == GET_TOOL_RESULT:
+                mcp_result = self._read_saved_tool_result(request, execution_arguments)
             else:
                 # 身份来自已经校验并认领的任务边界，不接受模型参数提供的内部元数据。
                 with model_call_context(task_id=request.context.task_id,
@@ -796,6 +803,10 @@ class ToolPolicyGateway:
             error_code = "MCP_EXECUTION_FAILED"
         else:
             raw_result = dict(mcp_result.result)
+            if request.tool_name != GET_TOOL_RESULT:
+                raw_result.pop("result_archived", None)
+                raw_result.pop("source_truncated", None)
+                archived_result = validate_tool_result_archive(mcp_result.archived_result)
             final_status = "succeeded" if mcp_result.status == "success" else "failed"
             mcp_error_code = str(raw_result.get("error_code") or "").strip()
             if final_status == "succeeded":
@@ -815,7 +826,11 @@ class ToolPolicyGateway:
         safe_rejections = {"sandbox_unknown_tool", "sandbox_patch_conflict", "sandbox_sensitive_path",
             "sandbox_path_blocked", "sandbox_path_readonly", "sandbox_invalid_arguments",
             "sandbox_context_missing", "sandbox_context_invalid", "sandbox_write_disabled", "sandbox_execution_disabled"}
-        remote_error = str(raw_result.get("error_code") or "").casefold()
+        # MCP Client 的传输错误码位于 data，工具自身的错误码仍兼容顶层字段。
+        remote_data = raw_result.get("data")
+        remote_error = str(raw_result.get("error_code") or (
+            remote_data.get("error_code") if isinstance(remote_data, dict) else None
+        ) or "").casefold()
         remote_uncertainty = (remote_error.startswith("mcp_") and remote_error != "mcp_invalid_arguments") or remote_error in {
             "tool_timeout", "tool_response_lost", "provider_timeout", "unknown_outcome",
             "sandbox_transport_failed", "sandbox_timeout", "sandbox_execution_failed", "sandbox_output_limit"}
@@ -832,6 +847,8 @@ class ToolPolicyGateway:
         result = bound_mcp_result_payload(raw_result, max_bytes=max_result_bytes)
         if result.get("result_truncated") is True and raw_result.get("result_truncated") is not True:
             record_mcp_result_truncation(request.tool_name)
+            if request.tool_name != GET_TOOL_RESULT and archived_result is None:
+                archived_result = archive_tool_result(raw_result)
         persisted_result_trust = (
             trust_decision.result_trust
             if final_status == "succeeded" and trust_decision is not None
@@ -844,6 +861,16 @@ class ToolPolicyGateway:
             }
             observation_status = "blocked"
             error_code = "TOOL_RESULT_BLOCKED"
+        if (observation_status == "blocked" or unknown_effect
+                or (trust_decision is not None and trust_decision.result_trust == "blocked")):
+            archived_result = None
+        if archived_result is not None:
+            archived_payload = json.loads(archived_result)
+            marked_result = {**result, "result_archived": True, "source_truncated": (
+                archived_payload.get("result_truncated") is True or archived_payload.get("output_truncated") is True
+            )}
+            if len(json.dumps(marked_result, ensure_ascii=False, sort_keys=True).encode("utf-8")) <= max_result_bytes:
+                result = marked_result
         # 与意图持久化及对账流程保持相同锁顺序，迟到的提供方响应也遵循该顺序。
         begin_write(self.db)
         active_task = self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
@@ -880,6 +907,7 @@ class ToolPolicyGateway:
             observation_status=observation_status,
             observation_error_code=error_code,
             result_summary=result,
+            **({"archived_result": archived_result} if archived_result is not None else {}),
             result_trust=persisted_result_trust,
             error_message=None if final_status == "succeeded" else str(result.get("summary") or "failed"),
             execution_claim_id=execution_claim_id,
@@ -926,6 +954,49 @@ class ToolPolicyGateway:
         self.db.commit()
         self.db.refresh(ledger)
         return observation
+
+    def _read_saved_tool_result(self, request: ToolCallRequest, arguments: dict[str, object]) -> MCPToolResult:
+        context = request.context
+        source = self.db.query(CodeAgentToolCall).filter_by(
+            tenant_id=context.tenant_id, task_id=context.task_id, session_id=context.session_id,
+            requested_by=context.requested_by, tool_call_id=arguments["tool_call_id"],
+        ).one_or_none()
+        unavailable = {"error_code": "TOOL_RESULT_UNAVAILABLE", "summary": "Saved tool result is unavailable."}
+        if (source is None or source.tool_name == GET_TOOL_RESULT or source.status not in {"succeeded", "failed"}
+                or source.observation_status == "blocked" or source.result_trust == "blocked"):
+            return MCPToolResult(GET_TOOL_RESULT, arguments, "failed", unavailable)
+        agent = get_agent_profile(context.agent_name)
+        access = resolve_role_tool_access(self.policy, context.user_role, agent, source.tool_name)
+        tags = evaluate_permission_tags(self.policy, access.domain, context.permission_tags)
+        if not tags.allowed or access.action == "deny" or (access.action == "ask" and source.permission_action != "ask"):
+            return MCPToolResult(GET_TOOL_RESULT, arguments, "failed", unavailable)
+
+        safe = (json.loads(source.archived_result) if source.archived_result is not None
+                else safe_tool_observation(dict(source.result_summary or {})))
+        content = json.dumps(safe, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        cursor = int(arguments.get("cursor", 0))
+        limit = int(arguments.get("limit", 512))
+        if cursor >= len(content):
+            return MCPToolResult(GET_TOOL_RESULT, arguments, "failed", {
+                "error_code": "TOOL_RESULT_CURSOR_OUT_OF_RANGE", "summary": "The cursor is past the saved result.",
+            })
+        page = {
+            "source_tool_call_id": source.tool_call_id,
+            "source_tool_name": source.tool_name,
+            "source_status": source.observation_status or source.status,
+            "source_truncated": safe.get("result_truncated") is True or safe.get("output_truncated") is True,
+        }
+        end = min(cursor + limit, len(content))
+        max_bytes = get_runtime().settings.codeagent_mcp_max_result_bytes
+        # 返回页本身也必须适配 MCP 限制，游标只越过实际返回的内容。
+        while end > cursor:
+            page.update(content=content[cursor:end], next_cursor=end if end < len(content) else None)
+            if len(json.dumps(page, ensure_ascii=False).encode("utf-8")) <= max_bytes:
+                return MCPToolResult(GET_TOOL_RESULT, arguments, "success", page)
+            end = cursor + (end - cursor) // 2
+        return MCPToolResult(GET_TOOL_RESULT, arguments, "failed", {
+            "error_code": "TOOL_RESULT_PAGE_TOO_LARGE", "summary": "The result boundary is too small for this page.",
+        })
 
     # 将预算检查结果转换为公开观察与审批可用的用量载荷。
     @staticmethod

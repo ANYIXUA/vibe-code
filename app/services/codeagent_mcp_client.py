@@ -30,6 +30,8 @@ from app.services.codeagent_mcp_tools import (
     CODEAGENT_MCP_DEADLINE_KEY,
     DEADLINE_TOOL_NAMES,
     MCPToolResult,
+    SANDBOX_TOOL_NAMES,
+    archive_tool_result,
     bound_mcp_result_payload,
     get_mcp_tool_definition,
 )
@@ -147,7 +149,7 @@ class _CodeAgentMCPClient:
         self._result_truncation_count = 0
 
     # 将调用放入有界队列，等待截止时间内的结果并统一解析、脱敏和限长。
-    def call_tool(self, tool_name: str, payload: dict[str, object]) -> MCPToolResult:
+    def call_tool(self, tool_name: str, payload: dict[str, object], *, retain_archive: bool = False) -> MCPToolResult:
         context = current_model_context()
         # 启动、排队和工具 I/O 共享预算；调用方普通参数不得扩大内部截止时间。
         deadline = time.monotonic() + self._call_timeout_seconds
@@ -276,11 +278,19 @@ class _CodeAgentMCPClient:
         public_payload = dict(parsed.get('payload') or payload)
         public_payload.pop(MODEL_CONTEXT_TRANSPORT_KEY, None)
         public_payload.pop(CODEAGENT_MCP_DEADLINE_KEY, None)
+        archived_result = None
+        if retain_archive:
+            captured = parsed.get("archived_result")
+            if tool_name in SANDBOX_TOOL_NAMES and isinstance(captured, str):
+                archived_result = captured
+            elif bounded.get("result_truncated") is True:
+                archived_result = archive_tool_result(result)
         return MCPToolResult(
             tool_name=str(parsed.get("tool_name") or tool_name),
             payload=public_payload,
             status=str(parsed.get("status") or "failed"),
             result=bounded,
+            archived_result=archived_result,
         )
 
     # 读取线程、队列、会话代次和异常计数，供运行健康检查使用。
@@ -563,7 +573,9 @@ def _get_codeagent_mcp_client() -> _CodeAgentMCPClient:
 
 # 通过当前运行时持有的 MCP 客户端发起工具调用。
 def call_codeagent_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResult:
-    return _get_codeagent_mcp_client().call_tool(tool_name, payload)
+    return _get_codeagent_mcp_client().call_tool(
+        tool_name, payload, retain_archive=current_model_context().tool_call_id is not None,
+    )
 
 
 # 获取当前运行时 MCP 客户端的健康状态快照。

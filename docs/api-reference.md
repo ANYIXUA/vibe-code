@@ -68,12 +68,12 @@ WebSocket 事件流每次查询使用短生命周期数据库 Session，不持�
 }
 ```
 
-`agent` 省略或为 `null` 时继承父任务。子任务继承父任务的 session、owner、tenant、permission tags、runtime version 和内部 `sandbox_binding_id`，因此父任务及全部后代看到同一个 `/mnt/user-data` 工作区。请求不能提交 binding、provider session 或宿主路径；父任务跨 owner/tenant、permission tags 漂移、软删除或 Agent 无权限时请求会 fail closed。公开任务响应返回 `parent_task_id`，不返回内部 binding/session。
+`agent` 省略或为 `null` 时继承父任务。子任务使用当前运行时版本，继承父任务的 session、owner、tenant、permission tags 和内部 `sandbox_binding_id`。父任务及全部后代共享同一个 `/mnt/user-data` 工作区。父任务跨 owner/tenant、permission tags 漂移、软删除或 Agent 无权限时，服务端拒绝请求。
 
 ## 查询任务与事件
 
-- `GET /code-agent/tasks`：列出当前用户和 tenant 的任务。
-- `GET /code-agent/tasks/{task_id}`：任务状态和结果。
+- `GET /code-agent/tasks` 列出当前用户和 tenant 的任务。`latest_per_session=true` 时，每个会话返回最新一项任务及会话标题。
+- `GET /code-agent/tasks/{task_id}` 返回任务状态、结果及 `previous_turns`。创建子任务的响应也包含 `previous_turns`，按时间顺序返回当前分支的前文。
 - `GET /code-agent/tasks/{task_id}/events?after_sequence=0&limit=200`：按 sequence 回放事件。
 - `WS /code-agent/tasks/{task_id}/events/ws?after_sequence=0`：先回放再 follow 的 WebSocket。连接建立后第一帧必须发送 `{"type":"authenticate","token":"<JWT>"}`，token 不得放入 URL。
 

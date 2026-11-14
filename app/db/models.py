@@ -314,6 +314,7 @@ class CodeAgentToolCall(Base):
     confirmation_token_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     confirmation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     result_summary: Mapped[dict] = mapped_column(json_column_type(), default=dict, nullable=False)
+    archived_result: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
     observation_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     observation_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     result_trust: Mapped[str | None] = mapped_column(String(16), nullable=True)

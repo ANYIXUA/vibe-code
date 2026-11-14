@@ -22,7 +22,7 @@ def run_node_module(script: str) -> dict:
     return json.loads(result.stdout)
 
 
-def test_customer_report_is_formal_text_without_internal_agent_terms() -> None:
+def test_customer_report_hides_internal_events_and_preserves_the_delivered_answer() -> None:
     payload = run_node_module(
         """
         import { createCustomerReport } from "./src/reportAdapter.js";
@@ -32,16 +32,15 @@ def test_customer_report_is_formal_text_without_internal_agent_terms() -> None:
           { event: "context_retrieved", stage: "retrieval", message: "已找到相关接口和校验链路。", evidence_count: 2 },
           { event: "tool_call_completed", stage: "executor_react", message: "Redis payload 已写入 trace_id，并进入 Plan-to-Executor 复核。" },
         ];
+        const answer = '### 最终结果\\n问题来自请求体缺少 query 字段。\\n```json\\n{"missing": "query"}\\n```';
 
         const report = createCustomerReport({
           events: sampleEvents,
-          finalResult: { final_report: "### 最终结果\\n问题来自请求体缺少 query 字段。```json\\n{\\\"debug\\\":true}\\n```" },
+          finalResult: { final_report: answer },
           output: { task: { task_id: "task-1" }, token: "secret" },
         });
 
-        console.log(JSON.stringify({
-          report,
-        }));
+        console.log(JSON.stringify({ report, answer }));
         """
     )
 
@@ -52,14 +51,8 @@ def test_customer_report_is_formal_text_without_internal_agent_terms() -> None:
     assert report["internalArtifactsVisible"] is False
     assert "mode" not in report
 
-    rendered = " ".join(
-        [
-            report["customerView"]["process"]["title"],
-            report["customerView"]["process"]["text"],
-            report["customerView"]["result"]["title"],
-            report["customerView"]["result"]["text"],
-        ]
-    )
+    assert report["customerView"]["result"]["text"] == payload["answer"]
+    summary = report["customerView"]["process"]["text"]
     for blocked in [
         "JSON",
         "json",
@@ -75,17 +68,16 @@ def test_customer_report_is_formal_text_without_internal_agent_terms() -> None:
         "}",
         "```",
     ]:
-        assert blocked not in rendered
+        assert blocked not in summary
 
 
 def test_console_keeps_customer_report_adapter_internal_only() -> None:
     app_source = (CONSOLE_SRC / "App.jsx").read_text(encoding="utf-8")
     style_source = (CONSOLE_SRC / "styles.css").read_text(encoding="utf-8")
 
-    assert 'import { createCustomerReport, createTaskPresentation } from "./reportAdapter.js";' in app_source
     assert "createCustomerReport({" in app_source
-    assert "<CustomerResultPanel" in app_source
-    assert 'id="customer-report"' in app_source
+    assert "<CustomerFormalReport report={customerReport}" in app_source
+    assert "formatCustomerReportDownload(readyReport)" in app_source
 
     for internal_term in [
         "REPORT_MODES",
@@ -102,7 +94,7 @@ def test_console_keeps_customer_report_adapter_internal_only() -> None:
     ]:
         assert internal_term not in app_source
 
-    customer_panel = app_source.split("function CustomerResultPanel", 1)[1].split("function CustomerEmptyResult", 1)[0]
+    customer_panel = app_source.split("function CustomerFormalReport", 1)[1].split("function FormattedReport", 1)[0]
     assert "TechnicalDetails" not in customer_panel
     assert "safeJson" not in customer_panel
 

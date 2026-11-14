@@ -106,6 +106,13 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
                 raise ValueError("Invalid entity memory snapshot")
         except (ValidationError, ValueError):
             raise ExecutionCheckpointError("invalid_checkpoint") from None
+    history = state.get("conversation_history", [])
+    if (not isinstance(history, list)
+            or any(not isinstance(turn, dict) or set(turn) != {"question", "answer"}
+                   or not all(isinstance(value, str) for value in turn.values()) for turn in history)):
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    if "context_budget_tokens" in state and not valid_context_budget(state["context_budget_tokens"]):
+        raise ExecutionCheckpointError("invalid_checkpoint")
     policy = state.get('loop_policy')
     if policy is not None:
         from app.services.codeagent_loop_budget import LoopPolicy
@@ -158,6 +165,10 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
         ):
             raise ExecutionCheckpointError("invalid_checkpoint")
     return state
+
+
+def valid_context_budget(value: object) -> bool:
+    return type(value) is int and value > 0
 
 
 # 在任务锁与有效执行认领下追加快照版本，可加入调用方事务。

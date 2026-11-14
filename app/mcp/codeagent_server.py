@@ -17,12 +17,13 @@ from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
     CODEAGENT_MCP_DEADLINE_KEY,
     DEADLINE_TOOL_NAMES,
+    GET_TOOL_RESULT,
     SANDBOX_TOOL_NAMES,
     execute_mcp_tool,
     mcp_tool_definitions_as_dicts,
     mcp_tool_result_to_dict,
 )
-from app.services.model_governance import MODEL_CONTEXT_TRANSPORT_KEY, received_model_context
+from app.services.model_governance import MODEL_CONTEXT_TRANSPORT_KEY, current_model_context, received_model_context
 
 
 SERVER_NAME = "codeagent-tools"
@@ -30,7 +31,7 @@ SERVER_NAME = "codeagent-tools"
 
 # 复制公开工具目录，并为内部 stdio 传输补充预算、执行上下文和截止时间字段。
 def build_tool_catalog() -> list[dict[str, Any]]:
-    catalog = copy.deepcopy(mcp_tool_definitions_as_dicts())
+    catalog = copy.deepcopy([tool for tool in mcp_tool_definitions_as_dicts() if tool["name"] != GET_TOOL_RESULT])
     for tool in catalog:
         tool['input_schema'].setdefault('properties', {})[MODEL_CONTEXT_TRANSPORT_KEY] = {'type': 'object'}
         if tool.get("name") in DEADLINE_TOOL_NAMES:
@@ -63,10 +64,10 @@ def call_tool_for_mcp(tool_name: str, arguments: dict[str, Any] | None = None) -
         with received_model_context(metadata):
             # 先移出仅用于内部传输的预算元数据，再按统一工具目录执行。
             result = execute_mcp_tool(tool_name, payload)
+            return mcp_tool_result_to_dict(result, include_archive=current_model_context().tool_call_id is not None)
     except ValueError:
         return {'tool_name': tool_name, 'payload': payload, 'status': 'failed',
                 'result': {'error_code': 'MCP_INVALID_ARGUMENTS', 'summary': 'Invalid task model budget context.'}}
-    return mcp_tool_result_to_dict(result)
 
 
 # 创建 MCP 服务，并注册工具目录与统一调用处理器。

@@ -1,7 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createTaskPresentation } from "./reportAdapter.js";
+import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload, getDeliveredAnswer } from "./reportAdapter.js";
+
+test("conversation uses the delivered answer without report rewriting", () => {
+  const answer = "检查 Redis 返回值：\n\n```json\n{\"ready\": true}\n```";
+  assert.equal(getDeliveredAnswer({ answerEvent: { final_answer: answer } }), answer);
+  assert.equal(getDeliveredAnswer({ task: { final_answer: answer } }), answer);
+  assert.equal(getDeliveredAnswer({ result: { final_report: answer } }), answer);
+  assert.equal(getDeliveredAnswer({ result: { message: "Task queued" } }), "");
+});
+
+test("download uses the customer report sections and excludes internal event text", () => {
+  const answer = '检查 Redis：\n\n```json\n{"ready": true}\n```';
+  const report = createCustomerReport({
+    events: [{ event: "tool_call_completed", message: "confidential observation text" }],
+    finalAnswer: answer,
+  });
+
+  const download = formatCustomerReportDownload(report);
+
+  assert.match(download, /^# 客户可读报告\n/);
+  assert.match(download, /## 处理过程\n\n[\s\S]*已返回受控结果/);
+  assert.ok(download.endsWith(`## 最终结果\n\n${answer}\n`));
+  assert.doesNotMatch(download, /confidential observation text/);
+});
 
 test("persisted task status wins over historical failures and nonterminal final history rows", () => {
   for (const [status, lastEvent, expected] of [

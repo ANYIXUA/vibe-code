@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 
 from app.core.runtime import get_runtime
 from app.services.codeagent_sandbox import (
+    CAPTURED_COMMAND_OUTPUT,
     SandboxAcquireError,
     SandboxCommand,
     SandboxDeadlineExhausted,
@@ -412,6 +413,7 @@ class SandboxToolExecutor:
             "output_sha256": result.output_sha256,
             "duration_ms": result.duration_ms,
             "sandbox_policy": result.sandbox_policy,
+            **({CAPTURED_COMMAND_OUTPUT: result.captured_output} if result.captured_output is not None else {}),
         }
 
     # 命令启动前检查剩余时间，确保仍有预留的清理预算。

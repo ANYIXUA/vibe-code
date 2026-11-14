@@ -128,6 +128,8 @@ EVIDENCE_CONTRACTS: Mapping[str, EvidenceContract] = MappingProxyType({
     'git_diff': _COMMAND,
     'run_test': _COMMAND,
     'run_build': _COMMAND,
+    # 回读已有证据不增加任务的新事实。
+    'get_tool_result': EvidenceContract('tool-result-read-v1', ()),
 })
 
 

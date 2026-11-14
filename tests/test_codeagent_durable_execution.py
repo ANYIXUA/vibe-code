@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import json
 
 import pytest
 
@@ -8,7 +9,7 @@ from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentToolCall
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_mcp_tools import MCPToolResult
-from app.services.codeagent_tool_gateway import ToolPolicyGateway
+from app.services.codeagent_tool_gateway import ToolCallRequest, ToolPolicyGateway
 from app.services.model_gateway import AgentDecision, ModelAgentResponse, ModelToolCall
 
 
@@ -85,6 +86,144 @@ def interrupt_at(runtime, request, event_name):
     finally:
         events.close()
     raise AssertionError(f"Missing interruption point: {event_name}")
+
+
+def test_runtime_reads_saved_tool_output_after_context_truncation(durable_task):
+    db, task, request = durable_task
+    provider_calls = []
+
+    def provider(name, arguments):
+        provider_calls.append(name)
+        return MCPToolResult(name, arguments, "success", {
+            "details": "needle from the stored result " + "x" * 34_000,
+            "raw": "private provider output",
+        })
+
+    class Model:
+        def __init__(self):
+            self.calls = 0
+
+        def chat_with_tools(self, *, messages, tools, model):
+            self.calls += 1
+            if self.calls == 1:
+                return model_tool()
+            if self.calls == 2:
+                result = json.loads(next(m["content"] for m in messages if m["role"] == "tool"))
+                assert result["result_truncated"] is True
+                assert result["result_readable"] is True
+                assert any(tool["name"] == "get_tool_result" for tool in tools)
+                return ModelAgentResponse(AgentDecision(
+                    "call_tool", (), (), "Read the saved tool output",
+                    ModelToolCall("recall-1", "get_tool_result", {"tool_call_id": result["tool_call_id"]}),
+                    None,
+                ), "test-model", {})
+            visible = str(messages)
+            assert "needle from the stored result" in visible
+            assert "private provider output" not in visible
+            return model_finish()
+
+    result = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider), model=Model()).execute(request)
+
+    assert result.stop_reason == "completed"
+    assert provider_calls == ["search_code"]
+    recalled = db.query(CodeAgentToolCall).filter_by(task_id=task.id, tool_name="get_tool_result").one()
+    assert recalled.result_summary["next_cursor"] > 0
+
+
+def test_tool_result_lookup_cannot_read_another_task(durable_task):
+    db, task, request = durable_task
+    gateway = ToolPolicyGateway(db=db, mcp_call=SourceProvider())
+    context = AgentRuntime._tool_context(request)
+    original = gateway.execute(ToolCallRequest("source-1", context, "search_code", {"query": "Index"}))
+    assert original.status == "succeeded"
+    other = CodeAgentTask(session_id=task.session_id, requested_by=task.requested_by,
+                          tenant_id=task.tenant_id, permission_tags=task.permission_tags,
+                          topic="Different task", agent_name=task.agent_name, status="running",
+                          execution_claim_id="claim-b")
+    db.add(other)
+    db.commit()
+    other_context = replace(context, task_id=other.id, execution_claim_id="claim-b")
+
+    missing = gateway.execute(ToolCallRequest(
+        "recall-missing", other_context, "get_tool_result", {"tool_call_id": "does-not-exist"},
+    ))
+    foreign = gateway.execute(ToolCallRequest(
+        "recall-foreign", other_context, "get_tool_result", {"tool_call_id": "source-1"},
+    ))
+
+    assert missing.status == foreign.status == "failed"
+    assert missing.result == foreign.result
+    assert foreign.result["error_code"] == "TOOL_RESULT_UNAVAILABLE"
+
+
+def test_tool_result_pages_continue_after_gateway_restart(durable_task):
+    db, _, request = durable_task
+    context = AgentRuntime._tool_context(request)
+    gateway = ToolPolicyGateway(db=db, mcp_call=SourceProvider())
+    original = gateway.execute(ToolCallRequest("source-1", context, "search_code", {"query": "Index"}))
+    assert original.status == "succeeded"
+
+    first = gateway.execute(ToolCallRequest(
+        "page-1", context, "get_tool_result", {"tool_call_id": "source-1", "limit": 12},
+    ))
+    resumed_gateway = ToolPolicyGateway(db=db)
+    second = resumed_gateway.execute(ToolCallRequest(
+        "page-2", context, "get_tool_result", {"tool_call_id": "source-1", "cursor": first.result["next_cursor"]},
+    ))
+
+    assert first.status == second.status == "succeeded"
+    assert first.result["next_cursor"] == 12
+    assert second.result["next_cursor"] is None
+    assert json.loads(first.result["content"] + second.result["content"]) == original.result
+
+
+def test_gateway_archives_oversized_result_before_truncation(durable_task):
+    db, _, request = durable_task
+    context = AgentRuntime._tool_context(request)
+
+    def provider(name, arguments):
+        return MCPToolResult(name, arguments, "success", {
+            "details": "archived diagnostic " + "x" * 70_000,
+            "raw": "private archive value",
+            "summary": "Contains private archive value",
+        })
+
+    gateway = ToolPolicyGateway(db=db, mcp_call=provider)
+    original = gateway.execute(ToolCallRequest("large-1", context, "search_code", {"query": "Index"}))
+    assert original.status == "succeeded"
+    assert original.result["result_truncated"] is True
+    assert "details" not in original.result
+    assert "private archive value" not in original.result["summary"]
+
+    reopened = ToolPolicyGateway(db=db)
+    page = reopened.execute(ToolCallRequest(
+        "page-archive-1", context, "get_tool_result", {"tool_call_id": "large-1"},
+    ))
+    assert page.status == "succeeded"
+    assert "archived diagnostic" in page.result["content"]
+    assert page.result["source_truncated"] is False
+    assert "private archive value" not in page.result["content"]
+
+
+def test_tool_result_lookup_enforces_original_tool_permissions(durable_task):
+    db, _, request = durable_task
+    context = AgentRuntime._tool_context(request)
+    gateway = ToolPolicyGateway(db=db, mcp_call=SourceProvider())
+    assert gateway.execute(ToolCallRequest(
+        "source-1", context, "error_code_query", {"error_code": "422"},
+    )).status == "succeeded"
+
+    # The user can still run this agent and the lookup, but their policy no longer allows the source tool.
+    roles = dict(gateway.policy.roles)
+    developer = roles["developer"]
+    roles["developer"] = replace(developer, tools={**developer.tools, "error_code_query": "deny"})
+    restricted = ToolPolicyGateway(db=db, policy=replace(gateway.policy, roles=roles))
+    result = restricted.execute(ToolCallRequest(
+        "recall-1", context, "get_tool_result", {"tool_call_id": "source-1"},
+    ))
+
+    assert result.status == "failed"
+    assert result.result["error_code"] == "TOOL_RESULT_UNAVAILABLE"
 
 
 def test_resume_after_tool_commit_preserves_evidence_without_repeating_tool(durable_task):

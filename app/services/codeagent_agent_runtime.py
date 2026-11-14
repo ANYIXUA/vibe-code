@@ -4,7 +4,7 @@ import hashlib
 import json
 import time
 from dataclasses import asdict, dataclass, replace, field
-from copy import deepcopy
+from copy import copy, deepcopy
 from typing import Callable, Iterator
 from sqlalchemy.orm import Session
 
@@ -14,18 +14,18 @@ from app.core.runtime import get_runtime
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context, _evidence_refs
-from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError
+from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError, compact_conversation_history
 from app.services.codeagent_entity_memory import EntityMemoryService
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
 from app.services.codeagent_execution_store import (
     ExecutionCheckpointError, load_runtime_checkpoint, save_runtime_checkpoint, request_identity,
-    append_execution_event, execution_task,
+    append_execution_event, execution_task, valid_context_budget,
 )
 from app.services.codeagent_mcp_tools import (
-    is_sensitive_result_key,
+    GET_TOOL_RESULT,
     mcp_tool_definitions_as_dicts,
-    normalize_result_key,
     redact_sensitive_data,
+    safe_tool_observation,
 )
 from app.services.codeagent_tool_gateway import (
     ToolCallContext,
@@ -49,7 +49,7 @@ from app.services.codeagent_verifier import (
     required_rag_disclosure,
     verify_completion,
 )
-from app.services.persistence import update_codeagent_task_waiting_confirmation
+from app.services.persistence import list_codeagent_task_ancestors, update_codeagent_task_waiting_confirmation
 from app.services.codeagent_loop_budget import LoopPolicy, LoopProgress, assess_turn
 from app.services.codeagent_tool_claims import parse_tool_claims, detect_tool_claims
 from app.services.codeagent_completion_envelope import (
@@ -148,6 +148,8 @@ class AgentRuntime:
         self._persisted_events = {}
         self._entity_memories = []
         self._entity_memory_initialized = False
+        self._conversation_history = []
+        self._run_context_builder = copy(self.context_builder)
         self._loop_policy = LoopPolicy(self.max_turns, self.settings.codeagent_agent_soft_turns,
             self.settings.codeagent_agent_turn_extension, self.settings.codeagent_agent_no_progress_turns)
         self._loop_status = {}
@@ -179,6 +181,7 @@ class AgentRuntime:
             try:
                 # 先验证任务身份和恢复状态，再决定继续模型轮次还是复用已保存决策。
                 checkpoint_state = load_runtime_checkpoint(db, request)
+                self._restore_conversation_context(db, request, checkpoint_state)
                 db.rollback()  # 调用模型或外部提供方前结束读取事务，避免长时间占用连接和锁。
             except ExecutionCheckpointError as exc:
                 db.rollback()
@@ -255,6 +258,35 @@ class AgentRuntime:
                 db.rollback()
             yield self._dynamic_terminal(request, "failed", exc.stop_reason, [], [])
 
+    def _restore_conversation_context(self, db, request, checkpoint_state):
+        saved = checkpoint_state or {}
+        budget = self._run_context_builder.budget_tokens
+        saved_budget = saved.get("context_budget_tokens")
+        # Older snapshots could already have dropped turns before measuring the budget.
+        if saved_budget is None:
+            task = db.get(CodeAgentTask, request.task_id)
+            ancestors = list_codeagent_task_ancestors(db, task)
+            for ancestor in reversed(ancestors):
+                previous = get_latest_task_checkpoint(db, ancestor.id)
+                if (previous is None or previous.tenant_id != ancestor.tenant_id
+                        or set(previous.permission_tags or []) != set(ancestor.permission_tags or [])
+                        or not isinstance(previous.state, dict)):
+                    continue
+                candidate = previous.state.get("context_budget_tokens")
+                if valid_context_budget(candidate):
+                    saved_budget = candidate
+                    break
+            history = redact_sensitive_data([
+                {"question": turn.topic, "answer": turn.final_report or ""}
+                for turn in ancestors if turn.status == "completed"
+            ])
+        else:
+            history = saved.get("conversation_history", [])
+        if saved_budget is not None:
+            budget = min(budget, saved_budget)
+        self._run_context_builder.budget_tokens = budget
+        self._conversation_history = compact_conversation_history(history, budget)
+
     # 检查持久化取消意图和执行权，仅由当前执行者提交取消状态。
     def _cancel_at_safe_point(self, request):
         db = getattr(self.gateway, "db", None)
@@ -289,6 +321,7 @@ class AgentRuntime:
             {"role": "user", "content": request.query},
         ]
         tools = mcp_tool_definitions_as_dicts()
+        tools_without_result_lookup = [tool for tool in tools if tool["name"] != GET_TOOL_RESULT]
         observations: list[dict[str, object]] = []
         decisions: list[dict[str, object]] = []
         loop_progress = LoopProgress()
@@ -426,9 +459,10 @@ class AgentRuntime:
                             for ref in (decisions[-1].get('evidence_refs', []) if decisions else [])
                             if str(ref).startswith('tool:')
                         }
-                        model_messages = self.context_builder.build_context({
+                        model_messages = self._run_context_builder.build_context({
                             'task': request.query,
                             'messages': self._completion_messages(messages),
+                            'conversation_history': self._conversation_history,
                             'entity_memories': self._entity_memories,
                             'relevant_tool_results': [item for item in observations
                                 if item.get('tool_call_id') in referenced_ids
@@ -442,9 +476,14 @@ class AgentRuntime:
                                     sort_keys=True).encode('utf-8')).hexdigest())
                         # 模型调用发生在读取事务之外；收尾轮传入空工具列表，阻止继续执行。
                         model_started_at = self.clock()
+                        active_tools = tools if (
+                            isinstance(getattr(self.gateway, "db", None), Session)
+                            and any(item.get("tool_name") != GET_TOOL_RESULT
+                                    and item.get("status") in {"succeeded", "failed"} for item in observations)
+                        ) else tools_without_result_lookup
                         with model_call_context(deadline_seconds=self.model_timeout_seconds):
                             response = model_client.chat_with_tools(  # type: ignore[union-attr]
-                                messages=model_messages, tools=[] if final_turn else tools, model=None,
+                                messages=model_messages, tools=[] if final_turn else active_tools, model=None,
                             )
                     # 安全点①：模型返回后先检查取消，再校验或持久化新决策。
                     cancelled = self._cancel_at_safe_point(request)
@@ -969,6 +1008,8 @@ class AgentRuntime:
             "snapshot_version": 1,
             "entity_memories": deepcopy(self._entity_memories),
             "entity_memory_initialized": self._entity_memory_initialized,
+            "conversation_history": deepcopy(self._conversation_history),
+            "context_budget_tokens": self._run_context_builder.budget_tokens,
             "messages": deepcopy(messages),
             "dynamic_observations": deepcopy(observations),
             "dynamic_decisions": deepcopy(decisions),
@@ -1074,7 +1115,7 @@ class AgentRuntime:
         yield from self._governance_events(observation, boundaries)
         yield self._event("tool_call_completed", "tool_calling",
             f"ToolPolicyGateway returned: {observation.status}.", turn=turn,
-            observation=self._safe_observation_projection(observation_record))
+            observation=safe_tool_observation(observation_record))
 
     # 创建工具意图与结果回调，使工具账本、快照和事件按阶段一起提交。
     def _tool_checkpoint_callbacks(self, request, turn, tool_call, messages, observations, decisions, started_at, boundaries):
@@ -1200,13 +1241,16 @@ class AgentRuntime:
                 ],
             }
         )
+        safe_observation = safe_tool_observation(observation)
+        if (isinstance(getattr(self.gateway, "db", None), Session) and tool_name != GET_TOOL_RESULT
+                and observation.get("status") in {"succeeded", "failed"}):
+            safe_observation["result_readable"] = True
         messages.append(
             {
                 "role": "tool",
                 "tool_call_id": model_tool_call_id,
                 "name": tool_name,
-                "content": json.dumps(self._safe_observation_projection(observation),
-                                      ensure_ascii=False, sort_keys=True),
+                "content": json.dumps(safe_observation, ensure_ascii=False, sort_keys=True),
             }
         )
 
@@ -1245,7 +1289,7 @@ class AgentRuntime:
         """Allowlisted execution facts, not new evidence or pre-approved claims."""
         entries = []
         for observed in observations:
-            safe = cls._safe_observation_projection(observed)
+            safe = safe_tool_observation(observed)
             refs = set(_evidence_refs(safe.get('result'))) | set(safe.get('evidence_refs') or [])
             refs.update('tool:' + str(safe[key]) for key in ('tool_call_id', 'model_tool_call_id') if safe.get(key))
             entries.append({key: safe.get(key) for key in (
@@ -1407,109 +1451,6 @@ class AgentRuntime:
                 tool=observation.tool_name,
             )
 
-    # 生成工具观察的公开投影，移除内部凭证及隐藏推理相关内容。
-    @classmethod
-    def _safe_observation_projection(
-        cls,
-        observation: dict[str, object],
-    ) -> dict[str, object]:
-        private_texts = cls._private_observation_texts(observation)
-        projected = cls._safe_observation_value(observation)
-        assert isinstance(projected, dict)
-        redacted = redact_sensitive_data(projected)
-        assert isinstance(redacted, dict)
-        safe = cls._redact_private_observation_texts(redacted, private_texts)
-        assert isinstance(safe, dict)
-        return safe
-
-    # 递归筛选公开观察值，过滤私有字段及其敏感内容。
-    @classmethod
-    def _safe_observation_value(cls, value: object) -> object:
-        if isinstance(value, dict):
-            return {
-                str(key): cls._safe_observation_value(item)
-                for key, item in value.items()
-                if not cls._private_observation_key(key)
-            }
-        if isinstance(value, list):
-            return [cls._safe_observation_value(item) for item in value]
-        if isinstance(value, tuple):
-            return [cls._safe_observation_value(item) for item in value]
-        return value
-
-    # 识别工具观察中不得公开的内部字段名称。
-    @staticmethod
-    def _private_observation_key(key: object) -> bool:
-        normalized = normalize_result_key(key)
-        return (
-            AgentRuntime._reason_observation_key(normalized)
-            or normalized in {"raw", "response_body"}
-            or normalized.startswith("raw_")
-        )
-
-    # 识别原因或推理相关字段，以便采用受限的公开方式。
-    @staticmethod
-    def _reason_observation_key(key: object) -> bool:
-        normalized = normalize_result_key(key)
-        return normalized == "reason" or normalized.endswith("_reason")
-
-    # 收集私有字段中的文本，防止同一内容从其他字段间接泄露。
-    @classmethod
-    def _private_observation_texts(cls, value: object) -> tuple[str, ...]:
-        texts: list[str] = []
-        if isinstance(value, dict):
-            for key, item in value.items():
-                if cls._private_observation_key(key) or is_sensitive_result_key(key):
-                    texts.extend(cls._nonempty_string_values(item))
-                texts.extend(cls._private_observation_texts(item))
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                texts.extend(cls._private_observation_texts(item))
-        return tuple(dict.fromkeys(texts))
-
-    # 递归提取非空字符串，供敏感内容比对和替换使用。
-    @classmethod
-    def _nonempty_string_values(cls, value: object) -> list[str]:
-        if isinstance(value, str):
-            return [value] if value else []
-        if isinstance(value, dict):
-            return [
-                text
-                for item in value.values()
-                for text in cls._nonempty_string_values(item)
-            ]
-        if isinstance(value, (list, tuple)):
-            return [
-                text
-                for item in value
-                for text in cls._nonempty_string_values(item)
-            ]
-        return []
-
-    # 递归清理已识别的私有文本，避免公开结果复述隐藏内容。
-    @classmethod
-    def _redact_private_observation_texts(
-        cls,
-        value: object,
-        private_texts: tuple[str, ...],
-    ) -> object:
-        if isinstance(value, dict):
-            return {
-                str(key): cls._redact_private_observation_texts(item, private_texts)
-                for key, item in value.items()
-            }
-        if isinstance(value, list):
-            return [
-                cls._redact_private_observation_texts(item, private_texts)
-                for item in value
-            ]
-        if isinstance(value, str):
-            safe = value
-            for private_text in private_texts:
-                safe = safe.replace(private_text, "[REDACTED]")
-            return safe
-        return value
-
     # 根据工具错误契约判断失败是否允许 Agent 在剩余预算内继续处理。
     @classmethod
     def _is_recoverable_tool_failure(cls, observation: ToolObservation) -> bool:
@@ -1629,7 +1570,7 @@ class AgentRuntime:
         verification: dict[str, object] | None = None,
     ) -> dict[str, object]:
         public_observations = [
-            self._safe_observation_projection(observation)
+            safe_tool_observation(observation)
             for observation in observations
         ]
         envelope = {}
@@ -1790,7 +1731,7 @@ class AgentRuntime:
                 "dynamic_decisions": decisions[-1:],
                 "conflicts": conflicts,
             },
-            budget=self.settings.codeagent_agent_context_budget_tokens,
+            budget=self._run_context_builder.budget_tokens,
         )
         return verify_completion(
             context,
@@ -1832,7 +1773,7 @@ class AgentRuntime:
             if has_succeeded_after and cls._is_recoverable_tool_failure(candidate):
                 continue
             projected.append(observation)
-            if candidate.status == "succeeded":
+            if candidate.status == "succeeded" and candidate.tool_name != GET_TOOL_RESULT:
                 has_succeeded_after = True
         projected.reverse()
         return projected

@@ -108,7 +108,6 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 - API 健康检查：`GET http://localhost:8000/api/v1/health`
 - Prometheus：`GET http://localhost:8000/metrics`
 - 控制台：`http://localhost:8000/console/`
-- 工程进展：`http://localhost:8000/console/progress.html`
 
 启用修改/执行类工具前，必须先构建 Sandbox 镜像并为每个任务提供隔离工作区：
 

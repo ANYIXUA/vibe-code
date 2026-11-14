@@ -6,10 +6,10 @@ import math
 import re
 import urllib.parse
 import urllib.request
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, EvidenceContract
 
@@ -17,13 +17,12 @@ from app.services.codeagent_code_index import build_call_graph, search_symbols
 from app.services.codeagent_retrieval import retrieve_local_context_for_scopes
 from app.services.codeagent_retrieval import search_api_docs, search_code, search_docs
 from app.services.codeagent_sandbox_tools import execute_sandbox_tool
-from app.services.codeagent_sandbox import SandboxExecutionContext
+from app.services.codeagent_sandbox import CAPTURED_COMMAND_OUTPUT, SandboxExecutionContext
 from app.services.deepresearch_retrieval import (
     ALLOWED_RETRIEVAL_SCOPES,
     resolve_retrieval_scopes,
     run_deepresearch_retrieval,
 )
-from app.services.model_governance import model_call_context
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
     query_api_reference,
@@ -33,6 +32,7 @@ from app.services.codeagent_tool_runtime import (
     runtime_result_to_dict,
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
+from app.services.model_governance import model_call_context
 from app.services.policy_availability import PolicyUnavailableError
 
 
@@ -73,6 +73,8 @@ SKIP_DIRS = {
 }
 CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
 CODEAGENT_MCP_DEADLINE_KEY = "__codeagent_mcp_deadline_monotonic"
+GET_TOOL_RESULT = "get_tool_result"
+MAX_ARCHIVED_TOOL_RESULT_BYTES = 1024 * 1024
 SANDBOX_TOOL_NAMES = frozenset({"read_file", "git_diff", "apply_patch", "run_test", "run_build"})
 DEADLINE_TOOL_NAMES = SANDBOX_TOOL_NAMES | {"deepresearch_retrieval"}
 
@@ -139,6 +141,7 @@ class MCPToolResult:
     payload: dict[str, object]
     status: str
     result: dict[str, object]
+    archived_result: str | None = field(default=None, repr=False, compare=False)
 
 
 # 把工具参数类型声明转换为 JSON Schema，并确定必填字段。
@@ -174,6 +177,19 @@ def _json_schema_type(type_name: str) -> str | list[str]:
 
 
 _RAW_MCP_TOOL_DEFINITIONS = [
+    MCPToolDefinition(
+        name=GET_TOOL_RESULT,
+        description=("Read the saved, sanitized result of an earlier call in this task. "
+                     "Use the tool_call_id from the observation. Pass next_cursor to read the next page."),
+        input_schema={
+            "properties": {
+                "tool_call_id": {"type": "string", "maxLength": 120},
+                "cursor": {"type": "integer", "maximum": MAX_ARCHIVED_TOOL_RESULT_BYTES},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 1024},
+            },
+            "required": ["tool_call_id"],
+        },
+    ),
     *[
         MCPToolDefinition(
             name=str(tool["name"]),
@@ -477,8 +493,12 @@ def mcp_tool_definitions_as_dicts() -> list[dict[str, object]]:
 
 
 # 将统一工具响应转换成字典，交给 MCP 传输层输出。
-def mcp_tool_result_to_dict(result: MCPToolResult) -> dict[str, object]:
-    return asdict(result)
+def mcp_tool_result_to_dict(result: MCPToolResult, *, include_archive: bool = False) -> dict[str, object]:
+    payload = {"tool_name": result.tool_name, "payload": result.payload,
+               "status": result.status, "result": result.result}
+    if include_archive and result.archived_result is not None:
+        payload["archived_result"] = result.archived_result
+    return payload
 
 
 SENSITIVE_RESULT_KEYS = {
@@ -542,6 +562,122 @@ def redact_sensitive_data(value: object) -> object:
     return value
 
 
+def safe_tool_observation(observation: dict[str, object]) -> dict[str, object]:
+    private_texts = _private_observation_texts(observation)
+    projected = _safe_observation_value(observation)
+    assert isinstance(projected, dict)
+    redacted = redact_sensitive_data(projected)
+    assert isinstance(redacted, dict)
+    safe = _redact_private_observation_texts(redacted, private_texts)
+    assert isinstance(safe, dict)
+    return safe
+
+
+def archive_tool_result(payload: dict[str, object]) -> str | None:
+    # 先过滤整个结果，再分页，避免私有文本跨分页边界泄漏。
+    try:
+        safe = safe_tool_observation(payload)
+        if safe.get("result_truncated") is True and not safe.keys() - {
+            "result_truncated", "status", "summary", "original_bytes", "item_count", "pagination_ref",
+        }:
+            return None  # 上游只留下截断摘要，已无正文可保存。
+        encoded = json.dumps(safe, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return encoded if len(encoded.encode("utf-8")) <= MAX_ARCHIVED_TOOL_RESULT_BYTES else None
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
+def validate_tool_result_archive(encoded: object) -> str | None:
+    if not isinstance(encoded, str) or len(encoded) > MAX_ARCHIVED_TOOL_RESULT_BYTES:
+        return None
+    try:
+        payload = json.loads(encoded)
+    except (ValueError, RecursionError):
+        return None
+    return archive_tool_result(payload) if isinstance(payload, dict) else None
+
+# 递归筛选公开观察值，过滤私有字段及其敏感内容。
+def _safe_observation_value(value: object) -> object:
+    if isinstance(value, dict):
+        return {
+            str(key): _safe_observation_value(item)
+            for key, item in value.items()
+            if not _private_observation_key(key)
+        }
+    if isinstance(value, list):
+        return [_safe_observation_value(item) for item in value]
+    if isinstance(value, tuple):
+        return [_safe_observation_value(item) for item in value]
+    return value
+
+# 识别工具观察中不得公开的内部字段名称。
+def _private_observation_key(key: object) -> bool:
+    normalized = normalize_result_key(key)
+    return (
+        _reason_observation_key(normalized)
+        or normalized in {"raw", "response_body"}
+        or normalized.startswith("raw_")
+    )
+
+# 识别原因或推理相关字段，以便采用受限的公开方式。
+def _reason_observation_key(key: object) -> bool:
+    normalized = normalize_result_key(key)
+    return normalized == "reason" or normalized.endswith("_reason")
+
+# 收集私有字段中的文本，防止同一内容从其他字段间接泄露。
+def _private_observation_texts(value: object) -> tuple[str, ...]:
+    texts: list[str] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if _private_observation_key(key) or is_sensitive_result_key(key):
+                texts.extend(_nonempty_string_values(item))
+            texts.extend(_private_observation_texts(item))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            texts.extend(_private_observation_texts(item))
+    return tuple(dict.fromkeys(texts))
+
+# 递归提取非空字符串，供敏感内容比对和替换使用。
+def _nonempty_string_values(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, dict):
+        return [
+            text
+            for item in value.values()
+            for text in _nonempty_string_values(item)
+        ]
+    if isinstance(value, (list, tuple)):
+        return [
+            text
+            for item in value
+            for text in _nonempty_string_values(item)
+        ]
+    return []
+
+# 递归清理已识别的私有文本，避免公开结果复述隐藏内容。
+def _redact_private_observation_texts(
+    value: object,
+    private_texts: tuple[str, ...],
+) -> object:
+    if isinstance(value, dict):
+        return {
+            str(key): _redact_private_observation_texts(item, private_texts)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [
+            _redact_private_observation_texts(item, private_texts)
+            for item in value
+        ]
+    if isinstance(value, str):
+        safe = value
+        for private_text in private_texts:
+            safe = safe.replace(private_text, "[REDACTED]")
+        return safe
+    return value
+
+
 # 先脱敏再限制结果字节数，超限时返回带摘要哈希的截断信息。
 def bound_mcp_result_payload(
     payload: dict[str, object],
@@ -552,6 +688,11 @@ def bound_mcp_result_payload(
         raise ValueError("MCP result boundary must be at least 256 bytes.")
     redacted = redact_sensitive_data(payload)
     assert isinstance(redacted, dict)
+    encoded = json.dumps(redacted, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return redacted
+    # 截断摘要也走公开投影，避免原本与私有字段一起过滤的正文在裁剪后泄漏。
+    redacted = safe_tool_observation(payload)
     encoded = json.dumps(redacted, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
     if len(encoded) <= max_bytes:
         return redacted
@@ -630,11 +771,21 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
                     "error_code": "sandbox_context_invalid",
                 },
             )
+        captured_output = result.pop(CAPTURED_COMMAND_OUTPUT, None)
+        archive = None
+        if captured_output is not None:
+            stdout, stderr = captured_output
+            captured_result = {**result, "stdout": stdout, "stderr": stderr,
+                               "output_truncated": False, "truncation_mode": None}
+            if tool_name == "git_diff":
+                captured_result.pop("diff", None)  # diff 正文已保存在 stdout。
+            archive = archive_tool_result(captured_result)
         return MCPToolResult(
             tool_name=tool_name,
             payload=normalized_payload,
             status=str(result.get("status") or "success"),
             result=result,
+            archived_result=archive,
         )
     handler = _TOOL_HANDLERS.get(tool_name)
     if handler is None:
@@ -1129,22 +1280,17 @@ def _compile_pattern(pattern: str) -> re.Pattern[str]:
 
 
 # 枚举支持的仓库文本文件，排除缓存、依赖和构建目录。
-def _iter_text_files() -> list[Path]:
-    files: list[Path] = []
-    for path in REPO_ROOT.rglob("*"):
-        if not path.is_file():
-            continue
-        relative_parts = set(path.relative_to(REPO_ROOT).parts)
-        if relative_parts & SKIP_DIRS:
-            continue
-        if path.suffix.lower() not in TEXT_EXTENSIONS:
-            continue
-        files.append(path)
-    # Archived model transcripts must not exhaust the source-search budget.
-    return sorted(files, key=lambda path: (
-        path.relative_to(REPO_ROOT).parts[0] == "reports",
-        path.relative_to(REPO_ROOT).as_posix(),
-    ))
+def _iter_text_files() -> Iterator[Path]:
+    # Check application source before large report and evaluation archives.
+    for directory, subdirs, names in REPO_ROOT.walk():
+        subdirs[:] = sorted(
+            (name for name in subdirs if name not in SKIP_DIRS),
+            key=lambda name: (name != "app", name == "reports", name),
+        )
+        for name in sorted(names):
+            path = directory / name
+            if path.suffix.lower() in TEXT_EXTENSIONS and path.is_file() and not path.is_symlink():
+                yield path
 
 
 # 规范化相对或绝对路径，并验证最终路径仍位于仓库根目录内。

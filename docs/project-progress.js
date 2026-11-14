@@ -115,8 +115,8 @@ export const PROJECT_PROGRESS = {
     {
       title: "控制台与进展页",
       status: "completed",
-      summary: "React 控制台和 /console/progress.html 保留，用于提交任务、查看 WebSocket 实时事件和展示当前工程进展。",
-      evidence: ["frontend/console", "/console/", "/console/progress.html", "tests/test_console_progress_page.py"],
+      summary: "React 控制台用于提交任务和查看 WebSocket 实时事件。",
+      evidence: ["frontend/console", "/console/", "tests/test_console_progress_page.py"],
       updatedAt: "2026-06-17",
     },
     {

@@ -27,7 +27,7 @@ from app.core.observability import get_trace_id
 from app.core.retry import ExponentialBackoff
 from app.core.runtime import bind_runtime, get_runtime
 from app.db.session import get_db
-from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, ChatSession, CodeAgentToolCall
 from app.services.codeagent_confirmation import (
     InvalidConfirmationToken,
     validate_persisted_confirmation,
@@ -81,6 +81,7 @@ from app.services.persistence import (
     create_session,
     get_owned_session,
     get_owned_task,
+    list_codeagent_task_ancestors,
     list_owned_codeagent_tasks,
     list_codeagent_task_events,
     serialize_codeagent_task_event,
@@ -217,6 +218,20 @@ def _serialize_task(task) -> dict[str, object]:
         "created_at": task.created_at.isoformat() if task.created_at else None,
         "updated_at": task.updated_at.isoformat() if task.updated_at else None,
     }
+
+
+def _previous_turns(db: Session, task, current_user: AuthenticatedUser) -> list[dict[str, object]]:
+    if set(task.permission_tags or []) != set(current_user["permission_tags"]):
+        return []
+    return [
+        {
+            "task_id": turn.id,
+            "query": turn.topic,
+            "status": turn.status,
+            "final_answer": turn.final_report if turn.status == "completed" else "",
+        }
+        for turn in list_codeagent_task_ancestors(db, task)
+    ]
 
 
 # 加载当前 RBAC 策略，并将读取失败转换为统一的服务不可用错误。
@@ -895,6 +910,7 @@ def list_codeagent_tasks_for_user(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db),
+    latest_per_session: bool = False,
 ) -> dict[str, object]:
     tasks = list_owned_codeagent_tasks(
         db,
@@ -902,11 +918,22 @@ def list_codeagent_tasks_for_user(
         tenant_id=current_user["tenant_id"],
         status_filter=status_filter,
         limit=limit,
+        latest_per_session=latest_per_session,
     )
+    serialized = [_serialize_task(task) for task in tasks]
+    if latest_per_session and tasks:
+        titles = dict(db.query(ChatSession.id, ChatSession.title).filter(
+            ChatSession.id.in_([task.session_id for task in tasks]),
+            ChatSession.owner_username == current_user["username"],
+            ChatSession.tenant_id == current_user["tenant_id"],
+            ChatSession.is_deleted.is_(False),
+        ).all())
+        for item in serialized:
+            item["session_title"] = titles.get(item["session_id"])
     return {
         "requested_by": current_user["username"],
         "total": len(tasks),
-        "tasks": [_serialize_task(task) for task in tasks],
+        "tasks": serialized,
     }
 
 
@@ -1016,7 +1043,7 @@ def fork_codeagent_task(
         agent_name=agent.name,
         tenant_id=parent.tenant_id,
         permission_tags=list(parent.permission_tags or []),
-        runtime_version=parent.runtime_version,
+        runtime_version=CURRENT_RUNTIME_VERSION,
         parent_task_id=parent.id,
         sandbox_binding_id=parent.sandbox_binding_id,
         commit=False,
@@ -1036,6 +1063,7 @@ def fork_codeagent_task(
     return {
         "message": "CodeAgent child task queued.",
         "task": _serialize_task(child),
+        "previous_turns": _previous_turns(db, child, current_user),
         "agent": serialize_agent_profile(agent),
         "intent": intent_to_dict(intent),
         "context": payload.context,
@@ -1211,7 +1239,11 @@ def get_codeagent_task(
     )
     if not task:
         raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
-    return {"task": _serialize_task(task), "intent": intent_to_dict(classify_codeagent_intent(task.topic))}
+    return {
+        "task": _serialize_task(task),
+        "intent": intent_to_dict(classify_codeagent_intent(task.topic)),
+        "previous_turns": _previous_turns(db, task, current_user),
+    }
 
 
 # 从指定序号之后分页读取当前用户有权查看的任务事件。

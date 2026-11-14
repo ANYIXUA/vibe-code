@@ -423,6 +423,7 @@ def create_codeagent_task(
         runtime_version=runtime_version,
         parent_task_id=parent_task_id,
         sandbox_binding_id=sandbox_binding_id,
+        created_at=utc_now(),
     )
     db.add(task)
     from app.services.codeagent_execution_store import append_execution_event
@@ -519,6 +520,7 @@ def list_owned_codeagent_tasks(
     tenant_id: str,
     status_filter: str | None = None,
     limit: int = 20,
+    latest_per_session: bool = False,
 ) -> list[CodeAgentTask]:
     query = db.query(CodeAgentTask).filter(
         CodeAgentTask.requested_by == owner_username,
@@ -527,6 +529,17 @@ def list_owned_codeagent_tasks(
     query = query.filter(CodeAgentTask.tenant_id == tenant_id)
     if status_filter:
         query = query.filter(CodeAgentTask.status == status_filter)
+    if latest_per_session:
+        ranked = query.with_entities(
+            CodeAgentTask.id.label("task_id"),
+            func.row_number().over(
+                partition_by=CodeAgentTask.session_id,
+                order_by=(CodeAgentTask.created_at.desc(), CodeAgentTask.id.desc()),
+            ).label("session_rank"),
+        ).subquery()
+        query = query.join(ranked, ranked.c.task_id == CodeAgentTask.id).filter(
+            ranked.c.session_rank == 1,
+        )
     return (
         query.order_by(CodeAgentTask.created_at.desc())
         .limit(max(1, min(limit, 100)))
@@ -883,6 +896,40 @@ def get_owned_task(
         CodeAgentTask.is_deleted.is_(False),
     )
     return query.filter(CodeAgentTask.tenant_id == tenant_id).one_or_none()
+
+
+def list_codeagent_task_ancestors(
+    db: Session, task: CodeAgentTask, *, limit: int | None = None,
+) -> list[CodeAgentTask]:
+    """Follow the selected conversation branch from oldest to newest."""
+    if not task.parent_task_id:
+        return []
+    by_id = None
+    if limit is None:
+        # Reopen the whole conversation in one read, even for long threads.
+        candidates = db.query(CodeAgentTask).filter_by(
+            session_id=task.session_id,
+            requested_by=task.requested_by,
+            tenant_id=task.tenant_id,
+            is_deleted=False,
+        ).all()
+        by_id = {candidate.id: candidate for candidate in candidates}
+    ancestors = []
+    seen = {task.id}
+    parent_id = task.parent_task_id
+    while parent_id and parent_id not in seen:
+        if limit is not None and len(ancestors) >= limit:
+            break
+        parent = by_id.get(parent_id) if by_id is not None else get_owned_task(
+            db, parent_id, task.requested_by, tenant_id=task.tenant_id,
+        )
+        if (parent is None or parent.session_id != task.session_id
+                or set(parent.permission_tags or []) != set(task.permission_tags or [])):
+            break
+        ancestors.append(parent)
+        seen.add(parent_id)
+        parent_id = parent.parent_task_id
+    return list(reversed(ancestors))
 
 
 # 按标识读取内部任务，默认过滤已删除记录。

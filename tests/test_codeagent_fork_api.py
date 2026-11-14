@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.routes import code_agent
 from app.db.base import Base
-from app.db.models import ChatSession, CodeAgentTask
+from app.db.models import CURRENT_RUNTIME_VERSION, ChatSession, CodeAgentTask
 from app.services.persistence import create_codeagent_task
 
 
@@ -68,6 +68,62 @@ def test_fork_inherits_parent_security_session_and_sandbox_binding(monkeypatch) 
     assert child.agent_name == parent.agent_name
     assert response["task"]["parent_task_id"] == parent.id
     assert queued == [(child.id, "codeagent_fork")]
+
+
+def test_completed_conversation_can_be_continued_and_restored(monkeypatch) -> None:
+    db, parent = _parent_task()
+    parent.status = "completed"
+    parent.runtime_version = "planner-executor-v1"
+    parent.final_report = "The original diagnosis."
+    db.commit()
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *_: "1-0")
+
+    response = code_agent.fork_codeagent_task(
+        parent.id,
+        code_agent.ForkCodeAgentTaskRequest(query="How do I verify that?"),
+        current_user=DEVELOPER,
+        db=db,
+    )
+    child = response["task"]
+    assert child["session_id"] == parent.session_id
+    assert child["runtime_version"] == CURRENT_RUNTIME_VERSION
+    expected = [{
+        "task_id": parent.id,
+        "query": "parent task",
+        "status": "completed",
+        "final_answer": "The original diagnosis.",
+    }]
+    assert response["previous_turns"] == expected
+    assert code_agent.get_codeagent_task(child["task_id"], DEVELOPER, db)["previous_turns"] == expected
+    recent = code_agent.list_codeagent_tasks_for_user(
+        latest_per_session=True, current_user=DEVELOPER, db=db,
+    )
+    assert [turn["task_id"] for turn in recent["tasks"]] == [child["task_id"]]
+    db.refresh(parent)
+    assert (parent.status, parent.runtime_version) == ("completed", "planner-executor-v1")
+
+
+def test_restoring_conversation_preserves_earliest_turns() -> None:
+    db, task = _parent_task()
+    expected = ["parent task"]
+    for index in range(9):
+        question = f"Follow-up {index + 1}"
+        task = create_codeagent_task(
+            db,
+            task.session_id,
+            task.requested_by,
+            question,
+            agent_name=task.agent_name,
+            tenant_id=task.tenant_id,
+            permission_tags=task.permission_tags,
+            parent_task_id=task.id,
+        )
+        expected.append(question)
+
+    snapshot = code_agent.get_codeagent_task(task.id, DEVELOPER, db)
+
+    assert [turn["query"] for turn in snapshot["previous_turns"]] == expected[:-1]
+    assert snapshot["task"]["query"] == expected[-1]
 
 
 @pytest.mark.parametrize(
