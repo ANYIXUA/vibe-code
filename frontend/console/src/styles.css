@@ -1382,6 +1382,10 @@ pre {
   white-space: nowrap;
 }
 
+.mobile-chat-actions {
+  display: none;
+}
+
 .agent-console-shell .text-button {
   border-color: var(--console-border);
   background: var(--console-surface);
@@ -1499,6 +1503,47 @@ pre {
 .conversation-title {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--console-border);
+}
+
+.conversation-panel[data-empty="true"] {
+  grid-template-rows: auto auto;
+  align-content: safe center;
+  gap: 24px;
+}
+
+.conversation-welcome {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-inline: 4px;
+  text-align: center;
+}
+
+.conversation-welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border: 1px solid #e6def8;
+  border-radius: 14px;
+  background: var(--console-selected);
+  color: var(--console-accent-ink);
+  font: 650 22px/1 var(--console-mono);
+}
+
+.conversation-welcome h2 {
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 650;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.conversation-welcome p {
+  color: var(--console-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 
 .conversation-messages {
@@ -1842,6 +1887,14 @@ pre {
   border: 1px solid var(--console-border);
   border-radius: 8px;
   background: var(--console-surface);
+}
+
+.conversation-panel[data-empty="true"] .composer-bar {
+  justify-self: center;
+  width: 100%;
+  max-width: 680px;
+  border-radius: 16px;
+  box-shadow: 0 6px 22px #2119380d;
 }
 
 .composer-bar textarea {
@@ -2215,48 +2268,126 @@ pre {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 680px), (max-width: 950px) and (pointer: coarse) {
+  .agent-console-shell {
+    --chat-header-height: 56px;
+    position: fixed;
+    inset-inline: 0;
+    top: var(--chat-viewport-top, 0px);
+    display: grid;
+    grid-template-rows: var(--chat-header-height) minmax(0, 1fr);
+    height: var(--chat-viewport-height, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+    background: var(--console-surface);
+  }
+
   .console-topbar {
-    position: static;
-    flex-wrap: wrap;
-    padding: 10px 12px;
+    position: relative;
+    min-height: 0;
+    padding: 0 12px;
+  }
+
+  .console-brand-lockup small,
+  .console-brand-lockup em,
+  .conversation-title,
+  .conversation-delivery,
+  .agent-profile,
+  .execution-panel {
+    display: none;
+  }
+
+  .console-brand-lockup {
+    gap: 7px;
+  }
+
+  .console-brand-lockup h1 {
+    font-size: 16px;
+  }
+
+  .mobile-chat-actions {
+    display: flex;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .mobile-chat-actions .text-button {
+    min-height: 44px;
+    font-size: 13px;
   }
 
   .agent-console-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    gap: 12px;
-    padding: 0 12px 12px;
+    display: block;
+    min-height: 0;
+    padding: 0;
   }
 
   .session-sidebar {
-    position: static;
-    grid-row: auto;
+    display: none;
+  }
+
+  .session-sidebar[data-mobile-open="true"] {
+    position: absolute;
+    z-index: 10;
+    inset: var(--chat-header-height) 0 0;
+    display: flex;
     height: auto;
-    padding: 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--console-border);
+    border: 0;
+    padding: 12px 14px max(12px, env(safe-area-inset-bottom));
   }
 
   .session-sidebar > .sidebar-section {
-    flex: none;
     min-height: 0;
-    margin-top: 10px;
-  }
-
-  .sidebar-section .recent-list {
-    max-height: 116px;
   }
 
   .conversation-panel {
-    height: max(360px, 72dvh);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0;
+    height: 100%;
     margin: 0;
-    padding: 12px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
   }
 
-  .execution-panel {
-    grid-column: auto;
-    margin: 0;
+  .conversation-panel[data-empty="true"] {
+    gap: 18px;
+    padding: 12px;
+    overflow-y: auto;
+  }
+
+  .conversation-panel[data-empty="true"] .composer-bar {
+    margin: 0 0 env(safe-area-inset-bottom);
+  }
+
+  .conversation-messages {
+    gap: 16px;
+    padding: 16px 12px;
+    scrollbar-gutter: auto;
+  }
+
+  .composer-bar {
+    gap: 4px;
+    margin: 0 12px max(12px, env(safe-area-inset-bottom));
+    padding: 8px;
+    border-radius: 18px;
+    box-shadow: 0 4px 18px #1819231c;
+  }
+
+  .composer-bar textarea {
+    max-height: min(120px, 22dvh);
+    resize: none;
+    font-size: 16px;
+  }
+
+  .composer-attach-button,
+  .composer-submit-button {
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .composer-submit-button {
+    border-radius: 12px;
   }
 
   .message-row {
@@ -2267,10 +2398,6 @@ pre {
   .avatar {
     width: 30px;
     height: 30px;
-  }
-
-  .execution-state-rail {
-    padding-inline: 7px;
   }
 
   .confirmation-permit-header {

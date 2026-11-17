@@ -23,7 +23,9 @@ from app.api.dependencies.auth import (
     AuthenticatedUser,
     authenticate_access_token,
     get_current_user,
+    get_internal_user,
 )
+from app.core.config import DEMO_ROLE
 from app.core.errors import ApiError, ErrorCode
 from app.core.logging import log_exception
 from app.core.observability import get_trace_id
@@ -659,7 +661,7 @@ def preview_intent(
 
 # 返回完整工具目录，并附加当前角色与 general Agent 的工具权限信息。
 @router.get("/tools")
-def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+def list_tools(current_user: AuthenticatedUser = Depends(get_internal_user)) -> dict[str, object]:
     role = current_user["role"]
     agent = _get_agent_profile("general")
     tools = []
@@ -681,7 +683,7 @@ def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> d
 
 # 返回当前模型接入状态和治理能力摘要。
 @router.get("/llm/status")
-def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+def get_llm_status(current_user: AuthenticatedUser = Depends(get_internal_user)) -> dict[str, object]:
     return {"requested_by": current_user["username"], "llm": qwen_status(),
             "attachment_model": attachment_model_status(get_runtime().settings),
             "attachment_types": sorted(SUPPORTED_TYPES | {"yml"})}
@@ -690,7 +692,7 @@ def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) 
 @router.post("/files", status_code=201)
 async def upload_codeagent_file(
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     max_body = MAX_FILE + 64 * 1024
@@ -758,18 +760,25 @@ def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_
         role_agents = resolve_role_agent_profiles(policy, role)
     except PolicyUnavailableError as exc:
         raise _policy_unavailable_error() from exc
-    allowed_agents = [_serialize_agent_for_role(role, agent) for agent in role_agents]
     default_agent = str(config.get("default_agent") or "general")
-    if allowed_agents and default_agent not in {str(agent.get("name")) for agent in allowed_agents}:
-        default_agent = str(allowed_agents[0].get("name"))
-    return {
+    if role_agents and default_agent not in {str(agent.get("name")) for agent in role_agents}:
+        default_agent = str(role_agents[0].get("name"))
+    profiles = {
         "requested_by": current_user["username"],
         "role": get_role_summary(policy, role),
         "schema": config.get("schema"),
         "default_agent": default_agent,
+    }
+    if role == DEMO_ROLE:
+        return {
+            **profiles,
+            "agents": [{"name": agent["name"], "description": agent["description"]} for agent in role_agents],
+        }
+    return {
+        **profiles,
         "instructions": config.get("instructions", []),
         "mcp": config.get("mcp", {}),
-        "agents": allowed_agents,
+        "agents": [_serialize_agent_for_role(role, agent) for agent in role_agents],
     }
 
 
@@ -777,7 +786,7 @@ def list_codeagent_agents(current_user: AuthenticatedUser = Depends(get_current_
 @router.post("/retrieval/code")
 def search_code_context(
     payload: RetrievalSearchRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
 ) -> dict[str, object]:
     return {
         "requested_by": current_user["username"],
@@ -791,7 +800,7 @@ def search_code_context(
 @router.post("/retrieval/docs")
 def search_doc_context(
     payload: RetrievalSearchRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
 ) -> dict[str, object]:
     return {
         "requested_by": current_user["username"],
@@ -805,7 +814,7 @@ def search_doc_context(
 @router.post("/retrieval/api-docs")
 def search_api_doc_context(
     payload: RetrievalSearchRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
 ) -> dict[str, object]:
     return {
         "requested_by": current_user["username"],
@@ -819,7 +828,7 @@ def search_api_doc_context(
 @router.post("/retrieval/context")
 def retrieve_codeagent_context(
     payload: RetrievalSearchRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
 ) -> dict[str, object]:
     intent = classify_codeagent_intent(payload.query)
     batch = retrieve_context_batch_for_scopes(
@@ -851,13 +860,13 @@ def clear_codeagent_retrieval_cache(current_user: AuthenticatedUser = Depends(ge
 
 # 返回代码索引汇总，供调用方了解项目结构。
 @router.get("/code-index/summary")
-def get_code_structure_summary(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+def get_code_structure_summary(current_user: AuthenticatedUser = Depends(get_internal_user)) -> dict[str, object]:
     return {"requested_by": current_user["username"], "summary": get_code_index_summary()}
 
 
 # 读取静态代码索引中的 API 路由清单。
 @router.get("/code-index/api-routes")
-def get_code_api_routes(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
+def get_code_api_routes(current_user: AuthenticatedUser = Depends(get_internal_user)) -> dict[str, object]:
     return {"requested_by": current_user["username"], "api_routes": list_api_routes()}
 
 
@@ -865,7 +874,7 @@ def get_code_api_routes(current_user: AuthenticatedUser = Depends(get_current_us
 @router.post("/code-index/symbols/search")
 def search_code_symbols(
     payload: CodeSymbolSearchRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
 ) -> dict[str, object]:
     return {"requested_by": current_user["username"], "query": payload.query, "symbols": search_symbols(payload.query, payload.top_k)}
 
@@ -874,7 +883,7 @@ def search_code_symbols(
 @router.post("/code-index/call-graph")
 def get_code_call_graph(
     payload: CodeCallGraphRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_internal_user),
 ) -> dict[str, object]:
     return {
         "requested_by": current_user["username"],

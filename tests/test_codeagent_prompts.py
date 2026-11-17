@@ -47,7 +47,10 @@ def _record_requests(scenario):
 @pytest.mark.parametrize("scenario", ["final_turn", "verifier_feedback"])
 def test_extracted_prompts_preserve_outbound_messages(scenario):
     baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
-    assert _record_requests(scenario) == baseline[scenario]
+    recorded = _record_requests(scenario)
+    for request in (recorded["requests"][0], recorded["requests"][-1]):
+        assert "用户用中文提问时，用中文撰写" in request["messages"][0]["content"]
+    assert recorded == baseline[scenario]
 
 
 def test_prompts_are_loaded_from_package_resources_after_chdir(monkeypatch, tmp_path):

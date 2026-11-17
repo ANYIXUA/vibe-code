@@ -40,15 +40,15 @@ def test_main_console_has_conversation_navigation_and_execution_regions() -> Non
         assert f".{region}" in style_source
 
 
-def test_main_console_matches_agent_rag_step_inspector_layout() -> None:
+def test_main_console_shows_only_the_agent_workbench() -> None:
     app_source = (CONSOLE_DIR / "src" / "App.jsx").read_text(encoding="utf-8")
     style_source = (CONSOLE_DIR / "src" / "styles.css").read_text(encoding="utf-8")
 
-    assert "workMode" in app_source
-    assert 'htmlFor="work-mode"' in app_source
-    assert 'id="work-mode" value={workMode}' in app_source
-    assert "Agent 模式" in app_source
-    assert "RAG 模式" in app_source
+    assert 'id="work-mode"' not in app_source
+    assert "RAG 模式" not in app_source
+    assert "RAG 执行链路" not in app_source
+    assert "Agent 执行链路" in app_source
+    assert "添加附件" in app_source
     assert "function StepInspectorPanel" in app_source
     assert "buildStepCards" in app_source
     assert "查看完整信息" in app_source

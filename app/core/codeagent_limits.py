@@ -1,6 +1,6 @@
 """配置与恢复校验共享的执行边界；派生值随轮数上限一起变化。"""
 
-MAX_AGENT_TURNS = 50
+MAX_AGENT_TURNS = 100
 MAX_CHECKPOINT_NEXT_TURN = MAX_AGENT_TURNS + 1
 # 初始 system/user，加上每轮预留的消息容量。
 MAX_CHECKPOINT_MESSAGES = 2 + 4 * MAX_AGENT_TURNS

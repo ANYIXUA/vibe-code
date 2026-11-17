@@ -12,6 +12,7 @@ from app.core.codeagent_limits import MAX_AGENT_TURNS, MAX_TASK_TOKENS, MAX_AGEN
 MIN_RUNTIME_SECRET_LENGTH = 32
 MIN_BOOTSTRAP_PASSWORD_LENGTH = 16
 MIN_DATABASE_PASSWORD_LENGTH = 12
+DEMO_ROLE = "demo"
 # 保存历史弱凭证和常见占位值的稳定摘要，
 # 避免在运行源码中留下可以直接复制使用的不安全明文。
 KNOWN_UNSAFE_SECRET_DIGESTS = frozenset(
@@ -200,7 +201,7 @@ class Settings(BaseSettings):
     websocket_auth_timeout_seconds: int = Field(default=5, ge=1, le=30)
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
-    codeagent_max_agent_turns: int = Field(default=24, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_max_agent_turns: int = Field(default=MAX_AGENT_TURNS, ge=1, le=MAX_AGENT_TURNS)
     codeagent_attachment_root: str = ".codeagent-attachments"
     codeagent_attachment_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
     codeagent_attachment_max_per_owner: int = Field(default=8, ge=1)
@@ -275,6 +276,9 @@ class Settings(BaseSettings):
     auth_bootstrap_username: str = ""
     auth_bootstrap_password: str = ""
     auth_bootstrap_role: str = "admin"
+    auth_demo_enabled: bool = False
+    auth_demo_username: str = "test"
+    auth_demo_password: str = ""
 
     alert_webhook_token: str = ""
     alert_delivery_stream: str = "alertmanager_deliveries"
@@ -506,6 +510,12 @@ class Settings(BaseSettings):
                     "AUTH_BOOTSTRAP_PASSWORD must be a non-placeholder password of at least "
                     f"{MIN_BOOTSTRAP_PASSWORD_LENGTH} characters."
                 )
+
+        if self.auth_demo_enabled:
+            if not self.auth_demo_username.strip():
+                errors.append("AUTH_DEMO_USERNAME must be set when demo login is enabled.")
+            if not self.auth_demo_password.strip():
+                errors.append("AUTH_DEMO_PASSWORD must be set when demo login is enabled.")
 
         if self.is_production:
             errors.extend(self._production_safety_errors())

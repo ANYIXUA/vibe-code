@@ -171,16 +171,20 @@ def test_finish_only_blocks_new_arguments_and_survives_resume(durable_task, inte
         assert model.turns == []
 
 
-def test_finish_only_repeated_rejection_fails_closed(durable_task):
+@pytest.mark.parametrize("max_turns, expected_reason", [(3, "verifier_correction_exhausted"), (4, "completed")])
+def test_finish_only_repeated_rejection_uses_the_available_budget(durable_task, max_turns, expected_reason):
     db, _, request = durable_task
     provider = SourceProvider()
     model = ToolRecordingModel([{'tool_calls': [native('search_code', {'query': 'Index'}, 'model-read')]},
                                rejected_finish('text'), rejected_finish('text'), {'content': json.dumps(finish())}])
-    result = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider), model=model).execute(request)
-    assert result.stop_reason == 'verifier_correction_exhausted'
-    assert model.turns == [1, 2, 3]
+    result = AgentRuntime(
+        gateway=ToolPolicyGateway(db=db, mcp_call=provider), model=model, max_turns=max_turns,
+    ).execute(request)
+    assert result.stop_reason == expected_reason
+    assert model.turns == list(range(1, max_turns + 1))
     assert provider.calls == 1
-    assert not result.state['verification']['accepted']
+    assert result.state['verification']['accepted'] is (expected_reason == 'completed')
+    assert all(tools == [] for tools in model.available_tools[2:])
 
 
 def test_missing_actual_execution_keeps_tools_but_forged_claim_still_fails(durable_task):

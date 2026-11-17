@@ -199,8 +199,15 @@ def test_protocol_correction_after_approved_effect_cannot_repeat_it(durable_task
         {'tool_calls': [native('apply_patch', args, call_id=' ')]}])), request, 'model_output_rejected')
     assert provider.effects == 1
     resumed = MessagesModel([{'tool_calls': [native('apply_patch', args, call_id='retry')]}])
-    result = AgentRuntime(gateway=gateway, model=resumed).execute(request)
-    assert result.stop_reason == 'duplicate_tool_call'
+    interrupt_at(AgentRuntime(gateway=gateway, model=resumed), request, 'duplicate_tool_call_blocked')
+
+    def summarize(messages, tools):
+        assert tools == []
+        return {'content': json.dumps(finish('修改已应用，验收仍需核查。'))}
+
+    result = AgentRuntime(gateway=gateway, model=MessagesModel([summarize])).execute(request)
+    assert result.stop_reason == 'completed'
+    assert '尚未核验修改差异' in result.final_report
     assert provider.effects == 1
     assert db.query(CodeAgentToolCall).count() == 1
 

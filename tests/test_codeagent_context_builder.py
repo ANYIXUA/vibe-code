@@ -97,6 +97,18 @@ def test_mandatory_context_is_never_silently_truncated():
     assert error.value.stop_reason == "context_budget_exceeded"
 
 
+def test_verification_retry_cannot_drop_its_rejection_details_to_fit_the_budget():
+    feedback = {"role": "user", "content": json.dumps({
+        "verification_failed": {"missing_evidence": ["required evidence " * 100]},
+    })}
+    builder = ContextBuilder(budget_tokens=256)
+
+    with pytest.raises(ContextBuildError) as error:
+        builder.build_context(state(feedback), final_turn=True, require_latest_feedback=True)
+
+    assert error.value.stop_reason == "context_budget_exceeded"
+
+
 def test_finalization_quotes_valid_history_and_counts_wrapper_escaping():
     original = state(*exchange("a", '\\"\n' * 300))
     context = ContextBuilder(budget_tokens=1200).build_context(original, final_turn=True)

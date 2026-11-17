@@ -13,10 +13,25 @@ from test_codeagent_durable_execution import durable_task
 pytestmark = pytest.mark.usefixtures('bound_test_runtime')
 
 
-def runtime(model=None, gateway=None):
+def runtime(model=None, gateway=None, **kwargs):
     return AgentRuntime(model=model, gateway=gateway or RecordingGateway(),
+        **kwargs,
         settings=Settings(_env_file=None, codeagent_response_guard=True,
                           codeagent_confirmation_secret='fallback-test-' + 's'*32))
+
+
+def test_guarded_rejection_uses_the_remaining_budget_to_correct_the_draft():
+    model = FakeModel([
+        finish(answer='I ran code_index_search successfully.', evidence_refs=()),
+        finish(answer='源码尚未核查。', evidence_refs=()),
+    ])
+    gateway = RecordingGateway()
+    events = list(runtime(model, gateway, max_turns=2).run(REQUEST))
+
+    assert 'TOOL_CLAIM_NOT_DECLARED' in model.messages[1][-1]['content']
+    assert events[-1].event == 'completed'
+    assert events[-1].payload['result']['final_report'] == '源码尚未核查。'
+    assert not gateway.calls
 
 
 def test_conflict_is_replaced_before_first_answer_without_retry_or_state_rewrite():
@@ -168,7 +183,7 @@ def test_no_evidence_conflict_uses_fallback_without_extra_model_or_gateway_calls
     model = FakeModel([finish(answer='I ran code_index_search successfully.',
                               reason_codes=('TOOL_SUCCESS',), evidence_refs=('tool:invented',))])
     gateway = RecordingGateway()
-    result = runtime(model,gateway).execute(REQUEST)
+    result = runtime(model, gateway, max_turns=1).execute(REQUEST)
     assert result.status == 'failed'
     assert result.state['response_validation_status'] == 'safe_fallback_delivered'
     assert 'successfully' not in result.final_report
@@ -193,7 +208,7 @@ def test_failed_terminal_audit_is_persisted_without_promoting_task(durable_task)
     db, task, request = durable_task
     original = 'I ran code_index_search successfully.'
     r = runtime(FakeModel([finish(answer=original, reason_codes=('TOOL_SUCCESS',),
-                                 evidence_refs=('tool:missing',))]), ToolPolicyGateway(db=db))
+                                 evidence_refs=('tool:missing',))]), ToolPolicyGateway(db=db), max_turns=1)
     events = list(r.run(request))
     assert events[-1].event == 'failed'
     saved = load_runtime_checkpoint(db,request)
@@ -261,7 +276,7 @@ def test_rejected_model_prose_never_leaks_in_earlier_public_decision(durable_tas
     response = finish(answer=marker,reason_codes=(),evidence_refs=())
     response = replace(response,decision=replace(response.decision,decision_summary=marker,
         tool_claims=(ToolExecutionClaim(marker,'search_code','missing','executed'),)))
-    events = list(runtime(FakeModel([response]),ToolPolicyGateway(db=db)).run(request))
+    events = list(runtime(FakeModel([response]), ToolPolicyGateway(db=db), max_turns=1).run(request))
     assert events[-1].payload['result']['response_validation_status'] == 'safe_fallback_delivered'
     assert 'INTERNAL_AUDIT_SECRET' not in json.dumps([e.payload for e in events])
     assert 'INTERNAL_AUDIT_SECRET' not in json.dumps([row.payload for row in db.query(CodeAgentTaskEvent).all()])

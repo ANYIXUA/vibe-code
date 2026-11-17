@@ -24,12 +24,25 @@ from app.services.users import create_user_account
 
 
 class _FakeRedis:
+    def xadd(self, stream: str, fields: dict[str, object]) -> str:
+        return "1-0"
+
     def close(self) -> None:
         pass
 
 
 @pytest.fixture
-def api_app():
+def demo_enabled():
+    return False
+
+
+@pytest.fixture
+def api_app(monkeypatch, demo_enabled):
+    monkeypatch.delenv("AUTH_DEMO_ENABLED", raising=False)
+    if demo_enabled:
+        monkeypatch.setenv("AUTH_DEMO_ENABLED", "true")
+    monkeypatch.setenv("AUTH_DEMO_USERNAME", "test")
+    monkeypatch.setenv("AUTH_DEMO_PASSWORD", "demo-password")
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -160,6 +173,132 @@ def test_invalid_credentials_use_auth_error_without_leaking_input(client: TestCl
     )
     assert error["message"] == "Invalid credentials."
     assert "login-password" not in response.text
+
+
+def test_demo_login_is_disabled_by_default(client: TestClient) -> None:
+    response = client.post("/api/v1/auth/demo/login", json={"username": "test", "password": "demo-password"})
+
+    _assert_canonical_error(response, code="NOT_FOUND", status_code=404)
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_demo_login_rejects_invalid_credentials(client: TestClient) -> None:
+    response = client.post("/api/v1/auth/demo/login", json={"username": "test", "password": "wrong-password"})
+
+    _assert_canonical_error(response, code="AUTH_INVALID_CREDENTIALS", status_code=401)
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_public_demo_credentials_cannot_log_in_to_a_matching_normal_account(client: TestClient) -> None:
+    credentials = {"username": "test", "password": "demo-password"}
+    with client.app.state.runtime.session_factory() as db:
+        create_user_account(db, credentials["username"], credentials["password"], role="admin")
+
+    regular_login = client.post("/api/v1/auth/login", json=credentials)
+    _assert_canonical_error(regular_login, code="AUTH_INVALID_CREDENTIALS", status_code=401)
+    assert client.post("/api/v1/auth/demo/login", json=credentials).status_code == 200
+    assert client.post("/api/v1/auth/login", json={"username": "alice", "password": "test-login-password"}).status_code == 200
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_demo_logins_isolate_tasks_and_websocket_events(client: TestClient) -> None:
+    credentials = {"username": "test", "password": "demo-password"}
+    login_a = client.post("/api/v1/auth/demo/login", json=credentials)
+    login_b = client.post("/api/v1/auth/demo/login", json=credentials)
+    assert login_a.status_code == login_b.status_code == 200
+    assert login_a.headers["Cache-Control"] == "no-store"
+    token_a = login_a.json()["access_token"]
+    token_b = login_b.json()["access_token"]
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+    me_a = client.get("/api/v1/auth/me", headers=headers_a).json()
+    me_b = client.get("/api/v1/auth/me", headers=headers_b).json()
+    assert me_a["username"] != me_b["username"]
+    assert me_a["role"] == me_b["role"] == "demo"
+    assert me_a["tenant_id"] == me_b["tenant_id"] == "demo"
+
+    tasks = "/api/v1/code-agent/tasks"
+    created = client.post(tasks, headers=headers_a, json={"query": "First visitor's message"})
+    assert created.status_code == 200, created.text
+    task = created.json()["task"]
+    task_id = task["task_id"]
+    assert client.get(tasks, headers=headers_a).json()["tasks"][0]["task_id"] == task_id
+    assert client.get(tasks, headers=headers_b).json()["tasks"] == []
+    for suffix in ("", "/events"):
+        denied = client.get(f"{tasks}/{task_id}{suffix}", headers=headers_b)
+        _assert_canonical_error(denied, code="TASK_NOT_FOUND", status_code=404)
+    denied_fork = client.post(f"{tasks}/{task_id}/fork", headers=headers_b, json={"query": "Follow up"})
+    _assert_canonical_error(denied_fork, code="TASK_NOT_FOUND", status_code=404)
+
+    with client.websocket_connect(f"{tasks}/{task_id}/events/ws") as websocket:
+        websocket.send_json({"type": "authenticate", "token": token_b})
+        assert websocket.receive_json()["error"]["code"] == "TASK_NOT_FOUND"
+        assert websocket.receive()["code"] == 4404
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_demo_guest_cannot_password_login_or_use_internal_tools(client: TestClient, monkeypatch) -> None:
+    guest_login = client.post("/api/v1/auth/demo/login", json={"username": "test", "password": "demo-password"})
+    assert guest_login.status_code == 200
+    headers = {"Authorization": f"Bearer {guest_login.json()['access_token']}"}
+    guest = client.get("/api/v1/auth/me", headers=headers).json()
+    regular = client.post("/api/v1/auth/login", json={"username": guest["username"], "password": "demo-password"})
+    _assert_canonical_error(regular, code="AUTH_INVALID_CREDENTIALS", status_code=401)
+    denied = client.post("/api/v1/code-agent/tools/error-code/query", headers=headers, json={"error_code": "E123"})
+    _assert_canonical_error(denied, code="AUTH_FORBIDDEN", status_code=403)
+
+    monkeypatch.setattr(client.app.state.runtime.settings, "auth_demo_enabled", False)
+    _assert_canonical_error(client.get("/api/v1/auth/me", headers=headers), code="AUTH_UNAUTHORIZED", status_code=401)
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_demo_guest_cannot_access_internal_http_endpoints(client: TestClient) -> None:
+    login = client.post("/api/v1/auth/demo/login", json={"username": "test", "password": "demo-password"})
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    prefix = "/api/v1/code-agent"
+    for path in ("/tools", "/llm/status", "/code-index/summary", "/code-index/api-routes"):
+        response = client.get(prefix + path, headers=headers)
+        _assert_canonical_error(response, code="AUTH_FORBIDDEN", status_code=403)
+    for path in (
+        "/retrieval/code", "/retrieval/docs", "/retrieval/api-docs", "/retrieval/context",
+        "/code-index/symbols/search", "/code-index/call-graph",
+    ):
+        response = client.post(prefix + path, headers=headers, json={"query": "CodeAgent"})
+        _assert_canonical_error(response, code="AUTH_FORBIDDEN", status_code=403)
+    upload = client.post(prefix + "/files", headers=headers, files={"file": ("sample.txt", b"guest file")})
+    _assert_canonical_error(upload, code="AUTH_FORBIDDEN", status_code=403)
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_demo_agent_list_hides_internal_configuration(client: TestClient) -> None:
+    login = client.post("/api/v1/auth/demo/login", json={"username": "test", "password": "demo-password"})
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    response = client.get("/api/v1/code-agent/agents", headers=headers)
+
+    assert response.status_code == 200
+    profiles = response.json()
+    assert [profile["name"] for profile in profiles["agents"]] == ["general"]
+    assert "instructions" not in profiles
+    assert "mcp" not in profiles
+
+
+@pytest.mark.parametrize("demo_enabled", [True])
+def test_demo_role_does_not_inherit_default_permissions(client: TestClient, monkeypatch, tmp_path: Path) -> None:
+    login = client.post("/api/v1/auth/demo/login", json={"username": "test", "password": "demo-password"})
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    original_policy = Path(__file__).resolve().parents[1] / "config/rbac_policy.json"
+    policy = json.loads(original_policy.read_text(encoding="utf-8"))
+    policy["roles"].pop("demo", None)
+    policy_path = tmp_path / "rbac.json"
+    policy_path.write_text(json.dumps(policy), encoding="utf-8")
+    monkeypatch.setattr(client.app.state.runtime.settings, "rbac_policy_path", str(policy_path))
+
+    response = client.post("/api/v1/code-agent/tasks", headers=headers, json={"query": "A guest task"})
+    _assert_canonical_error(response, code="AUTH_FORBIDDEN", status_code=403)
 
 
 def test_task_missing_and_rbac_denial_keep_specific_codes(client: TestClient) -> None:

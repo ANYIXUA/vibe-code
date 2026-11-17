@@ -1,29 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload, getDeliveredAnswer } from "./reportAdapter.js";
+import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload } from "./reportAdapter.js";
 
 test("conversation uses the delivered answer without report rewriting", () => {
   const answer = "检查 Redis 返回值：\n\n```json\n{\"ready\": true}\n```";
-  assert.equal(getDeliveredAnswer({ answerEvent: { final_answer: answer } }), answer);
-  assert.equal(getDeliveredAnswer({ task: { final_answer: answer } }), answer);
-  assert.equal(getDeliveredAnswer({ result: { final_report: answer } }), answer);
-  assert.equal(getDeliveredAnswer({ result: { message: "Task queued" } }), "");
+  const task = { status: "completed" };
+  assert.equal(createCustomerReport({ task: { ...task, final_answer: answer } }).text, answer);
+  assert.equal(createCustomerReport({ task, result: { final_report: answer } }).text, answer);
+  assert.equal(createCustomerReport({ result: { final_report: answer } }), null);
 });
 
-test("download uses the customer report sections and excludes internal event text", () => {
+test("download includes only the completed answer", () => {
   const answer = '检查 Redis：\n\n```json\n{"ready": true}\n```';
   const report = createCustomerReport({
     events: [{ event: "tool_call_completed", message: "confidential observation text" }],
-    finalAnswer: answer,
+    task: { status: "completed", final_answer: answer },
   });
 
   const download = formatCustomerReportDownload(report);
 
-  assert.match(download, /^# 客户可读报告\n/);
-  assert.match(download, /## 处理过程\n\n[\s\S]*已返回受控结果/);
-  assert.ok(download.endsWith(`## 最终结果\n\n${answer}\n`));
-  assert.doesNotMatch(download, /confidential observation text/);
+  assert.equal(download, `# 客户可读报告\n\n## 最终结果\n\n${answer}\n`);
+});
+
+test("running and failed tasks cannot publish draft answers or error messages", () => {
+  for (const status of ["running", "failed", "cancelled"]) {
+    const input = {
+      task: { status, final_answer: "Rejected draft" },
+      answerEvent: { final_answer: "Rejected event draft" },
+      result: { error: "Dynamic Agent stopped: verification_failed." },
+    };
+    assert.equal(createCustomerReport(input), null);
+  }
+  assert.equal(createCustomerReport({ task: { status: "completed" }, result: { message: "Internal error" } }), null);
 });
 
 test("persisted task status wins over historical failures and nonterminal final history rows", () => {

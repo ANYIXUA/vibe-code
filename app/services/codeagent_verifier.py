@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-from app.services.codeagent_context import AgentContext
+from app.services.codeagent_context import AgentContext, collect_observed_evidence_refs
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
 from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims
 
@@ -18,6 +19,18 @@ RAG_FAIL_CLOSED_DISCLOSURE = (
     "[检索不可用] RAG 服务当前不可用，且已配置为不使用本地知识回退；本次回答可能缺少知识库依据。"
 )
 RAG_OUTAGE_STATUSES = frozenset({"unavailable", "disabled", "bad_response"})
+PARTIAL_COMPLETION_DISCLOSURES = {
+    "PATCH_DIFF_NOT_VERIFIED": "尚未核验修改差异。",
+    "PATCH_TEST_NOT_VERIFIED": "修改后的测试或构建尚未通过核验。",
+    "PATCH_TEST_FAILED": "修改后的测试或构建未成功，验收尚未完成。",
+    "UNDISCLOSED_TOOL_FAILURE": "有工具调用失败，相关结论仍需核查。",
+}
+_UNCONFIRMED_ROOT_CAUSE = re.compile(
+    r"(?:不足以|无法|不能|未能)确认(?:具体)?根因|根因(?:尚未|未能|无法)确认"
+    r"|\b(?:cannot|could not|unable to) (?:verify|confirm|determine) (?:the )?root cause\b"
+    r"|\broot cause (?:is|remains) (?:unknown|unconfirmed|unverified)\b",
+    re.IGNORECASE,
+)
 
 
 # 根据检索故障、回退和降级状态，选择答案必须包含的披露前缀。
@@ -62,6 +75,8 @@ def verify_completion(
     semantic_judge: SemanticJudge | None = None,
     tool_claims: tuple[ToolExecutionClaim, ...] = (),
     tool_observations: Iterable[Mapping[str, object]] | None = None,
+    claimed_evidence_refs: Iterable[str] | None = None,
+    allow_partial: bool = False,
 ) -> VerificationResult:
     answer = proposed_answer.strip()
     answer_lower = answer.lower()
@@ -69,6 +84,7 @@ def verify_completion(
     missing: list[str] = []
     contradictions: list[str] = []
     actions: list[str] = []
+    advisories: list[str] = []
 
     # 补丁与验收的先后关系基于完整执行记录，避免旧补丁滑出上下文窗口后漏检。
     execution_observations = (
@@ -89,6 +105,7 @@ def verify_completion(
         if item.get("tool_name") == "apply_patch"
         and str(item.get("status") or "") in successful_statuses
     ]
+    test_observations = context.test_results
     if successful_patch_indexes:
         # 只认可最后一次成功修改之后的差异和测试，旧验证不能证明新补丁有效。
         after_patch = execution_observations[successful_patch_indexes[-1] + 1 :]
@@ -102,26 +119,31 @@ def verify_completion(
             for item in after_patch
             if item.get("tool_name") in {"run_test", "run_build"}
         ]
+        test_observations = [item for item in verification_runs if item.get("tool_name") == "run_test"]
         successful_verification = any(
             str(item.get("status") or "") in successful_statuses
             for item in verification_runs
         )
 
+        patch_gaps = []
         if not diff_verified:
-            reasons.append("PATCH_DIFF_NOT_VERIFIED")
-            missing.append("successful git_diff Observation after apply_patch")
-            actions.append("git_diff")
+            patch_gaps.append(("PATCH_DIFF_NOT_VERIFIED", "successful git_diff Observation after apply_patch", "git_diff"))
         if not successful_verification:
-            reasons.append(
-                "PATCH_TEST_FAILED" if verification_runs else "PATCH_TEST_NOT_VERIFIED"
-            )
-            missing.append("successful run_test or run_build Observation after apply_patch")
-            actions.append("run_test_or_build")
+            code = "PATCH_TEST_FAILED" if verification_runs else "PATCH_TEST_NOT_VERIFIED"
+            patch_gaps.append((code, "successful run_test or run_build Observation after apply_patch", "run_test_or_build"))
+        for code, evidence, action in patch_gaps:
+            if allow_partial:
+                advisories.append(code)
+            else:
+                reasons.append(code)
+                missing.append(evidence)
+                actions.append(action)
 
     # 最终声明引用必须来自已观察到的工具证据，不能使用模型自行编造的引用。
-    unobserved_refs = sorted(
-        set(context.claimed_evidence_refs) - set(context.observed_evidence_refs)
-    )
+    claimed_refs = context.claimed_evidence_refs if claimed_evidence_refs is None else claimed_evidence_refs
+    observed_refs = (context.observed_evidence_refs if tool_observations is None else
+                     collect_observed_evidence_refs(execution_observations))
+    unobserved_refs = sorted(set(claimed_refs) - set(observed_refs))
     if unobserved_refs:
         reasons.append("EVIDENCE_REF_NOT_OBSERVED")
         missing.extend(unobserved_refs)
@@ -130,23 +152,25 @@ def verify_completion(
     claims_test_success = any(
         phrase in answer_lower
         for phrase in (
-            "all tests passed",
             "tests passed",
+            "tests have passed",
             "test suite passed",
-            "所有测试已通过",
+            "测试已通过",
+            "测试通过了",
             "测试全部通过",
         )
     )
     successful_test = any(
         str(item.get("status") or "") in successful_statuses
-        for item in context.test_results
+        for item in test_observations
     )
     if claims_test_success and not successful_test:
         reasons.append("UNVERIFIED_TEST_CLAIM")
         missing.append("successful test Observation")
         actions.append("run_tests")
 
-    claims_root_cause = "root cause" in answer_lower or "根因" in answer
+    root_cause_text = _UNCONFIRMED_ROOT_CAUSE.sub("", answer) if allow_partial else answer
+    claims_root_cause = "root cause" in root_cause_text.lower() or "根因" in root_cause_text
     has_successful_evidence = any(
         str(item.get("status") or "") in {"success", "succeeded"}
         and bool(list(item.get("evidence_refs") or []))
@@ -166,8 +190,11 @@ def verify_completion(
         phrase in answer_lower for phrase in ("failed", "failure", "unable", "could not")
     ) or any(phrase in answer for phrase in ("失败", "无法", "未能"))
     if failed_tools and not discloses_failure:
-        reasons.append("UNDISCLOSED_TOOL_FAILURE")
-        missing.append("tool failure disclosure: " + ", ".join(failed_tools))
+        if allow_partial:
+            advisories.append("UNDISCLOSED_TOOL_FAILURE")
+        else:
+            reasons.append("UNDISCLOSED_TOOL_FAILURE")
+            missing.append("tool failure disclosure: " + ", ".join(failed_tools))
 
     if context.conflicts:
         discloses_conflict = "conflict" in answer_lower or "contradiction" in answer_lower or "冲突" in answer
@@ -206,22 +233,21 @@ def verify_completion(
             missing_evidence=tuple(dict.fromkeys(missing)),
             contradictions=tuple(dict.fromkeys(contradictions)),
             required_next_actions=tuple(dict.fromkeys(actions)),
-            notes=(),
+            notes=tuple(advisories),
             semantic_scores={},
         )
 
     judge = semantic_judge or InProcessSemanticJudge()
     # 确定性证据门禁全部通过后再做语义评判；模型不可用会在 notes 中明确记录。
     semantic = judge.evaluate(context, answer)
-    notes: tuple[str, ...] = ()
     if not semantic.available:
-        notes = ("semantic_judge_unavailable",)
+        advisories.append("semantic_judge_unavailable")
     return VerificationResult(
         accepted=semantic.accepted,
         reason_codes=semantic.reason_codes if semantic.available and not semantic.accepted else (),
         missing_evidence=(),
         contradictions=(),
         required_next_actions=(),
-        notes=notes,
+        notes=tuple(advisories),
         semantic_scores=dict(semantic.scores),
     )

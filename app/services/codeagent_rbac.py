@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from app.core.config import Settings
+from app.core.config import DEMO_ROLE, Settings
 from app.core.runtime import get_runtime
 from app.services.codeagent_tools import TOOL_REGISTRY
 from app.services.opencode_agent_config import (
@@ -424,10 +424,13 @@ def validate_rbac_policy(policy: RbacPolicy) -> list[str]:
     return errors
 
 
-# 解析请求角色并回退到默认角色，均不存在时返回全部拒绝策略。
+# 访客策略缺失时拒绝访问，其他角色保留默认策略回退。
 def _resolve_role(policy: RbacPolicy, role: str) -> RolePolicy:
     normalized = role.strip() or policy.default_role
-    return policy.roles.get(normalized) or policy.roles.get(policy.default_role) or RolePolicy(
+    role_policy = policy.roles.get(normalized)
+    if role_policy is None and normalized != DEMO_ROLE:
+        role_policy = policy.roles.get(policy.default_role)
+    return role_policy or RolePolicy(
         name="anonymous",
         description="No RBAC role matched.",
         agents=[],

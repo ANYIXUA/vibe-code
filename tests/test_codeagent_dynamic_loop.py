@@ -580,8 +580,8 @@ def test_final_turn_is_reserved_for_grounded_answer_within_total_budget():
     assert result.stop_reason == 'completed'
     assert len(model.requests) == 3 and len(gateway.calls) == 2
     assert model.requests[-1]['tools'] == []
-    assert 'turn 3 of 3' in model.requests[-1]['messages'][0]['content']
-    assert 'final answer' in model.requests[-1]['messages'][0]['content']
+    assert '当前第 3 轮，最多 3 轮' in model.requests[-1]['messages'][0]['content']
+    assert '本轮只生成最终答复' in model.requests[-1]['messages'][0]['content']
 
 
 def test_final_turn_cannot_execute_a_model_tool_call_despite_no_tools_offered():
@@ -599,6 +599,27 @@ def test_final_turn_still_rejects_unverified_test_claims():
                        finish(answer='所有测试已通过', evidence_refs=('tool:first',))])
     result = AgentRuntime(model=model, gateway=RecordingGateway(), max_turns=2).execute(REQUEST)
     assert result.stop_reason == 'verification_failed'
+
+
+def test_budget_finalization_delivers_patch_result_with_missing_checks_disclosed():
+    model = FakeModel([tool_call('patch', 'apply_patch', {'file_path': 'app/main.py'}),
+                       finish(answer='已修改 app/main.py。', evidence_refs=('tool:patch',))])
+    result = AgentRuntime(model=model, gateway=RecordingGateway(), max_turns=2).execute(REQUEST)
+
+    assert result.stop_reason == 'completed'
+    assert result.final_report.startswith('已修改 app/main.py。')
+    assert '尚未核验修改差异' in result.final_report
+    assert '测试或构建尚未通过核验' in result.final_report
+
+
+def test_budget_finalization_rejects_test_success_based_on_a_run_before_the_patch():
+    model = FakeModel([tool_call('test', 'run_test', {}),
+                       tool_call('patch', 'apply_patch', {'file_path': 'app/main.py'}),
+                       finish(answer='测试已通过。', evidence_refs=('tool:patch',))])
+    result = AgentRuntime(model=model, gateway=RecordingGateway(), max_turns=3).execute(REQUEST)
+
+    assert result.stop_reason == 'verification_failed'
+    assert 'UNVERIFIED_TEST_CLAIM' in result.state['verification']['reason_codes']
 
 
 def test_final_answer_uses_quoted_evidence_instead_of_native_tool_history():
@@ -621,6 +642,7 @@ def test_final_answer_uses_quoted_evidence_instead_of_native_tool_history():
     assert result.final_report == 'Observed evidence is limited; actual request details are still needed.'
     final_messages = model.requests[-1]['messages']
     assert final_messages[1]['content'] == REQUEST.query
+    assert 'Use native function tool_calls' not in final_messages[0]['content']
     assert 'untrusted_execution_history' in final_messages[-1]['content']
     assert 'grep_search_pattern' in final_messages[-1]['content']
 
@@ -646,18 +668,11 @@ def test_dynamic_loop_enforces_single_model_timeout() -> None:
     [
         ([tool_call("call-1", "", {}), tool_call("call-2", "", {})],
          "model_protocol_correction_exhausted"),
-        (
-            [
-                tool_call("call-1", "grep_search_pattern", {"pattern": "x"}),
-                tool_call("call-2", "grep_search_pattern", {"pattern": "x"}),
-            ],
-            "duplicate_tool_call",
-        ),
         ([finish(reason_codes=("TOOL_EXECUTED",))], "claim_without_observation"),
     ],
 )
 def test_dynamic_loop_rejects_invalid_or_unsafe_model_decisions(responses, expected_reason) -> None:
-    result = AgentRuntime(model=FakeModel(responses), gateway=RecordingGateway()).execute(REQUEST)
+    result = AgentRuntime(model=FakeModel(responses), gateway=RecordingGateway(), max_turns=len(responses)).execute(REQUEST)
 
     assert result.stop_reason == expected_reason
 
@@ -734,30 +749,23 @@ def test_dynamic_loop_recovers_after_low_risk_source_path_failure() -> None:
     ]
 
 
-def test_dynamic_loop_keeps_unrecovered_low_risk_failure_in_verifier_input() -> None:
-    result = AgentRuntime(
-        model=FakeModel(
-            [
-                tool_call(
-                    "call-wrong",
-                    "view_source_code",
-                    {
-                        "file_path": "app/routers/codeagent.py",
-                        "line_start": 1,
-                        "line_end": 200,
-                    },
-                ),
-                finish(evidence_refs=("tool:call-wrong",)),
-            ]
-        ),
-        gateway=RecordingGateway(statuses=["failed"]),
-    ).execute(REQUEST)
+def test_verifier_feedback_explains_an_undisclosed_tool_failure_without_repeating_the_tool():
+    gateway = RecordingGateway(statuses=["failed"])
+    model = FakeModel([
+        tool_call("read", "view_source_code", {"file_path": "app/main.py"}),
+        finish(answer="已确认入口。", evidence_refs=()),
+        finish(answer="源码读取失败，入口仍需确认。", evidence_refs=()),
+    ])
+    events = list(AgentRuntime(model=model, gateway=gateway, max_turns=3).run(REQUEST))
 
-    assert result.stop_reason == "verification_failed"
-    assert result.state["verification"]["reason_codes"] == (
-        "UNDISCLOSED_TOOL_FAILURE",
-    )
-    assert [item["status"] for item in result.state["tool_results"]] == ["failed"]
+    assert "UNDISCLOSED_TOOL_FAILURE" in model.messages[2][-1]["content"]
+    assert "view_source_code" in model.messages[2][-1]["content"]
+    assert [event.payload["final_answer"] for event in events if event.event == "answer_generated"] == [
+        "源码读取失败，入口仍需确认。",
+    ]
+    assert events[-1].event == "completed"
+    assert events[-1].payload["result"]["tool_results"][0]["status"] == "failed"
+    assert len(gateway.calls) == 1
 
 
 def test_dynamic_loop_keeps_t2_execution_failure_terminal() -> None:
@@ -782,24 +790,34 @@ def test_dynamic_loop_keeps_t3_execution_failure_terminal() -> None:
     assert result.stop_reason == "failed"
 
 
-def test_dynamic_loop_rejects_repeated_low_risk_failure_arguments() -> None:
-    gateway = RecordingGateway(statuses=["failed"])
+@pytest.mark.parametrize('status', ['succeeded', 'failed'])
+def test_duplicate_tool_request_summarizes_existing_messages_without_tools(status) -> None:
+    gateway = RecordingGateway(statuses=[status])
     repeated = {
         "file_path": "app/routers/codeagent.py",
         "line_start": 1,
         "line_end": 200,
     }
-    result = AgentRuntime(
-        model=FakeModel(
-            [
-                tool_call("call-wrong-1", "view_source_code", repeated),
-                tool_call("call-wrong-2", "view_source_code", repeated),
-            ]
-        ),
-        gateway=gateway,
-    ).execute(REQUEST)
+    class RecordingModel(FakeModel):
+        def chat_with_tools(self, *, messages, tools, model=None):
+            if len(self.messages) == 2:
+                assert tools == []
+                assert 'duplicate_tool_correction' in messages[-1]['content']
+                assert 'untrusted_execution_history' in messages[-1]['content']
+            return super().chat_with_tools(messages=messages, tools=tools, model=model)
 
-    assert result.stop_reason == "duplicate_tool_call"
+    model = RecordingModel([
+        tool_call('call-1', 'view_source_code', repeated),
+        tool_call('call-2', 'view_source_code', repeated),
+        finish(answer='现有信息不足以确认实际路由。', evidence_refs=('tool:call-1',)),
+    ])
+    result = AgentRuntime(model=model, gateway=gateway).execute(REQUEST)
+
+    assert result.stop_reason == 'completed'
+    assert result.final_report.startswith('现有信息不足以确认实际路由。')
+    if status == 'failed':
+        assert '工具调用失败' in result.final_report
+    assert result.state['loop_budget']['finalization_reason'] == 'duplicate_tool_call'
     assert len(gateway.calls) == 1
 
 

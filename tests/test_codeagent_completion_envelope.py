@@ -78,9 +78,11 @@ def test_partial_failure_is_preserved_and_missing_disclosure_still_rejected():
     assert 'failed' in result.final_report or '验证' in result.final_report
     model = FakeModel([tool_call('c1', 'view_source_code', {'file_path': 'missing.py'}),
                        finish(answer='Everything is fine.', evidence_refs=('tool:c1',))])
-    rejected = runtime(model, RecordingGateway(['failed'])).execute(REQUEST)
-    assert rejected.stop_reason == 'verification_failed'
-    assert 'UNDISCLOSED_TOOL_FAILURE' in rejected.state['verification']['reason_codes']
+    model.responses.append(finish(answer='The file read failed.', evidence_refs=('tool:c1',)))
+    events = list(runtime(model, RecordingGateway(['failed'])).run(REQUEST))
+    rejection = next(event for event in events if event.event == 'verification_failed')
+    assert 'UNDISCLOSED_TOOL_FAILURE' in rejection.payload['verification']['reason_codes']
+    assert events[-1].payload['result']['final_report'] == 'The file read failed.'
 
 
 def test_all_failed_tool_and_permission_denial_stop_without_extra_model_call():
@@ -94,7 +96,9 @@ def test_all_failed_tool_and_permission_denial_stop_without_extra_model_call():
 
 
 def test_fabricated_evidence_cannot_become_completion():
-    result = runtime(FakeModel([finish(evidence_refs=('tool:invented',))]), RecordingGateway()).execute(REQUEST)
+    result = runtime(
+        FakeModel([finish(evidence_refs=('tool:invented',))]), RecordingGateway(), max_turns=1,
+    ).execute(REQUEST)
     assert result.stop_reason == 'claim_without_observation'
     assert result.status == 'failed'
     assert 'invented' not in result.final_report
