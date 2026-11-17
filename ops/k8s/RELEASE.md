@@ -156,6 +156,8 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      # 避免 Kubernetes Service 自动注入 REDIS_PORT=tcp://... 与 Pydantic int 配置冲突
+      enableServiceLinks: false
       imagePullSecrets:
         - name: ghcr-auth
       containers:
@@ -164,6 +166,11 @@ spec:
           imagePullPolicy: IfNotPresent
           command: ["alembic", "upgrade", "head"]
           env:
+            # Alembic 会加载完整 Settings，Redis 配置也需是合法值
+            - name: REDIS_HOST
+              value: "redis"
+            - name: REDIS_PORT
+              value: "6379"
             - name: POSTGRES_HOST
               value: "postgres"
             - name: POSTGRES_PORT
@@ -181,8 +188,17 @@ EOF
 
 kubectl apply --dry-run=server -f "$JOB_FILE"
 kubectl apply -f "$JOB_FILE"
-kubectl wait --for=condition=complete "job/$JOB_NAME" -n "$NS" --timeout=300s
-kubectl logs "job/$JOB_NAME" -n "$NS" --tail=100
+
+# 等待 Job 成功；失败或超时则输出诊断信息，不继续发布
+if kubectl wait --for=condition=complete "job/$JOB_NAME" -n "$NS" --timeout=300s; then
+  kubectl logs "job/$JOB_NAME" -n "$NS" --tail=100
+else
+  echo "Migration Job 未成功，停止发布并排查" >&2
+  kubectl get pods -n "$NS" -l "batch.kubernetes.io/job-name=$JOB_NAME" -o wide
+  kubectl describe job "$JOB_NAME" -n "$NS"
+  kubectl logs "job/$JOB_NAME" -n "$NS" --tail=100 --all-containers=true || true
+  false
+fi
 ```
 
 检查数据库当前版本，必须与目标迁移修订号一致：
@@ -261,6 +277,44 @@ kubectl rollout undo deployment/vibe-code-worker -n "$NS"
 每次发布至少保留：发布日期、Workflow Run 链接、40 位 SHA、镜像 Digest、原镜像、是否有 DB 变更及备份/迁移结果、Rollout 状态、Nginx/HTTP/WebSocket/附件验收结果。
 
 ---
+
+## 附录 A. 已知发布问题：Alembic Migration Job 的 Redis 配置冲突（2026-11-17）
+
+> 本附录用于留存故障特征与防复发措施；第 1～8 节仍为标准发布主流程。本次日志能确定的是 **Pydantic 配置解析失败**；Kubernetes Service 自动注入冲突是高度吻合的原因，最终需通过运行环境核实。下列防护配置已写入第 5.2 节模板，修复效果仍需以迁移 Job 成功完成为准。
+
+**现象：** 执行 `kubectl apply -f "$JOB_FILE"` 后 Job 已创建，但 `kubectl wait --for=condition=complete ... --timeout=300s` 长时间没有输出；检查发现 Job `Failed 0/1`、Pod `Error`。这并非 `kubectl` 卡死，而是在等待未能成功的 Job。
+
+**关键报错：**
+
+```text
+alembic upgrade head
+  -> alembic/env.py
+  -> load_database_settings()
+  -> load_settings()
+  -> Settings()
+pydantic_core.ValidationError: 1 validation error for Settings
+redis_port
+  Input should be a valid integer, unable to parse string as an integer
+```
+
+**根因与风险：** Alembic 只负责 PostgreSQL 迁移，但启动时调用了完整的 `Settings()`，因此也会校验 Redis 配置。Kubernetes 默认可能为已有的 Redis Service 自动注入 `REDIS_PORT=tcp://<ClusterIP>:6379`；它是字符串而不是应用要求的整数端口 `6379`，可触发本次校验失败。此时堆栈停在配置初始化，并不能据此判断数据库迁移 SQL 已执行。不要把 Job 创建成功或 `kubectl wait` 仍在等待误认为迁移成功。
+
+**处理与防复发：**
+
+1. 在 Migration Job 的 `spec.template.spec` 中设置 `enableServiceLinks: false`，阻止自动注入 Service 变量；继续使用 `redis`、`postgres` 作为 Kubernetes DNS 服务名，不影响集群 DNS。
+2. 在 Job `env` 中显式指定 `REDIS_HOST=redis`、`REDIS_PORT="6379"`（以及现有 PostgreSQL 配置），避免依赖隐式默认值。API、Worker 如有同类配置冲突，分别评估并在其 Pod 模板中采取同样措施。
+3. 失败时先检查日志和环境配置；Job 的 Pod 模板不可原地更改。确认失败阶段、数据库迁移状态和目标镜像后，再删除**本次失败的 Job**并按第 5.2 节重新创建；不要删除 PostgreSQL、PVC 或其它已成功的历史 Job。
+4. 仅在 `Job Complete`、迁移日志正常且 `alembic_version` 与目标 revision 一致后，才继续 Worker → API 滚动发布。
+
+**排查命令：**
+
+```bash
+kubectl get jobs -n "$NS"
+kubectl get pods -n "$NS" -l "batch.kubernetes.io/job-name=$JOB_NAME" -o wide
+kubectl logs "job/$JOB_NAME" -n "$NS" --tail=100 --timestamps
+kubectl describe job "$JOB_NAME" -n "$NS"
+kubectl get events -n "$NS" --sort-by=.lastTimestamp | tail -30
+```
 
 ## 快速索引
 
