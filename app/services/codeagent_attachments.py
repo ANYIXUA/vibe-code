@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 # One immutable original, at most one published ZIP and the running staging area.
 FILE_RESERVATION = MAX_FILE + MAX_ZIP * 2 + 48 * 1024**2
 UPLOAD_SECONDS = 120
-CONSENT_VERSION = 1
 
 
 class AttachmentError(ValueError):
@@ -83,31 +82,22 @@ def attachment_model_status(settings) -> dict | None:
     return {key: model[key] for key in ("provider", "model", "host", "model_config_version")} if model else None
 
 
-def make_consent(settings, version: str | None) -> dict | None:
-    if version is None:
-        return None
-    model = configured_attachment_model(settings)
-    if model is None or model["model_config_version"] != version:
-        raise AttachmentError("attachment_model_config_changed", "模型配置已更新，请重新选择本轮授权。")
-    return {**model, "consent_version": CONSENT_VERSION, "authorized_at": datetime.now(timezone.utc).isoformat()}
-
-
-def authorize_attachment_request(db, settings, context, endpoint, model, interface):
+def validate_attachment_model_request(db, settings, context, endpoint, model, interface):
     task = db.query(CodeAgentTask).filter_by(id=context.task_id, tenant_id=context.tenant_id).with_for_update().one_or_none()
     if (task is None or task.is_deleted or task.status != "running" or task.cancel_requested_at
             or not context.execution_claim_id or task.execution_claim_id != context.execution_claim_id
             or task_lease_expired(task)):
         raise ModelGatewayError("Attachment execution claim is unavailable.", code="attachment_execution_lost")
     binding = db.get(CodeAgentAttachmentTask, task.id)
-    if not binding or not binding.consent or not binding.deadline_at or not context.attachment_refs:
-        raise ModelGatewayError("This attachment task lacks model authorization.", code="attachment_model_consent_required")
+    if not binding or not binding.model_route or not binding.deadline_at or not context.attachment_refs:
+        raise ModelGatewayError("Attachment model context is unavailable.", code="attachment_model_unavailable")
     file = db.query(CodeAgentAttachment).filter_by(id=binding.file_id, sha256=binding.sha256,
         tenant_id=task.tenant_id, owner_username=task.requested_by, session_id=task.session_id, status="ready").one_or_none()
     if file is None or utc(binding.deadline_at) <= datetime.now(timezone.utc):
         raise ModelGatewayError("Attachment execution deadline exceeded.", code="model_deadline_exceeded")
     current = configured_attachment_model(settings)
     if (not current or endpoint != current["endpoint"] or model != current["model"] or interface != "chat"
-            or any(current[key] != binding.consent.get(key) for key in ("model_config_version", "endpoint", "model", "provider"))):
+            or any(current[key] != binding.model_route.get(key) for key in ("model_config_version", "endpoint", "model", "provider"))):
         raise ModelGatewayError("Attachment model configuration changed.", code="attachment_model_config_changed")
     if not set(context.attachment_refs).issubset((binding.state or {}).get("refs", [])):
         raise ModelGatewayError("Attachment evidence is outside this task.", code="invalid_attachment_ref")

@@ -216,7 +216,7 @@ class ToolPolicyGateway:
             )
 
         attachment_task = self._task_context_cache[request.context.task_id][7]
-        if attachment_task != (request.tool_name in ATTACHMENT_TOOLS):
+        if attachment_task != (request.tool_name in ATTACHMENT_TOOLS) and request.tool_name != "deepresearch_retrieval":
             return ToolPolicyDecision(request.tool_call_id, request.tool_name, True, "deny", False,
                 "workspace_read", definition.risk_tier, self.policy_version,
                 "Tool is outside the current task's attachment scope.", "ATTACHMENT_TOOL_SCOPE")

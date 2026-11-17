@@ -240,8 +240,6 @@ export default function App() {
   const [composerError, setComposerError] = useState("");
   const [composerBusy, setComposerBusy] = useState(false);
   const [attachmentDraft, setAttachmentDraft] = useState(undefined);
-  const [attachmentModel, setAttachmentModel] = useState(null);
-  const [consentVersion, setConsentVersion] = useState("");
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
@@ -319,15 +317,6 @@ export default function App() {
     const messages = conversationMessages.current;
     if (messages) messages.scrollTop = messages.scrollHeight;
   }, [activeTaskId]);
-
-  useEffect(() => {
-    if (!auth.token || !pendingAttachment) return;
-    let current = true;
-    request("/api/v1/code-agent/llm/status").then((body) => {
-      if (current) setAttachmentModel(body.attachment_model || null);
-    }).catch(() => { if (current) setAttachmentModel(null); });
-    return () => { current = false; };
-  }, [auth.token, pendingAttachment]);
 
   // 为接口请求附加认证信息，并统一解析响应及错误。
   async function request(path, options = {}, tokenOverride = "") {
@@ -416,7 +405,6 @@ export default function App() {
     setQuery("");
     setAttachmentDraft(undefined);
     setAttachmentModel(null);
-    setConsentVersion("");
     setUploadingAttachment(false);
     setRecentTasks([]);
     setStreamState({ text: "Idle", state: "idle" });
@@ -434,7 +422,6 @@ export default function App() {
     cancelActiveStream();
     setQuery("");
     setAttachmentDraft(undefined);
-    setConsentVersion("");
     setEvents([]);
     setOutput({});
     setActiveTask(null);
@@ -516,9 +503,6 @@ export default function App() {
       } else if (attachmentDraft !== undefined) {
         requestBody.file_id = attachmentDraft?.file_id ?? null;
       }
-      if (pendingAttachment && consentVersion && consentVersion === attachmentModel?.model_config_version) {
-        requestBody.attachment_model_consent = { allowed: true, model_config_version: consentVersion };
-      }
       const body = await request(parentId ? `${tasksPath}/${encodeURIComponent(parentId)}/fork` : tasksPath, {
         method: "POST",
         body: JSON.stringify(requestBody),
@@ -531,7 +515,6 @@ export default function App() {
       setPreviousTurns(history);
       setQuery("");
       setAttachmentDraft(undefined);
-      setConsentVersion("");
       setEvents([]);
       setOutput(body);
       setConfirmationOutcome("");
@@ -556,11 +539,6 @@ export default function App() {
     } catch (error) {
       if (composerOperation.current === operation) {
         setComposerError(String(error.message || error));
-        if (error.code === "attachment_model_config_changed") {
-          setConsentVersion("");
-          const current = await request("/api/v1/code-agent/llm/status").catch(() => ({}));
-          if (composerOperation.current === operation) setAttachmentModel(current.attachment_model || null);
-        }
       }
     } finally {
       if (composerOperation.current === operation) {
@@ -594,7 +572,6 @@ export default function App() {
       if (!task?.task_id) throw new Error("服务端未返回任务快照。");
       setActiveTask(task);
       setAttachmentDraft(undefined);
-      setConsentVersion("");
       setPreviousTurns(snapshot.previous_turns || []);
       if (agents.some((agent) => agent.name === task.agent)) setAgentName(task.agent);
       setQuery("");
@@ -977,18 +954,8 @@ export default function App() {
                   {attachmentExpired ? "（已过期）" : ""}</span>
                 <button type="button" disabled={composerBusy} onClick={() => {
                   setAttachmentDraft(null);
-                  setConsentVersion("");
                   setComposerError("");
                 }}>移除</button>
-                {attachmentModel && !attachmentExpired ? (
-                  <label className="attachment-consent">
-                    <input type="checkbox" disabled={composerBusy}
-                      checked={consentVersion === attachmentModel.model_config_version}
-                      onChange={(event) => setConsentVersion(event.target.checked ? attachmentModel.model_config_version : "")} />
-                    <span>允许把本轮问题和相关附件片段发送给 {attachmentModel.provider} 的 {attachmentModel.model}
-                      （{attachmentModel.host}）</span>
-                  </label>
-                ) : null}
               </div>
             ) : null}
             <div className="composer-toolbar">
@@ -1003,7 +970,6 @@ export default function App() {
                     return;
                   }
                   setAttachmentDraft({ file, filename: file.name });
-                  setConsentVersion("");
                   setComposerError("");
                 }} />
               <button type="button" className="composer-attach-button" disabled={!auth.token || !canSend || composerBusy}

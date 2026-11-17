@@ -9,7 +9,7 @@
 - `POST /auth/login`：用户名/密码换取 JWT。
 - `GET /auth/me`：返回当前账号、角色、tenant 和 permission tags。
 - `GET /code-agent/runtime/status`：队列、恢复、DLQ 等运行状态。
-- `GET /code-agent/llm/status`：模型网关状态。`attachment_model` 提供本轮授权所需的服务商、模型、接收主机和 `model_config_version`。
+- `GET /code-agent/llm/status`：模型网关状态。`attachment_model` 提供附件问答使用的服务商、模型、接收主机和 `model_config_version`。
 - `GET /metrics`：Prometheus 指标（不使用 `/api/v1` 前缀）。
 
 ## 部署与安全运行时配置
@@ -56,22 +56,18 @@ WebSocket 事件流每次查询使用短生命周期数据库 Session，不持�
 - 返回后任务进入 Redis Streams；API 不在请求线程执行 Agent。
 - 未配置模型时，生产配置校验失败；Runtime 不回退到固定 action。
 
-## 上传附件与授权问答
+## 上传附件与问答
 
 `POST /code-agent/files` 接收 multipart 表单中的一个 `file`，限 20 MiB。成功返回 `201` 和 `file_id`、`filename`、`detected_type`、`size_bytes`、`expires_at`。上传后通过 `/tasks` 或 `/fork` 绑定附件。
 
 ```json
 {
   "query": "有哪些违约条款？",
-  "file_id": "<上传返回的文件 ID>",
-  "attachment_model_consent": {
-    "allowed": true,
-    "model_config_version": "<模型状态接口返回的版本>"
-  }
+  "file_id": "<上传返回的文件 ID>"
 }
 ```
 
-省略 `attachment_model_consent` 时，Worker 在服务端生成带出处的本地概览。授权只用于当前任务，模型请求携带问题与对应片段。任务详情通过 `attachment_result` 提供停止原因、部分结果标记、处理清单和来源位置，答复仍使用 `final_answer`。Compose 的 API 和 Worker 共享附件卷。原件及解析产物默认保留 24 小时。附件解析 Worker 需要支持 Landlock ABI 3 的 Linux 和 libseccomp。本地 Windows 测试可运行解析功能的测试路径。
+只上传文件时，Worker 生成带出处的本地概览。发送问题时，Worker 将问题和相关片段交给部署配置的模型。附件只包含题目时，模型可以使用已启用的 RAG 知识库查找依据。任务详情通过 `attachment_result` 提供停止原因、部分结果标记、处理清单和来源。附件来源包含文件和位置，知识库来源包含引用，答复使用 `final_answer`。Compose 的 API 和 Worker 共享附件卷。原件及解析产物默认保留 24 小时。附件解析 Worker 需要支持 Landlock ABI 3 的 Linux 和 libseccomp。本地 Windows 测试可运行解析功能的测试路径。
 
 ## Fork 任务与共享 Sandbox
 
@@ -87,7 +83,7 @@ WebSocket 事件流每次查询使用短生命周期数据库 Session，不持�
 
 `agent` 省略或为 `null` 时继承父任务。子任务使用当前运行时版本，继承父任务的 session、owner、tenant、permission tags 和内部 `sandbox_binding_id`。父任务及全部后代共享同一个 `/mnt/user-data` 工作区。父任务跨 owner/tenant、permission tags 漂移、软删除或 Agent 无权限时，服务端拒绝请求。
 
-省略 `file_id` 时继承父任务的附件，传入新 ID 时替换，显式传入 `null` 时移除。每轮分别提交模型授权。
+省略 `file_id` 时继承父任务的附件，传入新 ID 时替换，显式传入 `null` 时移除。
 
 ## 查询任务与事件
 
@@ -202,5 +198,4 @@ WebSocket 接受连接后等待第一帧认证。成功后先发送 `ready`，�
 - `attachment_expired` 重新上传已过期的文件（`410`），或重试超时的上传（`408`）。
 - `attachment_too_large` 文件超过 20 MiB（`413`）。
 - `attachment_capacity_exceeded` 上传空间暂时不足（`429`），或存储目录配置错误（`503`）。
-- `attachment_model_config_changed` 本轮选择的模型配置已变化（`409`），更新授权选项后重新提交。
 - `unsupported_file_type` 上传文件的类型不受支持（`415`）。

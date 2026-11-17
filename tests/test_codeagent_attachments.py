@@ -51,11 +51,10 @@ def test_parser_returns_located_csv_literals(tmp_path):
     ]
 
 
-def test_worker_delivers_local_preview_without_model_and_fork_drops_consent(tmp_path, bound_test_runtime, monkeypatch):
+def test_worker_previews_file_without_question_and_detached_followup_omits_it(tmp_path, bound_test_runtime, monkeypatch):
     from app.api.routes import code_agent
     from app.core.runtime import bind_runtime
     from app.db.base import Base
-    from app.db.models import CodeAgentAttachmentTask
     from app.services.codeagent_attachments import store_attachment
     from app.services.task_queue import CodeAgentQueueMessage
     from app.workers.codeagent_worker import process_queue_message
@@ -74,8 +73,6 @@ def test_worker_delivers_local_preview_without_model_and_fork_drops_consent(tmp_
         assert final["status"] == "completed"
         assert final["attachment_result"]["stop_reason"] == "awaiting_user_intent"
         assert "private attachment marker" in final["final_answer"]
-        child = code_agent.fork_codeagent_task(root["task_id"], code_agent.ForkCodeAgentTaskRequest(query="follow-up"), user, db)["task"]
-        assert db.get(CodeAgentAttachmentTask, child["task_id"]).consent is None
         detached = code_agent.fork_codeagent_task(root["task_id"],
             code_agent.ForkCodeAgentTaskRequest(query="plain follow-up", file_id=None), user, db)["task"]
         assert "attachment" not in detached
@@ -103,7 +100,7 @@ def test_worker_delivers_local_preview_without_model_and_fork_drops_consent(tmp_
         assert "private attachment marker" not in str(model.messages)
 
 
-def test_authorized_pdf_uses_scoped_provider_and_returns_page(tmp_path, bound_test_runtime, monkeypatch):
+def test_pdf_question_and_followup_use_configured_model_directly(tmp_path, bound_test_runtime, monkeypatch):
     import json
     import pymupdf
     from app.api.routes import code_agent
@@ -111,7 +108,7 @@ def test_authorized_pdf_uses_scoped_provider_and_returns_page(tmp_path, bound_te
     from app.db.base import Base
     from app.db.model_call import ModelCall
     from app.db.models import CodeAgentTaskEvent
-    from app.services.codeagent_attachments import attachment_model_status, store_attachment
+    from app.services.codeagent_attachments import store_attachment
     from app.services.model_gateway import ModelGateway
     from app.services.task_queue import CodeAgentQueueMessage
     from app.workers.codeagent_worker import process_queue_message
@@ -137,14 +134,14 @@ def test_authorized_pdf_uses_scoped_provider_and_returns_page(tmp_path, bound_te
         data = pdf.tobytes()
     with bind_runtime(runtime), runtime.session_factory() as db:
         file = store_attachment(db, settings, BytesIO(data), "private-filename.pdf", "default", "alice")
-        consent = {"allowed": True, "model_config_version": attachment_model_status(settings)["model_config_version"]}
-        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id, query="Penalty?",
-            attachment_model_consent=consent), user, db)["task"]
+        task = code_agent.queue_codeagent_task(
+            code_agent.CodeAgentTaskRequest(file_id=file.id, query="Penalty?"), user, db)["task"]
         task_id = task["task_id"]
         assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
         db.expire_all()
         final = code_agent.get_codeagent_task(task_id, user, db)["task"]
         assert final["status"] == "completed", final
+        assert "Penalty is 42 units [F0P2]." in final["final_answer"]
         assert len(calls) == db.query(ModelCall).filter_by(task_id=task_id).count() == 1
         request = json.dumps(calls[0])
         assert "The penalty is 42 units" in request
@@ -153,16 +150,104 @@ def test_authorized_pdf_uses_scoped_provider_and_returns_page(tmp_path, bound_te
         assert all("42 units" not in json.dumps(event.payload) for event in db.query(CodeAgentTaskEvent).filter_by(task_id=task_id))
 
         followup = code_agent.fork_codeagent_task(task_id, code_agent.ForkCodeAgentTaskRequest(
-            query="What is the penalty?", attachment_model_consent=consent), user, db)["task"]
+            query="What is the penalty?"), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("2-0", followup["task_id"], "stream"))
+        db.expire_all()
+        second = code_agent.get_codeagent_task(followup["task_id"], user, db)["task"]
+        assert second["attachment_result"]["stop_reason"] == "completed"
+        assert "Penalty is 42 units [F0P2]." in second["final_answer"]
+        assert len(calls) == 2
+
+        queued = code_agent.fork_codeagent_task(followup["task_id"], code_agent.ForkCodeAgentTaskRequest(
+            query="Repeat the penalty."), user, db)["task"]
         changed = settings.model_copy(update={"model_base_url": "https://changed.invalid/v1"})
         changed_model = ModelGateway(changed, session_factory=runtime.session_factory)
         monkeypatch.setattr(changed_model, "_open_attachment_request", answer)
         with bind_runtime(replace(runtime, settings=changed, model_gateway=changed_model)):
-            assert process_queue_message(CodeAgentQueueMessage("2-0", followup["task_id"], "stream"))
+            assert process_queue_message(CodeAgentQueueMessage("3-0", queued["task_id"], "stream"))
         db.expire_all()
-        fallback = code_agent.get_codeagent_task(followup["task_id"], user, db)["task"]
+        fallback = code_agent.get_codeagent_task(queued["task_id"], user, db)["task"]
         assert fallback["attachment_result"]["stop_reason"] == "attachment_model_config_changed"
-        assert len(calls) == 1
+        assert len(calls) == 2
+
+
+def test_question_sheet_uses_rag_to_answer_both_questions(tmp_path, bound_test_runtime, monkeypatch):
+    import json
+
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.services import codeagent_attachment_run as runner
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.codeagent_mcp_tools import MCPToolResult
+    from app.services.codeagent_tool_gateway import ToolPolicyGateway
+    from app.services.model_gateway import ModelGateway
+    from app.services.model_governance import current_model_context
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={
+        "codeagent_attachment_root": str(tmp_path),
+        "rag_node_enabled": True,
+        "model_api_key": "fixture-key",
+        "model_base_url": "https://fixture.invalid/v1",
+        "model_max_retries": 0,
+    })
+    model = ModelGateway(settings, session_factory=original.session_factory)
+    runtime = replace(original, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    questions = ["虚构型号 X200 和 X200PRO 有什么区别？", "虚构设备报错 102 怎么处理？"]
+    queries = [questions[0], "虚构型号 X200 输入规格", questions[1]]
+    facts = ["X200PRO 支持双路输入。", "X200 支持单路输入。", "该设备的 102 表示传感器离线。"]
+    model_calls, searches = [], []
+
+    def answer(request, **kwargs):
+        payload = json.loads(request.data)
+        model_calls.append(payload)
+        if len(model_calls) <= len(queries):
+            turn = len(model_calls)
+            assert "deepresearch_retrieval" in [tool["function"]["name"] for tool in payload["tools"]]
+            message = {"tool_calls": [{"id": f"rag-{turn}", "type": "function", "function": {
+                "name": "deepresearch_retrieval",
+                "arguments": json.dumps({"user_query": queries[turn - 1]}, ensure_ascii=False),
+            }}]}
+        else:
+            sent = "\n".join(item.get("content") or "" for item in payload["messages"])
+            assert all(fact in sent for fact in facts)
+            message = {"content": f"1. {facts[0]} [R1] {facts[1]} [R2]\n2. {facts[2]} [R3]"}
+        return BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
+
+    def search(name, arguments):
+        assert name == "deepresearch_retrieval"
+        assert arguments == {"user_query": queries[len(searches)], "retrieval_scopes": ["docs"]}
+        context = current_model_context()
+        assert context.tenant_id == "default" and context.permission_tags == ("public",)
+        index = len(searches)
+        searches.append(arguments["user_query"])
+        return MCPToolResult(name, arguments, "success", {"research_evidence": [
+            {"claim": facts[index], "citation": f"fixture/manual.md:{index + 1}", "supports_query": True},
+        ]})
+
+    monkeypatch.setattr(model, "_open_attachment_request", answer)
+    monkeypatch.setattr(runner, "ToolPolicyGateway", lambda *, db: ToolPolicyGateway(db=db, mcp_call=search))
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO("\n".join(questions).encode()), "问题.txt", "default", "alice")
+        task = code_agent.queue_codeagent_task(
+            code_agent.CodeAgentTaskRequest(file_id=file.id, query="这些问题你给我解答一下"), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert searches == queries
+        assert final["attachment_result"]["stop_reason"] == "completed"
+        assert all(fact in final["final_answer"] for fact in facts)
+        assert final["attachment_result"]["sources"] == [
+            {"ref": "R1", "citation": "fixture/manual.md:1"},
+            {"ref": "R2", "citation": "fixture/manual.md:2"},
+            {"ref": "R3", "citation": "fixture/manual.md:3"},
+        ]
 
 
 def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_runtime, monkeypatch):
@@ -170,7 +255,7 @@ def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_ru
     from app.core.runtime import bind_runtime
     from app.db.base import Base
     from app.db.model_call import ModelCall
-    from app.services.codeagent_attachments import attachment_model_status, store_attachment
+    from app.services.codeagent_attachments import store_attachment
     from app.services.model_gateway import ModelGateway
     from app.services.task_queue import CodeAgentQueueMessage
     from app.workers.codeagent_worker import process_queue_message
@@ -192,9 +277,8 @@ def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_ru
     monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
     with bind_runtime(runtime), runtime.session_factory() as db:
         file = store_attachment(db, settings, BytesIO(b"This is known evidence."), "notes.txt", "default", "alice")
-        consent = {"allowed": True, "model_config_version": attachment_model_status(settings)["model_config_version"]}
-        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id, query="What is known?",
-            attachment_model_consent=consent), user, db)["task"]
+        task = code_agent.queue_codeagent_task(
+            code_agent.CodeAgentTaskRequest(file_id=file.id, query="What is known?"), user, db)["task"]
         task_id = task["task_id"]
         assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
         db.expire_all()
@@ -205,13 +289,13 @@ def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_ru
         assert "This is known evidence" in final["final_answer"]
 
 
-def test_model_can_read_more_authorized_parts_without_auditing_their_text(tmp_path, bound_test_runtime, monkeypatch):
+def test_model_can_read_more_scoped_parts_without_auditing_their_text(tmp_path, bound_test_runtime, monkeypatch):
     import json
     from app.api.routes import code_agent
     from app.core.runtime import bind_runtime
     from app.db.base import Base
     from app.db.models import CodeAgentToolCall
-    from app.services.codeagent_attachments import attachment_model_status, store_attachment
+    from app.services.codeagent_attachments import store_attachment
     from app.services.model_gateway import ModelGateway
     from app.services.task_queue import CodeAgentQueueMessage
     from app.workers.codeagent_worker import process_queue_message
@@ -239,9 +323,8 @@ def test_model_can_read_more_authorized_parts_without_auditing_their_text(tmp_pa
     data = ("\n".join(["x" * 1000] * 4 + ["last-entry-marker " + "y" * 985])).encode()
     with bind_runtime(runtime), runtime.session_factory() as db:
         file = store_attachment(db, settings, BytesIO(data), "long.txt", "default", "alice")
-        consent = {"allowed": True, "model_config_version": attachment_model_status(settings)["model_config_version"]}
-        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id, query="Review the file",
-            attachment_model_consent=consent), user, db)["task"]
+        task = code_agent.queue_codeagent_task(
+            code_agent.CodeAgentTaskRequest(file_id=file.id, query="Review the file"), user, db)["task"]
         assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
         db.expire_all()
         final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]

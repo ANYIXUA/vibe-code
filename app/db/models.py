@@ -201,7 +201,8 @@ class CodeAgentAttachmentTask(Base):
     task_id: Mapped[str] = mapped_column(ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), primary_key=True)
     file_id: Mapped[str] = mapped_column(String(36), index=True)
     sha256: Mapped[str] = mapped_column(String(64))
-    consent: Mapped[dict | None] = mapped_column(json_column_type(), nullable=True)
+    # Keep the existing column name for databases upgraded from the original attachment flow.
+    model_route: Mapped[dict | None] = mapped_column("consent", json_column_type(), nullable=True)
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     state: Mapped[dict] = mapped_column(json_column_type(), default=dict)
     result: Mapped[dict | None] = mapped_column(json_column_type(), nullable=True)

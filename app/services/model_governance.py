@@ -273,8 +273,8 @@ class ModelAccounting:
             buckets = self._lock_buckets(db, [day, month, *task_keys])
             from app.db.models import CodeAgentAttachmentTask
             if context.attachment_refs is not None or (context.task_id and db.get(CodeAgentAttachmentTask, context.task_id)):
-                from app.services.codeagent_attachments import authorize_attachment_request
-                authorize_attachment_request(db, self.settings, context, endpoint, model, interface)
+                from app.services.codeagent_attachments import validate_attachment_model_request
+                validate_attachment_model_request(db, self.settings, context, endpoint, model, interface)
             if task_keys:
                 self._sync_task_charges(db, buckets, context.task_id, task_keys)
                 if task_cost > 0 and db.scalar(select(ModelCall.id).where(

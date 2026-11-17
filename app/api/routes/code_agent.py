@@ -34,7 +34,7 @@ from app.db.models import CURRENT_RUNTIME_VERSION, ChatSession, CodeAgentAttachm
 from app.services.codeagent_attachment_parser import MAX_FILE, SUPPORTED_TYPES
 from app.services.codeagent_attachments import (
     AttachmentError, UPLOAD_SECONDS, attachment_model_status, bind_attachment,
-    discard_upload, make_consent, public_attachment, reserve_upload, store_attachment,
+    configured_attachment_model, discard_upload, public_attachment, reserve_upload, store_attachment,
 )
 from app.services.codeagent_confirmation import (
     InvalidConfirmationToken,
@@ -122,15 +122,9 @@ def _retrieval_strategy() -> str:
     return f"{RETRIEVAL_STRATEGY}{_external_rag_strategy_suffix()}"
 
 
-class AttachmentConsent(BaseModel):
-    allowed: Literal[True]
-    model_config_version: str = Field(min_length=64, max_length=64)
-
-
 class AttachmentTaskInput(BaseModel):
     query: str = Field(default="", max_length=4000)
     file_id: str | None = Field(default=None, min_length=36, max_length=36)
-    attachment_model_consent: AttachmentConsent | None = None
 
 
 class AttachmentMultipartParser(MultiPartParser):
@@ -258,20 +252,16 @@ def _serialize_task_with_attachment(db: Session, task) -> dict[str, object]:
 
 def _attachment_binding(db, payload, user, session_id, file_id):
     if not file_id:
-        if not payload.query.strip() or payload.attachment_model_consent:
+        if not payload.query.strip():
             raise ApiError(422, ErrorCode.VALIDATION_ERROR, "请输入问题或添加附件。")
         return None, None
     settings = get_runtime().settings
     try:
         row = bind_attachment(db, file_id, user["tenant_id"], user["username"], session_id)
-        consent = payload.attachment_model_consent
-        return row, make_consent(settings, consent.model_config_version if consent else None)
+        return row, configured_attachment_model(settings) if payload.query.strip() else None
     except AttachmentError as exc:
         db.rollback()
-        details = None
-        if exc.code == "attachment_model_config_changed":
-            details = [{"attachment_model": attachment_model_status(settings)}]
-        raise ApiError(exc.status, exc.code, str(exc), details=details) from exc
+        raise ApiError(exc.status, exc.code, str(exc)) from exc
 
 
 def _previous_turns(db: Session, task, current_user: AuthenticatedUser) -> list[dict[str, object]]:
@@ -1093,7 +1083,7 @@ def queue_codeagent_task(
             tenant_id=current_user["tenant_id"],
             commit=False,
         )
-    attachment, consent = _attachment_binding(db, payload, current_user, session.id, payload.file_id)
+    attachment, model_route = _attachment_binding(db, payload, current_user, session.id, payload.file_id)
     if attachment and not payload.query.strip() and not payload.session_id:
         session.title = attachment.filename[:200]
     # 识别请求意图，将分类结果保存到任务上下文供后续执行使用。
@@ -1112,7 +1102,8 @@ def queue_codeagent_task(
     )
     # 保存用户消息，使会话历史能够关联本次任务。
     if attachment:
-        db.add(CodeAgentAttachmentTask(task_id=task.id, file_id=attachment.id, sha256=attachment.sha256, consent=consent))
+        db.add(CodeAgentAttachmentTask(task_id=task.id, file_id=attachment.id, sha256=attachment.sha256,
+                                      model_route=model_route))
     else:
         create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"], commit=False)
     db.commit()
@@ -1158,7 +1149,7 @@ def fork_codeagent_task(
     file_id = payload.file_id
     if "file_id" not in payload.model_fields_set and parent_attachment:
         file_id = parent_attachment.file_id
-    attachment, consent = _attachment_binding(db, payload, current_user, parent.session_id, file_id)
+    attachment, model_route = _attachment_binding(db, payload, current_user, parent.session_id, file_id)
     intent = classify_codeagent_intent(payload.query)
     # 先保存任务事实，队列消息只负责调度，不能替代数据库中的任务状态。
     child = persist_codeagent_task(
@@ -1175,7 +1166,8 @@ def fork_codeagent_task(
         commit=False,
     )
     if attachment:
-        db.add(CodeAgentAttachmentTask(task_id=child.id, file_id=attachment.id, sha256=attachment.sha256, consent=consent))
+        db.add(CodeAgentAttachmentTask(task_id=child.id, file_id=attachment.id, sha256=attachment.sha256,
+                                      model_route=model_route))
     else:
         create_message(db, parent.session_id, "user", f"CodeAgent fork request: {payload.query}",
                        parent.requested_by, commit=False)

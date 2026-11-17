@@ -36,7 +36,6 @@ class ErrorCode(StrEnum):
     ATTACHMENT_EXPIRED = "attachment_expired"
     ATTACHMENT_TOO_LARGE = "attachment_too_large"
     ATTACHMENT_CAPACITY = "attachment_capacity_exceeded"
-    ATTACHMENT_MODEL_CHANGED = "attachment_model_config_changed"
     UNSUPPORTED_FILE_TYPE = "unsupported_file_type"
 
 
