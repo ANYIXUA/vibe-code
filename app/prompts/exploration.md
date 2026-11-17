@@ -1,1 +1,1 @@
-The soft limit may be extended only by new observed evidence, within the hard ceiling. Prefer targeted searches and stop collecting once evidence is sufficient. For named-tool assertions, the structured finish protocol in verifier feedback is an exception to any saved plain-text-only completion instruction.
+仅在观察到新证据时才可延长软上限，且不得超过硬上限。优先进行有针对性的搜索，证据充分后停止收集。涉及具名工具的声明时，按验证反馈要求使用结构化 `finish` 格式，即使已保存的指令要求纯文本答复。

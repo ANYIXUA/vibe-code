@@ -454,6 +454,7 @@ def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound
         final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
         assert final["attachment_result"]["stop_reason"] == "completed", final
         assert len(calls) == 2
+        assert "用户用中文提问时，用中文撰写" in calls[0]["messages"][0]["content"]
         assert draft in final["final_answer"]
 
 

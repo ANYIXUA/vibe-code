@@ -283,6 +283,7 @@ export default function App() {
     && Date.parse(pendingAttachment.expires_at) <= Date.now());
   const submitLabel = activeTask ? "发送追问" : "发送消息";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
+  const isNewConversation = conversationTurns.length === 0;
   const activeTaskId = activeTask?.task_id;
 
   // 页面挂载时检查服务健康，卸载时释放事件流连接。
@@ -886,44 +887,53 @@ export default function App() {
           <UserCluster auth={auth} roleSummary={roleSummary} onLogout={handleLogout} />
         </aside>
 
-        <section className="conversation-panel" aria-labelledby="conversation-title">
-          <h2 className="conversation-title" id="conversation-title">任务对话</h2>
-          <div className="conversation-messages" ref={conversationMessages} role="region" aria-label="对话消息" tabIndex={0}>
-            {conversationTurns.length === 0 ? <p className="muted">提交问题后，回复会显示在这里。</p> : null}
-            {conversationTurns.map((turn) => {
-              const isActive = turn.task_id === activeTaskId;
-              const report = isActive ? customerReport : createCustomerReport({ task: turn });
-              return (
-                <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
-                  {report ? (
-                    <>
-                      <div className="message-bubble agent-answer">{report.text}</div>
-                      <div className="conversation-delivery">
-                        <details className="conversation-report">
-                          <summary>客户可读报告</summary>
-                          <CustomerFormalReport report={report} />
-                        </details>
-                        <ReportDownloadButton taskId={turn.task_id} report={report} />
-                      </div>
-                    </>
-                  ) : isActive && showConfirmation ? (
-                    <ConfirmationCard
-                      pending={pendingConfirmation.card}
-                      confirmationSubmitting={confirmationSubmitting}
-                      onApprove={() => handleConfirmation("approve")}
-                      onReject={() => handleConfirmation("reject")}
-                    />
-                  ) : (
-                    <div className="message-bubble agent-answer" role="status">
-                      {turn.status === "cancelled" ? "本轮对话已取消。"
-                        : FINISHED_TASK_STATUSES.has(turn.status) ? "本轮未能生成可交付的答复，可以调整问题后继续。"
-                        : isActive ? taskPresentation.state.label : "正在处理"}
-                    </div>
-                  )}
-                </ConversationTurn>
-              );
-            })}
-          </div>
+        <section className="conversation-panel" data-empty={isNewConversation} aria-labelledby="conversation-title">
+          {isNewConversation ? (
+            <div className="conversation-welcome">
+              <span className="conversation-welcome-icon" aria-hidden="true">{">_"}</span>
+              <h2 id="conversation-title">你好，今天想一起解决什么？</h2>
+              <p>贴一段报错、上传日志，或说说你想实现的功能。</p>
+            </div>
+          ) : (
+            <>
+              <h2 className="conversation-title" id="conversation-title">任务对话</h2>
+              <div className="conversation-messages" ref={conversationMessages} role="region" aria-label="对话消息" tabIndex={0}>
+                {conversationTurns.map((turn) => {
+                  const isActive = turn.task_id === activeTaskId;
+                  const report = isActive ? customerReport : createCustomerReport({ task: turn });
+                  return (
+                    <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
+                      {report ? (
+                        <>
+                          <div className="message-bubble agent-answer">{report.text}</div>
+                          <div className="conversation-delivery">
+                            <details className="conversation-report">
+                              <summary>客户可读报告</summary>
+                              <CustomerFormalReport report={report} />
+                            </details>
+                            <ReportDownloadButton taskId={turn.task_id} report={report} />
+                          </div>
+                        </>
+                      ) : isActive && showConfirmation ? (
+                        <ConfirmationCard
+                          pending={pendingConfirmation.card}
+                          confirmationSubmitting={confirmationSubmitting}
+                          onApprove={() => handleConfirmation("approve")}
+                          onReject={() => handleConfirmation("reject")}
+                        />
+                      ) : (
+                        <div className="message-bubble agent-answer" role="status">
+                          {turn.status === "cancelled" ? "本轮对话已取消。"
+                            : FINISHED_TASK_STATUSES.has(turn.status) ? "本轮未能生成可交付的答复，可以调整问题后继续。"
+                            : isActive ? taskPresentation.state.label : "正在处理"}
+                        </div>
+                      )}
+                    </ConversationTurn>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <form className="composer-bar" id="new-task" onSubmit={queueTask} aria-busy={composerBusy}>
             <label className="sr-only" htmlFor="query">工程问题</label>
@@ -935,7 +945,7 @@ export default function App() {
               enterKeyHint="send"
               value={query}
               readOnly={composerBusy}
-              placeholder={activeTask ? "在当前对话中追问…" : "描述工程问题、接口报错或上线风险..."}
+              placeholder={activeTask ? "在当前对话中追问…" : "告诉 CodeAgent 你想做什么…"}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleComposerKeyDown}
             />

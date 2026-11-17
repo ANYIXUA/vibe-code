@@ -521,14 +521,14 @@ class AgentRuntime:
                                    and self.clock() - model_started_at < self.model_timeout_seconds)
                     if can_correct:
                         messages.append({'role': 'user', 'content': json.dumps({
-                            'model_protocol_correction': 'The entire previous response was rejected; no tool executed.',
-                            'instruction': 'Return exactly one native tool call or a valid finish decision. '
-                                'Never include runtime telemetry. Do not silently remove invalid claims: '
-                                'regenerate the answer and all claims from actual Observations.',
+                            'model_protocol_correction': '上一条响应已整体拒绝，未执行任何工具。',
+                            'instruction': '只返回一次原生工具调用或一个有效的 finish 决策。'
+                                '不得包含运行时遥测数据，也不得直接删掉无效声明。'
+                                '应依据实际观察结果重新生成答复及全部声明。',
                             'finish_protocol': {
                                 'action': 'finish', 'reason_codes': [], 'evidence_refs': [],
-                                'decision_summary': 'Brief conclusion', 'tool_call': None,
-                                'final_answer': 'Grounded user-facing answer', 'tool_claims': [],
+                                'decision_summary': '简要结论', 'tool_call': None,
+                                'final_answer': '有证据支撑的用户答复', 'tool_claims': [],
                             },
                             'claim_fields': ['text', 'tool_name', 'tool_call_id', 'claim_type', 'evidence_refs'],
                             'claim_types': ['executed', 'succeeded', 'found'],
@@ -716,13 +716,13 @@ class AgentRuntime:
                                         "verification_failed": verification_payload,
                                         **self._claim_feedback(observations, decision.tool_claims, verification_payload),
                                         "instruction": (
-                                            ("Revise the answer to address the verification reasons and return only "
-                                             "a finish decision based on existing evidence. " if correction_only else
-                                             "Correct unsupported claims or use the remaining budget to collect evidence. ") +
-                                            "For tool assertions, return a structured finish decision with tool_claims "
-                                            "binding the exact final_answer text, tool_name, tool_call_id, claim_type "
-                                            "(executed/succeeded/found) and evidence_refs to the actual Observation. "
-                                            "Do not rerun a tool merely to attach a missing claim binding."
+                                            ("根据验证反馈和已有证据修正答复，只返回一个 finish 决策。"
+                                             if correction_only else "修正无证据的声明，或在剩余预算内补充证据。") +
+                                            "按本轮用户问题的语言作答，用户明确指定答复语言时优先遵循其要求。"
+                                            "涉及工具声明时，返回带有 tool_claims 的结构化 finish 决策。"
+                                            "将 final_answer 中的原文片段、tool_name、tool_call_id、claim_type"
+                                            "（executed/succeeded/found）和 evidence_refs 绑定到实际观察结果。"
+                                            "不得仅为补充缺失的绑定而重跑工具。"
                                         ),
                                     },
                                     ensure_ascii=False,
@@ -824,7 +824,7 @@ class AgentRuntime:
                     claim_feedback = (self._claim_feedback(observations, previous.get('tool_claims', []), {})
                                       if previous is not None else {})
                     messages.append({'role': 'user', 'content': json.dumps({
-                        'duplicate_tool_correction': 'Repeated invocation was blocked and did not execute.',
+                        'duplicate_tool_correction': '重复调用已被阻止，工具未执行。',
                         **claim_feedback,
                     }, ensure_ascii=False, sort_keys=True)})
                     self._save_execution_snapshot(request, messages, observations, decisions,
@@ -1306,10 +1306,10 @@ class AgentRuntime:
                 'rejected_claims': [asdict(claim) if not isinstance(claim, dict) else claim for claim in claims],
                 'reason_codes': verification.get('reason_codes', []),
                 'requirements': verification.get('missing_evidence', []),
-                'instruction': 'text must be an exact substring of final_answer. Use an actual tool_call_id '
-                    'and same-call evidence_refs. Match claim_type to Observation status; found additionally '
-                    'requires nonempty contracted business evidence. References alone never prove a finding. '
-                    'Correct the answer or remove unsupported assertions; never rerun for binding alone.',
+                'instruction': 'text 必须与 final_answer 中的原文片段完全一致。'
+                    '使用实际观察到的 tool_call_id 和同一次调用的 evidence_refs。'
+                    'claim_type 须匹配观察到的状态。found 还须有符合契约的非空业务证据，单凭引用无法证明发现。'
+                    '修正答复或移除无证据的声明，不得仅为补充绑定而重跑工具。',
             },
         }
 
@@ -1322,7 +1322,7 @@ class AgentRuntime:
         *,
         model_tool_call_id: str,
     ) -> Iterator[AgentEvent]:
-        final_answer = "The requested tool call was rejected by the user; no tool execution occurred."
+        final_answer = "你已拒绝本次工具调用，工具未执行。"
         terminal = self._dynamic_terminal(
             request, "answer_generated", "completed", observations, decisions,
             final_answer=final_answer, reason_codes=("HUMAN_REJECTED_TOOL_CALL",),

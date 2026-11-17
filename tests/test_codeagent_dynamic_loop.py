@@ -580,8 +580,8 @@ def test_final_turn_is_reserved_for_grounded_answer_within_total_budget():
     assert result.stop_reason == 'completed'
     assert len(model.requests) == 3 and len(gateway.calls) == 2
     assert model.requests[-1]['tools'] == []
-    assert 'turn 3 of 3' in model.requests[-1]['messages'][0]['content']
-    assert 'final answer' in model.requests[-1]['messages'][0]['content']
+    assert '当前第 3 轮，最多 3 轮' in model.requests[-1]['messages'][0]['content']
+    assert '本轮只生成最终答复' in model.requests[-1]['messages'][0]['content']
 
 
 def test_final_turn_cannot_execute_a_model_tool_call_despite_no_tools_offered():
