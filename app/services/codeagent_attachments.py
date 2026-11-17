@@ -67,9 +67,10 @@ def configured_attachment_model(settings) -> dict | None:
             return None
     except ValueError:
         return None
+    # This endpoint comes from deployment settings, not attachment/model tool arguments.
+    # Match ordinary chat's support for HTTP services such as Ollama on a container network.
     if (not settings.model_has_api_key or url.scheme not in {"http", "https"}
-            or not url.hostname or url.username or url.password or url.query or url.fragment
-            or (url.scheme == "http" and url.hostname not in {"127.0.0.1", "localhost", "::1"})):
+            or not url.hostname or url.username or url.password or url.query or url.fragment):
         return None
     identity = {"provider": settings.model_provider_name, "model": settings.active_model_chat_model,
                 "endpoint": endpoint}

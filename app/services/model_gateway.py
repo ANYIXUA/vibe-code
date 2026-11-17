@@ -463,7 +463,9 @@ class ModelGateway:
             def redirect_request(self, req, fp, code, msg, headers, newurl):
                 return None
 
-        return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=timeout)
+        # Use deployment proxy/NO_PROXY settings just like ordinary chat, while keeping
+        # attachment requests pinned to their configured endpoint across redirects.
+        return urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout)
 
     # 兼容完整接口 URL 与相对路径，构造当前提供方的请求地址。
     def _endpoint(self, path: str) -> str:

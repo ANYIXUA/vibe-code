@@ -413,6 +413,128 @@ def test_attachment_search_has_no_false_hits_or_cross_file_neighbors():
     assert _search_parts(parts, "absent-marker") == []
 
 
+def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound_test_runtime, monkeypatch):
+    import json
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
+        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0})
+    model = ModelGateway(settings, session_factory=original.session_factory)
+    runtime = replace(original, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    draft = "通用建议：对同一文档的相邻块去重，并限制每个文档进入最终结果的块数。"
+    calls = []
+
+    def answer(request, **kwargs):
+        payload = json.loads(request.data)
+        calls.append(payload)
+        if len(calls) == 1:
+            content = draft
+        else:
+            assert payload["messages"][-2] == {"role": "assistant", "content": draft}
+            content = "问题来自 [F0P1]。" + draft
+        return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+    monkeypatch.setattr(model, "_open_attachment_request", answer)
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO("相邻块挤占前五名怎么办？".encode()), "问题.txt", "default", "alice")
+        task = code_agent.queue_codeagent_task(
+            code_agent.CodeAgentTaskRequest(file_id=file.id, query="请回答附件问题"), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert final["attachment_result"]["stop_reason"] == "completed", final
+        assert len(calls) == 2
+        assert draft in final["final_answer"]
+
+
+@pytest.mark.parametrize("via_proxy", [False, True])
+@pytest.mark.parametrize("http_status, expected_reason", [(200, "completed"), (401, "model_authentication"),
+                                                         (503, "model_unavailable"), (302, "model_http_error")])
+def test_attachment_real_http_transport_reports_provider_errors(
+        tmp_path, bound_test_runtime, monkeypatch, via_proxy, http_status, expected_reason):
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.model_call import ModelCall
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    requests = []
+
+    class Provider(BaseHTTPRequestHandler):
+        def do_POST(self):
+            requests.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            body = json.dumps({"choices": [{"message": {"content": "Known value is 42 [F0P1]."}}]}).encode()
+            self.send_response(http_status)
+            if http_status == 302:
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/unexpected")
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            address = f"http://127.0.0.1:{server.server_port}"
+            for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy", "NO_PROXY"):
+                monkeypatch.delenv(key, raising=False)
+            monkeypatch.setenv("no_proxy", "" if via_proxy else "*")
+            monkeypatch.setenv("http_proxy", address if via_proxy else "")
+            base_url = "http://model-service.invalid/v1" if via_proxy else address + "/v1"
+            original = bound_test_runtime
+            settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
+                "model_api_key": "fixture-key", "model_base_url": base_url, "model_max_retries": 0})
+            model = ModelGateway(settings, session_factory=original.session_factory)
+            runtime = replace(original, settings=settings, model_gateway=model)
+            Base.metadata.create_all(runtime.engine)
+            user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+            monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+            with bind_runtime(runtime), runtime.session_factory() as db:
+                file = store_attachment(db, settings, BytesIO(b"Known value is 42."), "notes.txt", "default", "alice")
+                task = code_agent.queue_codeagent_task(
+                    code_agent.CodeAgentTaskRequest(file_id=file.id, query="What is known?"), user, db)["task"]
+                assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+                db.expire_all()
+                final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+                assert final["attachment_result"]["stop_reason"] == expected_reason, final
+                assert len(requests) == 1
+                expected_path = base_url + "/chat/completions" if via_proxy else "/v1/chat/completions"
+                assert requests[0][0] == expected_path
+                assert "Known value is 42." in str(requests[0][1]["messages"])
+                ledger = db.query(ModelCall).filter_by(task_id=task["task_id"]).one()
+                if http_status != 200:
+                    assert final["attachment_result"]["model_error"]["status"] == http_status
+                    assert final["attachment_result"]["model_error"]["code"] == expected_reason
+                    assert expected_reason in final["final_answer"]
+                    assert ledger.http_status == http_status
+                    assert "fixture-key" not in str(final)
+                else:
+                    assert "Known value is 42 [F0P1]." in final["final_answer"]
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
 def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tmp_path, make_test_runtime):
     import asyncio
     from starlette.requests import Request
