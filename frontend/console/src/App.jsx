@@ -286,6 +286,7 @@ export default function App() {
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
   const pendingAttachment = attachmentDraft === undefined ? activeTask?.attachment : attachmentDraft;
+  const attachmentActionLabel = pendingAttachment ? "替换附件" : "添加附件";
   const attachmentExpired = pendingAttachment?.expired || (pendingAttachment?.expires_at
     && Date.parse(pendingAttachment.expires_at) <= Date.now());
   const submitLabel = activeTask ? "发送追问" : "提交并追踪";
@@ -972,8 +973,19 @@ export default function App() {
                   setAttachmentDraft({ file, filename: file.name });
                   setComposerError("");
                 }} />
-              <button type="button" className="composer-attach-button" disabled={!auth.token || !canSend || composerBusy}
-                onClick={() => attachmentInput.current?.click()}>{pendingAttachment ? "替换附件" : "添加附件"}</button>
+              <button
+                type="button"
+                className="composer-attach-button"
+                aria-label={attachmentActionLabel}
+                title={attachmentActionLabel}
+                disabled={!auth.token || !canSend || composerBusy}
+                onClick={() => attachmentInput.current?.click()}
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+              </button>
               <label className="sr-only" htmlFor="work-mode">工作模式</label>
               <select id="work-mode" value={workMode} onChange={(event) => setWorkMode(event.target.value)}>
                 {WORK_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
