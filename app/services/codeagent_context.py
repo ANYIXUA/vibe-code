@@ -28,6 +28,7 @@ class AgentContext:
     retrieval_degradations: tuple[dict[str, str], ...]
     compacted: bool
     estimated_tokens: int
+    external_web_evidence_refs: tuple[str, ...] = ()
 
 
 # 从真实工具观察与模型声明分别提取证据，再按预算组装受限上下文。
@@ -66,8 +67,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
         and observation.get("summary")
     ]
     source_types = _ordered_unique(
-        "external_web" if observation.get("tool_name") == "web_search_engine" else "project_tool"
-        for observation in observations
+        source for observation in raw_observations for source in _observation_source_types(observation)
     )
     context = AgentContext(
         user_goal=str(state.get("user_query") or state.get("user_goal") or "")[:4000],
@@ -97,6 +97,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
         retrieval_degradations=tuple(_retrieval_degradations(raw_observations)),
         compacted=len(observations) > 12 or len(str(state.get("user_query") or "")) > 4000,
         estimated_tokens=0,
+        external_web_evidence_refs=tuple(ref[:500] for ref in collect_external_web_evidence_refs(raw_observations)[-40:]),
     )
     return _fit_budget(context, budget)
 
@@ -109,6 +110,29 @@ def _observations(state: Mapping[str, object]) -> list[dict[str, object]]:
             if isinstance(report, dict):
                 candidates.extend(list(report.get("observations") or []))
     return [dict(item) for item in candidates if isinstance(item, dict)]
+
+
+def _observation_source_types(observation: Mapping[str, object]) -> list[str]:
+    if observation.get("status") not in {None, "success", "succeeded"}:
+        return []
+    result = observation.get("result")
+    if isinstance(result, dict) and result.get("status") == "not_found":
+        return []
+    tool_name = observation.get("tool_name") or observation.get("tool")
+    if tool_name == "web_search_engine":
+        return ["external_web"]
+    if tool_name == "deepresearch_retrieval" and isinstance(result, dict):
+        evidence = result.get("research_evidence") or result.get("retrieved_context")
+        if isinstance(evidence, list):
+            sources = [
+                "external_web" if item.get("source_type") == "web" else "project_tool"
+                for item in evidence if isinstance(item, dict) and item.get("citation")
+            ]
+            if sources:
+                return sources
+        if result.get("web_status") not in (None, "not_applicable"):
+            return []
+    return ["project_tool"]
 
 
 # 保留工具状态、证据引用和文件变更摘要，控制单条观察的上下文体积。
@@ -165,6 +189,30 @@ def collect_observed_evidence_refs(observations: Iterable[Mapping[str, object]])
         *(f"tool:{observation[key]}" for key in ("tool_call_id", "model_tool_call_id")
           for observation in trace if observation.get(key)),
     ])
+
+
+def collect_external_web_evidence_refs(observations: Iterable[Mapping[str, object]]) -> list[str]:
+    refs: list[str] = []
+    for observation in observations:
+        if observation.get("status") not in {"success", "succeeded"} or observation.get("trust") == "blocked":
+            continue
+        result = observation.get("result")
+        if not isinstance(result, dict) or result.get("status") == "not_found":
+            continue
+        tool_name = observation.get("tool_name") or observation.get("tool")
+        if tool_name == "web_search_engine":
+            refs.extend(collect_observed_evidence_refs((observation,)))
+        elif tool_name == "deepresearch_retrieval":
+            for name in ("research_evidence", "retrieved_context"):
+                items = result.get(name)
+                if isinstance(items, list):
+                    refs.extend(_evidence_refs([
+                        item for item in items if isinstance(item, dict) and item.get("source_type") == "web"
+                    ]))
+            if set(_observation_source_types(observation)) == {"external_web"}:
+                refs.extend(f"tool:{observation[key]}" for key in ("tool_call_id", "model_tool_call_id")
+                            if observation.get(key))
+    return _ordered_unique(refs)
 
 
 # 递归提取结果中的引用、链接及证据标识，按出现顺序去重。

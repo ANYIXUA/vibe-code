@@ -261,6 +261,11 @@ class Settings(BaseSettings):
     rbac_enforced: bool = False
     rbac_policy_path: str = "config/rbac_policy.json"
 
+    web_research_enabled: bool = False
+    tavily_api_key: str = ""
+    web_research_max_requests: int = Field(default=4, ge=2, le=8)
+    web_research_max_sources: int = Field(default=3, ge=1, le=5)
+
     rag_node_enabled: bool = False
     rag_node_base_url: str = ""
     rag_node_timeout_seconds: int = 30

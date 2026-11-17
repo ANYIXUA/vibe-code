@@ -4,7 +4,9 @@ import re
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-from app.services.codeagent_context import AgentContext, collect_observed_evidence_refs
+from app.services.codeagent_context import (
+    AgentContext, collect_external_web_evidence_refs, collect_observed_evidence_refs,
+)
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
 from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims
 
@@ -151,10 +153,10 @@ def verify_completion(
                 actions.append(action)
 
     # 最终声明引用必须来自已观察到的工具证据，不能使用模型自行编造的引用。
-    claimed_refs = context.claimed_evidence_refs if claimed_evidence_refs is None else claimed_evidence_refs
+    claimed_refs = set(context.claimed_evidence_refs if claimed_evidence_refs is None else claimed_evidence_refs)
     observed_refs = (context.observed_evidence_refs if tool_observations is None else
                      collect_observed_evidence_refs(execution_observations))
-    unobserved_refs = sorted(set(claimed_refs) - set(observed_refs))
+    unobserved_refs = sorted(claimed_refs - set(observed_refs))
     if unobserved_refs:
         reasons.append("EVIDENCE_REF_NOT_OBSERVED")
         missing.extend(unobserved_refs)
@@ -212,7 +214,9 @@ def verify_completion(
             reasons.append("UNDISCLOSED_CONFLICT")
             contradictions.extend(str(item) for item in context.conflicts)
 
-    if context.source_types == ("external_web",):
+    web_refs = (context.external_web_evidence_refs if tool_observations is None else
+                collect_external_web_evidence_refs(execution_observations))
+    if context.source_types == ("external_web",) or (claimed_refs and claimed_refs.issubset(web_refs)):
         project_fact_claim = any(
             phrase in answer_lower for phrase in ("project code", "this project", "repository code")
         ) or any(phrase in answer for phrase in ("项目代码", "本项目", "仓库代码"))

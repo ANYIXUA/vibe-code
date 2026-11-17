@@ -229,7 +229,8 @@ _RAW_MCP_TOOL_DEFINITIONS = [
         description=(
             "Run the CodeAgent DeepResearch retrieval gate and return evidence quality. "
             "This is the only external RAG path. retrieval_scopes is optional and is "
-            "deterministically inferred when omitted; exact declared scopes are preferred."
+            "deterministically inferred when omitted; exact declared scopes are preferred. "
+            "Use the explicit web scope for public web evidence."
         ),
         input_schema={
             "type": "object",
@@ -934,6 +935,8 @@ def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
         result["summary"] = "RAG vector or rerank stage degraded."
     else:
         result["summary"] = "DeepResearch retrieval completed."
+    if result.get("web_status") in {"unavailable", "disabled", "bad_response"}:
+        result["summary"] += " Public web retrieval was unavailable."
     return result
 
 

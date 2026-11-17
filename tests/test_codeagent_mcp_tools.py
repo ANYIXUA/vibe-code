@@ -153,6 +153,7 @@ def test_deepresearch_schema_allows_inferred_scopes_and_rejects_unknown_values()
         "code",
         "code_symbols",
         "call_graph",
+        "web",
     }
 
 

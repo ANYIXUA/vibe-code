@@ -8,7 +8,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.core.runtime import get_runtime
+from app.services.codeagent_web_provider import WebSearchError, retrieve_web
 from app.services.rag_knowledge_client import RAGKnowledgeClient, RAGNodeSettings
+
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +77,8 @@ class RetrievalBatch:
     rag_degradation_reason: str | None = None
     rag_trace: dict[str, object] = field(default_factory=dict)
     fallback_strategy: str | None = None
+    web_status: str = "not_applicable"
+    web_degradation_reason: str | None = None
 
 
 # 读取当前运行时配置，创建携带租户与权限标签的 RAG 客户端。
@@ -332,7 +336,7 @@ def _merge_domain_hits(
     return selected[:top_k]
 
 
-# 按检索范围组合外部 RAG 与本地检索，保留降级状态和回退策略。
+# 按范围组合 Web、外部 RAG、本地检索。
 def retrieve_context_batch_for_scopes(
     query: str,
     retrieval_scopes: list[str],
@@ -342,59 +346,117 @@ def retrieve_context_batch_for_scopes(
 ) -> RetrievalBatch:
     normalized_top_k = max(1, int(top_k))
     scopes = set(retrieval_scopes)
-    if _has_code_hint(query):
+
+    # 纯 Web 检索不自动扩展为本地代码检索
+    if _has_code_hint(query) and scopes != {"web"}:
         scopes |= {"code", "code_symbols"}
+
     knowledge_active = bool(scopes & RAG_KNOWLEDGE_SCOPES)
     local_active = bool(scopes & LOCAL_RETRIEVAL_SCOPES)
+    web_active = "web" in scopes
 
+    # 1. 外部 RAG
     rag_status = "not_applicable"
     rag_reason: str | None = None
     rag_trace: dict[str, object] = {}
     rag_hits: list[dict[str, object]] = []
     rag_fail_open = True
+
     if knowledge_active:
         rag_client = get_rag_knowledge_client()
-        rag_fail_open = bool(getattr(rag_client.settings, "fail_open", True))
+        rag_fail_open = bool(
+            getattr(rag_client.settings, "fail_open", True)
+        )
+
         if allow_external_rag:
-            # 外部知识查询携带独立状态和轨迹，调用失败后仍需保留降级依据。
-            rag_result = rag_client.query(query, top_k=normalized_top_k)
+            rag_result = rag_client.query(
+                query, top_k=normalized_top_k
+            )
             rag_status = rag_result.status
             rag_reason = rag_result.degradation_reason
             rag_trace = dict(rag_result.trace)
             rag_hits = list(rag_result.hits)
 
+    # 2. 在线 Web 检索
+    web_hits: list[dict[str, object]] = []
+    web_status = "not_applicable"
+    web_reason: str | None = None
+
+    if web_active:
+        try:
+            web_hits = retrieve_web(query, top_k=normalized_top_k)
+            web_status = "ok" if web_hits else "empty"
+        except WebSearchError as exc:
+            web_status = exc.status
+            web_reason = str(exc)
+
+    # 3. 本地检索
     local_hits: list[dict[str, object]] = []
+
     if scopes & {"code", "code_symbols", "call_graph"}:
-        local_hits.extend(search_code(query, normalized_top_k))
+        local_hits.extend(
+            search_code(query, normalized_top_k)
+        )
+
     if "api_docs" in scopes:
-        local_hits.extend(search_api_docs(query, normalized_top_k))
+        local_hits.extend(
+            search_api_docs(query, normalized_top_k)
+        )
+
     outage_or_suppressed = knowledge_active and (
-        not allow_external_rag or rag_status in RAG_FAIL_OPEN_STATUSES
+        not allow_external_rag
+        or rag_status in RAG_FAIL_OPEN_STATUSES
     )
+
     fallback = outage_or_suppressed and rag_fail_open
     fail_closed = outage_or_suppressed and not rag_fail_open
-    # 只有允许回退时才补查本地文档；关闭回退策略仍保留独立的代码检索结果。
+
     if fallback:
-        local_hits.extend(search_docs(query, normalized_top_k))
-    if not knowledge_active and not local_active:
-        local_hits.extend(search_code(query, normalized_top_k))
-        local_hits.extend(search_docs(query, normalized_top_k))
+        local_hits.extend(
+            search_docs(query, normalized_top_k)
+        )
+
+    # 只有完全没有指定有效来源时才默认检索本地
+    if not knowledge_active and not local_active and not web_active:
+        local_hits.extend(
+            search_code(query, normalized_top_k)
+        )
+        local_hits.extend(
+            search_docs(query, normalized_top_k)
+        )
 
     sorted_local_hits = sorted(
         _dedupe_hits(local_hits),
         key=lambda item: float(item.get("score", 0.0)),
         reverse=True,
     )
-    # 分配两类来源的名额，避免某一类分数尺度压过另一类证据。
-    hits = _merge_domain_hits(rag_hits, sorted_local_hits, normalized_top_k)
+
+    # 4. 合并三个来源
+    rag_local_hits = _merge_domain_hits(
+        rag_hits,
+        sorted_local_hits,
+        normalized_top_k,
+    )
+
+    hits = _merge_domain_hits(
+        web_hits,
+        rag_local_hits,
+        normalized_top_k,
+    )
+
+    # 5. 返回结果
     return RetrievalBatch(
         hits=hits,
         rag_status=rag_status,
         rag_degradation_reason=rag_reason,
         rag_trace=rag_trace,
         fallback_strategy=(
-            "local_keyword" if fallback else "fail_closed" if fail_closed else None
+            "local_keyword" if fallback
+            else "fail_closed" if fail_closed
+            else None
         ),
+        web_status=web_status,
+        web_degradation_reason=web_reason,
     )
 
 

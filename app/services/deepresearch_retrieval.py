@@ -6,7 +6,9 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from app.core.runtime import get_runtime
 from app.services.codeagent_retrieval import RetrievalBatch, retrieve_context_batch_for_scopes
+from app.services.codeagent_web_provider import WEB_REQUESTS_PER_SEARCH
 from app.services.model_governance import current_model_context, remaining_execution_seconds
 
 
@@ -18,7 +20,7 @@ MIN_CITATION_COUNT = 2
 MIN_AVERAGE_CONFIDENCE = 0.55
 MIN_SUPPORT_CONFIDENCE = 0.45
 MAX_RESEARCH_ROUNDS = 3
-RAG_OUTAGE_STATUSES = {"unavailable", "disabled", "bad_response"}
+RETRIEVAL_OUTAGE_STATUSES = {"unavailable", "disabled", "bad_response"}
 RAG_STATUS_SEVERITY = {
     "not_applicable": 0,
     "ok": 1,
@@ -28,7 +30,7 @@ RAG_STATUS_SEVERITY = {
     "unavailable": 3,
 }
 ALLOWED_RETRIEVAL_SCOPES = frozenset(
-    {"docs", "standards", "schema", "api_docs", "code", "code_symbols", "call_graph"}
+    {"docs", "standards", "schema", "api_docs", "code", "code_symbols", "call_graph", "web"}
 )
 INFERRED_SCOPE_ORDER = (
     "code",
@@ -95,6 +97,9 @@ class DeepResearchState(TypedDict, total=False):
     rag_trace: dict[str, object]
     rag_attempted: bool
     fallback_strategy: str | None
+    web_status: str
+    web_degradation_reason: str | None
+    web_requests_remaining: int
 
 
 def _retrieve_batch(query: str, scopes: list[str], *, top_k: int, allow_external_rag: bool) -> RetrievalBatch:
@@ -105,8 +110,8 @@ def _retrieve_batch(query: str, scopes: list[str], *, top_k: int, allow_external
     return batch
 
 
-# 在多轮检索中保留最严重的 RAG 状态及其诊断、轨迹和回退信息。
-def _merge_rag_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[str, object]:
+# 跨轮保留 RAG 降级信息，并累计公网检索状态和请求预算。
+def _merge_retrieval_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[str, object]:
     current = str(state.get("rag_status") or "not_applicable")
     current_severity = RAG_STATUS_SEVERITY.get(current, 0)
     batch_severity = RAG_STATUS_SEVERITY.get(batch.rag_status, 0)
@@ -130,7 +135,16 @@ def _merge_rag_state(state: DeepResearchState, batch: RetrievalBatch) -> dict[st
         reason = batch.rag_degradation_reason or state.get("rag_degradation_reason")
         trace = dict(batch.rag_trace or state.get("rag_trace") or {})
         fallback = batch.fallback_strategy or state.get("fallback_strategy")
+    searched_web = batch.web_status != "not_applicable"
+    remaining_web_requests = state.get("web_requests_remaining", WEB_REQUESTS_PER_SEARCH)
+    prior_web_status = state.get("web_status", "not_applicable")
+    update_web_status = searched_web and not (prior_web_status == "ok" and batch.web_status == "empty")
     return {
+        "web_status": batch.web_status if update_web_status else prior_web_status,
+        "web_degradation_reason": (
+            batch.web_degradation_reason if update_web_status else state.get("web_degradation_reason")
+        ),
+        "web_requests_remaining": remaining_web_requests - (WEB_REQUESTS_PER_SEARCH if searched_web else 0),
         "rag_status": selected,
         "rag_degradation_reason": reason,
         "rag_trace": trace,
@@ -169,7 +183,15 @@ def resolve_retrieval_scopes(
 
 # 外部 RAG 已报告不可用后，阻止后续轮次重复请求该服务。
 def _allow_external_rag(state: DeepResearchState) -> bool:
-    return str(state.get("rag_status") or "") not in RAG_OUTAGE_STATUSES
+    return str(state.get("rag_status") or "") not in RETRIEVAL_OUTAGE_STATUSES
+
+
+def _active_scopes(state: DeepResearchState) -> list[str]:
+    scopes = state.get("retrieval_scopes", [])
+    if (state.get("web_requests_remaining", WEB_REQUESTS_PER_SEARCH) < WEB_REQUESTS_PER_SEARCH
+            or state.get("web_status") in RETRIEVAL_OUTAGE_STATUSES):
+        return [scope for scope in scopes if scope != "web"]
+    return scopes
 
 
 # 按引用或路径行号去重多轮检索上下文，保留首次出现顺序。
@@ -236,7 +258,7 @@ def initial_search_node(state: DeepResearchState) -> DeepResearchState:
     query = state.get("normalized_query") or state["user_query"]
     batch = _retrieve_batch(
         query,
-        state.get("retrieval_scopes", []),
+        _active_scopes(state),
         top_k=8,
         allow_external_rag=_allow_external_rag(state),
     )
@@ -247,7 +269,7 @@ def initial_search_node(state: DeepResearchState) -> DeepResearchState:
         "round_queries": [query],
         "retrieved_context": _dedupe_context(batch.hits),
         "max_rounds": state.get("max_rounds", MAX_RESEARCH_ROUNDS),
-        **_merge_rag_state(state, batch),
+        **_merge_retrieval_state(state, batch),
     }
 
 
@@ -310,9 +332,10 @@ def gap_analyzer_node(state: DeepResearchState) -> DeepResearchState:
     ]
     status = "sufficient" if not gaps and not conflicts else "insufficient"
     next_action = "complete"
-    if conflicts and not state.get("conflict_checked"):
+    can_search = bool(_active_scopes(state)) or not state.get("retrieval_scopes")
+    if can_search and conflicts and not state.get("conflict_checked"):
         next_action = "verify_conflicts"
-    elif gaps and int(state.get("current_round", 1)) < int(state.get("max_rounds", MAX_RESEARCH_ROUNDS)):
+    elif can_search and gaps and int(state.get("current_round", 1)) < int(state.get("max_rounds", MAX_RESEARCH_ROUNDS)):
         next_action = "replan"
     return {
         "evidence_score": evidence_score,
@@ -349,21 +372,25 @@ def replanner_node(state: DeepResearchState) -> DeepResearchState:
 def next_search_node(state: DeepResearchState) -> DeepResearchState:
     batch = _retrieve_batch(
         state["current_query"],
-        state.get("retrieval_scopes", []),
+        _active_scopes(state),
         top_k=8,
         allow_external_rag=_allow_external_rag(state),
     )
     merged = _dedupe_context(list(state.get("retrieved_context", [])) + batch.hits)
-    return {"retrieved_context": merged, **_merge_rag_state(state, batch)}
+    return {"retrieved_context": merged, **_merge_retrieval_state(state, batch)}
 
 
 # 围绕显式冲突再次检索，按是否召回结果记录核验状态。
 def conflict_verification_search_node(state: DeepResearchState) -> DeepResearchState:
     conflict_terms = " ".join(str(item.get("conflict_key") or "") for item in state.get("conflicts", []))
     query = f"{state['user_query']} {conflict_terms} conflict verification contradiction"
+    scopes = _active_scopes(state)
+    # 混合检索的冲突键可能含有内部路径或引用，只交给非公网来源核查。
+    if set(scopes) != {"web"}:
+        scopes = [scope for scope in scopes if scope != "web"]
     batch = _retrieve_batch(
         query,
-        state.get("retrieval_scopes", []),
+        scopes,
         top_k=6,
         allow_external_rag=_allow_external_rag(state),
     )
@@ -377,7 +404,7 @@ def conflict_verification_search_node(state: DeepResearchState) -> DeepResearchS
         "retrieved_context": _dedupe_context(list(state.get("retrieved_context", [])) + batch.hits),
         "conflicts": conflicts,
         "conflict_checked": True,
-        **_merge_rag_state(state, batch),
+        **_merge_retrieval_state(state, batch),
     }
 
 
@@ -457,6 +484,8 @@ def run_deepresearch_retrieval(
         "task_plan": task_plan or [],
         "max_rounds": MAX_RESEARCH_ROUNDS,
     }
+    if "web" in resolved_scopes:
+        initial_state["web_requests_remaining"] = get_runtime().settings.web_research_max_requests
     # 常规补检受配置轮数限制，冲突核验可额外执行一次；终态保留证据不足和冲突信息。
     final_state = build_deepresearch_retrieval_graph().invoke(initial_state)
     remaining_execution_seconds()
@@ -469,6 +498,8 @@ def run_deepresearch_retrieval(
         "conflicts": final_state.get("conflicts", []),
         "retrieval_quality": final_state.get("retrieval_quality", {"status": "insufficient"}),
         "rag_status": final_state.get("rag_status", "not_applicable"),
+        "web_status": final_state.get("web_status", "not_applicable"),
+        "web_degradation_reason": final_state.get("web_degradation_reason"),
         "rag_degradation_reason": final_state.get("rag_degradation_reason"),
         "rag_trace": final_state.get("rag_trace", {}),
         "rag_attempted": final_state.get("rag_attempted", False),
