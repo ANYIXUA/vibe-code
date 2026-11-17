@@ -8,6 +8,7 @@ import {
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 
 const GUEST_TOKEN_KEY = "codeagent.guestToken";
+const SESSION_EXPIRED_MESSAGE = "当前登录已失效，请重新登录。";
 const FINISHED_TASK_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 function readGuestToken() {
@@ -328,6 +329,16 @@ export default function App() {
     };
   }, [auth.state]);
 
+  // 只对当前会话提示重新登录，避免旧请求影响新会话。
+  function requireReauthentication(token) {
+    setAuth((current) => {
+      if (current.state !== "signed_in" || current.token !== token || current.sessionExpired) {
+        return current;
+      }
+      return { ...current, sessionExpired: true };
+    });
+  }
+
   // 为接口请求附加认证信息，并统一解析响应及错误。
   async function request(path, options = {}, tokenOverride = "") {
     const headers = { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
@@ -339,7 +350,12 @@ export default function App() {
     const response = await fetch(path, { ...options, headers });
     const body = await readJsonResponse(response);
     if (!response.ok) {
-      throw responseError(body, response.status);
+      const error = responseError(body, response.status);
+      if (token && response.status === 401 && error.code === "AUTH_UNAUTHORIZED") {
+        requireReauthentication(token);
+        error.message = SESSION_EXPIRED_MESSAGE;
+      }
+      throw error;
     }
     return body || {};
   }
@@ -683,7 +699,7 @@ export default function App() {
           message: `连接中断，正在从事件序号 ${resumeSequence} 继续。`,
         });
       },
-      onError: (error) => handleStreamError(error, stream),
+      onError: (error) => handleStreamError(error, stream, token),
       onEnd: (message) => {
         if (message.type === "stream_paused") setConfirmationOutcome("");
         finishActiveStream(stream);
@@ -735,9 +751,13 @@ export default function App() {
   }
 
   // 仅处理当前连接的错误，记录中断信息并释放连接引用。
-  function handleStreamError(error, stream = activeStream.current) {
+  function handleStreamError(error, stream, token) {
     if (activeStream.current !== stream) {
       return;
+    }
+    if (error.code === "AUTH_UNAUTHORIZED") {
+      requireReauthentication(token);
+      error.message = SESSION_EXPIRED_MESSAGE;
     }
     appendEvent({
       event: "connection_error",
@@ -893,6 +913,12 @@ export default function App() {
 
   return (
     <main className="agent-console-shell" ref={consoleShell}>
+      <SessionExpiredDialog
+        open={Boolean(auth.sessionExpired)}
+        hasDraft={Boolean(query.trim() || attachmentDraft)}
+        onDismiss={() => setAuth((current) => ({ ...current, sessionExpired: false }))}
+        onLogin={handleLogout}
+      />
       <header className="console-topbar">
         <div className="console-brand-lockup">
           <span aria-hidden="true">CA</span>
@@ -1032,7 +1058,7 @@ export default function App() {
               {canUpload ? (
                 <>
                   <input type="file" hidden ref={attachmentInput}
-                    accept=".txt,.md,.log,.py,.js,.ts,.json,.yaml,.yml,.csv,.pdf,.docx,.xlsx,.zip"
+                    accept=".txt,.md,.log,.py,.js,.ts,.java,.go,.json,.yaml,.yml,.csv,.pdf,.docx,.xlsx,.zip"
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       event.target.value = "";
@@ -1134,6 +1160,42 @@ export default function App() {
         </aside>
       </section>
     </main>
+  );
+}
+
+function SessionExpiredDialog({ open, hasDraft, onDismiss, onLogin }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (open) {
+      dialog.showModal();
+    } else {
+      dialog.close();
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="session-expired-dialog"
+      aria-labelledby="session-expired-title"
+      aria-describedby="session-expired-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        onDismiss();
+      }}
+    >
+      <h2 id="session-expired-title">登录已失效</h2>
+      <p id="session-expired-description">
+        请重新登录后再继续使用 CodeAgent。
+        {hasDraft ? "前往登录会清除当前未发送的内容。" : null}
+      </p>
+      <div className="session-expired-actions">
+        <button type="button" className="text-button" onClick={onDismiss}>暂不登录</button>
+        <button type="button" onClick={onLogin}>前往登录</button>
+      </div>
+    </dialog>
   );
 }
 

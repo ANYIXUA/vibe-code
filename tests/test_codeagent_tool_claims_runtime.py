@@ -1,6 +1,6 @@
 """在真实 Runtime / SQLite 账本与 checkpoint 上验证声明门禁。"""
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 
 import pytest
@@ -45,6 +45,35 @@ class RecordingModel(ScriptedModel):
     def chat_with_tools(self, **kwargs):
         self.histories.append(deepcopy(kwargs["messages"]))
         return super().chat_with_tools(**kwargs)
+
+
+def test_runtime_saves_python_example_without_a_tool_call(durable_task):
+    db, task, request = durable_task
+    query = "用python写一个快速排序"
+    task.topic = query
+    db.commit()
+    answer = (
+        "下面用 Python 实现快速排序。\n\n"
+        "```python\n"
+        "def quicksort(values):\n"
+        "    if len(values) <= 1:\n"
+        "        return list(values)\n"
+        "    pivot = values[0]\n"
+        "    left = [value for value in values[1:] if value < pivot]\n"
+        "    right = [value for value in values[1:] if value >= pivot]\n"
+        "    return quicksort(left) + [pivot] + quicksort(right)\n"
+        "```"
+    )
+    response = ModelAgentResponse(ModelGateway._parse_agent_decision({"content": answer}), "test", {})
+    runtime = AgentRuntime(gateway=ToolPolicyGateway(db=db), model=ScriptedModel([response]), max_turns=1)
+
+    result = runtime.execute(replace(request, query=query))
+
+    assert result.stop_reason == "completed"
+    db.refresh(task)
+    assert task.status == "completed"
+    assert task.final_report == answer
+    assert db.query(CodeAgentToolCall).count() == 0
 
 
 def test_runtime_repairs_undeclared_assertion_without_reexecuting_tool(durable_task):

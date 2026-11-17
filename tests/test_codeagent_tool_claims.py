@@ -86,6 +86,15 @@ def verify(answer, observations=(), claims=(), *, budget=4000):
     "I have successfully executed `search_code`.", "search_code returned matching results.",
     "我通过 log_query 工具查询发现错误。", "我通过日志查询工具发现错误。",
     "我通过 made_up_search 查询发现 Index。",
+    "我使用 Python 工具实现了快速排序。",
+    "我用工具 Python 实现了快速排序。",
+    "我使用 Python 编写并运行了快速排序程序。",
+    "我用 Python 编写快速排序然后运行了程序。",
+    "I used Python to write and run the quicksort example.",
+    "我使用 Python 编写了快速排序，并运行了程序。",
+    "“我使用 Python 编写了快速排序，并运行了程序。”",
+    "I used Python to write the quicksort program, and then ran it.",
+    "我已运行 pytest 并确认测试通过。",
     "我通过search_code查询发现Index。", "我已经调用search_code。",
     "我通过`search_code`查到Index。",
     "I did not know the cause so I used search_code and found Index.",
@@ -96,6 +105,21 @@ def test_unbound_natural_language_tool_assertions_are_rejected(answer):
     assert not result.accepted
     assert "TOOL_CLAIM_NOT_DECLARED" in result.reason_codes
     assert "correct_tool_claims_or_collect_evidence" in result.required_next_actions
+
+
+@pytest.mark.parametrize("answer", [
+    "下面用 Python 实现快速排序。",
+    "下面使用 **Python** 编写快速排序。",
+    "下面用 `Python 3` 写一个快速排序。",
+    "下面用Python3实现快速排序。",
+    "我使用了 Python 实现快速排序。",
+    "我使用 Python 编写了快速排序，但没有运行代码。",
+    "示例：“我使用 Python 编写了快速排序，并运行了程序。”",
+    "这个示例使用 TypeScript 实现快速排序。",
+    "I used Python to implement quicksort in this example.",
+])
+def test_programming_language_in_code_example_is_not_a_tool_claim(answer):
+    assert verify(answer).accepted
 
 
 @pytest.mark.parametrize("answer", [

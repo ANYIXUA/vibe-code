@@ -68,6 +68,19 @@ _CODE_ROLE_AFTER = re.compile(
     r"\b(?:function|method|field|attribute|parameter)\b)", re.I,
 )
 _CODE_ROLE_BEFORE = re.compile(r"(?:函数|方法|字段|属性|参数|\b(?:function|method|field|attribute|parameter))\s*[`*]*\s*$", re.I)
+_PROGRAMMING_LANGUAGES = frozenset({
+    "python", "python2", "python3", "javascript", "typescript", "java", "go", "rust", "ruby", "php", "kotlin", "swift",
+})
+_LANGUAGE_USE_BEFORE = re.compile(r"(?:(?:使用|通过|(?<![使引])用)(?:了|过)?|\bused)\s*[`*]*\s*$", re.I)
+_CODE_AUTHORING_AFTER = re.compile(
+    r"^\s*(?:\d+(?:\.\d+)*\s*)?[`*]*\s*"
+    r"(?:(?:(?:语言|代码)\s*)?(?:来\s*)?(?:实现|编写|写)|to\s+(?:implement|write|code)\b)", re.I,
+)
+_CODE_EXECUTION_AFTER = re.compile(
+    r"(?:并且?|然后|随后|后又|还)\s*(?:实际|成功)?\s*(?:执行|运行|调用)|"
+    r"\b(?:and|then)\s+(?:then\s+)?(?:run|ran|execute|executed|call|called|invoke|invoked)\b", re.I,
+)
+_CODE_EXECUTION_CONTINUATION = re.compile(r"[,，][ \t]*(?:" + _CODE_EXECUTION_AFTER.pattern + ")", re.I)
 _EXPLICIT_NAME = re.compile(
     _CHINESE_TOOL_VERB + rf"(?:了|过)?\s*(?:工具\s*)?[`*]*\s*({_NAME}){_NAME_END}|"
     rf"\b(?:used|called|executed|ran|queried|searched|invoked)\s+(?:the\s+)?(?:tool\s+)?[`*]*\s*({_NAME}){_NAME_END}|"
@@ -276,9 +289,16 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
                     if (_NONASSERTION_BEFORE.search(before) or _NONASSERTION_AFTER.search(after)
                             or _SUGGESTED_EXAMPLE.search(before)):
                         continue
-                    if mention.group().casefold() not in registered_names:
+                    name = mention.group().casefold()
+                    if name not in registered_names:
                         if (_CODE_ROLE_AFTER.search(after) or _CODE_ROLE_BEFORE.search(before)
                                 or not (_TOOL_NAME_BEFORE.search(before) or _TOOL_NAME_AFTER.search(after))):
+                            continue
+                        # 语言只用于描述代码写法时，无需绑定工具调用。显式执行仍须核验。
+                        if (name in _PROGRAMMING_LANGUAGES and _LANGUAGE_USE_BEFORE.search(before)
+                                and _CODE_AUTHORING_AFTER.match(after) and not _ACTUAL_ACTION.search(after)
+                                and not _CODE_EXECUTION_AFTER.search(part.group(), left + mention.end())
+                                and not _CODE_EXECUTION_CONTINUATION.match(visible, sentence.end())):
                             continue
                     local = before + after
                     if not (_EXECUTED.search(local) or _FOUND.search(after) or _SUCCEEDED.search(after)):

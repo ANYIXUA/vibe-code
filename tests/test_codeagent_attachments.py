@@ -458,6 +458,177 @@ def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound
         assert draft in final["final_answer"]
 
 
+@pytest.fixture
+def code_attachment_conversation(tmp_path, bound_test_runtime, monkeypatch):
+    import json
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    settings = bound_test_runtime.settings.model_copy(update={
+        "codeagent_attachment_root": str(tmp_path),
+        "model_api_key": "fixture-key",
+        "model_base_url": "https://fixture.invalid/v1",
+        "model_max_retries": 0,
+    })
+    model = ModelGateway(settings, session_factory=bound_test_runtime.session_factory)
+    runtime = replace(bound_test_runtime, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    calls = []
+    replies = []
+
+    def respond(request, **kwargs):
+        payload = json.loads(request.data)
+        calls.append(payload)
+        message = replies.pop(0) if len(replies) > 1 else replies[0]
+        return BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
+
+    monkeypatch.setattr(model, "_open_attachment_request", respond)
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        def run(query, *messages, parent=None, replacement=False, contents=None, filename=None):
+            replies[:] = messages
+            if parent is None or replacement:
+                if contents is None:
+                    contents = b'from fastapi import FastAPI\napp = FastAPI()\n@app.get("/ready")\ndef ready():\n    return {"ready": True}\n'
+                filename = filename or ("replacement.py" if replacement else "private.py")
+                file = store_attachment(db, settings, BytesIO(contents), filename, "default", "alice")
+            if parent is None:
+                queued = code_agent.queue_codeagent_task(
+                    code_agent.CodeAgentTaskRequest(query=query, file_id=file.id), user, db)
+            else:
+                fields = {"file_id": file.id} if replacement else {}
+                queued = code_agent.fork_codeagent_task(parent,
+                    code_agent.ForkCodeAgentTaskRequest(query=query, **fields), user, db)
+            task_id = queued["task"]["task_id"]
+            assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
+            db.expire_all()
+            return code_agent.get_codeagent_task(task_id, user, db)["task"]
+
+        yield run, calls
+
+
+@pytest.mark.parametrize(("filename", "contents", "source_line", "explanation", "location"), [
+    ("private.py", None, '@app.get("/ready")',
+     "这段 Python 代码创建 FastAPI 应用，并提供 GET /ready 就绪检查。", "第 1–5 行"),
+    ("Ready.JAVA", b"final class Ready {\n    boolean check() { return true; }\n}\n",
+     "boolean check()", "这个 Java 类的 check 方法返回 true。", "第 1–3 行"),
+    ("ready.go", b"package health\n\nfunc Ready() bool { return true }\n",
+     "func Ready() bool", "这个 Go 包提供返回 true 的 Ready 函数。", "第 1–3 行"),
+])
+def test_uploaded_source_can_explain_code_with_structured_source_refs(
+        code_attachment_conversation, filename, contents, source_line, explanation, location):
+    import json
+
+    run, calls = code_attachment_conversation
+    draft = {"action": "finish", "decision_summary": "解释已上传的源码", "reason_codes": [],
+             "final_answer": explanation, "evidence_refs": ["F0P1"]}
+    result = run("这个代码是干什么的？", {"content": json.dumps(draft)}, contents=contents, filename=filename)
+
+    payload = json.loads(calls[0]["messages"][1]["content"])
+    assert source_line in payload["untrusted_evidence"][0]["text"]
+    assert result["attachment_result"]["stop_reason"] == "completed"
+    assert explanation in result["final_answer"]
+    assert result["attachment_result"]["sources"] == [
+        {"ref": "F0P1", "file": filename, "location": location}
+    ]
+    assert len(calls) == 1
+
+
+def test_python_followup_receives_previous_answer_only_for_same_attachment(code_attachment_conversation):
+    import json
+
+    run, calls = code_attachment_conversation
+    question = "这个代码是干什么的？"
+    answer = "它定义了一个就绪检查接口 GET /ready。[F0P1]"
+    first = run(question, {"content": answer})
+    preview = run("", parent=first["task_id"])
+    assert preview["attachment_result"]["stop_reason"] == "awaiting_user_intent"
+    followup = run("你刚才说的那个接口返回什么？", {"content": "它返回 ready 为 true。[F0P1]"},
+                   parent=preview["task_id"])
+    assert followup["attachment_result"]["stop_reason"] == "completed"
+    payload = json.loads(calls[-1]["messages"][1]["content"])
+    assert payload["untrusted_conversation_history"] == [{"question": question, "answer": answer}]
+    assert "private.py" not in calls[-1]["messages"][1]["content"]
+
+    run("这个文件做什么？", {"content": "它提供就绪检查。[F0P1]"},
+        parent=followup["task_id"], replacement=True)
+    assert "untrusted_conversation_history" not in json.loads(calls[-1]["messages"][1]["content"])
+
+
+def test_python_followup_can_read_late_source_even_with_long_history(code_attachment_conversation):
+    import json
+
+    run, calls = code_attachment_conversation
+    contents = b"".join(f"# file line {i:03} ".encode() + b"x" * 63 + b"\n" for i in range(105))
+    first = run("这个代码是干什么的？", {"content": "This is a Python attachment. " * 90 + "[F0P1]"},
+                contents=contents)
+    more = {"tool_calls": [{"id": "late-part", "type": "function", "function": {
+        "name": "read_attachment_parts", "arguments": '{"refs":["F0P7"]}'}}]}
+    followup = run("你刚才说的文件结尾是什么？", more, {"content": "结尾仍然是注释。[F0P7]"}, parent=first["task_id"])
+
+    assert json.loads(calls[1]["messages"][1]["content"])["untrusted_conversation_history"]
+    assert followup["attachment_result"]["stop_reason"] == "completed"
+    assert followup["attachment_result"]["sources"][0]["ref"] == "F0P7"
+
+
+@pytest.mark.parametrize(("reply", "reason"), [
+    ({"content": "它提供就绪检查。"}, "attachment_model_missing_citation"),
+    ({"content": "它提供就绪检查。[F0P999]"}, "attachment_model_invalid_citation"),
+    ({"tool_calls": [{"id": "bad-call", "type": "function", "function": {
+        "name": "read_attachment_parts", "arguments": '{"refs":["F0P999"]}'}}]},
+     "attachment_model_invalid_tool_call"),
+])
+def test_attachment_fallback_identifies_why_answer_was_rejected(code_attachment_conversation, reply, reason):
+    run, _ = code_attachment_conversation
+    result = run("这段代码做什么？", *([reply] * 4))
+    assert result["attachment_result"]["stop_reason"] == reason
+    assert result["attachment_result"]["partial_result"]
+    assert "附件概览" in result["final_answer"]
+    assert "F0P999" not in result["final_answer"]
+
+
+def test_attachment_rejects_invalid_structured_ref_even_with_valid_inline_ref(code_attachment_conversation):
+    import json
+
+    run, _ = code_attachment_conversation
+    draft = {"action": "finish", "decision_summary": "解释已上传的源码", "reason_codes": [],
+             "final_answer": "它提供就绪检查。[F0P1]", "evidence_refs": ["F0P999"]}
+    result = run("这段代码做什么？", {"content": json.dumps(draft)})
+
+    assert result["attachment_result"]["stop_reason"] == "attachment_model_invalid_citation"
+    assert "它提供就绪检查。" not in result["final_answer"]
+
+
+def test_attachment_can_repair_citations_when_previous_draft_exceeds_budget(code_attachment_conversation):
+    run, calls = code_attachment_conversation
+    draft = "未引用的长答复。" * 2000
+    answer = "它提供就绪检查。[F0P1]"
+    result = run("这段代码做什么？", {"content": draft}, {"content": answer})
+
+    assert result["attachment_result"]["stop_reason"] == "completed"
+    assert answer in result["final_answer"]
+    assert len(calls) == 2
+    assert all(draft not in message["content"] for message in calls[1]["messages"])
+
+
+def test_attachment_recovers_from_malformed_model_tool_arguments(code_attachment_conversation):
+    run, calls = code_attachment_conversation
+    broken = {"tool_calls": [{"id": "malformed", "type": "function", "function": {
+        "name": "read_attachment_parts", "arguments": "not JSON"}}]}
+    answer = "它提供就绪检查。[F0P1]"
+    result = run("这段代码做什么？", broken, {"content": answer})
+
+    assert result["attachment_result"]["stop_reason"] == "completed"
+    assert answer in result["final_answer"]
+    assert len(calls) == 2
+
+
 @pytest.mark.parametrize("via_proxy", [False, True])
 @pytest.mark.parametrize("http_status, expected_reason", [(200, "completed"), (401, "model_authentication"),
                                                          (503, "model_unavailable"), (302, "model_http_error")])
@@ -644,6 +815,52 @@ def test_zip_worker_keeps_supported_entries_and_reports_skips(tmp_path, bound_te
             ("folder/note.txt", "parsed"), ("unknown.bin", "skipped"),
         ]
         assert "useful text" in final["final_answer"]
+
+
+def test_zip_worker_reopens_legacy_cache_for_newly_supported_sources(tmp_path, bound_test_runtime, monkeypatch):
+    import json
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.services.codeagent_attachments import attachment_directory, store_attachment
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    runtime = replace(original, settings=original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path)}))
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    sources = {"java/Ready.java": b"final class Ready {}\n", "go/ready.go": b"package health\n"}
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        for name, content in sources.items():
+            archive.writestr(name, content)
+    data.seek(0)
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, runtime.settings, data, "source.zip", "default", "alice")
+        folder = attachment_directory(runtime.settings, file.id)
+        legacy = folder / "1-zip"
+        legacy.mkdir()
+        entries = [
+            {"name": name, "entry": str(index), "kind": None, "error": "unsupported_file_type",
+             "sha256": sha256(content).hexdigest()}
+            for index, (name, content) in enumerate(sources.items())
+        ]
+        (legacy / "result.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
+
+        queued = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id), user, db)
+        task_id = queued["task"]["task_id"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task_id, user, db)["task"]
+        assert [(item["name"], item["kind"], item["status"]) for item in final["attachment_result"]["entries"]] == [
+            ("java/Ready.java", "java", "parsed"), ("go/ready.go", "go", "parsed"),
+        ]
+        assert final["attachment_result"]["sources"] == [
+            {"ref": "F1P1", "file": "java/Ready.java", "location": "第 1–1 行"},
+            {"ref": "F2P1", "file": "go/ready.go", "location": "第 1–1 行"},
+        ]
 
 
 def test_worker_rejects_parser_output_link(tmp_path):

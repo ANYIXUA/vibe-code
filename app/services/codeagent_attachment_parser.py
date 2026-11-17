@@ -13,12 +13,14 @@ from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
 
-TEXT_TYPES = frozenset({"txt", "md", "log", "py", "js", "ts", "json", "yaml", "csv"})
+TEXT_TYPES = frozenset({"txt", "md", "log", "py", "js", "ts", "java", "go", "json", "yaml", "csv"})
 SUPPORTED_TYPES = TEXT_TYPES | {"pdf", "docx", "xlsx", "zip"}
 MAX_FILE = 20 * 1024 * 1024
 MAX_ZIP = 100 * 1024 * 1024
 MAX_TEXT = 200_000
 PARSER_VERSION = "1"
+# 增加 ZIP 内可识别的文件类型时，刷新旧清单。
+ZIP_MANIFEST_VERSION = "2"
 PART_LENGTH = 1200
 XML_LIMIT = 16 * 1024 * 1024
 WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
