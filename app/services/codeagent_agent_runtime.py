@@ -43,6 +43,7 @@ from app.services.model_gateway import (
 )
 from app.services.model_errors import ModelProtocolError
 from app.services.codeagent_verifier import (
+    PARTIAL_COMPLETION_DISCLOSURES,
     RAG_DEGRADED_DISCLOSURE,
     RAG_FAIL_CLOSED_DISCLOSURE,
     RAG_UNAVAILABLE_DISCLOSURE,
@@ -396,8 +397,12 @@ class AgentRuntime:
             # 依据实际工具证据评估进展，决定延长探索还是进入只生成答复的收尾轮。
             self._loop_status = assess_turn(self._loop_policy, turn, observations, decisions, progress=loop_progress)
             finalization_reason = self._loop_status['finalization_reason']
-            claim_correction_only = bool(decisions and (decisions[-1].get('claim_correction_only')
-                or decisions[-1].get('duplicate_correction_scheduled')))
+            previous_decision = decisions[-1] if decisions else {}
+            duplicate_finalization = previous_decision.get('duplicate_correction_scheduled')
+            if duplicate_finalization:
+                finalization_reason = 'duplicate_tool_call'
+            claim_correction_only = bool(previous_decision.get('claim_correction_only')
+                or (duplicate_finalization and any(item.get('verification_rejected') for item in decisions)))
             try:
                 model_started_at = self.clock()
                 replaying_decision = pending_decision is not None
@@ -446,12 +451,13 @@ class AgentRuntime:
                                 self._entity_memories = [m for m in self._entity_memories if m['id'] in visible_ids]
                                 db.rollback()
                         final_turn = finalization_reason is not None or claim_correction_only
+                        prompt_reason = finalization_reason or ('verifier_correction' if claim_correction_only else None)
                         budget_notice = prompts.render_budget_notice(
                             turn=turn,
                             max_turns=self.max_turns,
                             turn_limit=self._loop_status['turn_limit'],
                             no_progress_count=self._loop_status['no_progress_count'],
-                            finalization_reason=finalization_reason,
+                            finalization_reason=prompt_reason,
                         )
                         # 上下文只是本次推理的临时投影，不能回写为完整执行记录。
                         referenced_ids = {
@@ -459,15 +465,17 @@ class AgentRuntime:
                             for ref in (decisions[-1].get('evidence_refs', []) if decisions else [])
                             if str(ref).startswith('tool:')
                         }
+                        completion_messages = self._completion_messages(
+                            messages, finalization_prompt=budget_notice if final_turn else None)
                         model_messages = self._run_context_builder.build_context({
                             'task': request.query,
-                            'messages': self._completion_messages(messages),
+                            'messages': completion_messages,
                             'conversation_history': self._conversation_history,
                             'entity_memories': self._entity_memories,
                             'relevant_tool_results': [item for item in observations
                                 if item.get('tool_call_id') in referenced_ids
                                 or item.get('model_tool_call_id') in referenced_ids],
-                        }, budget_notice=budget_notice, final_turn=final_turn)
+                        }, budget_notice='' if final_turn else budget_notice, final_turn=final_turn)
                         if self.settings.codeagent_completion_envelope_v1:
                             yield self._event('completion_envelope_prepared', 'answer',
                                 'Prepared the opt-in final-answer protocol in the existing inference call.',
@@ -662,13 +670,7 @@ class AgentRuntime:
                         final_answer=str(decision.final_answer or '') if self.settings.codeagent_response_guard else '',
                     )
                     return
-                final_answer = self._apply_rag_disclosure(
-                    str(decision.final_answer or ""),
-                    observations,
-                )
-                if finalization_only and finalization_reason in {'no_progress', 'soft_turn_limit'}:
-                    final_answer = ('执行因未获得足够的新增证据而收尾；以下答复仅基于已有证据，'
-                                    '未确认事项仍需核查。\n\n' + final_answer)
+                final_answer = self._apply_rag_disclosure(str(decision.final_answer or ""), observations)
                 # 将模型提出的结论与实际工具事实核对，验证失败不能报告任务成功。
                 verification = self._verify_dynamic_completion(
                     request,
@@ -762,11 +764,20 @@ class AgentRuntime:
                         verification=verification_payload,
                     )
                     return
+                disclosures = []
+                if finalization_only and finalization_reason in {'no_progress', 'soft_turn_limit'}:
+                    disclosures.append('执行因新增证据不足而收尾，未确认事项仍需核查。')
+                disclosures.extend(PARTIAL_COMPLETION_DISCLOSURES[note] for note in verification.notes
+                                   if note in PARTIAL_COMPLETION_DISCLOSURES)
+                partial_result = bool(disclosures)
+                if partial_result:
+                    final_answer += '\n\n' + ''.join(disclosures)
                 yield self._event(
                     "verification_passed",
                     "verifier",
-                    "Completion verification passed.",
+                    "Existing evidence was checked with open items." if partial_result else "Completion verification passed.",
                     verification=verification_payload,
+                    partial_result=partial_result,
                     turn=turn,
                 )
                 terminal = self._dynamic_terminal(
@@ -777,7 +788,8 @@ class AgentRuntime:
                 yield self._event(
                     "answer_generated",
                     "answer",
-                    "A grounded final answer is ready.",
+                    "A partial answer is ready." if partial_result else "A grounded final answer is ready.",
+                    partial_result=partial_result,
                     final_answer=terminal.payload['result']['final_report'],
                     reason_codes=terminal.payload['result']['reason_codes'],
                     evidence_refs=(list(decision.evidence_refs) if terminal.payload['result'].get(
@@ -808,25 +820,20 @@ class AgentRuntime:
                 return
             fingerprint = self._tool_fingerprint(tool_call.name, tool_call.arguments)
             if tool_call.id in seen_call_ids or fingerprint in seen_fingerprints:
-                verifier_rejected = any(item.get('verification_rejected') for item in decisions)
-                already_corrected = any(item.get('duplicate_correction_scheduled') for item in decisions)
-                if (verifier_rejected and not already_corrected and not finalization_only
-                        and turn < self._loop_status['turn_limit']):
-                    # Reject the duplicate before the gateway. No new ledger entry,
-                    # approval or external operation is created by this correction.
+                if turn < self._loop_status['turn_limit']:
+                    # 拒绝重复执行，并持久化下一轮只整理现有答复的约束。
                     decision_record['duplicate_correction_scheduled'] = True
-                    previous = next(item for item in reversed(decisions[:-1]) if item.get('verification_rejected'))
+                    previous = next((item for item in reversed(decisions[:-1]) if item.get('verification_rejected')), None)
+                    claim_feedback = (self._claim_feedback(observations, previous.get('tool_claims', []), {})
+                                      if previous is not None else {})
                     messages.append({'role': 'user', 'content': json.dumps({
                         'duplicate_tool_correction': 'Repeated invocation was blocked and did not execute.',
-                        'instruction': 'Return a finish decision correcting final_answer and tool_claims using '
-                            'existing Observations. Do not call any tool. Disclose actual failed/blocked results; '
-                            'never promote empty or failed results to findings.',
-                        **self._claim_feedback(observations, previous.get('tool_claims', []), {}),
+                        **claim_feedback,
                     }, ensure_ascii=False, sort_keys=True)})
                     self._save_execution_snapshot(request, messages, observations, decisions,
                         turn + 1, started_at, None, 'duplicate_feedback')
                     yield self._event('duplicate_tool_call_blocked', 'agent_runtime',
-                        'Duplicate tool request blocked; one finish-only correction remains.', turn=turn)
+                        'Duplicate tool request blocked; preparing a final answer from existing results.', turn=turn)
                     continue
                 yield self._dynamic_terminal(
                     request,
@@ -1045,7 +1052,7 @@ class AgentRuntime:
                     correction_budget_remaining=int(decisions[-1]['correction_scheduled'])))
             if phase == 'duplicate_feedback':
                 events.append(self._event('duplicate_tool_call_blocked', 'agent_runtime',
-                    'Duplicate tool request blocked; one finish-only correction remains.', turn=decisions[-1]['turn']))
+                    'Duplicate tool request blocked; preparing a final answer from existing results.', turn=decisions[-1]['turn']))
             if phase == "model_decided":
                 events.append(self._event("model_decision", "agent_runtime",
                     "Model produced a governed Agent decision.", **self._public_decision(decisions[-1])))
@@ -1620,12 +1627,14 @@ class AgentRuntime:
             "loop_budget": dict(getattr(self, '_loop_status', {})),
         }
 
-    def _completion_messages(self, messages: list[dict[str, object]]) -> list[dict[str, object]]:
-        if not self.settings.codeagent_completion_envelope_v1:
+    def _completion_messages(self, messages: list[dict[str, object]], *,
+                             finalization_prompt: str | None) -> list[dict[str, object]]:
+        if finalization_prompt is None and not self.settings.codeagent_completion_envelope_v1:
             return messages
-        projected = deepcopy(messages)
-        projected[0]['content'] = str(projected[0]['content']) + '\n\n' + COMPLETION_ENVELOPE_V1
-        return projected
+        system_prompt = finalization_prompt or str(messages[0]['content'])
+        if self.settings.codeagent_completion_envelope_v1:
+            system_prompt += '\n\n' + COMPLETION_ENVELOPE_V1
+        return [{**messages[0], 'content': system_prompt}, *messages[1:]]
 
     # 根据检索观察为最终答复补充外部 RAG 降级或不可用披露。
     @staticmethod
@@ -1738,6 +1747,8 @@ class AgentRuntime:
             proposed_answer,
             semantic_judge=self.semantic_judge,  # type: ignore[arg-type]
             tool_observations=observations,
+            claimed_evidence_refs=decisions[-1].get('evidence_refs', []) if decisions else (),
+            allow_partial=bool(decisions and decisions[-1].get('finalization_only')),
             tool_claims=parse_tool_claims([
                 {**claim, "evidence_refs": list(claim.get("evidence_refs") or [])}
                 for claim in (decisions[-1].get("tool_claims", []) if decisions else [])

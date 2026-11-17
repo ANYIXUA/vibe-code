@@ -140,12 +140,13 @@ def test_text_tool_call_markup_is_not_accepted_as_final_answer(content):
         ModelGateway._parse_agent_decision({'content': content})
 
 
+@pytest.mark.parametrize("turn", [2, 100])
 def test_chat_with_tools_accepts_valid_turn_metadata_without_weakening_unknown_field_guard(
-    monkeypatch,
+    monkeypatch, turn,
 ) -> None:
     content = json.dumps(
         {
-            "turn": 2,
+            "turn": turn,
             "action": "finish",
             "reason_codes": ["TOOL_SUCCESS"],
             "evidence_refs": ["tool:call-1"],
@@ -167,7 +168,7 @@ def test_chat_with_tools_accepts_valid_turn_metadata_without_weakening_unknown_f
     assert response.decision.reason_codes == ("TOOL_SUCCESS",)
 
 
-@pytest.mark.parametrize("turn", [-1, True, "2", 51])
+@pytest.mark.parametrize("turn", [-1, True, "2", 101])
 def test_chat_with_tools_rejects_invalid_turn_metadata(monkeypatch, turn) -> None:
     content = json.dumps(
         {

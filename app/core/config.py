@@ -201,7 +201,7 @@ class Settings(BaseSettings):
     websocket_auth_timeout_seconds: int = Field(default=5, ge=1, le=30)
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
-    codeagent_max_agent_turns: int = Field(default=24, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_max_agent_turns: int = Field(default=MAX_AGENT_TURNS, ge=1, le=MAX_AGENT_TURNS)
     codeagent_attachment_root: str = ".codeagent-attachments"
     codeagent_attachment_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
     codeagent_attachment_max_per_owner: int = Field(default=8, ge=1)

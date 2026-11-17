@@ -9,6 +9,27 @@ from app.services.codeagent_semantic_judge import InProcessSemanticJudge, Semant
 from app.services.codeagent_verifier import verify_completion
 
 
+@pytest.mark.parametrize(('reference', 'accepted'), [
+    ('https://example.invalid/failed-result', False),
+    ('tool:failed-call', True),
+])
+def test_full_trace_keeps_failed_call_ids_but_rejects_failed_result_citations(reference, accepted):
+    failed_observation = {
+        'tool_call_id': 'failed-call',
+        'tool_name': 'view_source_code',
+        'status': 'failed',
+        'result': {'url': 'https://example.invalid/failed-result'},
+    }
+    context = assemble_context({'user_query': 'Check the route'}, budget=1000)
+
+    result = verify_completion(context, 'The lookup failed.', allow_partial=True,
+                               tool_observations=[failed_observation], claimed_evidence_refs=[reference])
+
+    assert result.accepted is accepted
+    if not accepted:
+        assert 'EVIDENCE_REF_NOT_OBSERVED' in result.reason_codes
+
+
 def test_verifier_rejects_claimed_test_success_without_test_observation() -> None:
     context = assemble_context(
         {

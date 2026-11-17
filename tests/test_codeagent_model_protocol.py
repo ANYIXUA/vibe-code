@@ -113,8 +113,9 @@ def test_p1_b_completed_side_effect_is_never_repeated_for_claim_binding(durable_
         {'tool_calls':[native('apply_patch',args,'repeat')]},
         {'content':json.dumps(finish('Unable to verify the change; checks are missing.'))},
     ])).execute(request)
-    # Required diff/test verification is still enforced after one finish-only correction.
-    assert second.stop_reason == 'verifier_correction_exhausted'
+    assert second.stop_reason == 'completed'
+    assert 'Unable to verify the change; checks are missing.' in second.final_report
+    assert '尚未核验修改差异' in second.final_report
     assert provider.effects == 1
     assert db.query(CodeAgentToolCall).count() == 1
 

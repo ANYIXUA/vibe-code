@@ -167,8 +167,12 @@ function publicEventMessage(event) {
     return `${observation.tool_name || event?.tool || "工具"} 已返回受控结果。`;
   }
   if (name === "verification_failed") return "完成条件尚未满足，正在补充必要证据。";
-  if (name === "verification_passed") return "修改与证据校验已通过。";
-  if (name === "answer_generated") return "已生成经过验证的结果。";
+  if (name === "verification_passed") {
+    return event.partial_result ? "已核验现有证据，仍有检查项待确认。" : "修改与证据校验已通过。";
+  }
+  if (name === "answer_generated") {
+    return event.partial_result ? "已生成部分结果，详情见答复。" : "已生成经过验证的结果。";
+  }
   if (name === "completed") return "任务已完成。";
   if (name === "model_decision" || name === "dynamic_loop_started" || name === "workflow_started") {
     return "正在进行受控分析并选择下一步。";

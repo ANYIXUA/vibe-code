@@ -53,6 +53,31 @@ def test_new_evidence_extends_soft_budget_but_never_hard_ceiling():
     assert result.state['loop_budget']['finalization_reason'] == 'max_turns'
 
 
+def test_default_hard_cap_reserves_round_100_for_final_answer():
+    model, gateway = ExploringModel(), EvidenceGateway('new')
+    result = AgentRuntime(model=model, gateway=gateway, settings=Settings(_env_file=None)).execute(REQUEST)
+
+    assert result.stop_reason == 'completed'
+    assert len(model.requests) == 100 and len(gateway.calls) == 99
+    assert model.requests[-1]['tools'] == []
+    assert result.state['loop_budget']['finalization_reason'] == 'max_turns'
+
+
+@pytest.mark.parametrize(('answer', 'stop_reason'), [
+    ('现有证据不足以确认根因。', 'completed'),
+    ('现有证据不足以确认根因。根因是索引损坏。', 'verification_failed'),
+    ('We cannot confirm the root cause, which is a corrupt index.', 'verification_failed'),
+])
+def test_budget_finalization_accepts_uncertainty_without_accepting_unsupported_root_cause(answer, stop_reason):
+    class LimitedEvidenceModel:
+        def chat_with_tools(self, **kwargs):
+            return finish(answer=answer, evidence_refs=())
+
+    result = AgentRuntime(model=LimitedEvidenceModel(), gateway=EvidenceGateway('empty'), max_turns=1,
+                          settings=adaptive_settings()).execute(REQUEST)
+    assert result.stop_reason == stop_reason
+
+
 @pytest.mark.parametrize('mode', ['empty', 'same'])
 def test_different_search_arguments_and_summaries_do_not_fake_progress(mode):
     model, gateway = ExploringModel(), EvidenceGateway(mode)

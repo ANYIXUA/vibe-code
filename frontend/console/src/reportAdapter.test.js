@@ -26,6 +26,21 @@ test("download uses the customer report sections and excludes internal event tex
   assert.doesNotMatch(download, /confidential observation text/);
 });
 
+test("partial results disclose verification gaps in the timeline and download", () => {
+  const events = [
+    { event: "verification_passed", partial_result: true },
+    { event: "answer_generated", partial_result: true },
+  ];
+  const presentation = createTaskPresentation({ events });
+  const download = formatCustomerReportDownload(createCustomerReport({ events }));
+
+  for (const message of ["已核验现有证据，仍有检查项待确认。", "已生成部分结果，详情见答复。"]) {
+    assert.ok(presentation.timeline.some((step) => step.message === message));
+    assert.ok(download.includes(message));
+  }
+  assert.doesNotMatch(download, /修改与证据校验已通过|已生成经过验证的结果/);
+});
+
 test("persisted task status wins over historical failures and nonterminal final history rows", () => {
   for (const [status, lastEvent, expected] of [
     ["completed", "task_completed", "completed"],

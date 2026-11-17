@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, replace
-from typing import Mapping
+from typing import Iterable, Mapping
 
 
 RETRIEVAL_DEGRADATION_METADATA_LIMIT = 128
@@ -42,25 +42,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
         if isinstance(decision, dict)
         for ref in list(decision.get("evidence_refs") or [])
     )
-    observed_evidence_refs = _ordered_unique(
-        [
-            *(
-                ref
-                for observation in raw_observations
-                for ref in _evidence_refs(observation.get("result"))
-            ),
-            *(
-                f"tool:{observation.get('tool_call_id')}"
-                for observation in raw_observations
-                if observation.get("tool_call_id")
-            ),
-            *(
-                f"tool:{observation.get('model_tool_call_id')}"
-                for observation in raw_observations
-                if observation.get("model_tool_call_id")
-            ),
-        ]
-    )
+    observed_evidence_refs = collect_observed_evidence_refs(raw_observations)
     evidence_refs = _ordered_unique([*observed_evidence_refs, *claimed_evidence_refs])
     changed_files = _ordered_unique(
         file_path
@@ -172,6 +154,17 @@ def _compact_plan_step(step: dict[str, object]) -> dict[str, object]:
             "success_criteria",
         }
     }
+
+
+def collect_observed_evidence_refs(observations: Iterable[Mapping[str, object]]) -> list[str]:
+    """成功结果可提供内容引用，所有调用编号可用于披露实际调用状态。"""
+    trace = tuple(observations)
+    return _ordered_unique([
+        *(ref for observation in trace if observation.get("status") in {"success", "succeeded"}
+          for ref in _evidence_refs(observation.get("result"))),
+        *(f"tool:{observation[key]}" for key in ("tool_call_id", "model_tool_call_id")
+          for observation in trace if observation.get(key)),
+    ])
 
 
 # 递归提取结果中的引用、链接及证据标识，按出现顺序去重。
