@@ -33,11 +33,6 @@ const DIAGNOSTICS = [
   { id: "intent", label: "意图预览", method: "POST", path: "/api/v1/code-agent/intent/preview", domain: "code_docs" },
 ];
 
-const WORK_MODES = [
-  { id: "agent", label: "Agent 模式" },
-  { id: "rag", label: "RAG 模式" },
-];
-
 const WORKFLOW_STEPS = [
   { id: "planner", label: "planner", title: "任务规划" },
   { id: "executor", label: "executor", title: "执行核查" },
@@ -244,7 +239,6 @@ export default function App() {
   const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
   const [diagnostics, setDiagnostics] = useState({});
-  const [workMode, setWorkMode] = useState("agent");
   const [runtimeStatus, setRuntimeStatus] = useState(null);
   const [runtimeState, setRuntimeState] = useState({ text: "未加载", state: "idle" });
   const [highlightedStep, setHighlightedStep] = useState("");
@@ -292,9 +286,6 @@ export default function App() {
   const submitLabel = activeTask ? "发送追问" : "提交并追踪";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const activeTaskId = activeTask?.task_id;
-  const visibleSteps = workMode === "rag"
-    ? stepCards.filter((step) => ["retrieval", "finalizer"].includes(step.id))
-    : stepCards;
   // 根据当前任务的公开事件和最终回复生成报告。
   const customerReport = useMemo(
     () =>
@@ -944,8 +935,7 @@ export default function App() {
               maxLength={4000}
               value={query}
               readOnly={composerBusy}
-              placeholder={activeTask ? "在当前对话中追问…" : workMode === "agent"
-                ? "描述工程问题、接口报错或上线风险..." : "输入要检索的知识问题或文档线索..."}
+              placeholder={activeTask ? "在当前对话中追问…" : "描述工程问题、接口报错或上线风险..."}
               onChange={(event) => setQuery(event.target.value)}
             />
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
@@ -986,10 +976,6 @@ export default function App() {
                   <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
               </button>
-              <label className="sr-only" htmlFor="work-mode">工作模式</label>
-              <select id="work-mode" value={workMode} onChange={(event) => setWorkMode(event.target.value)}>
-                {WORK_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
-              </select>
               <details className="agent-profile">
                 <summary title="选择 Agent Profile">{selectedAgentName(agentName)}</summary>
                 <div className="agent-profile-options">
@@ -1016,13 +1002,13 @@ export default function App() {
         <aside className="execution-panel" aria-labelledby="execution-title">
           <div className="section-heading">
             <div className="execution-heading">
-              <h2 id="execution-title">{workMode === "agent" ? "Agent 执行链路" : "RAG 执行链路"}</h2>
+              <h2 id="execution-title">Agent 执行链路</h2>
               {activeTask?.task_id ? <p className="muted">Task {activeTask.task_id}</p> : null}
             </div>
             <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
           </div>
           <div className="execution-strip" aria-live="polite">
-            {visibleSteps.map((step) => (
+            {stepCards.map((step) => (
               <span className={`execution-chip ${step.eventCount ? "active" : ""}`} data-step={step.id} key={step.id}>
                 <code>{step.label}:</code> {step.status}
               </span>
@@ -1060,13 +1046,13 @@ export default function App() {
               })}
             </ol>
           </section>
-          <div className="step-inspector-control" key={`${activeTaskId ?? ""}-${workMode}`}>
+          <div className="step-inspector-control" key={activeTaskId ?? ""}>
             <button type="button" className="step-inspector-trigger text-button" popovertarget="step-inspector-details">
               <span id="step-inspector-label">步骤执行信息</span>
               <span className="muted">{events.length} 条事件</span>
             </button>
             <section className="step-inspector" id="step-inspector-details" popover="auto" aria-labelledby="step-inspector-label">
-              <StepInspectorPanel stepCards={visibleSteps} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+              <StepInspectorPanel stepCards={stepCards} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
             </section>
           </div>
         </aside>
