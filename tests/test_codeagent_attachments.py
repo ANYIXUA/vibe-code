@@ -335,6 +335,84 @@ def test_model_can_read_more_scoped_parts_without_auditing_their_text(tmp_path, 
         tool = db.query(CodeAgentToolCall).filter_by(task_id=task["task_id"], tool_name="read_attachment_parts").one()
         assert "last-entry-marker" not in json.dumps(tool.result_summary)
 
+@pytest.mark.parametrize("operation", ["read", "search_log", "search_conversation"])
+def test_long_attachment_reads_late_evidence_with_locations(tmp_path, bound_test_runtime, monkeypatch, operation):
+    import json
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.models import CodeAgentToolCall
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
+        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0})
+    model = ModelGateway(settings, session_factory=original.session_factory)
+    runtime = replace(original, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    if operation == "search_conversation":
+        marker = "Customer: corrected-deadline is Friday. Agent: acknowledged."
+        query, topic, filename = "corrected-deadline", "梳理这份沟通记录", "conversation.txt"
+    else:
+        marker = "12:05 ERROR request-9 database connection refused; retry exhausted."
+        query, topic, filename = "request-9", "分析这份运行日志", "service.log"
+    rows = ["Routine record " + "x" * 980 for _ in range(160)]
+    rows[149] = marker + " " + "y" * (995 - len(marker))
+    data = "\n".join(rows).encode()
+    calls = []
+
+    def answer(request, **kwargs):
+        payload = json.loads(request.data)
+        calls.append(payload)
+        if len(calls) == 1:
+            assert marker not in str(payload)
+            tool = "read_attachment_parts" if operation == "read" else "search_attachment_parts"
+            arguments = {"refs": ["F0P150"]} if operation == "read" else {"query": query}
+            message = {"tool_calls": [{"id": "late-evidence", "type": "function", "function": {
+                "name": tool, "arguments": json.dumps(arguments)}}]}
+        else:
+            evidence = json.loads(payload["messages"][-1]["content"])
+            assert any(item["ref"] == "F0P150" and marker in item["text"]
+                       and item["location"] == "第 150–150 行" for item in evidence)
+            if operation != "read":
+                assert {item["ref"] for item in evidence} & {"F0P149", "F0P151"}
+            message = {"content": f"{marker} [F0P150]"}
+        return BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
+
+    monkeypatch.setattr(model, "_open_attachment_request", answer)
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO(data), filename, "default", "alice")
+        task = code_agent.queue_codeagent_task(
+            code_agent.CodeAgentTaskRequest(file_id=file.id, query=topic), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert final["attachment_result"]["stop_reason"] == "completed", final
+        assert marker in final["final_answer"]
+        assert "160" in final["final_answer"]  # Reading coverage must not imply a full-document review.
+        assert final["attachment_result"]["partial_result"] is True
+        tool = db.query(CodeAgentToolCall).filter_by(task_id=task["task_id"], tool_name="read_attachment_parts").one()
+        assert "F0P150" in str(tool.result_summary)
+        assert marker not in str(tool.result_summary)
+
+
+def test_attachment_search_has_no_false_hits_or_cross_file_neighbors():
+    from app.services.codeagent_attachment_run import _search_parts
+
+    parts = {
+        "F1P1": {"ref": "F1P1", "text": "11:00 started"},
+        "F1P2": {"ref": "F1P2", "text": "11:01 request-9 connection refused"},
+        "F2P1": {"ref": "F2P1", "text": "An unrelated conversation"},
+    }
+    assert [part["ref"] for part in _search_parts(parts, "request-9")] == ["F1P2", "F1P1"]
+    assert _search_parts(parts, "absent-marker") == []
+
+
 def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tmp_path, make_test_runtime):
     import asyncio
     from starlette.requests import Request

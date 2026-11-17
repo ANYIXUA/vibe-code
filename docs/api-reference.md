@@ -9,7 +9,7 @@
 - `POST /auth/login`：用户名/密码换取 JWT。
 - `GET /auth/me`：返回当前账号、角色、tenant 和 permission tags。
 - `GET /code-agent/runtime/status`：队列、恢复、DLQ 等运行状态。
-- `GET /code-agent/llm/status`：模型网关状态。`attachment_model` 提供附件问答使用的服务商、模型、接收主机和 `model_config_version`。
+- `GET /code-agent/llm/status`：模型网关状态。`attachment_model` 提供附件处理使用的服务商、模型、接收主机和 `model_config_version`。
 - `GET /metrics`：Prometheus 指标（不使用 `/api/v1` 前缀）。
 
 ## 部署与安全运行时配置
@@ -56,7 +56,7 @@ WebSocket 事件流每次查询使用短生命周期数据库 Session，不持�
 - 返回后任务进入 Redis Streams；API 不在请求线程执行 Agent。
 - 未配置模型时，生产配置校验失败；Runtime 不回退到固定 action。
 
-## 上传附件与问答
+## 上传附件与内容处理
 
 `POST /code-agent/files` 接收 multipart 表单中的一个 `file`，限 20 MiB。成功返回 `201` 和 `file_id`、`filename`、`detected_type`、`size_bytes`、`expires_at`。上传后通过 `/tasks` 或 `/fork` 绑定附件。
 
@@ -67,7 +67,11 @@ WebSocket 事件流每次查询使用短生命周期数据库 Session，不持�
 }
 ```
 
-只上传文件时，Worker 生成带出处的本地概览。发送问题时，Worker 将问题和相关片段交给部署配置的模型。附件只包含题目时，模型可以使用已启用的 RAG 知识库查找依据。任务详情通过 `attachment_result` 提供停止原因、部分结果标记、处理清单和来源。附件来源包含文件和位置，知识库来源包含引用，答复使用 `final_answer`。Compose 的 API 和 Worker 共享附件卷。原件及解析产物默认保留 24 小时。附件解析 Worker 需要支持 Landlock ABI 3 的 Linux 和 libseccomp。本地 Windows 测试可运行解析功能的测试路径。
+Worker 先解析文件，提取带原文位置的片段。只上传文件时生成本地概览；同时发送处理要求时，将要求和相关片段交给部署配置的模型。附件可以是日志、长对话、普通文档或问题清单。模型按用户要求进行排障分析、梳理对话、总结、提取或问答，需要外部依据时可以使用已启用的 RAG 知识库。
+
+模型可搜索全部已解析片段，并按引用读取匹配内容和相邻片段。日志分析保留时间、请求标识及上下文；对话分析保留发言顺序与更正信息。每个任务最多提取 200,000 字符，模型请求上限为 4 次（包含重试）。解析截断会在处理记录中说明；模型只读取部分片段时，答复会标出阅读范围，`partial_result` 为 `true`。这些结果不能视为全文逐段审阅或完整日志统计。
+
+任务详情通过 `attachment_result` 提供停止原因、部分结果标记、处理清单和来源。附件来源包含文件和位置，知识库来源包含引用，答复使用 `final_answer`。Compose 的 API 和 Worker 共享附件卷。原件及解析产物默认保留 24 小时。附件解析 Worker 需要支持 Landlock ABI 3 的 Linux 和 libseccomp。本地 Windows 测试可运行解析功能的测试路径。
 
 ## Fork 任务与共享 Sandbox
 
