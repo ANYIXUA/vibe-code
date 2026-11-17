@@ -1,69 +1,75 @@
-# vibe-code Kubernetes 发布与回滚 SOP
+# vibe-code｜Kubernetes 标准版本发布 SOP
 
-> 适用范围：当前单节点 k8s-master 实验环境，namespace 为 `vibe-code`；PostgreSQL、Redis、API（1 副本）、Worker（2 副本），GHCR 私有镜像，containerd，Ubuntu Nginx 反向代理。
+> 适用环境：Ubuntu `k8s-master` 单节点 Kubernetes、namespace `vibe-code`；API 1 副本、Worker 2 副本；PostgreSQL、Redis、共享附件 PVC；镜像托管在 GHCR，节点使用 containerd，Nginx 常驻反向代理。
 >
-> 本文整理自 2026-11-17 的实际发布。曾成功部署 `a36125da7f3390a90799a79c0919b778a8c4b3c1` 并迁移至 `20261114_0015`。**这些版本仅用于历史定位，不是下一次发布目标。**
+> 本手册是**日常版本发布操作流程**。示例中不固定任何旧提交 SHA。正常发布不用重建 Kubernetes、PVC 或 Nginx，也**无需为没有数据库变更的代码发布创建 Migration Job**。
 >
-> 核心原则：**锁定 Workflow 的 SHA → 检查数据库变更 → 镜像可用 → 必要时备份、迁移 → Worker/API 滚动更新 → 验收**。不得在未知副作用状态下强制重放任务，也不得删除 PostgreSQL、Redis 或附件 PVC 来修复发布。
+> 执行顺序：**GitHub Actions 构建 → 确认 40 位 SHA → Docker 拉取 → 导入 containerd → （必要时数据库备份/迁移）→ Worker 滚动更新 → API 滚动更新 → 验收**。
 
-## 0. 发布类型和数据库备份策略
+## 1. 选择发布类型
 
-| 变更 | 本次是否额外手动备份 | 是否迁移 |
+| 发布内容 | 额外手动备份数据库 | Alembic Migration Job |
 | --- | --- | --- |
-| Prompt / AgentRuntime / MCP / 前端 / 普通 API、Worker 代码 | 有可靠近期自动备份时，通常不必 | 没有新 migration 则跳过 |
-| 新增向后兼容表、列、索引 | 建议，本项目默认备份 | 是 |
-| 删除/重命名列、数据修正或不可逆变更 | **必须**，并验证恢复方案 | 是；提前评估停机及兼容性 |
-| 无可靠近期备份或高风险部署 | **必须** | 按具体变更决定 |
+| AgentRuntime、MCP、Prompt、前端、普通 API/Worker 逻辑 | 有可靠的近期定期备份时，通常不需要 | 不需要 |
+| 有新增 Alembic revision（新增表、列、索引等） | 建议执行 | 需要 |
+| 数据修正、删除/重命名字段、非兼容数据库变化 | 必须备份并确认恢复方案 | 需要，另行评估停机与兼容性 |
 
-**“不必每次手动备份”不是不做备份。** PostgreSQL 应有独立的定期备份、异机保存、保留策略与定期恢复演练。Kubernetes 的 Deployment 回滚只恢复容器版本，**不会自动恢复数据库 Schema 和数据**。
+所有环境仍需有**定期备份和恢复演练**。发布前确认没有不可安全中断的 Agent 任务、用户确认或未知工具副作用；Worker 滚动发布可能涉及短暂任务接管。
 
-发布前先处理执行中的 Agent 任务、用户确认与未知工具副作用；对 Worker 滚动更新不能承诺完全无中断。特别是破坏性 Schema 变更，应安排维护窗口，不能假设新旧程序可短暂混跑。
+## 2. GitHub Actions 构建本次镜像
 
-## 1. 检查基线并锁定镜像版本
+工作流：[Build vibe-code Image](https://github.com/ANYIXUA/vibe-code/actions/workflows/image-ghcr.yml)（`.github/workflows/image-ghcr.yml`）。
 
-在 `k8s-master` Bash 中：
+1. 在 GitHub Actions 里选择 **Run workflow** → `main` → **Run workflow**。
+2. 等待 **Build and push** 结束，并确认该次 Workflow Run 为绿色成功。
+3. 从**该次运行的 Commit SHA / headSha**复制完整 **40 位 SHA**，不要从镜像 Digest 代替，也不要把标签前缀 `sha-` 复制进去。
+4. 工作流以 `ghcr.io/anyixua/vibe-code:sha-<完整40位SHA>` 推送镜像。注意：代码推送到 `main` **不会自动触发**这个手动工作流。
+
+在 `k8s-master` Bash 中设置发布变量（只修改第一条 `NEW_SHA`）：
 
 ```bash
 export NS=vibe-code
-kubectl get nodes
+export NEW_SHA='在这里粘贴本次成功Workflow的40位SHA'
+[[ "$NEW_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "NEW_SHA 必须是40位SHA，且不包含 sha-"; false; }
+
+export SHORT_SHA="${NEW_SHA:0:8}"
+export NEW_IMAGE="ghcr.io/anyixua/vibe-code:sha-$NEW_SHA"
+printf 'Deploying: %s\n' "$NEW_IMAGE"
+```
+
+先查看当前部署基线，并记下旧镜像：
+
+```bash
 kubectl get pods -n "$NS" -o wide
 kubectl get deployment vibe-code-api vibe-code-worker -n "$NS" \
   -o custom-columns='NAME:.metadata.name,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image'
 kubectl get pvc -n "$NS"
-kubectl get svc -n "$NS"
 ```
 
-确认 PostgreSQL、Redis、API、Worker 正常，附件 PVC `vibe-code-attachments` 是 Bound；API 和 Worker 共享 `/app/.codeagent-attachments`。不要在每次发布时重建附件卷。当前 `local-path` + RWO 只针对已验证的单节点环境；跨节点时需换用合适的共享存储。
+请确认 PostgreSQL、Redis、API、Worker 正常，`vibe-code-attachments` PVC 处于 `Bound`。不要在普通发布中创建或删除存储卷。
 
-打开 GitHub Actions 手动触发构建：
+## 3. 判断是否存在数据库变更
 
-https://github.com/ANYIXUA/vibe-code/actions/workflows/image-ghcr.yml
+审阅**当前运行版本到本次 `NEW_SHA`**的代码差异，至少检查：
 
-仓库工作流 `.github/workflows/image-ghcr.yml` 使用 `workflow_dispatch`：**提交 main 不等于自动构建镜像**。确认该次 Build vibe-code Image 工作流成功，并从运行详情抄下**实际构建的完整 40 位 Commit SHA**。仓库 main 可能已继续变化，不应推测 SHA。
+- `alembic/versions/` 是否新增或更改迁移文件
+- 数据库模型、数据初始化/修正脚本是否存在需要执行的 Schema 或数据变化
+- 新旧 API / Worker 与数据库能否在滚动更新期间短暂兼容
+
+本地仓库已包含这两个提交时，可使用：
 
 ```bash
-export NEW_SHA='替换为本次Workflow实际构建的40位SHA'
-export NEW_IMAGE="ghcr.io/anyixua/vibe-code:sha-$NEW_SHA"
-export SHORT_SHA=$(printf '%s' "$NEW_SHA" | cut -c1-8)
-printf '%s\n' "$NEW_IMAGE"
+# 在正确的 vibe-code Git 仓库目录执行；先 git fetch origin main
+git diff --name-only <当前运行版本SHA> "$NEW_SHA" -- alembic/versions/ app/db/
 ```
 
-后续所有操作复用同一个 `NEW_IMAGE`。若需只发布某个提交，应确保 Actions 构建的正是这个提交，不应仅靠选择 main 的名字判断。
+**没有数据库变更：直接执行第 4 节，然后跳过第 5 节。**
 
-## 2. 镜像获取：正常拉取 / 故障回退导入
+**涉及数据库变更：执行第 4 节准备好镜像，再执行第 5 节，完成后才执行第 6 节。**
 
-正常情况下 Kubernetes 通过 Secret `ghcr-auth` 拉 GHCR 镜像，不需要人为导入。
+## 4. 通过 Docker 拉取并导入 Kubernetes containerd
 
-若出现 `ErrImagePull` / `ImagePullBackOff`，先检查 Pod Events：
-
-```bash
-kubectl describe pod POD_NAME -n "$NS"
-sudo journalctl -u containerd --since '15 minutes ago' --no-pager | tail -80
-sudo journalctl -u kubelet --since '15 minutes ago' --no-pager | tail -80
-df -h /
-```
-
-2026-11-17 曾遇到 containerd `2.2.1` 拉取过程中 `no progress in 5m0s`，在读取部分镜像内容后取消；同时不带认证的 `sudo docker pull` 报 `unauthorized`。当时使用**Kubernetes Secret 作为临时 Docker 认证文件**，先通过 Docker 下载，再导入 containerd 成功。
+这是当前环境已验证的镜像准备流程。复用命名空间中的 `ghcr-auth` Secret，**不输出认证内容**。
 
 ```bash
 TMP_DOCKER_CONFIG=$(mktemp -d)
@@ -74,39 +80,40 @@ kubectl get secret ghcr-auth -n "$NS" \
   | base64 -d > "$TMP_DOCKER_CONFIG/config.json"
 chmod 600 "$TMP_DOCKER_CONFIG/config.json"
 
-# 不要将 config.json 打印、上传日志或提交 Git
 sudo docker --config "$TMP_DOCKER_CONFIG" pull "$NEW_IMAGE"
+```
 
-# Docker pull 成功后，再导入 Kubernetes 所用的 containerd
+确认 `docker pull` 成功后：
+
+```bash
 set -o pipefail
 sudo docker save "$NEW_IMAGE" | sudo ctr -n k8s.io images import -
 sudo ctr -n k8s.io images ls | grep -F "$NEW_IMAGE"
+```
 
+确认镜像已导入，再立即删除临时凭据：
+
+```bash
 rm -rf -- "$TMP_DOCKER_CONFIG"
 unset TMP_DOCKER_CONFIG
 ```
 
-如中途失败，应尽快删除临时认证目录，再排查。切勿将 `config.json` 内容发到聊天或提交仓库。
+**重要约束：** 本流程只向**当前节点**的 containerd 导入镜像。当前为单节点环境；以后如果增加节点，应确保各目标节点都能使用该镜像。
 
-容器镜像的 `imagePullPolicy` 为 `IfNotPresent` 时才会优先使用已导入的同名镜像；如配置为 `Always`，需另行确认仓库拉取行为。镜像导入是**当前节点**的本地状态，多节点必须逐节点解决镜像可达性。不要为了镜像拉取问题直接重启正在承载数据库和 API 的 containerd。
-
-代理连接自检（代理 IP 与端口需按现场核对）：
+检查 Deployment 镜像拉取策略，预期为 `IfNotPresent`：
 
 ```bash
-sudo systemctl show containerd -p Environment
-sudo docker info | grep -i -A3 proxy
-curl --proxy http://192.168.130.1:10101 \
-  --connect-timeout 5 --max-time 15 -sS -o /dev/null \
-  -w 'GHCR HTTP %{http_code}\n' https://ghcr.io/v2/
+kubectl get deployment vibe-code-api vibe-code-worker -n "$NS" \
+  -o jsonpath='{range .items[*]}{.metadata.name}{": "}{.spec.template.spec.containers[0].imagePullPolicy}{"\n"}{end}'
 ```
 
-`401` 说明该 Registry 端点可达、需要认证，**不代表镜像文件层一定能成功下载**。
+`IfNotPresent` 会优先复用本地同名镜像；`Always` 仍可能联系仓库。后续部署使用同一 `NEW_IMAGE`，不要混用不同提交的镜像。
 
-## 3. 仅数据库变更时：备份、迁移、验证
+## 5. 可选：数据库备份与 Alembic 迁移
 
-**纯代码发布且没有 Schema/数据变更：跳过整个第 3 节，直接执行第 4 节。** 上线前应审阅目标提交与当前部署提交的变更，尤其 `alembic/versions/`、数据模型与数据修正脚本。
+**仅在第 3 节判定有数据库变更时执行；普通代码版本完全跳过本节。**
 
-### 3.1 备份 PostgreSQL
+### 5.1 PostgreSQL 备份
 
 ```bash
 mkdir -p "$HOME/vibe-code-backups"
@@ -116,25 +123,28 @@ BACKUP="$HOME/vibe-code-backups/postgres-before-$SHORT_SHA-$STAMP.dump"
 if kubectl exec -n "$NS" postgres-0 -- \
   sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   > "$BACKUP" && test -s "$BACKUP"; then
-  echo "Backup: $BACKUP"
+  echo "Backup created: $BACKUP"
 else
-  echo 'Backup failed; STOP release' >&2
-  exit 1
+  echo 'Backup failed; stop release' >&2
+  false
 fi
 ```
 
-归档校验可用同版本的 `pg_restore -l "$BACKUP"`，但更可靠的是隔离环境恢复演练。此前使用 `kubectl exec -i ... pg_restore -l` 将备份重定向到 stdin 时出现卡住，**不要用它作为优先校验方式**。完成校验、确保备份可访问后再迁移。
+可在安装了 PostgreSQL 客户端的主机上用 `pg_restore -l "$BACKUP"` 检查归档可读性；更高要求的环境应在隔离实例进行恢复验证，并将备份复制到可靠的异机存储。
 
-### 3.2 使用新镜像创建独立 Migration Job
+### 5.2 创建一次性 Migration Job
 
-历史迁移 Job 为 `vibe-code-migrate-593e02d`、`vibe-code-migrate-a36125d`。**每个迁移版本使用唯一 Job 名称**，不重用相同名字、不并行运行多个 Alembic Job，也不要依赖可能丢失的 `/tmp/vibe-code-migrate-0014.yaml`。
-
-以下模板按当前运行环境的 PostgreSQL Service/Secret 编写。应用前应确认本次代码的 Settings 仍接受这些环境变量。
+每个发布 SHA 对应**一个唯一 Job**；先检查是否已有相同 Job，避免重复运行：
 
 ```bash
 JOB_NAME="vibe-code-migrate-$SHORT_SHA"
 JOB_FILE="/tmp/$JOB_NAME.yaml"
+kubectl get job "$JOB_NAME" -n "$NS" --ignore-not-found
+```
 
+确认尚未运行过本次 Migration Job 后，再生成：
+
+```bash
 cat > "$JOB_FILE" <<EOF
 apiVersion: batch/v1
 kind: Job
@@ -171,36 +181,31 @@ EOF
 
 kubectl apply --dry-run=server -f "$JOB_FILE"
 kubectl apply -f "$JOB_FILE"
-kubectl get pods -n "$NS" -l "job-name=$JOB_NAME" -o wide
 kubectl wait --for=condition=complete "job/$JOB_NAME" -n "$NS" --timeout=300s
 kubectl logs "job/$JOB_NAME" -n "$NS" --tail=100
 ```
 
-**若 `wait` 超时，不等于数据库迁移失败。** 先检查 `kubectl get pod` 和 `kubectl describe pod`；`ContainerCreating` / `ImagePullBackOff` 意味着 Alembic 可能还未启动。发生故障时不要直接重复创建 Job。
-
-验证数据库真实版本：
+检查数据库当前版本，必须与目标迁移修订号一致：
 
 ```bash
 kubectl exec -n "$NS" postgres-0 -- \
   sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT version_num FROM alembic_version;"'
 ```
 
-**只有 Job Completed、版本号与目标 migration revision 一致，才能继续。** 此时旧 API 镜像不包含新迁移文件，故旧镜像内 `alembic current` 可能报告不认识新版本；优先查询数据库 `alembic_version`。
+**只有迁移 Job 成功完成且 Schema 版本核对一致，才继续发布应用。** 本节适用于向后兼容的迁移；对非兼容变更需单独设计维护窗口和执行顺序。
 
-## 4. 备份 Deployment 配置、滚动更新 Worker → API
+## 6. Worker → API 滚动更新
 
-先记录旧镜像和 Deployment 配置：
+保存当前 Deployment 定义作为发布记录：
 
 ```bash
-STAMP=$(date +%Y%m%d-%H%M%S)
 mkdir -p "$HOME/vibe-code-backups"
+STAMP=$(date +%Y%m%d-%H%M%S)
 kubectl get deployment vibe-code-api vibe-code-worker -n "$NS" -o yaml \
   > "$HOME/vibe-code-backups/deploy-before-$SHORT_SHA-$STAMP.yaml"
-kubectl rollout history deployment/vibe-code-api -n "$NS"
-kubectl rollout history deployment/vibe-code-worker -n "$NS"
 ```
 
-在允许新旧应用与当前数据库短暂混跑的前提下：
+先发布两个 Worker，等待 Ready；再发布 API：
 
 ```bash
 kubectl set image deployment/vibe-code-worker worker="$NEW_IMAGE" -n "$NS"
@@ -210,76 +215,55 @@ kubectl set image deployment/vibe-code-api api="$NEW_IMAGE" -n "$NS"
 kubectl rollout status deployment/vibe-code-api -n "$NS" --timeout=300s
 ```
 
-当前两个容器名称分别是 `worker`、`api`。任何一步异常都先停下，查看 `kubectl describe pod`、Pod 日志和探针事件。对于存在破坏性数据库变更的版本，不能套用此无维护窗口步骤，应制定兼容性及停机方案。
+上面容器名 `worker`、`api` 是当前环境的已验证名称。每一步均以 `rollout status` 成功为继续条件。普通版本发布期间，Nginx **不需要**重启或重新加载。
 
-## 5. 端到端验收：API、附件、WebSocket、Nginx
+## 7. 发布验收
 
 ```bash
 kubectl get pods -n "$NS" -o wide
 kubectl get deployment vibe-code-api vibe-code-worker -n "$NS" \
   -o custom-columns='NAME:.metadata.name,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image'
-kubectl exec -n "$NS" deployment/vibe-code-api -- alembic current
+
 kubectl exec -n "$NS" deployment/vibe-code-api -- \
-  python -c "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=5); print(r.status, r.read().decode())"
+  python -c "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=5); print(r.status)"
 ```
 
-此实验环境已有 Linux Nginx，代理 Kubernetes `vibe-code-api` Service。**更新 API/Worker 正常情况下不用重启 Nginx**；仅 Nginx 配置或 Service 上游地址/端口发生变化时才需检查配置并 `sudo nginx -t && sudo systemctl reload nginx`。
+预期 API 为 `1/1`、Worker 为 `2/2`，镜像都是 `$NEW_IMAGE`，API `/api/v1/ready` 返回 HTTP `200`。
 
-Windows 浏览器测试地址（以本机当前 IP 为准）：
+Nginx 作为**常驻反向代理**，正常 Deployment 发布不需要重启；在 Ubuntu 验证：
+
+```bash
+curl -i --max-time 10 http://192.168.130.128:8080/api/v1/ready
+```
+
+Windows 控制台（IP 按当前虚拟机网络为准）：
 
 ```text
 http://192.168.130.128:8080/console/
 ```
 
-在 Ubuntu 上验证反代：
+人工验收：登录、普通 Agent 任务、WebSocket 实时事件、文件上传（TXT/PDF/ZIP）、附件解析及最终回答。根据本次代码改动重点补充专项回归。
 
-```bash
-curl -i --max-time 10 http://192.168.130.128:8080/api/v1/ready
-sudo tail -50 /var/log/nginx/vibe-code-error.log
-```
+## 8. 回滚与发布记录
 
-人工验收：登录成功；新建普通 Agent 任务；观察 WebSocket 实时事件；上传小型 TXT/PDF/ZIP 验证解析、文件共享和来源引用；检查 Worker 日志与任务终态。附件路径已使用共享 PVC，不能只检查 API 上传 HTTP 成功。
-
-注意当前 Linux Nginx 使用局域网 HTTP，仅适用于受控实验环境，**不得未经 TLS、身份边界和网络限制直接开放到公网**。单副本 API 滚动更新与 WebSocket 长连接仍可能出现短暂重连，不能保证绝对零中断。
-
-## 6. 回滚原则
-
-如果新镜像导致启动或业务故障，先暂停新任务、收集日志并核对是否产生工具副作用；可尝试：
+可用 `kubectl rollout history` 查看 Deployment 版本；纯应用变更且数据库兼容时，可回滚到上一版：
 
 ```bash
 kubectl rollout history deployment/vibe-code-api -n "$NS"
 kubectl rollout history deployment/vibe-code-worker -n "$NS"
+
 kubectl rollout undo deployment/vibe-code-api -n "$NS"
 kubectl rollout undo deployment/vibe-code-worker -n "$NS"
-kubectl rollout status deployment/vibe-code-api -n "$NS"
-kubectl rollout status deployment/vibe-code-worker -n "$NS"
 ```
 
-**警告**：`rollout undo` 仅回滚 Kubernetes Pod Template（包括镜像），**不会回滚 Alembic 和现有数据**。在已迁移 Schema 与旧版代码不兼容时，不要直接回滚旧镜像；需要评估应用修复版、兼容迁移或经验证的数据恢复。不要直接执行 `alembic downgrade` 或覆盖线上数据库，尤其是已经产生新数据时。
+**回滚 Deployment 不会回滚 PostgreSQL 数据和 Alembic Schema。** 数据库已变化时，先确认旧应用与新 Schema 兼容，禁止未经评估直接执行 `alembic downgrade`。
 
-历史的 Error/Completed Migration Job 通常只作审计证据；不要因为旧 Job 显示 Error 就重放已成功的新迁移。
+每次发布至少保留：发布日期、Workflow Run 链接、40 位 SHA、镜像 Digest、原镜像、是否有 DB 变更及备份/迁移结果、Rollout 状态、Nginx/HTTP/WebSocket/附件验收结果。
 
-## 7. 发布记录模板
+---
 
-每次发布至少记录：
+## 快速索引
 
-| 字段 | 填写 |
-| --- | --- |
-| 发布日期、操作者 | |
-| GitHub Actions run URL、提交 SHA | |
-| 新镜像名称与 digest | |
-| 原 API/Worker 镜像 | |
-| 数据库变更判断：无 / 兼容 / 破坏性 | |
-| 备份：不需额外备份（注明定期备份）/ 文件路径与验证 | |
-| Migration Job 与最终 Alembic revision（如适用） | |
-| Worker/API Rollout 结果 | |
-| Nginx / HTTP Ready / WebSocket / 上传验收 | |
-| 已知问题及回滚方案 | |
-
-### 2026-11-17 故障记录（已解决）
-
-- 新提交 `a36125da` 增加附件能力与 `20261114_0015` 迁移，需要 API/Worker 共享附件 PVC。
-- 原错误：误用 `kubectl set volume --add`，标准 kubectl 不支持；改用 `kubectl patch --type=strategic`，最终 API 写文件、Worker 读文件成功。
-- 镜像拉取失败：containerd 记录 `no progress in 5m0s`，Pod `ImagePullBackOff`；`sudo docker pull` 初次返回 `unauthorized`。
-- 解决：复用 `ghcr-auth` Secret 生成临时 Docker 凭据；`sudo docker --config ... pull` 成功；`sudo docker save | sudo ctr -n k8s.io images import -` 成功。
-- 最终：Migration Job Completed、Alembic `20261114_0015 (head)`，API 1/1、Worker 2/2、PostgreSQL 和 Redis 运行正常；Nginx 常驻代理，无须每次发布重启。
+- **普通代码发布**：第 2 → 3（确认无 DB 变更）→ 4 → 6 → 7。
+- **数据库变更发布**：第 2 → 3 → 4 → 5 → 6 → 7。
+- **Nginx**：正常发布无操作；只有修改 Nginx 自身配置或 Kubernetes Service 上游地址/端口时，才执行 `sudo nginx -t && sudo systemctl reload nginx`。
