@@ -149,6 +149,7 @@ def test_worker_recovery_cycle_flushes_outbox(monkeypatch, bound_test_runtime) -
     from app.workers import codeagent_worker
     monkeypatch.setattr(codeagent_worker, "reconcile_side_effects", lambda db, **kwargs: {})
     monkeypatch.setattr(codeagent_worker, "flush_task_dispatch_outbox", lambda db, **kwargs: 0)
+    monkeypatch.setattr(codeagent_worker, "reclaim_expired_attachments", lambda db, settings: None)
 
     class FakeDb:
         closed = False

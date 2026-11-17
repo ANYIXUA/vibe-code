@@ -11,10 +11,13 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 
 import anyio
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
+from python_multipart.exceptions import MultipartParseError
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.api.dependencies.auth import (
     AuthenticatedUser,
@@ -27,7 +30,12 @@ from app.core.observability import get_trace_id
 from app.core.retry import ExponentialBackoff
 from app.core.runtime import bind_runtime, get_runtime
 from app.db.session import get_db
-from app.db.models import CURRENT_RUNTIME_VERSION, ChatSession, CodeAgentToolCall
+from app.db.models import CURRENT_RUNTIME_VERSION, ChatSession, CodeAgentAttachment, CodeAgentAttachmentTask, CodeAgentToolCall
+from app.services.codeagent_attachment_parser import MAX_FILE, SUPPORTED_TYPES
+from app.services.codeagent_attachments import (
+    AttachmentError, UPLOAD_SECONDS, attachment_model_status, bind_attachment,
+    discard_upload, make_consent, public_attachment, reserve_upload, store_attachment,
+)
 from app.services.codeagent_confirmation import (
     InvalidConfirmationToken,
     validate_persisted_confirmation,
@@ -114,15 +122,32 @@ def _retrieval_strategy() -> str:
     return f"{RETRIEVAL_STRATEGY}{_external_rag_strategy_suffix()}"
 
 
-class CodeAgentTaskRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=4000)
+class AttachmentConsent(BaseModel):
+    allowed: Literal[True]
+    model_config_version: str = Field(min_length=64, max_length=64)
+
+
+class AttachmentTaskInput(BaseModel):
+    query: str = Field(default="", max_length=4000)
+    file_id: str | None = Field(default=None, min_length=36, max_length=36)
+    attachment_model_consent: AttachmentConsent | None = None
+
+
+class AttachmentMultipartParser(MultiPartParser):
+    ended = False
+
+    def on_end(self) -> None:
+        self.ended = True
+        super().on_end()
+
+
+class CodeAgentTaskRequest(AttachmentTaskInput):
     agent: str = Field(default="general", min_length=1, max_length=80)
     session_id: str | None = Field(default=None, min_length=1, max_length=36)
     context: dict[str, object] = Field(default_factory=dict)
 
 
-class ForkCodeAgentTaskRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=4000)
+class ForkCodeAgentTaskRequest(AttachmentTaskInput):
     agent: str | None = Field(default=None, min_length=1, max_length=80)
     context: dict[str, object] = Field(default_factory=dict)
 
@@ -218,6 +243,35 @@ def _serialize_task(task) -> dict[str, object]:
         "created_at": task.created_at.isoformat() if task.created_at else None,
         "updated_at": task.updated_at.isoformat() if task.updated_at else None,
     }
+
+
+def _serialize_task_with_attachment(db: Session, task) -> dict[str, object]:
+    result = _serialize_task(task)
+    binding = db.get(CodeAgentAttachmentTask, task.id)
+    if binding is not None:
+        row = db.get(CodeAgentAttachment, binding.file_id)
+        result["attachment"] = (public_attachment(row) if row and row.status == "ready"
+                                else {"file_id": binding.file_id, "expired": True})
+        result["attachment_result"] = binding.result
+    return result
+
+
+def _attachment_binding(db, payload, user, session_id, file_id):
+    if not file_id:
+        if not payload.query.strip() or payload.attachment_model_consent:
+            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "请输入问题或添加附件。")
+        return None, None
+    settings = get_runtime().settings
+    try:
+        row = bind_attachment(db, file_id, user["tenant_id"], user["username"], session_id)
+        consent = payload.attachment_model_consent
+        return row, make_consent(settings, consent.model_config_version if consent else None)
+    except AttachmentError as exc:
+        db.rollback()
+        details = None
+        if exc.code == "attachment_model_config_changed":
+            details = [{"attachment_model": attachment_model_status(settings)}]
+        raise ApiError(exc.status, exc.code, str(exc), details=details) from exc
 
 
 def _previous_turns(db: Session, task, current_user: AuthenticatedUser) -> list[dict[str, object]]:
@@ -638,7 +692,67 @@ def list_tools(current_user: AuthenticatedUser = Depends(get_current_user)) -> d
 # 返回当前模型接入状态和治理能力摘要。
 @router.get("/llm/status")
 def get_llm_status(current_user: AuthenticatedUser = Depends(get_current_user)) -> dict[str, object]:
-    return {"requested_by": current_user["username"], "llm": qwen_status()}
+    return {"requested_by": current_user["username"], "llm": qwen_status(),
+            "attachment_model": attachment_model_status(get_runtime().settings),
+            "attachment_types": sorted(SUPPORTED_TYPES | {"yml"})}
+
+
+@router.post("/files", status_code=201)
+async def upload_codeagent_file(
+    request: Request,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    max_body = MAX_FILE + 64 * 1024
+    size = 0
+
+    async def bounded_body():
+        nonlocal size
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > max_body:
+                raise MultiPartException("attachment_too_large")
+            yield chunk
+
+    if request.headers.get("content-type", "").split(";", 1)[0].lower().strip() != "multipart/form-data":
+        raise ApiError(415, ErrorCode.VALIDATION_ERROR, "请使用 multipart 上传文件。")
+    # Parser closes partial spools when the bounded stream raises MultiPartException.
+    spool = AttachmentMultipartParser(request.headers, bounded_body(), max_files=1, max_fields=0)
+    settings = get_runtime().settings
+    tenant, user = current_user["tenant_id"], current_user["username"]
+    reservation = None
+    form = None
+    try:
+        reservation = await anyio.to_thread.run_sync(reserve_upload, db, settings, tenant, user)
+        with anyio.fail_after(UPLOAD_SECONDS):
+            form = await spool.parse()
+        if not spool.ended:
+            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "附件上传未完成。")
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "请在 file 字段提交一个附件。")
+        row = await anyio.to_thread.run_sync(store_attachment, db, settings, file.file, file.filename or "",
+            tenant, user, reservation)
+        reservation = None
+        return public_attachment(row)
+    except MultiPartException as exc:
+        if exc.message == "attachment_too_large":
+            raise ApiError(413, ErrorCode.ATTACHMENT_TOO_LARGE, "单个附件不能超过 20 MiB。") from exc
+        raise ApiError(422, ErrorCode.VALIDATION_ERROR, "请在 file 字段提交一个附件。") from exc
+    except MultipartParseError as exc:
+        raise ApiError(422, ErrorCode.VALIDATION_ERROR, "附件上传格式无效。") from exc
+    except TimeoutError as exc:
+        raise ApiError(408, ErrorCode.ATTACHMENT_EXPIRED, "文件上传已超时。") from exc
+    except AttachmentError as exc:
+        raise ApiError(exc.status, exc.code, str(exc)) from exc
+    finally:
+        with anyio.CancelScope(shield=True):
+            if form is not None:
+                await form.close()
+            for temporary in spool._files_to_close_on_error:
+                temporary.close()
+            if reservation is not None:
+                await anyio.to_thread.run_sync(discard_upload, db, settings, reservation)
 
 
 # 列出当前角色可以使用的 Agent 配置及其有效工具权限。
@@ -977,7 +1091,11 @@ def queue_codeagent_task(
             # f"CodeAgent: {payload.query[:40]}",
             title,
             tenant_id=current_user["tenant_id"],
+            commit=False,
         )
+    attachment, consent = _attachment_binding(db, payload, current_user, session.id, payload.file_id)
+    if attachment and not payload.query.strip() and not payload.session_id:
+        session.title = attachment.filename[:200]
     # 识别请求意图，将分类结果保存到任务上下文供后续执行使用。
     intent = classify_codeagent_intent(payload.query)
     # 持久化任务记录，后续投递通过与任务关联的 Outbox 保存恢复依据。
@@ -993,14 +1111,17 @@ def queue_codeagent_task(
         commit=False,
     )
     # 保存用户消息，使会话历史能够关联本次任务。
-    create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"], commit=False)
+    if attachment:
+        db.add(CodeAgentAttachmentTask(task_id=task.id, file_id=attachment.id, sha256=attachment.sha256, consent=consent))
+    else:
+        create_message(db, session.id, "user", f"CodeAgent request: {payload.query}", current_user["username"], commit=False)
     db.commit()
     # 提交后的投递由 Outbox 负责重试，避免丢失任务或审批恢复消息。
     flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=task.id, limit=1)
 
     return {#返回任务创建成功的，前端拿到后调对应的接口查看最终结果
         "message": "CodeAgent task queued.",
-        "task": _serialize_task(task),
+        "task": _serialize_task_with_attachment(db, task),
         "agent": serialize_agent_profile(agent),
         "intent": intent_to_dict(intent),
         "context": payload.context,
@@ -1033,6 +1154,11 @@ def fork_codeagent_task(
     agent_name = payload.agent or parent.agent_name
     _require_agent_access(current_user, agent_name)
     agent = _get_agent_profile(agent_name)
+    parent_attachment = db.get(CodeAgentAttachmentTask, parent.id)
+    file_id = payload.file_id
+    if "file_id" not in payload.model_fields_set and parent_attachment:
+        file_id = parent_attachment.file_id
+    attachment, consent = _attachment_binding(db, payload, current_user, parent.session_id, file_id)
     intent = classify_codeagent_intent(payload.query)
     # 先保存任务事实，队列消息只负责调度，不能替代数据库中的任务状态。
     child = persist_codeagent_task(
@@ -1048,21 +1174,18 @@ def fork_codeagent_task(
         sandbox_binding_id=parent.sandbox_binding_id,
         commit=False,
     )
-    create_message(
-        db,
-        parent.session_id,
-        "user",
-        f"CodeAgent fork request: {payload.query}",
-        parent.requested_by,
-        commit=False,
-    )
+    if attachment:
+        db.add(CodeAgentAttachmentTask(task_id=child.id, file_id=attachment.id, sha256=attachment.sha256, consent=consent))
+    else:
+        create_message(db, parent.session_id, "user", f"CodeAgent fork request: {payload.query}",
+                       parent.requested_by, commit=False)
     db.commit()
     # 提交后的投递由 Outbox 负责重试，避免丢失任务或审批恢复消息。
     flush_task_dispatch_outbox(db, publisher=enqueue_codeagent_task, task_id=child.id, limit=1)
 
     return {
         "message": "CodeAgent child task queued.",
-        "task": _serialize_task(child),
+        "task": _serialize_task_with_attachment(db, child),
         "previous_turns": _previous_turns(db, child, current_user),
         "agent": serialize_agent_profile(agent),
         "intent": intent_to_dict(intent),
@@ -1221,7 +1344,7 @@ def cancel_codeagent_task_request(
         raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
     # 先记录取消意图；正在进行的外部副作用不能靠请求取消直接撤销。
     task = request_codeagent_task_cancel(db, task)
-    return {"task": _serialize_task(task)}
+    return {"task": _serialize_task_with_attachment(db, task)}
 
 
 # 按用户和租户归属返回单个任务，避免暴露其他账号的数据。
@@ -1240,7 +1363,7 @@ def get_codeagent_task(
     if not task:
         raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
     return {
-        "task": _serialize_task(task),
+        "task": _serialize_task_with_attachment(db, task),
         "intent": intent_to_dict(classify_codeagent_intent(task.topic)),
         "previous_turns": _previous_turns(db, task, current_user),
     }

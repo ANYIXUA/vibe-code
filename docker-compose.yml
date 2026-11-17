@@ -51,6 +51,11 @@ x-runtime-environment: &runtime-environment
   CODEAGENT_CONFIRMATION_SECRET: "${CODEAGENT_CONFIRMATION_SECRET:?CODEAGENT_CONFIRMATION_SECRET is required}"
   CODEAGENT_CONFIRMATION_TTL_SECONDS: ${CODEAGENT_CONFIRMATION_TTL_SECONDS:-300}
   CODEAGENT_MAX_AGENT_TURNS: ${CODEAGENT_MAX_AGENT_TURNS:-24}
+  CODEAGENT_ATTACHMENT_ROOT: ${CODEAGENT_ATTACHMENT_ROOT:-.codeagent-attachments}
+  CODEAGENT_ATTACHMENT_TTL_SECONDS: ${CODEAGENT_ATTACHMENT_TTL_SECONDS:-86400}
+  CODEAGENT_ATTACHMENT_MAX_PER_OWNER: ${CODEAGENT_ATTACHMENT_MAX_PER_OWNER:-8}
+  CODEAGENT_ATTACHMENT_MAX_TOTAL: ${CODEAGENT_ATTACHMENT_MAX_TOTAL:-64}
+  CODEAGENT_ATTACHMENT_DEADLINE_SECONDS: ${CODEAGENT_ATTACHMENT_DEADLINE_SECONDS:-120}
   CODEAGENT_AGENT_SOFT_TURNS: ${CODEAGENT_AGENT_SOFT_TURNS:-8}
   CODEAGENT_AGENT_TURN_EXTENSION: ${CODEAGENT_AGENT_TURN_EXTENSION:-4}
   CODEAGENT_AGENT_NO_PROGRESS_TURNS: ${CODEAGENT_AGENT_NO_PROGRESS_TURNS:-3}
@@ -192,6 +197,8 @@ services:
     build: .
     container_name: codeagent-api
     environment: *runtime-environment
+    volumes:
+      - codeagent-attachment-data:${CODEAGENT_ATTACHMENT_ROOT:-/app/.codeagent-attachments}
     depends_on:
       postgres:
         condition: service_healthy
@@ -217,6 +224,8 @@ services:
     build: .
     container_name: codeagent-worker
     environment: *runtime-environment
+    volumes:
+      - codeagent-attachment-data:${CODEAGENT_ATTACHMENT_ROOT:-/app/.codeagent-attachments}
     depends_on:
       api:
         condition: service_healthy
@@ -298,6 +307,7 @@ services:
       - prometheus
 
 volumes:
+  codeagent-attachment-data:
   codeagent-postgres-data:
     name: codeagent-postgres-data
   codeagent-redis-data:

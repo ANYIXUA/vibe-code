@@ -1427,6 +1427,8 @@ pre {
 }
 
 .session-sidebar > .sidebar-section {
+  flex: 1 1 0;
+  min-height: 120px;
   margin-bottom: 12px;
 }
 
@@ -1457,13 +1459,15 @@ pre {
 
 .sidebar-section {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
   margin-top: 18px;
   padding: 12px;
 }
 
 .sidebar-section .recent-list {
-  max-height: 180px;
+  align-content: start;
+  min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #d1ceda transparent;
@@ -1889,6 +1893,45 @@ pre {
   font-weight: 650;
 }
 
+.composer-attachment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--console-border);
+  border-radius: 6px;
+  color: var(--console-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.composer-attachment button,
+.composer-attach-button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--console-border);
+  border-radius: 6px;
+  background: var(--console-surface);
+  color: var(--console-ink);
+  font-size: 13px;
+}
+
+.attachment-consent {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: normal;
+}
+
+.attachment-consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
+
 .agent-profile > summary {
   display: block;
   padding: 2px 8px;
@@ -1937,18 +1980,66 @@ pre {
   margin-top: 0;
 }
 
-.step-inspector > summary {
-  padding: 10px 13px;
+.agent-console-shell .step-inspector-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  color: var(--console-ink);
   font-size: 13px;
   font-weight: 650;
-  cursor: pointer;
+  text-align: left;
+  anchor-name: --step-inspector;
+}
+
+.step-inspector-trigger .muted {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.step-inspector-trigger::after {
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.step-inspector-control:has(.step-inspector:popover-open) .step-inspector-trigger::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.step-inspector {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(440px, calc(100dvh - 24px));
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--console-ink);
+  box-shadow: 0 8px 24px #21193822;
+}
+
+@supports (position-try-fallbacks: flip-block) and (top: anchor(bottom)) {
+  .step-inspector {
+    position-anchor: --step-inspector;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    width: anchor-size(width);
+    margin: 6px 0;
+    max-height: min(440px, calc(50dvh - 12px));
+    position-try-fallbacks: flip-block;
+  }
 }
 
 .step-card-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 10px;
-  padding: 0 12px 12px;
 }
 
 .step-card {
@@ -1993,6 +2084,10 @@ pre {
   max-height: 260px;
   margin-top: 8px;
   font-size: 12px;
+}
+
+.step-event-link {
+  justify-self: start;
 }
 
 .confirmation-permit {
@@ -2139,7 +2234,9 @@ pre {
     border-bottom: 1px solid var(--console-border);
   }
 
-  .sidebar-section {
+  .session-sidebar > .sidebar-section {
+    flex: none;
+    min-height: 0;
     margin-top: 10px;
   }
 

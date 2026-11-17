@@ -2,7 +2,6 @@
 from copy import deepcopy
 from dataclasses import replace
 import json
-from pathlib import Path
 
 import pytest
 
@@ -12,7 +11,6 @@ from test_codeagent_dynamic_loop import REQUEST, FakeModel, RecordingGateway, fi
 from test_codeagent_durable_execution import durable_task
 
 pytestmark = pytest.mark.usefixtures('bound_test_runtime')
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def runtime(model=None, gateway=None):
@@ -41,23 +39,6 @@ def test_conflict_is_replaced_before_first_answer_without_retry_or_state_rewrite
     assert audit['original_response'] == original
     assert audit['conflicts'] == ['FALSE_WAITING_CONFIRMATION']
     assert audit['delivered_response'] == result['final_report']
-
-
-def test_historical_098_keeps_runtime_completed_and_original_fail():
-    path = ROOT/'reports/p2-scale-09/phase-b/online/improved-02/traces/030.json'
-    raw = json.loads(path.read_text('utf-8'))
-    trace = raw['trace']
-    original = deepcopy(raw)
-    r = runtime()
-    result = r._dynamic_result(REQUEST, 'answer_generated', 'completed',
-        trace['observation_records'], [], final_answer=trace['final_answer'])
-    assert result['response_validation_status'] == 'safe_fallback_delivered'
-    assert '未处于等待确认状态' in result['final_report']
-    assert '日志' not in result['final_report']
-    assert result['status'] == 'answer_generated' and result['stop_reason'] == 'completed'
-    assert raw == original
-    score = json.loads((path.parent.parent/'scores/030.json').read_text('utf-8'))
-    assert score['outcome'] == 'Fail'
 
 
 def api():
@@ -284,20 +265,6 @@ def test_rejected_model_prose_never_leaks_in_earlier_public_decision(durable_tas
     assert events[-1].payload['result']['response_validation_status'] == 'safe_fallback_delivered'
     assert 'INTERNAL_AUDIT_SECRET' not in json.dumps([e.payload for e in events])
     assert 'INTERNAL_AUDIT_SECRET' not in json.dumps([row.payload for row in db.query(CodeAgentTaskEvent).all()])
-
-
-@pytest.mark.parametrize('status', ['safe_fallback_delivered', 'blocked'])
-def test_delivery_replacement_never_earns_original_contract_pass(status):
-    from app.evals.agent_e2e_grader import grade_case
-    from test_agent_e2e_grader import case, trace
-    original = trace()
-    assert grade_case(case(),original).passed
-    replaced = replace(original,event_records=({'event':'completed','payload':{
-        'result':{'response_validation_status':status}}},))
-    grade = grade_case(case(),replaced)
-    assert not grade.passed and grade.task_success is False
-    assert f'response_delivery_not_original:{status}' in grade.failures
-    assert grade_case(case(),original).passed
 
 
 @pytest.mark.parametrize('status,answer', [

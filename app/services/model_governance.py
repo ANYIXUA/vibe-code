@@ -36,6 +36,8 @@ class ModelCallContext:
     tenant_id: str | None = None
     tool_call_id: str | None = None
     permission_tags: tuple[str, ...] | None = None
+    attachment_refs: tuple[str, ...] | None = None
+    attachment_bytes: int | None = None
 
 
 _context: ContextVar[ModelCallContext] = ContextVar("model_call_context", default=ModelCallContext())
@@ -46,7 +48,8 @@ _context: ContextVar[ModelCallContext] = ContextVar("model_call_context", defaul
 def model_call_context(*, task_id=None, turn=None, attempt=None, execution_claim_id=None,
                        deadline_seconds: float | None = None,
                        task_token_budget=None, task_cost_budget=None,
-                       tenant_id=None, tool_call_id=None, permission_tags=None):
+                       tenant_id=None, tool_call_id=None, permission_tags=None,
+                       attachment_refs=None, attachment_bytes=None):
     inherited = _context.get()
     deadline = None if deadline_seconds is None else time.monotonic() + max(0, deadline_seconds)
     if inherited.deadline is not None:
@@ -65,7 +68,9 @@ def model_call_context(*, task_id=None, turn=None, attempt=None, execution_claim
         tighter(task_cost_budget, inherited.task_cost_budget if same_task else None),
         tenant_id if tenant_id is not None else inherited.tenant_id if same_task else None,
         tool_call_id if tool_call_id is not None else inherited.tool_call_id if same_task else None,
-        tuple(permission_tags) if permission_tags is not None else inherited.permission_tags if same_task else None))
+        tuple(permission_tags) if permission_tags is not None else inherited.permission_tags if same_task else None,
+        tuple(attachment_refs) if attachment_refs is not None else inherited.attachment_refs if same_task else None,
+        attachment_bytes if attachment_bytes is not None else inherited.attachment_bytes if same_task else None))
     try:
         yield
     finally:
@@ -241,7 +246,7 @@ class ModelAccounting:
         return {bucket.key: bucket for bucket in db.scalars(select(ModelQuotaBucket).where(ModelQuotaBucket.key.in_(keys)).order_by(ModelQuotaBucket.key).with_for_update())}
 
     # 在提供方请求前锁定配额桶并保守预留用量，超出任务或全局预算即拒绝。
-    def reserve(self, *, payload, body, interface, invocation_id, provider_attempt) -> str:
+    def reserve(self, *, payload, body, interface, invocation_id, provider_attempt, endpoint=None) -> str:
         # 使用 UTF-8 字节数加协议开销保守估算，不视为特定分词器的精确 token 数。
         prompt = len(body) + 32
         output = int(payload.get("max_tokens", 0))
@@ -266,6 +271,10 @@ class ModelAccounting:
         with self._transaction() as db:
             # 先锁所有相关桶再判断与增加用量，保证并发准入不会突破配额。
             buckets = self._lock_buckets(db, [day, month, *task_keys])
+            from app.db.models import CodeAgentAttachmentTask
+            if context.attachment_refs is not None or (context.task_id and db.get(CodeAgentAttachmentTask, context.task_id)):
+                from app.services.codeagent_attachments import authorize_attachment_request
+                authorize_attachment_request(db, self.settings, context, endpoint, model, interface)
             if task_keys:
                 self._sync_task_charges(db, buckets, context.task_id, task_keys)
                 if task_cost > 0 and db.scalar(select(ModelCall.id).where(
@@ -288,6 +297,9 @@ class ModelAccounting:
                 attempt=context.attempt, execution_claim_id=context.execution_claim_id, provider_attempt=provider_attempt,
                 provider=self.settings.model_provider_name, model=model, interface=interface, status="reserved",
                 day_bucket=day, month_bucket=month, request_hash=hashlib.sha256(body).hexdigest(),
+                attachment_request=({"endpoint": endpoint, "refs": list(context.attachment_refs),
+                    "text_bytes": context.attachment_bytes, "body_bytes": len(body)}
+                    if context.attachment_refs is not None else None),
                 reserved_tokens=prompt + output, reserved_cost=cost, charged_tokens=prompt + output,
                 charged_cost=cost, price_snapshot=price, usage_known=False))
         return call_id
@@ -333,6 +345,8 @@ class ModelAccounting:
                     buckets[task_keys[0]].charged_tokens += call.charged_tokens - call.reserved_tokens
                     buckets[task_keys[1]].charged_cost += (call.charged_cost or 0) - (call.reserved_cost or 0)
             call.status = "failed" if error else "succeeded"
+            if call.attachment_request is not None:
+                call.attachment_request = {**call.attachment_request, "request_sent": request_sent}
             call.latency_ms = latency_ms
             call.completed_at = datetime.now(timezone.utc)
             if error:

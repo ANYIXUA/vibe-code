@@ -179,6 +179,40 @@ class CodeAgentTask(Base):
     )
 
 
+class CodeAgentAttachment(Base):
+    __tablename__ = "codeagent_attachments"
+    __table_args__ = (Index("ix_codeagent_attachment_owner", "tenant_id", "owner_username"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(100))
+    owner_username: Mapped[str] = mapped_column(String(100))
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    filename: Mapped[str] = mapped_column(String(255), default="")
+    detected_type: Mapped[str] = mapped_column(String(12), default="")
+    sha256: Mapped[str] = mapped_column(String(64), default="")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="uploading")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class CodeAgentAttachmentTask(Base):
+    __tablename__ = "codeagent_attachment_tasks"
+
+    task_id: Mapped[str] = mapped_column(ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), primary_key=True)
+    file_id: Mapped[str] = mapped_column(String(36), index=True)
+    sha256: Mapped[str] = mapped_column(String(64))
+    consent: Mapped[dict | None] = mapped_column(json_column_type(), nullable=True)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    state: Mapped[dict] = mapped_column(json_column_type(), default=dict)
+    result: Mapped[dict | None] = mapped_column(json_column_type(), nullable=True)
+
+
+class CodeAgentAttachmentCapacity(Base):
+    __tablename__ = "codeagent_attachment_capacity"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
 # 为新根任务设置默认沙盒绑定，使后续子任务可以共享工作区身份。
 @event.listens_for(CodeAgentTask, "before_insert")
 def _bind_root_codeagent_task_sandbox(_mapper, _connection, task: CodeAgentTask) -> None:

@@ -32,6 +32,10 @@ def init_db() -> None:
 def _ensure_local_sqlite_schema(connection: Connection) -> None:
     inspector = inspect(connection)
     table_names = set(inspector.get_table_names())
+    if "codeagent_model_calls" in table_names and "attachment_request" not in {
+        column["name"] for column in inspector.get_columns("codeagent_model_calls")
+    }:
+        connection.execute(text("ALTER TABLE codeagent_model_calls ADD COLUMN attachment_request JSON NULL"))
     if "codeagent_tasks" not in table_names:
         return
     column_names = {column["name"] for column in inspector.get_columns("codeagent_tasks")}

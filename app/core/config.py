@@ -201,6 +201,11 @@ class Settings(BaseSettings):
     codeagent_confirmation_secret: str = ""
     codeagent_confirmation_ttl_seconds: int = Field(default=300, ge=30, le=3600)
     codeagent_max_agent_turns: int = Field(default=24, ge=1, le=MAX_AGENT_TURNS)
+    codeagent_attachment_root: str = ".codeagent-attachments"
+    codeagent_attachment_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
+    codeagent_attachment_max_per_owner: int = Field(default=8, ge=1)
+    codeagent_attachment_max_total: int = Field(default=64, ge=1)
+    codeagent_attachment_deadline_seconds: int = Field(default=120, ge=1, le=120)
     codeagent_agent_soft_turns: int = Field(default=8, ge=1, le=MAX_AGENT_TURNS)
     codeagent_agent_turn_extension: int = Field(default=4, ge=1, le=MAX_AGENT_TURNS)
     codeagent_agent_no_progress_turns: int = Field(default=3, ge=1, le=MAX_AGENT_TURNS)

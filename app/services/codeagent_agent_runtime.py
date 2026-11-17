@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import prompts
 from app.core.config import Settings
 from app.core.runtime import get_runtime
-from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
+from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentAttachmentTask, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context, _evidence_refs
 from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError, compact_conversation_history
@@ -278,7 +278,7 @@ class AgentRuntime:
                     break
             history = redact_sensitive_data([
                 {"question": turn.topic, "answer": turn.final_report or ""}
-                for turn in ancestors if turn.status == "completed"
+                for turn in ancestors if turn.status == "completed" and db.get(CodeAgentAttachmentTask, turn.id) is None
             ])
         else:
             history = saved.get("conversation_history", [])

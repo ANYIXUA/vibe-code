@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # 只读工具也会在读取文件前创建基于 Git 的任务快照。
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends git libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY . .

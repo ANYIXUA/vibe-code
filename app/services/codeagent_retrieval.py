@@ -13,7 +13,7 @@ from app.services.rag_knowledge_client import RAGKnowledgeClient, RAGNodeSetting
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # 本模块组合本地代码检索与可选外部知识库；外部向量检索和重排由 RAG 服务负责。
-SKIP_DIRS = {".git", ".idea", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache"}
+SKIP_DIRS = {".git", ".idea", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".codeagent-attachments"}
 CODE_DIRS = ("app", "alembic", "ops")
 DOC_FILES = ("README.md",)
 DOC_DIRS = ("docs",)

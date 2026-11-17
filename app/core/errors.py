@@ -32,6 +32,12 @@ class ErrorCode(StrEnum):
     RATE_LIMITED = "RATE_LIMITED"
     HTTP_ERROR = "HTTP_ERROR"
     INTERNAL_ERROR = "INTERNAL_ERROR"
+    ATTACHMENT_NOT_FOUND = "attachment_not_found"
+    ATTACHMENT_EXPIRED = "attachment_expired"
+    ATTACHMENT_TOO_LARGE = "attachment_too_large"
+    ATTACHMENT_CAPACITY = "attachment_capacity_exceeded"
+    ATTACHMENT_MODEL_CHANGED = "attachment_model_config_changed"
+    UNSUPPORTED_FILE_TYPE = "unsupported_file_type"
 
 
 class ApiError(HTTPException):

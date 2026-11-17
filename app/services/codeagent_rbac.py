@@ -34,6 +34,9 @@ TOOL_DOMAINS: dict[str, str] = {
     "view_source_code": "code_docs",
     "read_file": "workspace_read",
     "get_tool_result": "code_docs",
+    "inspect_attachment_zip": "workspace_read",
+    "parse_attachment_file": "workspace_read",
+    "read_attachment_parts": "workspace_read",
     "git_diff": "workspace_read",
     "apply_patch": "workspace_write",
     "run_test": "workspace_write",
@@ -476,4 +479,4 @@ def _configured_agent_names() -> set[str]:
 def _configured_tool_names() -> set[str]:
     from app.services.codeagent_mcp_tools import list_mcp_tools
 
-    return {tool.name for tool in TOOL_REGISTRY} | {tool.name for tool in list_mcp_tools()}
+    return {tool.name for tool in TOOL_REGISTRY} | {tool.name for tool in list_mcp_tools(include_attachment_tools=True)}

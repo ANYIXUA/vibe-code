@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-SENSITIVE_PATH_PARTS = {".git", ".ssh", ".aws", ".azure", ".kube", "secrets"}
+SENSITIVE_PATH_PARTS = {".git", ".ssh", ".aws", ".azure", ".kube", ".codeagent-attachments", "secrets"}
 SENSITIVE_FILE_NAMES = {
     ".codeagent-sandbox-binding",
     ".env",

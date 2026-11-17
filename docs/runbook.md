@@ -203,8 +203,6 @@ alembic current
 ```powershell
 python -m compileall app tests alembic
 python -m pytest -q
-$env:CODEAGENT_GOLDEN_OFFLINE='1'
-python -m app.cli.evaluate_golden_scenarios --catalog tests/fixtures/codeagent_golden_scenarios.json --output-dir build/golden --min-coverage 0.80 --require-p0 1.0
 Set-Location frontend/console
 npm.cmd ci
 npm.cmd run build

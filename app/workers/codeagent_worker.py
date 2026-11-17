@@ -22,6 +22,9 @@ from app.db.session import init_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
+from app.db.models import CodeAgentAttachmentTask
+from app.services.codeagent_attachment_run import run_attachment_task
+from app.services.codeagent_attachments import reclaim_expired_attachments
 from app.services.codeagent_side_effects import reconcile_side_effects
 from app.services.codeagent_dispatch_outbox import flush_task_dispatch_outbox
 from app.services.codeagent_event_sink import DatabaseEventSink
@@ -410,6 +413,10 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
         if _worker_force_fail():
             raise RuntimeError("Forced worker failure.")
 
+        if db.get(CodeAgentAttachmentTask, task.id) is not None:
+            run_attachment_task(db, task, execution_claim_id, _resolve_task_user_role(db, task))
+            return True
+
         result = _run_workflow_with_event_persistence(
             db,
             task,
@@ -507,6 +514,7 @@ def _run_recovery_cycle() -> None:
     _recover_stale_tasks()
     db = get_runtime().session_factory()
     try:
+        reclaim_expired_attachments(db, settings)
         reconcile_side_effects(db, limit=settings.codeagent_recovery_batch_size)
         # 只发布已提交的调度意图，允许重复投递但由持久化账本保证恢复依据。
         flush_task_dispatch_outbox(db, limit=settings.codeagent_recovery_batch_size)

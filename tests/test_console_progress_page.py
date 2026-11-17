@@ -3,28 +3,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONSOLE_DIR = ROOT / "frontend" / "console"
-PROGRESS = ROOT / "docs" / "project-progress.js"
 
 
 def test_progress_page_has_no_frontend_entry() -> None:
     assert not (CONSOLE_DIR / "progress.html").exists()
     assert not (ROOT / "app" / "static" / "console" / "progress.html").exists()
-
-
-def test_progress_data_defines_status_groups_and_evidence() -> None:
-    source = PROGRESS.read_text(encoding="utf-8")
-
-    assert "PROJECT_PROGRESS" in source
-    assert "title" in source
-    assert "status" in source
-    assert "summary" in source
-    assert "evidence" in source
-    assert "updatedAt" in source
-    assert "completed" in source
-    assert "in_progress" in source
-    assert "todo" in source
-    assert "python -m pytest -q" in source
-    assert "npm run build" in source
 
 
 def test_main_console_has_no_progress_page_link() -> None:
@@ -161,34 +144,3 @@ def test_main_console_shows_deepresearch_evidence_fields() -> None:
     assert "evidence_score" in source
     assert "gaps" in source
     assert "conflicts" in source
-
-
-def test_progress_data_documents_update_workflow() -> None:
-    source = PROGRESS.read_text(encoding="utf-8")
-
-    assert "updateGuide" in source
-    assert "每完成一步" in source
-    assert "PROJECT_PROGRESS.steps" in source
-
-
-def test_progress_data_matches_current_deepresearch_structure() -> None:
-    source = PROGRESS.read_text(encoding="utf-8")
-
-    assert "DeepResearch 检索子图" in source
-    assert "证据质量门控" in source
-    assert "旧交付材料清理" in source
-    assert "research_rounds" in source
-    assert "evidence_score" in source
-    assert "retrieval_quality" in source
-
-
-def test_progress_page_describes_dynamic_runtime_cutover_and_sandbox_gate() -> None:
-    source = PROGRESS.read_text(encoding="utf-8")
-
-    assert "dynamic-agent-v1" in source
-    assert "ToolPolicyGateway" in source
-    assert "ToolCallLedger" in source
-    assert "Verifier" in source
-    assert "Sandbox" in source
-    assert "Golden 27/27" in source
-    assert "2026-07-16" in source

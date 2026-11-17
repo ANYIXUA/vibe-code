@@ -1,0 +1,503 @@
+from __future__ import annotations
+
+from hashlib import sha256
+from io import BytesIO
+from dataclasses import replace
+from urllib.error import HTTPError
+from zipfile import ZipFile
+
+import pytest
+
+
+def test_attachment_upload_keeps_exact_bytes_and_checks_owner(tmp_path, bound_test_runtime):
+    from app.db.base import Base
+    from app.services.codeagent_attachments import AttachmentError, bind_attachment, store_attachment
+
+    runtime = bound_test_runtime
+    settings = runtime.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path)})
+    Base.metadata.create_all(runtime.engine)
+    data = b"hello\nsecond line\n"
+    with runtime.session_factory() as db:
+        attachment = store_attachment(db, settings, BytesIO(data), "test.txt", "tenant-a", "alice")
+        assert attachment.sha256 == sha256(data).hexdigest()
+        assert attachment.detected_type == "txt"
+        with pytest.raises(AttachmentError, match="Attachment not found"):
+            bind_attachment(db, attachment.id, "tenant-a", "bob", "conversation")
+
+
+def test_zip_checks_late_dangerous_entry_before_publishing(tmp_path):
+    from app.services.codeagent_attachment_parser import ParseError, unpack_zip
+
+    source = tmp_path / "input.zip"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("valid.txt", "useful text")
+        archive.writestr("..\\escaped.txt", "outside")
+    output = tmp_path / "output"
+    output.mkdir()
+    with pytest.raises(ParseError) as exc:
+        unpack_zip(source, output)
+    assert exc.value.code == "unsafe_zip"
+    assert not list(output.iterdir())
+
+
+def test_parser_returns_located_csv_literals(tmp_path):
+    from app.services.codeagent_attachment_parser import parse_file
+
+    source = tmp_path / "data.csv"
+    source.write_bytes(b"item,total\nfoo,=2+2\n")
+    result = parse_file(source, "csv", 1000)
+    assert [(page["location"], page["text"]) for page in result["segments"]] == [
+        ("第 1–2 行，第 1–2 列", "item | total\nfoo | =2+2")
+    ]
+
+
+def test_worker_delivers_local_preview_without_model_and_fork_drops_consent(tmp_path, bound_test_runtime, monkeypatch):
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.models import CodeAgentAttachmentTask
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    runtime = replace(original, settings=original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path)}))
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        row = store_attachment(db, runtime.settings, BytesIO(b"private attachment marker\n"), "notes.txt", "default", "alice")
+        root = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=row.id), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage(message_id="1-0", task_id=root["task_id"], source="stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(root["task_id"], user, db)["task"]
+        assert final["status"] == "completed"
+        assert final["attachment_result"]["stop_reason"] == "awaiting_user_intent"
+        assert "private attachment marker" in final["final_answer"]
+        child = code_agent.fork_codeagent_task(root["task_id"], code_agent.ForkCodeAgentTaskRequest(query="follow-up"), user, db)["task"]
+        assert db.get(CodeAgentAttachmentTask, child["task_id"]).consent is None
+        detached = code_agent.fork_codeagent_task(root["task_id"],
+            code_agent.ForkCodeAgentTaskRequest(query="plain follow-up", file_id=None), user, db)["task"]
+        assert "attachment" not in detached
+        from app.services.codeagent_agent_runtime import AgentRuntime
+        from app.services.codeagent_tool_gateway import ToolPolicyGateway
+
+        class FollowupModel:
+            messages = None
+
+            def chat_with_tools(self, *, messages, tools, **kwargs):
+                from app.services.model_gateway import ModelAgentResponse, ModelGateway
+                self.messages = messages
+                decision = ModelGateway._parse_agent_decision({"content": "An independent answer."})
+                return ModelAgentResponse(decision, "fixture", {})
+
+        from app.services.codeagent_agent_runtime import AgentRunRequest
+        from app.db.models import CodeAgentTask
+        detached_row = db.get(CodeAgentTask, detached["task_id"])
+        model = FollowupModel()
+        list(AgentRuntime(gateway=ToolPolicyGateway(db=db), model=model).run(AgentRunRequest(
+            task_id=detached_row.id, session_id=detached_row.session_id, tenant_id=detached_row.tenant_id,
+            permission_tags=("public",), query=detached_row.topic, requested_by="alice", user_role="user", agent_name="general",
+        )))
+        assert model.messages is not None
+        assert "private attachment marker" not in str(model.messages)
+
+
+def test_authorized_pdf_uses_scoped_provider_and_returns_page(tmp_path, bound_test_runtime, monkeypatch):
+    import json
+    import pymupdf
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.model_call import ModelCall
+    from app.db.models import CodeAgentTaskEvent
+    from app.services.codeagent_attachments import attachment_model_status, store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
+        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0})
+    model = ModelGateway(settings, session_factory=original.session_factory)
+    runtime = replace(original, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    calls = []
+
+    def answer(request, **kwargs):
+        calls.append(json.loads(request.data))
+        return BytesIO(b'{"choices":[{"message":{"content":"Penalty is 42 units [F0P2]."}}]}')
+
+    monkeypatch.setattr(model, "_open_attachment_request", answer)
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((50, 50), "Introduction")
+        pdf.new_page().insert_text((50, 50), "The penalty is 42 units.")
+        data = pdf.tobytes()
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO(data), "private-filename.pdf", "default", "alice")
+        consent = {"allowed": True, "model_config_version": attachment_model_status(settings)["model_config_version"]}
+        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id, query="Penalty?",
+            attachment_model_consent=consent), user, db)["task"]
+        task_id = task["task_id"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task_id, user, db)["task"]
+        assert final["status"] == "completed", final
+        assert len(calls) == db.query(ModelCall).filter_by(task_id=task_id).count() == 1
+        request = json.dumps(calls[0])
+        assert "The penalty is 42 units" in request
+        assert "private-filename.pdf" not in request
+        assert final["attachment_result"]["sources"] == [{"ref": "F0P2", "file": "private-filename.pdf", "location": "第 2 页"}]
+        assert all("42 units" not in json.dumps(event.payload) for event in db.query(CodeAgentTaskEvent).filter_by(task_id=task_id))
+
+        followup = code_agent.fork_codeagent_task(task_id, code_agent.ForkCodeAgentTaskRequest(
+            query="What is the penalty?", attachment_model_consent=consent), user, db)["task"]
+        changed = settings.model_copy(update={"model_base_url": "https://changed.invalid/v1"})
+        changed_model = ModelGateway(changed, session_factory=runtime.session_factory)
+        monkeypatch.setattr(changed_model, "_open_attachment_request", answer)
+        with bind_runtime(replace(runtime, settings=changed, model_gateway=changed_model)):
+            assert process_queue_message(CodeAgentQueueMessage("2-0", followup["task_id"], "stream"))
+        db.expire_all()
+        fallback = code_agent.get_codeagent_task(followup["task_id"], user, db)["task"]
+        assert fallback["attachment_result"]["stop_reason"] == "attachment_model_config_changed"
+        assert len(calls) == 1
+
+
+def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_runtime, monkeypatch):
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.model_call import ModelCall
+    from app.services.codeagent_attachments import attachment_model_status, store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
+        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 6})
+    model = ModelGateway(settings, session_factory=original.session_factory)
+    runtime = replace(original, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    calls = []
+
+    def temporary_failure(request, **kwargs):
+        calls.append(request.full_url)
+        raise HTTPError(request.full_url, 503, "fixture", {}, None)
+
+    monkeypatch.setattr(model, "_open_attachment_request", temporary_failure)
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO(b"This is known evidence."), "notes.txt", "default", "alice")
+        consent = {"allowed": True, "model_config_version": attachment_model_status(settings)["model_config_version"]}
+        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id, query="What is known?",
+            attachment_model_consent=consent), user, db)["task"]
+        task_id = task["task_id"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task_id, user, db)["task"]
+        assert len(calls) == db.query(ModelCall).filter_by(task_id=task_id).count() == 4
+        assert final["status"] == "failed"
+        assert final["attachment_result"]["stop_reason"] == "attachment_model_call_limit"
+        assert "This is known evidence" in final["final_answer"]
+
+
+def test_model_can_read_more_authorized_parts_without_auditing_their_text(tmp_path, bound_test_runtime, monkeypatch):
+    import json
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.models import CodeAgentToolCall
+    from app.services.codeagent_attachments import attachment_model_status, store_attachment
+    from app.services.model_gateway import ModelGateway
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
+        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0})
+    model = ModelGateway(settings, session_factory=original.session_factory)
+    runtime = replace(original, settings=settings, model_gateway=model)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    calls = []
+
+    def answer(request, **kwargs):
+        calls.append(json.loads(request.data))
+        if len(calls) == 1:
+            message = {"tool_calls": [{"id": "fixture-call", "type": "function", "function": {
+                "name": "read_attachment_parts", "arguments": '{"refs":["F0P5"]}'}}]}
+        else:
+            message = {"content": "Last entry is present [F0P5]."}
+        return BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
+
+    monkeypatch.setattr(model, "_open_attachment_request", answer)
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    data = ("\n".join(["x" * 1000] * 4 + ["last-entry-marker " + "y" * 985])).encode()
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO(data), "long.txt", "default", "alice")
+        consent = {"allowed": True, "model_config_version": attachment_model_status(settings)["model_config_version"]}
+        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id, query="Review the file",
+            attachment_model_consent=consent), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert len(calls) == 2, final
+        assert "last-entry-marker" not in json.dumps(calls[0])
+        assert "last-entry-marker" in json.dumps(calls[1])
+        assert final["attachment_result"]["sources"][0]["location"] == "第 5–5 行"
+        tool = db.query(CodeAgentToolCall).filter_by(task_id=task["task_id"], tool_name="read_attachment_parts").one()
+        assert "last-entry-marker" not in json.dumps(tool.result_summary)
+
+def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tmp_path, make_test_runtime):
+    import asyncio
+    from starlette.requests import Request
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.api.routes.code_agent import upload_codeagent_file
+    from app.core.errors import ApiError
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.models import CodeAgentAttachment
+
+    original = make_test_runtime()
+    settings = original.settings.model_copy(update={
+        "codeagent_attachment_root": str(tmp_path / "files"), "codeagent_attachment_max_per_owner": 1,
+    })
+    engine = create_engine(f"sqlite:///{(tmp_path / 'uploads.db').as_posix()}")
+    factory = sessionmaker(bind=engine)
+    Base.metadata.create_all(engine)
+    runtime = replace(original, settings=settings, engine=engine, session_factory=factory)
+    user = {
+        "username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"],
+    }
+
+    def request_for(chunks):
+        parts = iter(chunks)
+
+        async def receive():
+            part = next(parts, None)
+            return {"type": "http.request", "body": part or b"", "more_body": part is not None}
+
+        return Request({"type": "http", "headers": [(b"content-type", b"multipart/form-data; boundary=example")]}, receive)
+
+    async def exercise():
+        header = b'--example\r\nContent-Disposition: form-data; name="file"; filename="notes.txt"\r\n\r\n'
+        end = b"\r\n--example--\r\n"
+        with bind_runtime(runtime), factory() as db:
+            with pytest.raises(ApiError) as exc:
+                await upload_codeagent_file(request_for([header, *([b"x" * 1024**2] * 22), end]), user, db)
+            assert exc.value.status_code == 413
+            with pytest.raises(ApiError) as incomplete:
+                await upload_codeagent_file(request_for([header, b"truncated request"]), user, db)
+            assert incomplete.value.status_code == 422
+            good = await upload_codeagent_file(request_for([header, b"real bytes", end]), user, db)
+            stored = db.query(CodeAgentAttachment).one()
+            assert stored.id == good["file_id"]
+            assert stored.sha256 == sha256(b"real bytes").hexdigest()
+    try:
+        asyncio.run(exercise())
+    finally:
+        engine.dispose()
+
+def test_attachment_migration_preserves_existing_tasks_and_model_calls():
+    import importlib.util
+    from pathlib import Path
+
+    import sqlalchemy as sa
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/20261114_0015_codeagent_attachments.py"
+    spec = importlib.util.spec_from_file_location("attachment_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    with sa.create_engine("sqlite:///:memory:").begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE codeagent_tasks (id VARCHAR(36) PRIMARY KEY)")
+        connection.exec_driver_sql("CREATE TABLE codeagent_model_calls (id VARCHAR(36) PRIMARY KEY)")
+        connection.exec_driver_sql("INSERT INTO codeagent_tasks VALUES ('old-task')")
+        connection.exec_driver_sql("INSERT INTO codeagent_model_calls VALUES ('old-call')")
+        migration.op = Operations(MigrationContext.configure(connection))
+        migration.upgrade()
+        assert connection.exec_driver_sql("SELECT attachment_request FROM codeagent_model_calls").scalar() is None
+        assert "codeagent_attachment_tasks" in sa.inspect(connection).get_table_names()
+        migration.downgrade()
+        assert connection.exec_driver_sql("SELECT id FROM codeagent_tasks").scalar() == "old-task"
+        assert connection.exec_driver_sql("SELECT id FROM codeagent_model_calls").scalar() == "old-call"
+        assert "codeagent_attachment_tasks" not in sa.inspect(connection).get_table_names()
+
+def test_zip_worker_keeps_supported_entries_and_reports_skips(tmp_path, bound_test_runtime, monkeypatch):
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    original = bound_test_runtime
+    runtime = replace(original, settings=original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path)}))
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr("folder/note.txt", "useful text")
+        archive.writestr("unknown.bin", b"\x00\x01")
+    data.seek(0)
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, runtime.settings, data, "archive.zip", "default", "alice")
+        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert final["status"] == "completed", final
+        assert final["attachment_result"]["partial_result"]
+        assert [(item["name"], item["status"]) for item in final["attachment_result"]["entries"]] == [
+            ("folder/note.txt", "parsed"), ("unknown.bin", "skipped"),
+        ]
+        assert "useful text" in final["final_answer"]
+
+
+def test_worker_rejects_parser_output_link(tmp_path):
+    from app.services.codeagent_attachment_run import AttachmentStopped, _load_parts
+
+    outside = tmp_path / "outside.json"
+    outside.write_text('{"secret": "outside the parser directory"}', encoding="utf-8")
+    output = tmp_path / "output"
+    output.mkdir()
+    link = output / "result.json"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        from os import link as hardlink
+        try:
+            hardlink(outside, link)
+        except OSError:
+            pytest.skip("Requires permission to create test links")
+
+    with pytest.raises(AttachmentStopped, match="attachment_integrity_failed"):
+        _load_parts(link)
+
+
+@pytest.mark.parametrize("kind, files, location, expected", [
+    ("docx", {"word/document.xml": '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body><w:p><w:r><w:t>Contract section</w:t></w:r></w:p></w:body></w:document>'},
+        "第 1 个正文块", "Contract section"),
+    ("xlsx", {
+        "xl/workbook.xml": '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheets><sheet name="Revenue" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+            'Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetData><row><c r="B2"><f>2+2</f><v>4</v></c></row></sheetData></worksheet>',
+    }, "工作表 Revenue，B2", "=2+2"),
+])
+def test_office_parser_preserves_locations_and_formula_literals(tmp_path, kind, files, location, expected):
+    from app.services.codeagent_attachment_parser import parse_file
+
+    path = tmp_path / f"example.{kind}"
+    with ZipFile(path, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    assert parse_file(path, kind, 1000)["segments"] == [{"location": location, "text": expected}]
+
+def test_task_deadline_terminates_running_parser(tmp_path, bound_test_runtime, monkeypatch):
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.services import codeagent_attachment_run as runner
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    worker = tmp_path / "delayed_parser.py"
+    worker.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={
+        "codeagent_attachment_root": str(tmp_path / "files"),
+        "codeagent_attachment_deadline_seconds": 1,
+    })
+    runtime = replace(original, settings=settings)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    monkeypatch.setattr(runner, "PARSER", worker)
+    processes = []
+    popen = runner.subprocess.Popen
+
+    def capture(*args, **kwargs):
+        process = popen(*args, **kwargs)
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(runner.subprocess, "Popen", capture)
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO(b"parser input"), "notes.txt", "default", "alice")
+        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id), user, db)["task"]
+        assert process_queue_message(CodeAgentQueueMessage("1-0", task["task_id"], "stream"))
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert final["status"] == "failed"
+        assert final["attachment_result"]["stop_reason"] == "task_timeout"
+        assert len(processes) == 1 and processes[0].poll() is not None
+
+def test_replacement_worker_reuses_artifact_published_before_crash(tmp_path, bound_test_runtime, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from app.api.routes import code_agent
+    from app.core.runtime import bind_runtime
+    from app.db.base import Base
+    from app.db.models import CodeAgentTask, CodeAgentToolCall
+    from app.services import codeagent_attachment_run as runner
+    from app.services.codeagent_attachments import store_attachment
+    from app.services.task_queue import CodeAgentQueueMessage
+    from app.workers.codeagent_worker import process_queue_message
+
+    class WorkerCrash(BaseException):
+        pass
+
+    original = bound_test_runtime
+    settings = original.settings.model_copy(update={
+        "codeagent_attachment_root": str(tmp_path),
+        "codeagent_max_retries": 2,
+        "codeagent_retry_backoff_seconds": 0,
+    })
+    runtime = replace(original, settings=settings)
+    Base.metadata.create_all(runtime.engine)
+    user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
+    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
+    execute = runner.execute_attachment_tool
+
+    def crash_after_publication(*args):
+        outcome = execute(*args)
+        assert outcome.status == "success"
+        raise WorkerCrash
+
+    with bind_runtime(runtime), runtime.session_factory() as db:
+        file = store_attachment(db, settings, BytesIO(b"durable text"), "notes.txt", "default", "alice")
+        task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id), user, db)["task"]
+        message = CodeAgentQueueMessage("1-0", task["task_id"], "stream")
+        monkeypatch.setattr(runner, "execute_attachment_tool", crash_after_publication)
+        with pytest.raises(WorkerCrash):
+            process_queue_message(message)
+        row = db.get(CodeAgentTask, task["task_id"])
+        row.lease_expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+        assert process_queue_message(message)
+        monkeypatch.setattr(runner, "execute_attachment_tool", execute)
+
+        def no_repeat(*args):
+            pytest.fail("Replacement Worker repeated an already-published parse")
+
+        monkeypatch.setattr(runner, "_run_parser", no_repeat)
+        assert process_queue_message(message)
+        db.expire_all()
+        final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
+        assert final["status"] == "completed"
+        assert "durable text" in final["final_answer"]
+        assert db.query(CodeAgentToolCall).filter_by(task_id=task["task_id"]).one().status == "succeeded"

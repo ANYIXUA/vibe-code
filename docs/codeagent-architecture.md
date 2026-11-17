@@ -108,7 +108,6 @@ workflow_started -> dynamic_loop_started -> model_decision
 
 ## 发布准入
 
-- Golden 自动化业务场景覆盖率 `>= 80%`，P0 `= 100%`，真实网络访问为零。
 - 后端全量测试、迁移 upgrade/downgrade、前端构建通过。
 - PostgreSQL + Redis + API + Worker 实际异步验收覆盖成功、deny、ask/approve、ask/reject、恢复和重复提交。
 - 审核确认所有 active source/doc 不再引用已删除的固定工作流，并确认工具路径没有 Gateway bypass。

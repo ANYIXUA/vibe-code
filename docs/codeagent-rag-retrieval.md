@@ -51,31 +51,6 @@ RAG_NODE_FAIL_OPEN=true
 
 如果 RAG 节点不可用，默认 `RAG_NODE_FAIL_OPEN=true` 表示退回本地关键词检索。该路径不能静默伪装成正常知识检索：Observation 保留 outage status 和 `fallback_strategy=local_keyword`，用户回复带固定的 `[检索降级]` 前缀。设置 `RAG_NODE_FAIL_OPEN=false` 时不加入本地文档命中，Observation 使用 `fallback_strategy=fail_closed`，同时仍保留原始 outage status。生产环境打开外部 RAG 前，应先验证 RAG `/ready`、租户映射、权限标签和离线 RAG 质量门禁。
 
-## 离线评测
-
-仓库提供轻量 RAG 评测能力，用来让检索质量可对比、可回归：
-
-```bash
-python -m app.cli.evaluate_rag --top-k 5 --pretty
-```
-
-默认评测集位于 `tests/fixtures/rag_eval_cases.json`。每条 case 包含 query、intent、expected_paths、expected_citations 和 description。
-
-当前指标包括：
-
-- `hit_at_k`：Top-K 中是否至少命中一个期望路径。
-- `recall_at_k`：命中的期望路径数量 / 期望路径总数。
-- `mrr`：第一个期望路径命中的倒数排名。
-- `citation_hit_rate`：期望 citation 前缀在返回 citation 中的命中比例。
-
-当前评测已经升级为 CI 阈值门禁，默认阈值位于 `config/rag_quality_gate.json`。可以通过下面命令在流水线或发布前检查中执行：
-
-```bash
-python -m app.cli.evaluate_rag --top-k 5 --gate --thresholds config/rag_quality_gate.json
-```
-
-第一版阈值是 `vibe-code` 本地检索的 MVP 防退化门槛，不替代外部 RAG 的线上 trace 验收。RAG 的 embedding、PostgreSQL/pgvector + BM25 混合召回和 cross-encoder 重排应通过真实 `/query` 验证；同一批 case 可以继续用于对比质量变化并逐步提高阈值。
-
 ## 与 Agent 工作流的关系
 
 当前唯一运行时是 `dynamic-agent-v1`。它不是固定 Planner/Executor 节点图，也不会预先创建固定步骤；`AgentRuntime` 每一轮把 MCP tool definitions 与已有 Observation 交给模型，模型选择调用一个工具或结束。所有工具调用先经过 `ToolPolicyGateway` 的权限、风险、确认、审计与结果投影，再由 MCP server 执行。

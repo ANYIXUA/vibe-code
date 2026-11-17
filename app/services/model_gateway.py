@@ -402,8 +402,10 @@ class ModelGateway:
             if remaining <= 0:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
             # 每次提供方尝试独立预留并记账，重试同样受任务和全局配额约束。
+            attachment = context.attachment_refs is not None
             call_id = self.accounting.reserve(payload=payload, body=body, interface=interface,
-                invocation_id=invocation_id, provider_attempt=attempt + 1)
+                invocation_id=invocation_id, provider_attempt=attempt + 1,
+                **({"endpoint": endpoint} if attachment else {}))
             started = time.monotonic()
             # 准入可能等待配额行锁或事务提交，因此须在 I/O 前重新检查截止时间。
             # 此时已过期的预留可确定尚未发送，不属于用量未知。
@@ -415,11 +417,18 @@ class ModelGateway:
             raw, error = None, None
             try:
                 request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
-                with self._open_request(
+                opener = self._open_attachment_request if attachment else self._open_request
+                with opener(
                     request,
                     timeout=remaining,
                 ) as response:
-                    raw = json.loads(response.read().decode("utf-8"))
+                    if attachment:
+                        response_bytes = response.read(1_048_577)
+                        if len(response_bytes) > 1_048_576 or time.monotonic() >= deadline:
+                            raise ValueError("Attachment model response exceeds its budget")
+                    else:
+                        response_bytes = response.read()
+                    raw = json.loads(response_bytes.decode("utf-8"))
                     if not isinstance(raw, dict):
                         raise ValueError("Model response must be an object")
             except urllib.error.HTTPError as exc:
@@ -448,6 +457,13 @@ class ModelGateway:
 
     def _open_request(self, request: urllib.request.Request, *, timeout: float):
         return urllib.request.urlopen(request, timeout=timeout)
+
+    def _open_attachment_request(self, request: urllib.request.Request, *, timeout: float):
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=timeout)
 
     # 兼容完整接口 URL 与相对路径，构造当前提供方的请求地址。
     def _endpoint(self, path: str) -> str:

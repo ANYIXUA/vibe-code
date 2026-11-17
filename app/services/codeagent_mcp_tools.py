@@ -60,6 +60,7 @@ TEXT_EXTENSIONS = {
     ".yaml",
 }
 SKIP_DIRS = {
+    ".codeagent-attachments",
     ".git",
     ".mypy_cache",
     ".pytest_cache",
@@ -74,6 +75,7 @@ SKIP_DIRS = {
 CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
 CODEAGENT_MCP_DEADLINE_KEY = "__codeagent_mcp_deadline_monotonic"
 GET_TOOL_RESULT = "get_tool_result"
+ATTACHMENT_TOOLS = frozenset({"inspect_attachment_zip", "parse_attachment_file", "read_attachment_parts"})
 MAX_ARCHIVED_TOOL_RESULT_BYTES = 1024 * 1024
 SANDBOX_TOOL_NAMES = frozenset({"read_file", "git_diff", "apply_patch", "run_test", "run_build"})
 DEADLINE_TOOL_NAMES = SANDBOX_TOOL_NAMES | {"deepresearch_retrieval"}
@@ -177,6 +179,21 @@ def _json_schema_type(type_name: str) -> str | list[str]:
 
 
 _RAW_MCP_TOOL_DEFINITIONS = [
+    MCPToolDefinition(
+        name="inspect_attachment_zip", description="Validate and prepare the current task's ZIP attachment.",
+        input_schema={"properties": {}, "required": []},
+    ),
+    MCPToolDefinition(
+        name="parse_attachment_file", description="Extract text from an entry of the current task's attachment.",
+        input_schema={"properties": {"entry": {"type": "string", "pattern": "^(root|[0-9]{1,3})$"}},
+                      "required": ["entry"]},
+    ),
+    MCPToolDefinition(
+        name="read_attachment_parts", description="Read evidence by citation reference from the current attachment.",
+        input_schema={"properties": {"refs": {"type": "array", "minItems": 1, "maxItems": 4,
+            "uniqueItems": True, "items": {"type": "string", "pattern": "^F[0-9]{1,3}P[0-9]{1,4}$"}}},
+                      "required": ["refs"]},
+    ),
     MCPToolDefinition(
         name=GET_TOOL_RESULT,
         description=("Read the saved, sanitized result of an earlier call in this task. "
@@ -476,8 +493,8 @@ MCP_TOOL_DEFINITIONS = [
 
 
 # 返回注册工具定义的副本，供 MCP 服务发布能力。
-def list_mcp_tools() -> list[MCPToolDefinition]:
-    return list(MCP_TOOL_DEFINITIONS)
+def list_mcp_tools(*, include_attachment_tools: bool = False) -> list[MCPToolDefinition]:
+    return [tool for tool in MCP_TOOL_DEFINITIONS if include_attachment_tools or tool.name not in ATTACHMENT_TOOLS]
 
 
 # 按名称查找工具定义，未知工具返回空值。
@@ -486,10 +503,10 @@ def get_mcp_tool_definition(tool_name: str) -> MCPToolDefinition | None:
 
 
 # 将工具定义序列化为可传输的字典列表。
-def mcp_tool_definitions_as_dicts() -> list[dict[str, object]]:
+def mcp_tool_definitions_as_dicts(*, include_attachment_tools: bool = False) -> list[dict[str, object]]:
     # 证据契约仅由本地运行时使用，不让模型或远端工具声明自己的进展。
     return [{key: value for key, value in asdict(tool).items() if key != 'evidence_contract'}
-            for tool in MCP_TOOL_DEFINITIONS]
+            for tool in list_mcp_tools(include_attachment_tools=include_attachment_tools)]
 
 
 # 将统一工具响应转换成字典，交给 MCP 传输层输出。
@@ -1298,9 +1315,11 @@ def _resolve_workspace_path(file_path: str) -> Path:
     candidate = Path(file_path)
     resolved = candidate.resolve() if candidate.is_absolute() else (REPO_ROOT / candidate).resolve()
     try:
-        resolved.relative_to(REPO_ROOT)
+        relative = resolved.relative_to(REPO_ROOT)
     except ValueError as exc:
         raise ValueError("file_path must stay inside repository workspace") from exc
+    if any(part.casefold() == ".codeagent-attachments" for part in relative.parts):
+        raise ValueError("Attachment storage is outside the source lookup scope")
     return resolved
 
 

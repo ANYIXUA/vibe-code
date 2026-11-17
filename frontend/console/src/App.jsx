@@ -239,6 +239,10 @@ export default function App() {
   const [previousTurns, setPreviousTurns] = useState([]);
   const [composerError, setComposerError] = useState("");
   const [composerBusy, setComposerBusy] = useState(false);
+  const [attachmentDraft, setAttachmentDraft] = useState(undefined);
+  const [attachmentModel, setAttachmentModel] = useState(null);
+  const [consentVersion, setConsentVersion] = useState("");
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
   const [diagnostics, setDiagnostics] = useState({});
@@ -249,6 +253,7 @@ export default function App() {
   const [confirmationSubmitting, setConfirmationSubmitting] = useState(false);
   const [confirmationOutcome, setConfirmationOutcome] = useState("");
   const queryInput = useRef(null);
+  const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
   const activeStream = useRef(null);
   const composerOperation = useRef(null);
@@ -282,6 +287,9 @@ export default function App() {
   const errorText = firstText(output.error, finalResult.error);
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
+  const pendingAttachment = attachmentDraft === undefined ? activeTask?.attachment : attachmentDraft;
+  const attachmentExpired = pendingAttachment?.expired || (pendingAttachment?.expires_at
+    && Date.parse(pendingAttachment.expires_at) <= Date.now());
   const submitLabel = activeTask ? "发送追问" : "提交并追踪";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const activeTaskId = activeTask?.task_id;
@@ -312,12 +320,19 @@ export default function App() {
     if (messages) messages.scrollTop = messages.scrollHeight;
   }, [activeTaskId]);
 
+  useEffect(() => {
+    if (!auth.token || !pendingAttachment) return;
+    let current = true;
+    request("/api/v1/code-agent/llm/status").then((body) => {
+      if (current) setAttachmentModel(body.attachment_model || null);
+    }).catch(() => { if (current) setAttachmentModel(null); });
+    return () => { current = false; };
+  }, [auth.token, pendingAttachment]);
+
   // 为接口请求附加认证信息，并统一解析响应及错误。
   async function request(path, options = {}, tokenOverride = "") {
-    const headers = {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    };
+    const headers = { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(options.headers || {}) };
     const token = tokenOverride || auth.token;
     if (token) {
       headers.Authorization = `Bearer ${token}`;
@@ -399,6 +414,10 @@ export default function App() {
     setComposerError("");
     setComposerBusy(false);
     setQuery("");
+    setAttachmentDraft(undefined);
+    setAttachmentModel(null);
+    setConsentVersion("");
+    setUploadingAttachment(false);
     setRecentTasks([]);
     setStreamState({ text: "Idle", state: "idle" });
     setDiagnostics({});
@@ -414,6 +433,8 @@ export default function App() {
     if (composerOperation.current || confirmationInFlight.current) return;
     cancelActiveStream();
     setQuery("");
+    setAttachmentDraft(undefined);
+    setConsentVersion("");
     setEvents([]);
     setOutput({});
     setActiveTask(null);
@@ -472,7 +493,7 @@ export default function App() {
   async function queueTask(event) {
     event.preventDefault();
     const question = query.trim();
-    if (!auth.token || !question || !canSend || composerOperation.current) return;
+    if (!auth.token || (!question && !pendingAttachment) || attachmentExpired || !canSend || composerOperation.current) return;
 
     const operation = {};
     composerOperation.current = operation;
@@ -482,9 +503,25 @@ export default function App() {
     const tasksPath = "/api/v1/code-agent/tasks";
     try {
       const agent = selectedAgentName(agentName);
+      const requestBody = { query: question, agent };
+      if (attachmentDraft?.file) {
+        const form = new FormData();
+        form.append("file", attachmentDraft.file);
+        setUploadingAttachment(true);
+        const uploaded = await request("/api/v1/code-agent/files", { method: "POST", body: form });
+        if (composerOperation.current !== operation) return;
+        setUploadingAttachment(false);
+        setAttachmentDraft(uploaded);
+        requestBody.file_id = uploaded.file_id;
+      } else if (attachmentDraft !== undefined) {
+        requestBody.file_id = attachmentDraft?.file_id ?? null;
+      }
+      if (pendingAttachment && consentVersion && consentVersion === attachmentModel?.model_config_version) {
+        requestBody.attachment_model_consent = { allowed: true, model_config_version: consentVersion };
+      }
       const body = await request(parentId ? `${tasksPath}/${encodeURIComponent(parentId)}/fork` : tasksPath, {
         method: "POST",
-        body: JSON.stringify({ query: question, agent }),
+        body: JSON.stringify(requestBody),
       });
       if (composerOperation.current !== operation) return;
       const task = body.task;
@@ -493,13 +530,16 @@ export default function App() {
       setActiveTask({ ...task, query: task.query ?? question });
       setPreviousTurns(history);
       setQuery("");
+      setAttachmentDraft(undefined);
+      setConsentVersion("");
       setEvents([]);
       setOutput(body);
       setConfirmationOutcome("");
       saveRecentTask({
         task_id: task.task_id,
         session_id: task.session_id,
-        session_title: recentTasks.find((item) => item.session_id === task.session_id)?.session_title || history[0]?.query,
+        session_title: recentTasks.find((item) => item.session_id === task.session_id)?.session_title
+          || history[0]?.query || task.attachment?.filename,
         query: task.query ?? question,
         agent,
         status: task.status || "queued",
@@ -514,11 +554,19 @@ export default function App() {
       refreshRuntimeStatus(auth.token).catch(() => {});
       autoStartTaskStream(task.task_id, auth.token);
     } catch (error) {
-      if (composerOperation.current === operation) setComposerError(String(error.message || error));
+      if (composerOperation.current === operation) {
+        setComposerError(String(error.message || error));
+        if (error.code === "attachment_model_config_changed") {
+          setConsentVersion("");
+          const current = await request("/api/v1/code-agent/llm/status").catch(() => ({}));
+          if (composerOperation.current === operation) setAttachmentModel(current.attachment_model || null);
+        }
+      }
     } finally {
       if (composerOperation.current === operation) {
         composerOperation.current = null;
         setComposerBusy(false);
+        setUploadingAttachment(false);
       }
     }
   }
@@ -545,6 +593,8 @@ export default function App() {
       const task = snapshot.task;
       if (!task?.task_id) throw new Error("服务端未返回任务快照。");
       setActiveTask(task);
+      setAttachmentDraft(undefined);
+      setConsentVersion("");
       setPreviousTurns(snapshot.previous_turns || []);
       if (agents.some((agent) => agent.name === task.agent)) setAgentName(task.agent);
       setQuery("");
@@ -622,6 +672,14 @@ export default function App() {
   // 追加实时事件，并处理回答、人工确认与任务终态。
   function handleWebSocketTaskEvent(payload, taskId) {
     appendEvent(payload);
+    if (payload.stage === "attachment" && ["completed", "failed"].includes(payload.event)) {
+      const path = `/api/v1/code-agent/tasks/${encodeURIComponent(taskId)}`;
+      request(path).then(({ task }) => {
+        if (task) setActiveTask((current) => current?.task_id === taskId ? { ...current, ...task } : current);
+      }).catch((error) => {
+        if (activeStream.current?.taskId === taskId) setComposerError(String(error.message || error));
+      });
+    }
     if (payload.event === "answer_generated") {
       setOutput({ final_answer: payload.final_answer });
     }
@@ -862,7 +920,7 @@ export default function App() {
             {conversationTurns.map((turn) => {
               if (turn.task_id !== activeTask?.task_id) {
                 return (
-                  <ConversationTurn key={turn.task_id} query={turn.query}>
+                  <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
                     <div className="message-bubble agent-answer">
                       {turn.final_answer || "这轮对话未生成最终回复。"}
                     </div>
@@ -871,7 +929,7 @@ export default function App() {
                 );
               }
               return (
-                <ConversationTurn key={turn.task_id} query={turn.query}>
+                <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
                   {errorText ? (
                     <div className="message-bubble result-alert danger" role="alert">
                       <strong>处理失败</strong>
@@ -913,7 +971,43 @@ export default function App() {
               onChange={(event) => setQuery(event.target.value)}
             />
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
+            {pendingAttachment ? (
+              <div className="composer-attachment">
+                <span role="status">{uploadingAttachment ? "正在上传…" : pendingAttachment.filename || "已关联附件"}
+                  {attachmentExpired ? "（已过期）" : ""}</span>
+                <button type="button" disabled={composerBusy} onClick={() => {
+                  setAttachmentDraft(null);
+                  setConsentVersion("");
+                  setComposerError("");
+                }}>移除</button>
+                {attachmentModel && !attachmentExpired ? (
+                  <label className="attachment-consent">
+                    <input type="checkbox" disabled={composerBusy}
+                      checked={consentVersion === attachmentModel.model_config_version}
+                      onChange={(event) => setConsentVersion(event.target.checked ? attachmentModel.model_config_version : "")} />
+                    <span>允许把本轮问题和相关附件片段发送给 {attachmentModel.provider} 的 {attachmentModel.model}
+                      （{attachmentModel.host}）</span>
+                  </label>
+                ) : null}
+              </div>
+            ) : null}
             <div className="composer-toolbar">
+              <input type="file" hidden ref={attachmentInput}
+                accept=".txt,.md,.log,.py,.js,.ts,.json,.yaml,.yml,.csv,.pdf,.docx,.xlsx,.zip"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  if (file.size > 20 * 1024 * 1024) {
+                    setComposerError("单个附件不能超过 20 MiB。");
+                    return;
+                  }
+                  setAttachmentDraft({ file, filename: file.name });
+                  setConsentVersion("");
+                  setComposerError("");
+                }} />
+              <button type="button" className="composer-attach-button" disabled={!auth.token || !canSend || composerBusy}
+                onClick={() => attachmentInput.current?.click()}>{pendingAttachment ? "替换附件" : "添加附件"}</button>
               <label className="sr-only" htmlFor="work-mode">工作模式</label>
               <select id="work-mode" value={workMode} onChange={(event) => setWorkMode(event.target.value)}>
                 {WORK_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
@@ -933,7 +1027,7 @@ export default function App() {
                 className="composer-submit-button"
                 aria-label={submitLabel}
                 title={canSend ? submitLabel : "当前任务结束后可继续追问"}
-                disabled={!auth.token || !query.trim() || !canSend || composerBusy}
+                disabled={!auth.token || (!query.trim() && !pendingAttachment) || Boolean(attachmentExpired) || !canSend || composerBusy}
               >
                 <span aria-hidden="true">→</span>
               </button>
@@ -988,10 +1082,15 @@ export default function App() {
               })}
             </ol>
           </section>
-          <details className="step-inspector">
-            <summary>步骤执行信息 <span className="muted">· {events.length} 条事件</span></summary>
-            <StepInspectorPanel stepCards={visibleSteps} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
-          </details>
+          <div className="step-inspector-control" key={`${activeTaskId ?? ""}-${workMode}`}>
+            <button type="button" className="step-inspector-trigger text-button" popovertarget="step-inspector-details">
+              <span id="step-inspector-label">步骤执行信息</span>
+              <span className="muted">{events.length} 条事件</span>
+            </button>
+            <section className="step-inspector" id="step-inspector-details" popover="auto" aria-labelledby="step-inspector-label">
+              <StepInspectorPanel stepCards={visibleSteps} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+            </section>
+          </div>
         </aside>
       </section>
     </main>
@@ -1093,12 +1192,23 @@ function StepInspectorPanel({ stepCards, highlightedStep, onRevealStep }) {
               <span className="step-status-muted">{step.eventCount ? "已记录" : "待执行"}</span>
             </div>
             <p>{step.summary}</p>
-            <details className="step-detail" onToggle={(event) => event.currentTarget.open && onRevealStep?.(step.id)}>
+            <details className="step-detail">
               <summary>
                 <span>查看完整信息</span>
               </summary>
               <pre>{safeJson(step.detail)}</pre>
             </details>
+            {step.eventCount > 0 ? (
+              <button
+                type="button"
+                className="text-button step-event-link"
+                popovertarget="step-inspector-details"
+                popovertargetaction="hide"
+                onClick={() => onRevealStep(step.id)}
+              >
+                定位到时间线
+              </button>
+            ) : null}
           </article>
         ))}
       </div>

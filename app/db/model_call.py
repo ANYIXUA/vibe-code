@@ -33,6 +33,7 @@ class ModelCall(Base):
     day_bucket: Mapped[str] = mapped_column(String(100), nullable=False)
     month_bucket: Mapped[str] = mapped_column(String(100), nullable=False)
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    attachment_request: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     response_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
     reserved_cost: Mapped[Decimal | None] = mapped_column(Numeric(24, 12), nullable=True)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SKIP_DIRS = {".git", ".idea", ".venv", "__pycache__"}
+SKIP_DIRS = {".git", ".idea", ".venv", "__pycache__", ".codeagent-attachments"}
 
 
 # API 路由索引用于把“接口报错”快速定位到具体 handler。

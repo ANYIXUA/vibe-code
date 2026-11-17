@@ -20,6 +20,7 @@ _WINDOWS_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:")
 _NUMERIC_USER_PATTERN = re.compile(r"^(0|[1-9][0-9]*):(0|[1-9][0-9]*)$")
 _EXCLUDED_SNAPSHOT_NAMES = {
     ".codeagent-sandboxes",
+    ".codeagent-attachments",
     ".git",
     ".mypy_cache",
     ".pytest_cache",

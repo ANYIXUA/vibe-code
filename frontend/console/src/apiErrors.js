@@ -2,7 +2,7 @@
 export function canonicalErrorBody(body) {
   const code = body?.error?.code;
   const message = body?.error?.message;
-  if (typeof code !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(code)) {
+  if (typeof code !== "string" || !/^(?:[A-Z][A-Z0-9_]*|attachment_[a-z0-9_]+|unsupported_file_type)$/.test(code)) {
     return null;
   }
   if (typeof message !== "string" || !message.trim()) {

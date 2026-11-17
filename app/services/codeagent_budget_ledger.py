@@ -112,7 +112,7 @@ class BudgetCheck:
 def _tool_registry_version() -> str:
     payload = [
         {"name": tool.name, "risk_tier": tool.risk_tier}
-        for tool in list_mcp_tools()
+        for tool in list_mcp_tools(include_attachment_tools=True)
     ]
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -144,7 +144,7 @@ def _parse_policy(text: str) -> BudgetPolicy:
     if not isinstance(raw["buckets"], list):
         raise ValueError("Budget buckets must be an array")
 
-    known_tools = {tool.name for tool in list_mcp_tools()}
+    known_tools = {tool.name for tool in list_mcp_tools(include_attachment_tools=True)}
     names: set[str] = set()
     buckets: list[BudgetBucket] = []
     for item in raw["buckets"]:

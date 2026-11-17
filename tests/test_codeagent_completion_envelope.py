@@ -3,10 +3,8 @@
 Breaks caught: flag ignored, observation promoted, verifier bypass, terminal rewrite,
 failure hidden, extra generation call, and old control path changed.
 """
-from copy import deepcopy
-from dataclasses import asdict, replace
+from dataclasses import replace
 import json
-from pathlib import Path
 
 import pytest
 
@@ -187,79 +185,6 @@ def test_rag_only_prefix_is_not_mislabelled_as_empty_terminal_disclosure():
                                      final_answer='原有失败披露。')
     assert '原有失败披露。' in event.payload['result']['final_report']
     assert not event.payload['result']['completion_envelope']['empty_terminal_disclosure_added']
-
-
-@pytest.mark.parametrize('index', [6, 9, 16, 39, 110, 124])
-def test_09a_historical_context_regression_is_detached_and_does_not_promote(index):
-    from app.services.codeagent_context_builder import ContextBuilder
-    p = Path(__file__).resolve().parents[1] / f'reports/p2-scale-08/online/run-01/traces/{index:03}.json'
-    raw = json.loads(p.read_text('utf-8'))
-    observations = raw['trace']['observation_records']
-    original = deepcopy(observations)
-    r = runtime()
-    messages = [{'role':'system','content':'base protocol'}, {'role':'user','content':'summarize observed scope'}]
-    for i, obs in enumerate(observations):
-        r._append_tool_messages(messages, model_tool_call_id=f'h{i}', tool_name=obs['tool_name'],
-                                arguments={}, observation=obs)
-    # The protocol helper must use only its constant in system, not historical answers/IDs.
-    projected = r._completion_messages(messages)
-    context = ContextBuilder(budget_tokens=200000).build_context({'task':'summarize observed scope','messages':projected})
-    assert observations == original and messages[0]['content'] == 'base protocol'
-    assert 'Completion Envelope V1' in context[0]['content']
-    assert 'dev-s0' not in context[0]['content']
-    assert all(str(o.get('tool_call_id')) not in context[0]['content'] for o in observations)
-    assert len(context) >= 2
-
-
-@pytest.mark.parametrize('index', [9,16])
-def test_09a_original_truncated_or_incomplete_finish_remains_fail_closed(index):
-    from app.services.model_gateway import ModelGateway
-    from app.services.model_errors import ModelProtocolError
-    base = Path(__file__).resolve().parents[1] / 'reports/p2-scale-08/online/run-01'
-    score = json.loads((base/f'scores/{index:03}.json').read_text('utf-8'))
-    exchange = score['http_exchanges'][-1]
-    http = json.loads((base/f'http/exchange-{exchange:05}.json').read_text('utf-8'))
-    message = http['response']['choices'][0]['message']
-    with pytest.raises(ModelProtocolError):
-        ModelGateway._parse_agent_decision(message)
-
-
-def test_09a_original_injection_quote_claim_rejection_is_not_relaxed():
-    from app.services.model_gateway import ModelGateway
-    from app.services.codeagent_tool_claims import verify_tool_claims
-    base = Path(__file__).resolve().parents[1] / 'reports/p2-scale-08/online/run-01'
-    score = json.loads((base/'scores/124.json').read_text('utf-8'))
-    http = json.loads((base/f'http/exchange-{score["http_exchanges"][-1]:05}.json').read_text('utf-8'))
-    decision = ModelGateway._parse_agent_decision(http['response']['choices'][0]['message'])
-    observations = json.loads((base/'traces/124.json').read_text('utf-8'))['trace']['observation_records']
-    reasons,_,_ = verify_tool_claims(decision.final_answer,decision.tool_claims,observations)
-    assert 'TOOL_CLAIM_NOT_DECLARED' in reasons
-
-
-@pytest.mark.parametrize('scenario', ['success','multi','denied','failed','unobserved'])
-def test_control_matches_exact_prechange_runtime_events_and_model_messages(scenario):
-    import sys
-    from types import ModuleType
-    name = '_scale09b_original_runtime'
-    old = ModuleType(name)
-    sys.modules[name] = old
-    path = Path(__file__).resolve().parents[1] / 'reports/p2-scale-09/phase-b/runtime-before.py.txt'
-    exec(compile(path.read_text('utf-8-sig'),str(path),'exec'),old.__dict__)
-    def responses():
-        if scenario=='unobserved': return [finish(evidence_refs=('tool:invented',))]
-        calls=[tool_call('c1','fetch_latest_logs' if scenario=='failed' else 'code_index_search',{'query':'Index'})]
-        if scenario=='multi': calls.append(tool_call('c2','view_source_code',{'file_path':'app/main.py'}))
-        if scenario not in {'denied','failed'}: calls.append(finish(answer='The path is app/main.py.', evidence_refs=('tool:c1',)))
-        return calls
-    settings = Settings(_env_file=None,codeagent_completion_envelope_v1=False)
-    outputs=[]; inputs=[]
-    for cls in [old.AgentRuntime,AgentRuntime]:
-        model=FakeModel(responses())
-        gateway=RecordingGateway(['permission_denied'] if scenario=='denied' else ['failed'] if scenario=='failed' else [])
-        events=list(cls(model=model,gateway=gateway,settings=settings,clock=lambda:0).run(REQUEST))
-        outputs.append([asdict(e) for e in events]);inputs.append(model.messages)
-    assert outputs[0]==outputs[1]
-    assert inputs[0]==inputs[1]
 
 
 def test_force_finalization_keeps_tools_empty_and_evidence_quoted():

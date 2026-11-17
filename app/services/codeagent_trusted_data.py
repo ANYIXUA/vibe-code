@@ -74,7 +74,7 @@ def _tool_registry_version() -> str:
             "risk_tier": tool.risk_tier,
             "input_schema": tool.input_schema,
         }
-        for tool in list_mcp_tools()
+        for tool in list_mcp_tools(include_attachment_tools=True)
     ]
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -113,7 +113,7 @@ def _parse_policy(text: str) -> TrustedDataPolicy:
     if not isinstance(raw["tools"], list):
         raise ValueError("Trusted-data tools must be an array")
 
-    known_tools = {tool.name for tool in list_mcp_tools()}
+    known_tools = {tool.name for tool in list_mcp_tools(include_attachment_tools=True)}
     rules: list[TrustedDataRule] = []
     for item in raw["tools"]:
         if not isinstance(item, dict):

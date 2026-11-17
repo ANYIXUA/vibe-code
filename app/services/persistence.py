@@ -185,6 +185,7 @@ def transition_codeagent_task(
     sleep: Callable[[float], object] = time.sleep,
     max_attempts: int | None = None,
     commit: bool = True,
+    failure_payload: dict[str, object] | None = None,
 ) -> CodeAgentTask:
     if not callable(updates):
         _validate_task_transition_updates(updates)
@@ -227,8 +228,8 @@ def transition_codeagent_task(
             append_execution_event(db, task, f"task_{next_status}", "task_state",
                 f"Task state changed to {next_status}.", {"status": next_status, "state_version": task.state_version})
             if next_status == "failed":
-                append_execution_event(db, task, "failed", "task_state", "Task failed.",
-                    {"status": "failed", "retryable": False, "error": task.last_error})
+                append_execution_event(db, task, "failed", "attachment" if failure_payload else "task_state", "Task failed.",
+                    {"status": "failed", "retryable": False, "error": task.last_error, **(failure_payload or {})})
             if next_status == "queued":
                 stage_task_dispatch(db, task)
             if commit:
@@ -329,11 +330,12 @@ def create_session(
     owner_username: str,
     title: str | None = None,
     tenant_id: str = DEFAULT_TENANT_ID,
+    *, commit: bool = True,
 ) -> ChatSession:
     # 创建会话时绑定 owner，后续所有读取都要按 owner 校验归属。
     session = ChatSession(owner_username=owner_username, title=title, tenant_id=tenant_id)
     db.add(session)
-    db.commit()
+    db.commit() if commit else db.flush()
     db.refresh(session)
     return session
 

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.core.observability import record_mcp_result_truncation
-from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
+from app.db.models import CodeAgentAttachmentTask, CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
 from app.services.codeagent_execution_store import begin_write, task_lease_expired
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.model_governance import model_call_context
@@ -23,6 +23,7 @@ from app.services.codeagent_side_effects import (
 )
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
+    ATTACHMENT_TOOLS,
     GET_TOOL_RESULT,
     MCPToolDefinition,
     MCPToolResult,
@@ -213,6 +214,12 @@ class ToolPolicyGateway:
                 "CONTEXT_BOUNDARY_MISMATCH",
                 "Tool call context does not match the persisted task boundary.",
             )
+
+        attachment_task = self._task_context_cache[request.context.task_id][7]
+        if attachment_task != (request.tool_name in ATTACHMENT_TOOLS):
+            return ToolPolicyDecision(request.tool_call_id, request.tool_name, True, "deny", False,
+                "workspace_read", definition.risk_tier, self.policy_version,
+                "Tool is outside the current task's attachment scope.", "ATTACHMENT_TOOL_SCOPE")
 
         agent_access = evaluate_role_agent_access(
             self.policy,
@@ -784,6 +791,9 @@ class ToolPolicyGateway:
                                                 request.context, effect_operation_key)
             elif request.tool_name == GET_TOOL_RESULT:
                 mcp_result = self._read_saved_tool_result(request, execution_arguments)
+            elif request.tool_name in ATTACHMENT_TOOLS:
+                from app.services.codeagent_attachment_run import execute_attachment_tool
+                mcp_result = execute_attachment_tool(self.db, request, execution_arguments)
             else:
                 # 身份来自已经校验并认领的任务边界，不接受模型参数提供的内部元数据。
                 with model_call_context(task_id=request.context.task_id,
@@ -1107,7 +1117,10 @@ class ToolPolicyGateway:
     def _context_matches_task(self, context: ToolCallContext) -> bool:
         persisted = self._task_context_cache.get(context.task_id)
         if context.task_id not in self._task_context_cache:
-            task = self.db.query(CodeAgentTask).filter(CodeAgentTask.id == context.task_id).one_or_none()
+            row = self.db.query(CodeAgentTask, CodeAgentAttachmentTask.task_id).outerjoin(
+                CodeAgentAttachmentTask, CodeAgentAttachmentTask.task_id == CodeAgentTask.id,
+            ).filter(CodeAgentTask.id == context.task_id).one_or_none()
+            task, attachment_task_id = row if row is not None else (None, None)
             persisted = (
                 task.tenant_id,
                 task.session_id,
@@ -1116,6 +1129,7 @@ class ToolPolicyGateway:
                 frozenset(task.permission_tags or []),
                 task.parent_task_id,
                 task.sandbox_binding_id,
+                attachment_task_id is not None,
             ) if task is not None else None
             self._task_context_cache[context.task_id] = persisted
         if persisted is None:

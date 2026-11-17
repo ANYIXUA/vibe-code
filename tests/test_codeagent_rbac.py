@@ -18,7 +18,6 @@ from app.services.codeagent_rbac import (
     resolve_role_tool_access,
     validate_rbac_policy,
 )
-from app.services.commercial_readiness import evaluate_pilot_readiness
 from app.services import opencode_agent_config as opencode_agent_config_module
 from app.services.opencode_agent_config import get_agent_profile
 from app.services.opencode_agent_config import clear_opencode_project_config_cache
@@ -33,7 +32,6 @@ ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "config" / "rbac_policy.json"
 DOC = ROOT / "docs" / "rbac-policy.md"
 README = ROOT / "README.md"
-PROGRESS = ROOT / "docs" / "project-progress.js"
 ENV_EXAMPLE = ROOT / ".env.example"
 ENV_PRODUCTION_EXAMPLE = ROOT / ".env.production.example"
 
@@ -126,21 +124,12 @@ def test_rbac_readiness_requires_enforced_flag_and_valid_policy() -> None:
     assert enforced_report["role_count"] >= 6
 
 
-def test_pilot_readiness_uses_rbac_policy_when_enforced() -> None:
-    report = evaluate_pilot_readiness(production_like_settings(), root=ROOT)
-    checks = {check["id"]: check for check in report["checks"]}
-
-    assert checks["user_rbac"]["status"] == "passed"
-    assert "config/rbac_policy.json" in checks["user_rbac"]["evidence"]
-
-
-def test_rbac_policy_is_documented_and_visible_in_progress_page() -> None:
+def test_rbac_policy_is_documented_and_configured() -> None:
     assert POLICY.exists()
     assert DOC.exists()
 
     doc = DOC.read_text(encoding="utf-8")
     readme = README.read_text(encoding="utf-8")
-    progress = PROGRESS.read_text(encoding="utf-8")
     local_env = ENV_EXAMPLE.read_text(encoding="utf-8")
     production_env = ENV_PRODUCTION_EXAMPLE.read_text(encoding="utf-8")
 
@@ -148,8 +137,6 @@ def test_rbac_policy_is_documented_and_visible_in_progress_page() -> None:
     assert "RBAC_POLICY_PATH" in local_env
     assert "RBAC_POLICY_PATH" in production_env
     assert "docs/rbac-policy.md" in readme
-    assert "docs/rbac-policy.md" in progress
-    assert "用户级 RBAC" in progress
 
 
 def test_invalid_domain_permission_tag_shape_is_reported_not_crashed(tmp_path: Path) -> None:
