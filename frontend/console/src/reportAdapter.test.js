@@ -1,44 +1,54 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload, getDeliveredAnswer } from "./reportAdapter.js";
+import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload } from "./reportAdapter.js";
 
 test("conversation uses the delivered answer without report rewriting", () => {
   const answer = "检查 Redis 返回值：\n\n```json\n{\"ready\": true}\n```";
-  assert.equal(getDeliveredAnswer({ answerEvent: { final_answer: answer } }), answer);
-  assert.equal(getDeliveredAnswer({ task: { final_answer: answer } }), answer);
-  assert.equal(getDeliveredAnswer({ result: { final_report: answer } }), answer);
-  assert.equal(getDeliveredAnswer({ result: { message: "Task queued" } }), "");
+  const task = { status: "completed" };
+  assert.equal(createCustomerReport({ task: { ...task, final_answer: answer } }).text, answer);
+  assert.equal(createCustomerReport({ task, result: { final_report: answer } }).text, answer);
+  assert.equal(createCustomerReport({ result: { final_report: answer } }), null);
 });
 
-test("download uses the customer report sections and excludes internal event text", () => {
+test("download includes only the completed answer", () => {
   const answer = '检查 Redis：\n\n```json\n{"ready": true}\n```';
   const report = createCustomerReport({
     events: [{ event: "tool_call_completed", message: "confidential observation text" }],
-    finalAnswer: answer,
+    task: { status: "completed", final_answer: answer },
   });
 
   const download = formatCustomerReportDownload(report);
 
-  assert.match(download, /^# 客户可读报告\n/);
-  assert.match(download, /## 处理过程\n\n[\s\S]*已返回受控结果/);
-  assert.ok(download.endsWith(`## 最终结果\n\n${answer}\n`));
-  assert.doesNotMatch(download, /confidential observation text/);
+  assert.equal(download, `# 客户可读报告\n\n## 最终结果\n\n${answer}\n`);
 });
 
-test("partial results disclose verification gaps in the timeline and download", () => {
+test("partial results keep verification status in the timeline and gaps in the final answer", () => {
   const events = [
     { event: "verification_passed", partial_result: true },
     { event: "answer_generated", partial_result: true },
   ];
   const presentation = createTaskPresentation({ events });
-  const download = formatCustomerReportDownload(createCustomerReport({ events }));
+  const answer = "已修改入口。测试或构建尚未通过核验。";
+  const report = createCustomerReport({ task: { status: "completed", final_answer: answer }, events });
 
-  for (const message of ["已核验现有证据，仍有检查项待确认。", "已生成部分结果，详情见答复。"]) {
-    assert.ok(presentation.timeline.some((step) => step.message === message));
-    assert.ok(download.includes(message));
+  assert.deepEqual(presentation.timeline.map(({ message }) => message), [
+    "已核验现有证据，仍有检查项待确认。",
+    "已生成部分结果，详情见答复。",
+  ]);
+  assert.equal(formatCustomerReportDownload(report), `# 客户可读报告\n\n## 最终结果\n\n${answer}\n`);
+});
+
+test("running and failed tasks cannot publish draft answers or error messages", () => {
+  for (const status of ["running", "failed", "cancelled"]) {
+    const input = {
+      task: { status, final_answer: "Rejected draft" },
+      answerEvent: { final_answer: "Rejected event draft" },
+      result: { error: "Dynamic Agent stopped: verification_failed." },
+    };
+    assert.equal(createCustomerReport(input), null);
   }
-  assert.doesNotMatch(download, /修改与证据校验已通过|已生成经过验证的结果/);
+  assert.equal(createCustomerReport({ task: { status: "completed" }, result: { message: "Internal error" } }), null);
 });
 
 test("persisted task status wins over historical failures and nonterminal final history rows", () => {

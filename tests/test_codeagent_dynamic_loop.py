@@ -683,7 +683,7 @@ def test_dynamic_loop_enforces_single_model_timeout() -> None:
     ],
 )
 def test_dynamic_loop_rejects_invalid_or_unsafe_model_decisions(responses, expected_reason) -> None:
-    result = AgentRuntime(model=FakeModel(responses), gateway=RecordingGateway()).execute(REQUEST)
+    result = AgentRuntime(model=FakeModel(responses), gateway=RecordingGateway(), max_turns=len(responses)).execute(REQUEST)
 
     assert result.stop_reason == expected_reason
 
@@ -760,30 +760,23 @@ def test_dynamic_loop_recovers_after_low_risk_source_path_failure() -> None:
     ]
 
 
-def test_dynamic_loop_keeps_unrecovered_low_risk_failure_in_verifier_input() -> None:
-    result = AgentRuntime(
-        model=FakeModel(
-            [
-                tool_call(
-                    "call-wrong",
-                    "view_source_code",
-                    {
-                        "file_path": "app/routers/codeagent.py",
-                        "line_start": 1,
-                        "line_end": 200,
-                    },
-                ),
-                finish(evidence_refs=("tool:call-wrong",)),
-            ]
-        ),
-        gateway=RecordingGateway(statuses=["failed"]),
-    ).execute(REQUEST)
+def test_verifier_feedback_explains_an_undisclosed_tool_failure_without_repeating_the_tool():
+    gateway = RecordingGateway(statuses=["failed"])
+    model = FakeModel([
+        tool_call("read", "view_source_code", {"file_path": "app/main.py"}),
+        finish(answer="已确认入口。", evidence_refs=()),
+        finish(answer="源码读取失败，入口仍需确认。", evidence_refs=()),
+    ])
+    events = list(AgentRuntime(model=model, gateway=gateway, max_turns=3).run(REQUEST))
 
-    assert result.stop_reason == "verification_failed"
-    assert result.state["verification"]["reason_codes"] == (
-        "UNDISCLOSED_TOOL_FAILURE",
-    )
-    assert [item["status"] for item in result.state["tool_results"]] == ["failed"]
+    assert "UNDISCLOSED_TOOL_FAILURE" in model.messages[2][-1]["content"]
+    assert "view_source_code" in model.messages[2][-1]["content"]
+    assert [event.payload["final_answer"] for event in events if event.event == "answer_generated"] == [
+        "源码读取失败，入口仍需确认。",
+    ]
+    assert events[-1].event == "completed"
+    assert events[-1].payload["result"]["tool_results"][0]["status"] == "failed"
+    assert len(gateway.calls) == 1
 
 
 def test_dynamic_loop_keeps_t2_execution_failure_terminal() -> None:

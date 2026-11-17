@@ -36,7 +36,8 @@ def test_customer_report_hides_internal_events_and_preserves_the_delivered_answe
 
         const report = createCustomerReport({
           events: sampleEvents,
-          finalResult: { final_report: answer },
+          task: { status: "completed" },
+          result: { final_report: answer },
           output: { task: { task_id: "task-1" }, token: "secret" },
         });
 
@@ -44,31 +45,7 @@ def test_customer_report_hides_internal_events_and_preserves_the_delivered_answe
         """
     )
 
-    report = payload["report"]
-    assert report["customerView"]["process"]["kind"] == "formal-text"
-    assert report["customerView"]["result"]["kind"] == "formal-text"
-    assert [section["id"] for section in report["customerView"]["sections"]] == ["process", "result"]
-    assert report["internalArtifactsVisible"] is False
-    assert "mode" not in report
-
-    assert report["customerView"]["result"]["text"] == payload["answer"]
-    summary = report["customerView"]["process"]["text"]
-    for blocked in [
-        "JSON",
-        "json",
-        "Thought",
-        "tool_call",
-        "Redis",
-        "payload",
-        "trace_id",
-        "token",
-        "ReAct",
-        "Plan-to-Executor",
-        "{",
-        "}",
-        "```",
-    ]:
-        assert blocked not in summary
+    assert payload["report"] == {"text": payload["answer"]}
 
 
 def test_console_keeps_customer_report_adapter_internal_only() -> None:
@@ -76,8 +53,8 @@ def test_console_keeps_customer_report_adapter_internal_only() -> None:
     style_source = (CONSOLE_SRC / "styles.css").read_text(encoding="utf-8")
 
     assert "createCustomerReport({" in app_source
-    assert "<CustomerFormalReport report={customerReport}" in app_source
-    assert "formatCustomerReportDownload(readyReport)" in app_source
+    assert "<CustomerFormalReport report={report}" in app_source
+    assert "formatCustomerReportDownload(report)" in app_source
 
     for internal_term in [
         "REPORT_MODES",
@@ -94,7 +71,7 @@ def test_console_keeps_customer_report_adapter_internal_only() -> None:
     ]:
         assert internal_term not in app_source
 
-    customer_panel = app_source.split("function CustomerFormalReport", 1)[1].split("function FormattedReport", 1)[0]
+    customer_panel = app_source.split("function CustomerFormalReport", 1)[1].split("function DiagnosticSummaryPanel", 1)[0]
     assert "TechnicalDetails" not in customer_panel
     assert "safeJson" not in customer_panel
 

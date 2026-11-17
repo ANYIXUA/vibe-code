@@ -4,7 +4,6 @@ import {
   createCustomerReport,
   createTaskPresentation,
   formatCustomerReportDownload,
-  getDeliveredAnswer,
 } from "./reportAdapter.js";
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 
@@ -234,6 +233,7 @@ export default function App() {
   const [previousTurns, setPreviousTurns] = useState([]);
   const [composerError, setComposerError] = useState("");
   const [composerBusy, setComposerBusy] = useState(false);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [attachmentDraft, setAttachmentDraft] = useState(undefined);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
@@ -245,6 +245,7 @@ export default function App() {
   const [confirmationSubmitting, setConfirmationSubmitting] = useState(false);
   const [confirmationOutcome, setConfirmationOutcome] = useState("");
   const queryInput = useRef(null);
+  const consoleShell = useRef(null);
   const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
   const activeStream = useRef(null);
@@ -259,9 +260,7 @@ export default function App() {
 
   const activeTools = useMemo(() => Object.entries(activeAgent.tools || {}).filter(([tool]) => tool !== "*"), [activeAgent]);
   const allowedDomains = useMemo(() => new Set(roleSummary?.domains || []), [roleSummary]);
-  const contextEvent = useMemo(() => lastMatchingEvent(events, "context_retrieved"), [events]);
   const completedEvent = useMemo(() => lastMatchingEvent(events, "completed"), [events]);
-  const finalAnswerEvent = useMemo(() => lastMatchingEvent(events, "answer_generated"), [events]);
   const finalResult = completedEvent?.result || output || {};
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
@@ -275,29 +274,16 @@ export default function App() {
     () => buildStepCards(taskPresentation.timeline, finalResult),
     [finalResult, taskPresentation.timeline],
   );
-  const finalAnswer = getDeliveredAnswer({ answerEvent: finalAnswerEvent, result: finalResult, task: activeTask });
-  const errorText = firstText(output.error, finalResult.error);
+  const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
   const pendingAttachment = attachmentDraft === undefined ? activeTask?.attachment : attachmentDraft;
   const attachmentActionLabel = pendingAttachment ? "替换附件" : "添加附件";
   const attachmentExpired = pendingAttachment?.expired || (pendingAttachment?.expires_at
     && Date.parse(pendingAttachment.expires_at) <= Date.now());
-  const submitLabel = activeTask ? "发送追问" : "提交并追踪";
+  const submitLabel = activeTask ? "发送追问" : "发送消息";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const activeTaskId = activeTask?.task_id;
-  // 根据当前任务的公开事件和最终回复生成报告。
-  const customerReport = useMemo(
-    () =>
-      createCustomerReport({
-        events,
-        output,
-        finalResult,
-        finalAnswer,
-        contextEvent,
-      }),
-    [contextEvent, events, finalAnswer, finalResult, output],
-  );
 
   // 页面挂载时检查服务健康，卸载时释放事件流连接。
   useEffect(() => {
@@ -308,7 +294,24 @@ export default function App() {
   useEffect(() => {
     const messages = conversationMessages.current;
     if (messages) messages.scrollTop = messages.scrollHeight;
-  }, [activeTaskId]);
+  }, [activeTaskId, activeTask?.status, customerReport?.text, showConfirmation]);
+
+  useEffect(() => {
+    const shell = consoleShell.current;
+    const viewport = window.visualViewport;
+    if (!shell || !viewport) return;
+    function resizeChat() {
+      shell.style.setProperty("--chat-viewport-height", `${viewport.height}px`);
+      shell.style.setProperty("--chat-viewport-top", `${viewport.offsetTop}px`);
+    }
+    resizeChat();
+    viewport.addEventListener("resize", resizeChat);
+    viewport.addEventListener("scroll", resizeChat);
+    return () => {
+      viewport.removeEventListener("resize", resizeChat);
+      viewport.removeEventListener("scroll", resizeChat);
+    };
+  }, [auth.state]);
 
   // 为接口请求附加认证信息，并统一解析响应及错误。
   async function request(path, options = {}, tokenOverride = "") {
@@ -394,9 +397,9 @@ export default function App() {
     setPreviousTurns([]);
     setComposerError("");
     setComposerBusy(false);
+    setMobileHistoryOpen(false);
     setQuery("");
     setAttachmentDraft(undefined);
-    setAttachmentModel(null);
     setUploadingAttachment(false);
     setRecentTasks([]);
     setStreamState({ text: "Idle", state: "idle" });
@@ -404,7 +407,6 @@ export default function App() {
     setRuntimeStatus(null);
     setRuntimeState({ text: "未加载", state: "idle" });
     setHighlightedStep("");
-    setWorkMode("agent");
     localStorage.removeItem(RECENT_TASKS_KEY);
   }
 
@@ -418,6 +420,7 @@ export default function App() {
     setOutput({});
     setActiveTask(null);
     setPreviousTurns([]);
+    setMobileHistoryOpen(false);
     setComposerError("");
     setStreamState({ text: "Idle", state: "idle" });
     setHighlightedStep("");
@@ -465,6 +468,21 @@ export default function App() {
       setRuntimeState({ text: "无权限", state: "error" });
       setRuntimeStatus({ error: String(error.message || error) });
       return null;
+    }
+  }
+
+  function handleComposerKeyDown(event) {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    if (input.readOnly) return;
+    if (event.altKey) {
+      const selectedLength = input.selectionEnd - input.selectionStart;
+      if (input.value.length - selectedLength >= input.maxLength) return;
+      input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
+      setQuery(input.value);
+    } else if (!event.repeat) {
+      input.form?.requestSubmit();
     }
   }
 
@@ -563,6 +581,7 @@ export default function App() {
       const task = snapshot.task;
       if (!task?.task_id) throw new Error("服务端未返回任务快照。");
       setActiveTask(task);
+      setMobileHistoryOpen(false);
       setAttachmentDraft(undefined);
       setPreviousTurns(snapshot.previous_turns || []);
       if (agents.some((agent) => agent.name === task.agent)) setAgentName(task.agent);
@@ -581,28 +600,6 @@ export default function App() {
         setComposerBusy(false);
       }
     }
-  }
-
-  async function loadHistoricalReport(turn) {
-    const path = `/api/v1/code-agent/tasks/${encodeURIComponent(turn.task_id)}/events`;
-    const pageSize = 200;
-    const events = [];
-    let afterSequence = 0;
-    while (true) {
-      const response = await request(`${path}?after_sequence=${afterSequence}&limit=${pageSize}`);
-      const page = (response.events || []).map(normalizeTaskEvent);
-      events.push(...page);
-      if (page.length < pageSize) break;
-      const nextSequence = lastPersistedSequence(page);
-      if (nextSequence <= afterSequence) throw new Error("无法读取完整的报告事件。");
-      afterSequence = nextSequence;
-    }
-    return createCustomerReport({
-      events,
-      contextEvent: lastMatchingEvent(events, "context_retrieved"),
-      finalResult: lastMatchingEvent(events, "completed")?.result,
-      finalAnswer: turn.final_answer,
-    });
   }
 
   // 将任务事件流回调接入控制台状态、时间线和重连提示。
@@ -649,16 +646,13 @@ export default function App() {
         if (activeStream.current?.taskId === taskId) setComposerError(String(error.message || error));
       });
     }
-    if (payload.event === "answer_generated") {
-      setOutput({ final_answer: payload.final_answer });
-    }
     if (["human_confirm_required", "waiting_confirmation"].includes(payload.event) && !payload.task_status) {
       setActiveTask((current) => ({ ...(current || {}), status: "waiting_confirmation" }));
       setStreamState({ text: "等待确认", state: "waiting" });
       updateRecentTaskStatus(taskId, "waiting_confirmation");
       return "pause";
     }
-    if (payload.event === "completed") {
+    if (payload.event === "completed" && (!payload.task_status || payload.task_status === "completed")) {
       setOutput(payload.result || payload);
       setStreamState({ text: "Completed", state: "ok" });
       setActiveTask((current) => current?.task_id === taskId ? { ...current, status: "completed" } : current);
@@ -741,6 +735,7 @@ export default function App() {
     }
     confirmationInFlight.current = true;
     setConfirmationSubmitting(true);
+    setComposerError("");
     try {
       const body = await request(`/api/v1/code-agent/tasks/${activeTask.task_id}/confirm`, {
         method: "POST",
@@ -761,8 +756,8 @@ export default function App() {
       setStreamState({ text: "恢复执行", state: "running" });
       // 确认提交后从已有最大序号续传，补齐恢复执行期间的事件。
       autoStartTaskStream(activeTask.task_id, auth.token, lastPersistedSequence(events));
-    } catch (error) {
-      setOutput({ error: "确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。" });
+    } catch {
+      setComposerError("确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。");
       setStreamState({ text: "确认失败", state: "error" });
     } finally {
       confirmationInFlight.current = false;
@@ -836,7 +831,7 @@ export default function App() {
   }
 
   return (
-    <main className="agent-console-shell">
+    <main className="agent-console-shell" ref={consoleShell}>
       <header className="console-topbar">
         <div className="console-brand-lockup">
           <span aria-hidden="true">CA</span>
@@ -846,10 +841,19 @@ export default function App() {
           </div>
           <em>v2.0-workbench</em>
         </div>
+        <nav className="mobile-chat-actions" aria-label="对话控制">
+          <button type="button" className="text-button" aria-controls="session-sidebar"
+            aria-expanded={mobileHistoryOpen} onClick={() => setMobileHistoryOpen((open) => !open)}>
+            历史对话
+          </button>
+          <button type="button" className="text-button" disabled={composerBusy || confirmationSubmitting}
+            onClick={resetTaskComposer}>新对话</button>
+        </nav>
       </header>
 
       <section className="agent-console-grid">
-        <aside className="session-sidebar" aria-label="会话控制">
+        <aside className="session-sidebar" data-mobile-open={mobileHistoryOpen}
+          id="session-sidebar" aria-label="会话控制">
           <button type="button" className="primary-action" disabled={composerBusy || confirmationSubmitting} onClick={resetTaskComposer}>
             + 新建任务
           </button>
@@ -887,40 +891,35 @@ export default function App() {
           <div className="conversation-messages" ref={conversationMessages} role="region" aria-label="对话消息" tabIndex={0}>
             {conversationTurns.length === 0 ? <p className="muted">提交问题后，回复会显示在这里。</p> : null}
             {conversationTurns.map((turn) => {
-              if (turn.task_id !== activeTask?.task_id) {
-                return (
-                  <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
-                    <div className="message-bubble agent-answer">
-                      {turn.final_answer || "这轮对话未生成最终回复。"}
-                    </div>
-                    <ReportDownloadButton taskId={turn.task_id} loadReport={() => loadHistoricalReport(turn)} />
-                  </ConversationTurn>
-                );
-              }
+              const isActive = turn.task_id === activeTaskId;
+              const report = isActive ? customerReport : createCustomerReport({ task: turn });
               return (
                 <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
-                  {errorText ? (
-                    <div className="message-bubble result-alert danger" role="alert">
-                      <strong>处理失败</strong>
-                      <p>{errorText}</p>
-                    </div>
-                  ) : null}
-                  {finalAnswer ? (
-                    <div className="message-bubble agent-answer">{finalAnswer}</div>
-                  ) : !errorText ? (
+                  {report ? (
+                    <>
+                      <div className="message-bubble agent-answer">{report.text}</div>
+                      <div className="conversation-delivery">
+                        <details className="conversation-report">
+                          <summary>客户可读报告</summary>
+                          <CustomerFormalReport report={report} />
+                        </details>
+                        <ReportDownloadButton taskId={turn.task_id} report={report} />
+                      </div>
+                    </>
+                  ) : isActive && showConfirmation ? (
+                    <ConfirmationCard
+                      pending={pendingConfirmation.card}
+                      confirmationSubmitting={confirmationSubmitting}
+                      onApprove={() => handleConfirmation("approve")}
+                      onReject={() => handleConfirmation("reject")}
+                    />
+                  ) : (
                     <div className="message-bubble agent-answer" role="status">
-                      {showConfirmation ? (
-                        <a href="#confirmation-title">等待确认操作</a>
-                      ) : taskPresentation.state.label}
+                      {turn.status === "cancelled" ? "本轮对话已取消。"
+                        : FINISHED_TASK_STATUSES.has(turn.status) ? "本轮未能生成可交付的答复，可以调整问题后继续。"
+                        : isActive ? taskPresentation.state.label : "正在处理"}
                     </div>
-                  ) : null}
-                  <details className="conversation-report">
-                    <summary>客户可读报告</summary>
-                    <CustomerFormalReport report={customerReport} />
-                  </details>
-                  {FINISHED_TASK_STATUSES.has(activeTask.status) ? (
-                    <ReportDownloadButton taskId={turn.task_id} report={customerReport} />
-                  ) : null}
+                  )}
                 </ConversationTurn>
               );
             })}
@@ -933,10 +932,12 @@ export default function App() {
               id="query"
               rows="1"
               maxLength={4000}
+              enterKeyHint="send"
               value={query}
               readOnly={composerBusy}
               placeholder={activeTask ? "在当前对话中追问…" : "描述工程问题、接口报错或上线风险..."}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={handleComposerKeyDown}
             />
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
             {pendingAttachment ? (
@@ -990,6 +991,7 @@ export default function App() {
                 type="submit"
                 className="composer-submit-button"
                 aria-label={submitLabel}
+                aria-keyshortcuts="Enter"
                 title={canSend ? submitLabel : "当前任务结束后可继续追问"}
                 disabled={!auth.token || (!query.trim() && !pendingAttachment) || Boolean(attachmentExpired) || !canSend || composerBusy}
               >
@@ -1020,14 +1022,6 @@ export default function App() {
               <strong>{taskPresentation.contextTrust.label}</strong>
               <span>{taskPresentation.contextTrust.boundaryToolName || "受控工具结果"}</span>
             </div>
-          ) : null}
-          {showConfirmation ? (
-            <ConfirmationCard
-              pending={pendingConfirmation.card}
-              confirmationSubmitting={confirmationSubmitting}
-              onApprove={() => handleConfirmation("approve")}
-              onReject={() => handleConfirmation("reject")}
-            />
           ) : null}
           <section aria-labelledby="timeline-title">
             <h3 id="timeline-title">事件时间线</h3>
@@ -1203,97 +1197,23 @@ function ConversationTurn({ query, children }) {
   );
 }
 
-function ReportDownloadButton({ taskId, report, loadReport }) {
-  const [preparedReport, setPreparedReport] = useState(null);
-  const [preparing, setPreparing] = useState(false);
-  const [downloadError, setDownloadError] = useState("");
-  const readyReport = report ?? preparedReport;
-  const downloadUrl = readyReport
-    ? `data:text/markdown;charset=utf-8,${encodeURIComponent(formatCustomerReportDownload(readyReport))}`
-    : "";
-
-  async function prepareReport() {
-    setPreparing(true);
-    setDownloadError("");
-    try {
-      setPreparedReport(await loadReport());
-    } catch (error) {
-      setDownloadError(`报告准备失败。${error.message || "请重试。"}`);
-    } finally {
-      setPreparing(false);
-    }
-  }
-
+function ReportDownloadButton({ taskId, report }) {
+  const downloadUrl = `data:text/markdown;charset=utf-8,${encodeURIComponent(formatCustomerReportDownload(report))}`;
   return (
     <div className="report-download">
-      {downloadUrl ? (
-        <a href={downloadUrl} download={`CodeAgent-报告-${taskId}.md`}>下载报告（Markdown）</a>
-      ) : (
-        <button type="button" className="text-button" onClick={prepareReport} disabled={preparing}>
-          {preparing ? "正在准备报告…" : "准备下载报告"}
-        </button>
-      )}
-      {downloadError ? <p className="muted" role="alert">{downloadError}</p> : null}
+      <a href={downloadUrl} download={`CodeAgent-报告-${taskId}.md`}>下载报告（Markdown）</a>
     </div>
   );
 }
 
-// 按报告章节展示处理过程与最终回答。
 function CustomerFormalReport({ report }) {
-  const sections = report?.customerView?.sections || [];
   return (
-      <div className="customer-formal-report">
-      {sections.map((section) => {
-        const sectionClass = [
-          "formal-report-section",
-          section.id === "result" ? "result-section final-answer-card" : "process-section",
-        ]
-          .filter(Boolean)
-          .join(" ");
-        return (
-          <article className={sectionClass} key={section.id}>
-            <span>{section.kind}</span>
-            <h3>{section.title}</h3>
-            {section.id === "result" ? (
-              <p className="report-answer">{section.text}</p>
-            ) : <FormattedReport text={section.text} />}
-          </article>
-        );
-      })}
+    <div className="customer-formal-report">
+      <article className="formal-report-section result-section final-answer-card">
+        <h3>最终结果</h3>
+        <p className="report-answer">{report.text}</p>
+      </article>
     </div>
-  );
-}
-
-// 将简化的标题和列表文本转换为报告段落。
-function FormattedReport({ text }) {
-  const lines = String(text || "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  if (!lines.length) {
-    return null;
-  }
-
-  return (
-    <article className="formatted-report">
-      {lines.map((line, index) => {
-        if (line.startsWith("### ")) {
-          return <h4 key={`${line}-${index}`}>{line.replace(/^###\s+/, "")}</h4>;
-        }
-        if (line.startsWith("## ")) {
-          return <h3 key={`${line}-${index}`}>{line.replace(/^##\s+/, "")}</h3>;
-        }
-        if (/^[-*]\s+/.test(line)) {
-          return (
-            <p className="report-bullet" key={`${line}-${index}`}>
-              {line.replace(/^[-*]\s+/, "")}
-            </p>
-          );
-        }
-        return <p key={`${line}-${index}`}>{line}</p>;
-      })}
-    </article>
   );
 }
 
@@ -1511,12 +1431,13 @@ function UserCluster({ auth, roleSummary, onLogout }) {
 
 // 展示单个事件的阶段、序号、消息与工具名称。
 function TimelineItem({ payload, stepId, highlighted }) {
+  const eventLabel = payload.event === "verification_failed" ? "答复审核" : payload.event || "message";
   return (
     <li className={`timeline-item ${payload.event || "message"} ${highlighted ? "highlighted" : ""}`} data-step-id={stepId}>
       <span className="timeline-marker" />
       <div className="timeline-body">
         <div className="timeline-meta">
-          #{payload.sequence || "-"} {payload.stage || "workflow"} · {payload.event || "message"}
+          #{payload.sequence || "-"} {payload.stage || "workflow"} · {eventLabel}
         </div>
         <div className="timeline-message">{payload.message || "任务状态已更新。"}</div>
         {payload.toolName ? <span className="timeline-tool">{payload.toolName}</span> : null}

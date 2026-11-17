@@ -75,6 +75,7 @@ NON_RETRYABLE_STOP_REASONS = frozenset(
         "permission_denied",
         "unsupported_runtime_version",
         "verification_failed",
+        "verifier_correction_exhausted",
     }
 )
 

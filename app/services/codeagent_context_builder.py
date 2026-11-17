@@ -97,13 +97,14 @@ class ContextBuilder:
         self.recent_group_limit = recent_group_limit
 
     def build_context(self, state: Mapping[str, object], *, budget_notice: str = "",
-                      final_turn: bool = False) -> list[dict[str, object]]:
+                      final_turn: bool = False, require_latest_feedback: bool = False) -> list[dict[str, object]]:
         """Return a detached, validated projection, preserving complete exchanges.
 
         `messages` is the complete transcript; `task` is the authoritative goal.
         Optional `summary` is quoted data. `relevant_tool_results` only prioritizes
         exchanges already present in the transcript, using model_tool_call_id.
         It cannot introduce uncorrelated tool results or elevated instructions.
+        A verification repair requires its last feedback message to fit.
         """
         try:
             messages = deepcopy(list(state.get("messages") or []))
@@ -130,6 +131,14 @@ class ContextBuilder:
             # Latest feedback comes first, then relevant older evidence, then recent history.
             priority = list(dict.fromkeys([*recent[-1:], *reversed(relevant), *reversed(recent)]))
             selected: set[int] = set()
+            if require_latest_feedback:
+                latest = len(groups) - 1
+                if latest < 0 or groups[latest][0].get("role") != "user":
+                    raise ContextBuildError("Missing verification feedback.")
+                selected.add(latest)
+                if estimate_message_tokens(self._render(base, groups, selected, None, final_turn)) > self.budget_tokens:
+                    raise ContextBuildError("Verification feedback exceeds the message token budget.",
+                                            "context_budget_exceeded")
             for index in priority:
                 if any(message["role"] == "tool"
                        and len(message["content"].encode("utf-8")) > self.max_observation_bytes

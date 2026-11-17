@@ -47,6 +47,7 @@ from app.services.codeagent_verifier import (
     RAG_DEGRADED_DISCLOSURE,
     RAG_FAIL_CLOSED_DISCLOSURE,
     RAG_UNAVAILABLE_DISCLOSURE,
+    VerificationResult,
     required_rag_disclosure,
     verify_completion,
 )
@@ -401,6 +402,8 @@ class AgentRuntime:
             duplicate_finalization = previous_decision.get('duplicate_correction_scheduled')
             if duplicate_finalization:
                 finalization_reason = 'duplicate_tool_call'
+            elif previous_decision.get('verification_rejected') and previous_decision.get('finalization_only'):
+                finalization_reason = previous_decision['finalization_reason']
             claim_correction_only = bool(previous_decision.get('claim_correction_only')
                 or (duplicate_finalization and any(item.get('verification_rejected') for item in decisions)))
             try:
@@ -475,7 +478,8 @@ class AgentRuntime:
                             'relevant_tool_results': [item for item in observations
                                 if item.get('tool_call_id') in referenced_ids
                                 or item.get('model_tool_call_id') in referenced_ids],
-                        }, budget_notice='' if final_turn else budget_notice, final_turn=final_turn)
+                        }, budget_notice='' if final_turn else budget_notice, final_turn=final_turn,
+                            require_latest_feedback=bool(previous_decision.get('verification_rejected')))
                         if self.settings.codeagent_completion_envelope_v1:
                             yield self._event('completion_envelope_prepared', 'answer',
                                 'Prepared the opt-in final-answer protocol in the existing inference call.',
@@ -657,27 +661,24 @@ class AgentRuntime:
                 return
 
             if decision.action == "finish":
-                if not observations and (
+                claim_without_observation = not observations and (
                     {"TOOL_EXECUTED", "TOOL_SUCCESS"}.intersection(decision.reason_codes)
                     or any(ref.startswith("tool:") for ref in decision.evidence_refs)
-                ):
-                    yield self._dynamic_terminal(
-                        request,
-                        "failed",
-                        "claim_without_observation",
-                        observations,
-                        decisions,
-                        final_answer=str(decision.final_answer or '') if self.settings.codeagent_response_guard else '',
-                    )
-                    return
+                )
                 final_answer = self._apply_rag_disclosure(str(decision.final_answer or ""), observations)
                 # 将模型提出的结论与实际工具事实核对，验证失败不能报告任务成功。
-                verification = self._verify_dynamic_completion(
-                    request,
-                    observations,
-                    decisions,
-                    final_answer,
-                )
+                if claim_without_observation:
+                    verification = VerificationResult(
+                        accepted=False,
+                        reason_codes=("CLAIM_WITHOUT_OBSERVATION",),
+                        missing_evidence=("No tool execution was observed for the claimed result.",),
+                        contradictions=(),
+                        required_next_actions=("collect_project_evidence",),
+                        notes=(),
+                        semantic_scores={},
+                    )
+                else:
+                    verification = self._verify_dynamic_completion(request, observations, decisions, final_answer)
                 # 安全点②：验证阶段结束，进入反馈或答复阶段前检查。
                 cancelled = self._cancel_at_safe_point(request)
                 if cancelled is not None:
@@ -686,28 +687,16 @@ class AgentRuntime:
                 verification_payload = asdict(verification)
                 if not verification.accepted:
                     decision_record['verification_rejected'] = True
-                    if self.settings.codeagent_response_guard:
-                        delivery, _ = self._response_delivery(
-                            request, 'failed', 'verification_failed', observations, final_answer)
-                        if delivery.status != 'passed':
-                            # A clear conflict is a delivery failure, not a reason to
-                            # ask the model to repair prose or repeat business tools.
-                            yield self._dynamic_terminal(request, 'failed', 'verification_failed',
-                                observations, decisions, final_answer=final_answer,
-                                verification=verification_payload)
-                            return
-                    if claim_correction_only:
-                        yield self._dynamic_terminal(request, 'failed', 'verifier_correction_exhausted',
-                            observations, decisions, verification=verification_payload)
-                        return
                     # 仅绑定/表达错误无需新的工具证据。沿用现有 finish-only 状态，
                     # 在可中断事件前持久化；缺少执行或业务证据仍走原授权流程。
-                    declaration_only = self._declaration_correction_only(
-                        observations, decision.tool_claims, final_answer, verification.reason_codes)
-                    can_correct = bool(verification.required_next_actions
-                        and turn < self._loop_status['turn_limit'] and not finalization_only)
+                    correction_only = (
+                        claim_correction_only or finalization_only or not verification.required_next_actions
+                        or self._declaration_correction_only(
+                            observations, decision.tool_claims, final_answer, verification.reason_codes)
+                    )
+                    can_correct = turn < self._loop_status['turn_limit'] and not self._deadline_exceeded(started_at)
                     if can_correct:
-                        if declaration_only:
+                        if correction_only:
                             decision_record['claim_correction_only'] = True
                         messages.append(
                             {
@@ -727,8 +716,8 @@ class AgentRuntime:
                                         "verification_failed": verification_payload,
                                         **self._claim_feedback(observations, decision.tool_claims, verification_payload),
                                         "instruction": (
-                                            ("Return only a finish decision correcting or removing unsupported claims. "
-                                             "No tool call is allowed in this correction. " if declaration_only else
+                                            ("Revise the answer to address the verification reasons and return only "
+                                             "a finish decision based on existing evidence. " if correction_only else
                                              "Correct unsupported claims or use the remaining budget to collect evidence. ") +
                                             "For tool assertions, return a structured finish decision with tool_claims "
                                             "binding the exact final_answer text, tool_name, tool_call_id, claim_type "
@@ -745,22 +734,30 @@ class AgentRuntime:
                                                       turn + 1, started_at, None, "verification_feedback")
                     yield self._event(
                         "verification_failed", "verifier",
-                        "Deterministic completion verification rejected the proposed answer.",
-                        verification=verification_payload, turn=turn,
+                        "Completion verification rejected the proposed answer.",
+                        verification=verification_payload, turn=turn, correction_scheduled=can_correct,
                     )
                     if can_correct:
                         continue
-                    disclosure = (
-                        "无法验证所提议的最终结论；未满足的证据门禁："
-                        + ", ".join(verification.reason_codes)
-                    )
+                    stop_reason = "verification_failed"
+                    if claim_without_observation:
+                        stop_reason = "claim_without_observation"
+                    elif claim_correction_only:
+                        stop_reason = "verifier_correction_exhausted"
+                    if self.settings.codeagent_response_guard:
+                        delivery, _ = self._response_delivery(
+                            request, 'failed', stop_reason, observations, final_answer)
+                        if delivery.status != 'passed':
+                            yield self._dynamic_terminal(request, 'failed', stop_reason,
+                                observations, decisions, final_answer=final_answer,
+                                verification=verification_payload)
+                            return
                     yield self._dynamic_terminal(
                         request,
                         "failed",
-                        "verification_failed",
+                        stop_reason,
                         observations,
                         decisions,
-                        final_answer=disclosure,
                         verification=verification_payload,
                     )
                     return
@@ -1703,6 +1700,8 @@ class AgentRuntime:
             if event_name == "completed"
             else f"Dynamic Agent stopped: {stop_reason}."
         )
+        if stop_reason in {'verification_failed', 'verifier_correction_exhausted', 'claim_without_observation'}:
+            message = '本轮未能生成可交付的答复。'
         return self._event(
             event_name,
             "agent_runtime",

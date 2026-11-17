@@ -1,6 +1,3 @@
-const FALLBACK_PROCESS_TEXT = "当前任务尚未形成可展示的处理过程。提交任务并等待事件流更新后，系统会整理为正式文本。";
-const FALLBACK_RESULT_TEXT = "当前任务尚未生成最终结果。请在任务完成后查看结论、影响范围和建议动作。";
-
 const TASK_STATES = {
   analyzing: { key: "analyzing", label: "正在分析", tone: "running" },
   calling_tool: { key: "calling_tool", label: "调用工具", tone: "running" },
@@ -166,7 +163,9 @@ function publicEventMessage(event) {
     }
     return `${observation.tool_name || event?.tool || "工具"} 已返回受控结果。`;
   }
-  if (name === "verification_failed") return "完成条件尚未满足，正在补充必要证据。";
+  if (name === "verification_failed") {
+    return event.correction_scheduled === false ? "本轮未形成可交付的答复。" : "正在核查并完善答复。";
+  }
   if (name === "verification_passed") {
     return event.partial_result ? "已核验现有证据，仍有检查项待确认。" : "修改与证据校验已通过。";
   }
@@ -300,86 +299,12 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
   };
 }
 
-// 从最近事件中提取最多四条有效说明句。
-function collectEventSentences(events) {
-  return (Array.isArray(events) ? events : [])
-    .slice(-4)
-    .map(publicEventMessage);
-}
-
-export function getDeliveredAnswer({ answerEvent, result, task } = {}) {
-  return firstText(answerEvent?.final_answer, result?.final_report, result?.final_answer, task?.final_answer);
-}
-
-// 优先使用事件摘要，缺失时根据证据质量生成处理过程文本。
-function buildProcessText({ events, contextEvent, finalResult }) {
-  const sentences = collectEventSentences(events);
-  if (sentences.length) {
-    return [
-      "系统先围绕用户问题确认排查目标，再结合检索证据和运行状态逐步校验判断。",
-      ...sentences,
-      "以上过程已整理为客户可读摘要，未展示内部工具参数、原始事件或调试结构。",
-    ].join("\n");
-  }
-
-  const quality = contextEvent?.retrieval_quality?.status || finalResult?.retrieval_quality?.status;
-  if (quality) {
-    return toSentence(`系统已完成证据质量检查，当前证据状态为 ${quality}`) || FALLBACK_PROCESS_TEXT;
-  }
-  return FALLBACK_PROCESS_TEXT;
-}
-
-// 按优先级提取最终回答，存在错误时生成失败说明。
-function buildResultText({ finalAnswer, finalResult, output }) {
-  const result = firstText(
-    finalAnswer,
-    finalResult?.final_report,
-    finalResult?.final_answer,
-    finalResult?.message,
-    output?.final_answer,
-    output?.message,
-  );
-  const error = firstText(output?.error, finalResult?.error);
-  if (error) {
-    return toSentence(`处理失败：${error}`) || "处理失败，但未返回可展示的错误说明。";
-  }
-  return result || FALLBACK_RESULT_TEXT;
+export function createCustomerReport({ task, result } = {}) {
+  if (task?.status !== "completed") return null;
+  const text = firstText(task.final_answer, result?.final_report, result?.final_answer);
+  return text ? { text } : null;
 }
 
 export function formatCustomerReportDownload(report) {
-  const sections = report.customerView.sections.map(({ title, text }) => `## ${title}\n\n${text}`);
-  return ["# 客户可读报告", ...sections].join("\n\n") + "\n";
-}
-
-// 将处理过程与最终结果组装为客户报告章节。
-export function createCustomerReport({
-  events = [],
-  output = {},
-  finalResult = {},
-  finalAnswer = "",
-  contextEvent = null,
-} = {}) {
-  const processText = buildProcessText({ events, contextEvent, finalResult });
-  const resultText = buildResultText({ finalAnswer, finalResult, output });
-  const process = {
-    id: "process",
-    title: "处理过程",
-    kind: "formal-text",
-    text: processText,
-  };
-  const result = {
-    id: "result",
-    title: "最终结果",
-    kind: "formal-text",
-    text: resultText,
-  };
-
-  return {
-    internalArtifactsVisible: false,
-    customerView: {
-      process,
-      result,
-      sections: [process, result],
-    },
-  };
+  return `# 客户可读报告\n\n## 最终结果\n\n${report.text}\n`;
 }
