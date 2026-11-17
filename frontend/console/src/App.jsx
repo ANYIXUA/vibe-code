@@ -7,8 +7,25 @@ import {
 } from "./reportAdapter.js";
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 
-const RECENT_TASKS_KEY = "codeagent.recentTasks";
+const GUEST_TOKEN_KEY = "codeagent.guestToken";
 const FINISHED_TASK_STATUSES = new Set(["completed", "failed", "cancelled"]);
+
+function readGuestToken() {
+  try {
+    return sessionStorage.getItem(GUEST_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberGuestToken(token) {
+  try {
+    if (token) sessionStorage.setItem(GUEST_TOKEN_KEY, token);
+    else sessionStorage.removeItem(GUEST_TOKEN_KEY);
+  } catch {
+    // 存储受限时仍可在当前页面继续对话。
+  }
+}
 
 const FALLBACK_AGENTS = [
   {
@@ -73,15 +90,6 @@ function compactText(value, fallback = "暂无") {
 // 按优先级返回第一个非空文本。
 function firstText(...values) {
   return values.find((value) => typeof value === "string" && value.trim()) || "";
-}
-
-// 读取浏览器保存的最近任务，缓存损坏时返回空列表。
-function loadRecentTasks() {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_TASKS_KEY) || "[]");
-  } catch {
-    return [];
-  }
 }
 
 // 兼容简写和对象形式的工具权限，未配置时默认拒绝。
@@ -221,7 +229,9 @@ function lastPersistedSequence(items) {
 // 组织登录、任务提交、事件追踪与报告展示的控制台状态。
 export default function App() {
   const [health, setHealth] = useState({ text: "Checking", state: "" });
-  const [auth, setAuth] = useState({ token: "", user: null, state: "signed_out", pill: "未登录" });
+  const [auth, setAuth] = useState({ token: "", user: null, state: "guest_connecting", pill: "正在连接" });
+  const [showLogin, setShowLogin] = useState(false);
+  const [guestEnabled, setGuestEnabled] = useState(true);
   const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [roleSummary, setRoleSummary] = useState(null);
   const [agents, setAgents] = useState(FALLBACK_AGENTS);
@@ -236,7 +246,7 @@ export default function App() {
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [attachmentDraft, setAttachmentDraft] = useState(undefined);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
-  const [recentTasks, setRecentTasks] = useState(() => loadRecentTasks());
+  const [recentTasks, setRecentTasks] = useState([]);
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
   const [diagnostics, setDiagnostics] = useState({});
   const [runtimeStatus, setRuntimeStatus] = useState(null);
@@ -249,9 +259,11 @@ export default function App() {
   const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
   const activeStream = useRef(null);
+  const guestConnecting = useRef(false);
+  const historyRequest = useRef(null);
   const composerOperation = useRef(null);
   const highlightTimer = useRef(null);
-  const confirmationInFlight = useRef(false);
+  const confirmationInFlight = useRef(null);
 
   const activeAgent = useMemo(
     () => agents.find((agent) => agent.name === selectedAgentName(agentName)) || agents[0] || FALLBACK_AGENTS[0],
@@ -277,6 +289,7 @@ export default function App() {
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
+  const canUpload = Boolean(auth.token && auth.user?.role !== "demo");
   const pendingAttachment = attachmentDraft === undefined ? activeTask?.attachment : attachmentDraft;
   const attachmentActionLabel = pendingAttachment ? "替换附件" : "添加附件";
   const attachmentExpired = pendingAttachment?.expired || (pendingAttachment?.expires_at
@@ -286,9 +299,10 @@ export default function App() {
   const isNewConversation = conversationTurns.length === 0;
   const activeTaskId = activeTask?.task_id;
 
-  // 页面挂载时检查服务健康，卸载时释放事件流连接。
+  // 打开控制台时建立访客会话，卸载时释放事件流连接。
   useEffect(() => {
     checkHealth();
+    startGuestSession();
     return () => cancelActiveStream();
   }, []);
 
@@ -340,11 +354,48 @@ export default function App() {
     }
   }
 
-  // 通过指定令牌加载当前用户并完成登录状态更新。
-  async function loadCurrentUser(token) {
-    const user = await request("/api/v1/auth/me", { method: "GET" }, token);
-    setAuth((current) => ({ ...current, user, state: "signed_in", pill: "已登录" }));
-    return user;
+  async function startGuestSession() {
+    if (guestConnecting.current) return;
+    guestConnecting.current = true;
+    setShowLogin(false);
+    setAuth({ token: "", user: null, state: "guest_connecting", pill: "正在连接" });
+    setComposerError("");
+    try {
+      let token = readGuestToken();
+      let user;
+      if (token) {
+        try {
+          user = await request("/api/v1/auth/me", { method: "GET" }, token);
+        } catch (error) {
+          if (error.code !== "AUTH_UNAUTHORIZED") throw error;
+        }
+        if (user?.role !== "demo") {
+          rememberGuestToken(null);
+          token = null;
+        }
+      }
+      if (!token) {
+        try {
+          const body = await request("/api/v1/auth/demo/session", { method: "POST" });
+          token = body.access_token;
+        } catch (error) {
+          if (error.code !== "NOT_FOUND") throw error;
+          setGuestEnabled(false);
+          setShowLogin(true);
+          setAuth({ token: "", user: null, state: "signed_out", pill: "未登录" });
+          return;
+        }
+        user = await request("/api/v1/auth/me", { method: "GET" }, token);
+        rememberGuestToken(token);
+      }
+      await loadAgentProfiles(token);
+      await loadServerTasks(token).catch(() => null);
+      setAuth({ token, user, state: "signed_in", pill: "会话已连接" });
+    } catch {
+      setAuth({ token: "", user: null, state: "guest_error", pill: "连接失败" });
+    } finally {
+      guestConnecting.current = false;
+    }
   }
 
   // 加载当前角色可用的 Agent、权限摘要和默认选项。
@@ -372,22 +423,27 @@ export default function App() {
         method: "POST",
         body: JSON.stringify(credentials),
       });
-      setAuth({ token: body.access_token, user: null, state: "signed_in", pill: "已登录" });
-      const user = await loadCurrentUser(body.access_token);
+      const user = await request("/api/v1/auth/me", { method: "GET" }, body.access_token);
       const profileResponse = await loadAgentProfiles(body.access_token);
       await loadServerTasks(body.access_token).catch(() => null);
       await refreshRuntimeStatus(body.access_token);
       setOutput({ user, agents: profileResponse.agents, role: profileResponse.role });
+      setCredentials((current) => ({ ...current, password: "" }));
+      setAuth({ token: body.access_token, user, state: "signed_in", pill: "已登录" });
+      setShowLogin(false);
     } catch (error) {
       setAuth((current) => ({ ...current, state: "error", pill: "登录失败" }));
       setOutput({ error: String(error.message || error) });
     }
   }
 
-  // 关闭事件连接并清理当前登录会话及浏览器任务缓存。
+  // 关闭事件连接并清理当前会话在页面中的任务和权限。
   function handleLogout() {
     composerOperation.current = null;
+    historyRequest.current = null;
+    confirmationInFlight.current = null;
     cancelActiveStream();
+    setShowLogin(true);
     setAuth({ token: "", user: null, state: "signed_out", pill: "未登录" });
     setRoleSummary(null);
     setAgents(FALLBACK_AGENTS);
@@ -398,6 +454,8 @@ export default function App() {
     setPreviousTurns([]);
     setComposerError("");
     setComposerBusy(false);
+    setConfirmationSubmitting(false);
+    setConfirmationOutcome("");
     setMobileHistoryOpen(false);
     setQuery("");
     setAttachmentDraft(undefined);
@@ -408,7 +466,6 @@ export default function App() {
     setRuntimeStatus(null);
     setRuntimeState({ text: "未加载", state: "idle" });
     setHighlightedStep("");
-    localStorage.removeItem(RECENT_TASKS_KEY);
   }
 
   // 停止当前事件追踪，并重置任务输入与结果展示。
@@ -436,25 +493,25 @@ export default function App() {
       const next = [task, ...current.filter((item) =>
         item.task_id !== task.task_id && (!task.session_id || task.session_id !== item.session_id)
       )].slice(0, 8);
-      localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(next));
       return next;
     });
   }
 
-  // 加载服务端最近任务，并刷新浏览器缓存。
+  // 加载当前身份的历史，忽略切换身份前尚未返回的请求。
   async function loadServerTasks(tokenOverride = auth.token) {
     if (!tokenOverride) {
       return null;
     }
+    const pending = {};
+    historyRequest.current = pending;
     const body = await request("/api/v1/code-agent/tasks?limit=8&latest_per_session=true", { method: "GET" }, tokenOverride);
-    const tasks = body.tasks || [];
-    setRecentTasks(tasks);
-    localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(tasks));
+    if (historyRequest.current === pending) setRecentTasks(body.tasks || []);
     return body;
   }
 
   // 在已登录状态下刷新运行信息，并展示权限或请求错误。
   async function refreshRuntimeStatus(tokenOverride = auth.token) {
+    if (auth.user?.role === "demo") return null;
     if (!tokenOverride) {
       setRuntimeState({ text: "未登录", state: "error" });
       return null;
@@ -672,13 +729,9 @@ export default function App() {
     return "continue";
   }
 
-  // 同步当前任务在最近任务列表和浏览器缓存中的状态。
+  // 同步当前任务在最近任务列表中的状态。
   function updateRecentTaskStatus(taskId, status) {
-    setRecentTasks((current) => {
-      const next = current.map((task) => (task.task_id === taskId ? { ...task, status } : task));
-      localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(next));
-      return next;
-    });
+    setRecentTasks((current) => current.map((task) => (task.task_id === taskId ? { ...task, status } : task)));
   }
 
   // 仅处理当前连接的错误，记录中断信息并释放连接引用。
@@ -734,7 +787,8 @@ export default function App() {
     ) {
       return;
     }
-    confirmationInFlight.current = true;
+    const operation = {};
+    confirmationInFlight.current = operation;
     setConfirmationSubmitting(true);
     setComposerError("");
     try {
@@ -746,6 +800,7 @@ export default function App() {
           confirmation_token: pendingConfirmation.confirmationToken,
         }),
       });
+      if (confirmationInFlight.current !== operation) return;
       setConfirmationOutcome(decision);
       setActiveTask((current) => ({ ...(current || {}), status: body.task_status || "queued" }));
       appendEvent({
@@ -758,11 +813,15 @@ export default function App() {
       // 确认提交后从已有最大序号续传，补齐恢复执行期间的事件。
       autoStartTaskStream(activeTask.task_id, auth.token, lastPersistedSequence(events));
     } catch {
-      setComposerError("确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。");
-      setStreamState({ text: "确认失败", state: "error" });
+      if (confirmationInFlight.current === operation) {
+        setComposerError("确认操作未提交。该请求可能已处理或已经过期，请刷新任务状态。");
+        setStreamState({ text: "确认失败", state: "error" });
+      }
     } finally {
-      confirmationInFlight.current = false;
-      setConfirmationSubmitting(false);
+      if (confirmationInFlight.current === operation) {
+        confirmationInFlight.current = null;
+        setConfirmationSubmitting(false);
+      }
     }
   }
 
@@ -817,7 +876,7 @@ export default function App() {
     return allowedDomains.has(domain) || roleSummary.name === "admin";
   }
 
-  if (auth.state !== "signed_in") {
+  if (showLogin && auth.state !== "signed_in") {
     return (
       <LoginScreen
         credentials={credentials}
@@ -827,6 +886,7 @@ export default function App() {
         onChangeCredentials={setCredentials}
         onSubmit={handleLogin}
         onRefreshHealth={checkHealth}
+        onContinueGuest={guestEnabled ? startGuestSession : undefined}
       />
     );
   }
@@ -862,7 +922,8 @@ export default function App() {
           <section className="sidebar-section">
             <div className="section-heading">
               <h2>历史对话</h2>
-              <button type="button" className="text-button" disabled={composerBusy} onClick={() => loadServerTasks(auth.token).catch((error) => setComposerError(error.message))}>
+              <button type="button" className="text-button" disabled={!auth.token || composerBusy}
+                onClick={() => loadServerTasks(auth.token).catch((error) => setComposerError(error.message))}>
                 刷新
               </button>
             </div>
@@ -892,7 +953,7 @@ export default function App() {
             <div className="conversation-welcome">
               <span className="conversation-welcome-icon" aria-hidden="true">{">_"}</span>
               <h2 id="conversation-title">你好，今天想一起解决什么？</h2>
-              <p>贴一段报错、上传日志，或说说你想实现的功能。</p>
+              <p>{canUpload ? "贴一段报错、上传日志，或说说你想实现的功能。" : "贴一段报错，或说说你想实现的功能。"}</p>
             </div>
           ) : (
             <>
@@ -949,6 +1010,13 @@ export default function App() {
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleComposerKeyDown}
             />
+            {auth.state === "guest_connecting" ? <p className="muted" role="status">正在连接访客会话…</p> : null}
+            {auth.state === "guest_error" ? (
+              <div>
+                <span role="alert">暂时无法建立访客会话。</span>
+                <button type="button" className="text-button" onClick={startGuestSession}>重试</button>
+              </div>
+            ) : null}
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
             {pendingAttachment ? (
               <div className="composer-attachment">
@@ -961,32 +1029,36 @@ export default function App() {
               </div>
             ) : null}
             <div className="composer-toolbar">
-              <input type="file" hidden ref={attachmentInput}
-                accept=".txt,.md,.log,.py,.js,.ts,.json,.yaml,.yml,.csv,.pdf,.docx,.xlsx,.zip"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (!file) return;
-                  if (file.size > 20 * 1024 * 1024) {
-                    setComposerError("单个附件不能超过 20 MiB。");
-                    return;
-                  }
-                  setAttachmentDraft({ file, filename: file.name });
-                  setComposerError("");
-                }} />
-              <button
-                type="button"
-                className="composer-attach-button"
-                aria-label={attachmentActionLabel}
-                title={attachmentActionLabel}
-                disabled={!auth.token || !canSend || composerBusy}
-                onClick={() => attachmentInput.current?.click()}
-              >
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-                </svg>
-              </button>
+              {canUpload ? (
+                <>
+                  <input type="file" hidden ref={attachmentInput}
+                    accept=".txt,.md,.log,.py,.js,.ts,.json,.yaml,.yml,.csv,.pdf,.docx,.xlsx,.zip"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      if (file.size > 20 * 1024 * 1024) {
+                        setComposerError("单个附件不能超过 20 MiB。");
+                        return;
+                      }
+                      setAttachmentDraft({ file, filename: file.name });
+                      setComposerError("");
+                    }} />
+                  <button
+                    type="button"
+                    className="composer-attach-button"
+                    aria-label={attachmentActionLabel}
+                    title={attachmentActionLabel}
+                    disabled={!canSend || composerBusy}
+                    onClick={() => attachmentInput.current?.click()}
+                  >
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                    </svg>
+                  </button>
+                </>
+              ) : null}
               <details className="agent-profile">
                 <summary title="选择 Agent Profile">{selectedAgentName(agentName)}</summary>
                 <div className="agent-profile-options">
@@ -1355,7 +1427,7 @@ function TechnicalDetails({ title, data }) {
 }
 
 // 展示登录表单、服务健康状态与登录错误。
-function LoginScreen({ credentials, auth, health, output, onChangeCredentials, onSubmit, onRefreshHealth }) {
+function LoginScreen({ credentials, auth, health, output, onChangeCredentials, onSubmit, onRefreshHealth, onContinueGuest }) {
   const signingIn = auth.state === "signing_in";
   const loginError = auth.state === "error" ? output.error || "登录失败，请检查账号密码或后端状态。" : "";
 
@@ -1412,6 +1484,9 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
         </form>
 
         {loginError ? <div className="login-error">{loginError}</div> : null}
+        {onContinueGuest ? (
+          <button type="button" className="text-button" disabled={signingIn} onClick={onContinueGuest}>继续以访客身份使用</button>
+        ) : null}
 
         <div className="login-status-row">
           <span className={`pill ${auth.state === "error" ? "danger" : ""}`}>{auth.pill}</span>
@@ -1426,14 +1501,15 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
 
 // 显示当前用户和角色，并提供退出入口。
 function UserCluster({ auth, roleSummary, onLogout }) {
+  const accountSignedIn = auth.state === "signed_in" && auth.user?.role !== "demo";
   return (
     <section className="user-cluster" aria-label="当前用户">
       <div>
-        <strong>{auth.user?.username || "已登录"}</strong>
-        <span>{roleSummary?.name || auth.user?.role || "role pending"}</span>
+        <strong>{accountSignedIn ? auth.user.username : "访客"}</strong>
+        <span>{accountSignedIn ? roleSummary?.name || auth.user.role : auth.pill}</span>
       </div>
-      <button type="button" className="text-button" onClick={onLogout}>
-        退出
+      <button type="button" className="text-button" disabled={auth.state === "guest_connecting"} onClick={onLogout}>
+        {accountSignedIn ? "退出" : "账号登录"}
       </button>
     </section>
   );

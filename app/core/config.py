@@ -511,11 +511,8 @@ class Settings(BaseSettings):
                     f"{MIN_BOOTSTRAP_PASSWORD_LENGTH} characters."
                 )
 
-        if self.auth_demo_enabled:
-            if not self.auth_demo_username.strip():
-                errors.append("AUTH_DEMO_USERNAME must be set when demo login is enabled.")
-            if not self.auth_demo_password.strip():
-                errors.append("AUTH_DEMO_PASSWORD must be set when demo login is enabled.")
+        if self.auth_demo_enabled and self.auth_demo_password and not self.auth_demo_username.strip():
+            errors.append("AUTH_DEMO_USERNAME must be set when AUTH_DEMO_PASSWORD is configured.")
 
         if self.is_production:
             errors.extend(self._production_safety_errors())

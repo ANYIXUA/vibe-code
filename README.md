@@ -105,6 +105,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 - Prometheus：`GET http://localhost:8000/metrics`
 - 控制台：`http://localhost:8000/console/`
 
+设置 `AUTH_DEMO_ENABLED=true` 后，访客打开控制台即可对话。系统为访客自动创建独立会话，本标签页刷新时会复用有效会话。普通账号可从侧栏选择「账号登录」。
+
 启用修改/执行类工具前，必须先构建 Sandbox 镜像并为每个任务提供隔离工作区：
 
 ```powershell

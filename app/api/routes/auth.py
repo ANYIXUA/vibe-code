@@ -54,22 +54,35 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     return TokenResponse(access_token=token)
 
 
-@router.post("/demo/login", response_model=TokenResponse)
-def demo_login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> TokenResponse:
-    settings = get_runtime().settings
+def _require_demo_enabled(settings: Settings) -> None:
     if not settings.auth_demo_enabled:
         raise ApiError(
             status_code=status.HTTP_404_NOT_FOUND,
             code=ErrorCode.NOT_FOUND,
             message="Resource not found.",
         )
-    if not _matches_demo_credentials(payload.username, payload.password, settings):
-        raise _invalid_credentials()
 
+def _issue_guest_token(db: Session, settings: Settings, response: Response) -> TokenResponse:
     user = create_demo_guest(db)
     token = create_access_token(user.username, settings, user.role)
     response.headers["Cache-Control"] = "no-store"
     return TokenResponse(access_token=token)
+
+
+@router.post("/demo/login", response_model=TokenResponse)
+def demo_login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> TokenResponse:
+    settings = get_runtime().settings
+    _require_demo_enabled(settings)
+    if not _matches_demo_credentials(payload.username, payload.password, settings):
+        raise _invalid_credentials()
+    return _issue_guest_token(db, settings, response)
+
+
+@router.post("/demo/session", response_model=TokenResponse)
+def start_guest_session(response: Response, db: Session = Depends(get_db)) -> TokenResponse:
+    settings = get_runtime().settings
+    _require_demo_enabled(settings)
+    return _issue_guest_token(db, settings, response)
 
 
 # 返回认证依赖已经校验过的当前账号信息。

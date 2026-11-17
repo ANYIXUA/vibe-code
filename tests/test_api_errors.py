@@ -200,11 +200,21 @@ def test_public_demo_credentials_cannot_log_in_to_a_matching_normal_account(clie
     assert client.post("/api/v1/auth/login", json={"username": "alice", "password": "test-login-password"}).status_code == 200
 
 
+def test_guest_session_is_disabled_by_default(client: TestClient) -> None:
+    response = client.post("/api/v1/auth/demo/session")
+    _assert_canonical_error(response, code="NOT_FOUND", status_code=404)
+
+
 @pytest.mark.parametrize("demo_enabled", [True])
-def test_demo_logins_isolate_tasks_and_websocket_events(client: TestClient) -> None:
-    credentials = {"username": "test", "password": "demo-password"}
-    login_a = client.post("/api/v1/auth/demo/login", json=credentials)
-    login_b = client.post("/api/v1/auth/demo/login", json=credentials)
+@pytest.mark.parametrize("guest_path", ["login", "session"])
+def test_demo_logins_isolate_tasks_and_websocket_events(
+    client: TestClient, guest_path: str, monkeypatch
+) -> None:
+    options = {"json": {"username": "test", "password": "demo-password"}} if guest_path == "login" else {}
+    if guest_path == "session":
+        monkeypatch.setattr(client.app.state.runtime.settings, "auth_demo_password", "")
+    login_a = client.post(f"/api/v1/auth/demo/{guest_path}", **options)
+    login_b = client.post(f"/api/v1/auth/demo/{guest_path}", **options)
     assert login_a.status_code == login_b.status_code == 200
     assert login_a.headers["Cache-Control"] == "no-store"
     token_a = login_a.json()["access_token"]
