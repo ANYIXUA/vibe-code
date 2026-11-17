@@ -40,9 +40,3 @@
 - `app/services/codeagent_mcp_client.py`：唯一工具执行出口，Runtime 不直接调用本地 RAG、代码、日志、SQL 或 Sandbox helper。
 - `app/api/routes/code_agent.py`：任务提交和流式执行支持 `agent` 参数，并新增 `/api/v1/code-agent/agents`。
 - `app/db/models.py`：`codeagent_tasks.agent_name` 保存异步任务选择的 Agent，Worker 重放时仍使用同一个权限边界。
-
-## 面试讲法
-
-可以这样讲：
-
-“我参考 opencode 的思路，把动态 Agent 的能力做成可配置 Profile。模型可以决定下一步查什么，但 ToolPolicyGateway 会把用户 RBAC、Profile、permission tags 和风险等级取交集。比如 debugger 可以查错误码，日志要确认；reviewer 只能做只读代码审查；sql_analyst 的 readonly SQL 必须 ask。这样动态性留在推理层，授权和副作用仍由服务端状态机决定。”

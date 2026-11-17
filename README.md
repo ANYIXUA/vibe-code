@@ -36,8 +36,6 @@ Console / API
 ## 关键文档
 
 - [架构说明](docs/codeagent-architecture.md)
-- [架构图](ARCHITECTURE_DIAGRAM.md)
-- [时序图](SEQUENCE_DIAGRAM.md)
 - [API 参考](docs/api-reference.md)
 - [运维手册](docs/runbook.md)
 - [Agent Profile](docs/opencode-agent-profiles.md)
@@ -85,7 +83,7 @@ $apiPort = python -c "import os; from dotenv import dotenv_values; print(os.envi
 python -m uvicorn app.main:app --host 127.0.0.1 --port $apiPort --reload
 ```
 
-另开一个终端，激活 `dev` 并在项目根目录运行 `python -m app.workers.codeagent_worker`。本机已确认的解释器是 `D:\anaconda3\envs\dev\python.exe`；也可直接使用它执行以上命令，不需要激活或重建项目旧 `.venv`。
+另开一个终端，激活 `dev` 并在项目根目录运行 `python -m app.workers.codeagent_worker`。
 
 仓库和示例文件不会提供可运行的密钥、数据库密码或登录账号。首次启动前必须填写上述必填值；生产 Compose 还要求 `GRAFANA_ADMIN_USER`、`GRAFANA_ADMIN_PASSWORD`，以及 `MODEL_API_KEY` 或 `QWEN_API_KEY`。如需创建初始登录用户，显式设置 `AUTH_BOOTSTRAP_ENABLED=true`、`AUTH_BOOTSTRAP_USERNAME` 和至少 16 位的 `AUTH_BOOTSTRAP_PASSWORD`。默认关闭 bootstrap，登录接口永远不会隐式创建账户；也可以使用 `python -m app.cli.create_user` 创建用户。
 

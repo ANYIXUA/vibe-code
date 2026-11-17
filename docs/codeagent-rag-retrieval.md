@@ -1,6 +1,6 @@
 # CodeAgent RAG 检索
 
-检索层按 scope 分工并保持引用可追踪：知识 scope 通过独立的 `D:\AgentAIProgect\RAG` 服务完成，代码 scope 由 `vibe-code` 本地代码索引完成。知识链路的真实路径是 `RAG POST /query -> embedding -> PostgreSQL/pgvector + BM25 -> cross-encoder rerank`；`vibe-code` 只消费 HTTP sources 和 trace，不直接读写知识向量库。
+知识 scope 通过独立的 RAG 服务检索，代码 scope 由 `vibe-code` 本地代码索引处理。RAG 服务通过 `POST /query` 提供检索结果与 trace。
 
 ## 数据来源
 
@@ -8,7 +8,7 @@
 - 代码 scope：`vibe-code` 本地代码索引。
 
 - `app/`、`alembic/`、`ops/` 下的代码和配置。
-- `README.md` 和 `docs/` 下的 Markdown 文档。
+- `README.md` 和 `docs/` 下的 Markdown 文档，跳过 `docs/evals/` 与 `docs/superpowers/`。
 - 从代码中发现的 FastAPI 路由、函数、类和调用关系。
 - 运维手册、监控配置、告警配置和交付文档。
 
@@ -99,10 +99,3 @@ WebSocket 展示动态运行时实际产生的工具调用、策略判定、Obse
 - 敏感工具不会因为检索命中而自动执行。
 - 检索命中数量会进入 Prometheus 指标。
 - 可通过 `POST /api/v1/code-agent/retrieval/cache/clear` 清理检索缓存和代码索引缓存。
-
-## 后续增强
-
-- 为外部 RAG trace 增加持续质量和延迟看板。
-- 扩充 embedding、混合召回和 cross-encoder 重排的离线对比集。
-- 增量索引代码和文档变化。
-- 补充 NDCG、分意图统计和人工标注集。

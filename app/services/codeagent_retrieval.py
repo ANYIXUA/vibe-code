@@ -17,6 +17,7 @@ SKIP_DIRS = {".git", ".idea", ".venv", "__pycache__", ".pytest_cache", ".mypy_ca
 CODE_DIRS = ("app", "alembic", "ops")
 DOC_FILES = ("README.md",)
 DOC_DIRS = ("docs",)
+DOC_ARCHIVE_DIRS = {("docs", "evals"), ("docs", "superpowers")}
 CODE_EXTENSIONS = {".py", ".yml", ".yaml", ".json", ".ini", ".toml"}
 DOC_EXTENSIONS = {".md", ".txt"}
 MAX_FILE_BYTES = 500_000
@@ -44,7 +45,7 @@ CODE_HINT_TOKENS = {
     "worker",
 }
 CODE_HINT_PHRASES = ("只读", "脱敏", "审计", "路由", "符号", "调用图", "代码索引", "进度流", "任务队列", "重试")
-RETRIEVAL_INFRA_PATHS = {"app/services/codeagent_retrieval.py", "app/services/codeagent_rag_eval.py"}
+RETRIEVAL_INFRA_PATH = "app/services/codeagent_retrieval.py"
 RETRIEVAL_QUERY_MARKERS = ("retrieval", "rag", "检索", "召回", "rerank", "bm25")
 RAG_KNOWLEDGE_SCOPES = {"docs", "standards", "schema"}
 LOCAL_RETRIEVAL_SCOPES = {"code", "code_symbols", "call_graph", "api_docs"}
@@ -97,9 +98,11 @@ def _relative_path(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
 
 
-# 检查路径是否穿过缓存或虚拟环境等不参与检索的目录。
+# 检查路径是否位于缓存、虚拟环境或仓库内的归档目录。
 def _should_skip(path: Path) -> bool:
-    return any(part in SKIP_DIRS for part in path.parts)
+    return path.relative_to(REPO_ROOT).parts[:2] in DOC_ARCHIVE_DIRS or any(
+        part in SKIP_DIRS for part in path.parts
+    )
 
 
 # 跳过超出大小限制的文件，以 UTF-8 容错方式读取候选文本。
@@ -224,7 +227,7 @@ def _score(query: str, hit: RetrievalHit) -> tuple[float, str]:
     path_boost = 1.5 if any(token in hit.path.lower() for token in query_tokens) else 0.0
     domain_boost = _domain_path_boost(query, hit.path)
     score = raw + exact + title_boost + path_boost + domain_boost
-    if hit.path in RETRIEVAL_INFRA_PATHS and not any(marker in query.lower() for marker in RETRIEVAL_QUERY_MARKERS):
+    if hit.path == RETRIEVAL_INFRA_PATH and not any(marker in query.lower() for marker in RETRIEVAL_QUERY_MARKERS):
         score *= 0.35
     return math.log1p(score), "keyword/title/path/domain match"
 

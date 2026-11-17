@@ -64,9 +64,3 @@ Agent Profile
 ```
 
 这一步已经把 RBAC 做成可配置、可校验、可进入 readiness 的策略门禁。后续接入企业 SSO、组织架构或多租户时，可以把登录用户的角色、团队、租户映射到这份 policy，再把决策接到 API 和 workflow 的强制拦截点。
-
-## 面试讲法
-
-可以这样讲：
-
-“前面 Agent Profile 控制的是 Agent 自身能用哪些工具，但企业内网里还要看用户是谁。所以我又加了一层用户级 RBAC policy，把普通用户、研发、运维、DBA、审计员、管理员映射到可选 Agent 和工具权限。readiness 不再只看有没有 Agent Profile，而是检查 RBAC policy 是否存在、角色是否完整、引用的 Agent 和工具是否有效，并且要求试点环境显式打开 `RBAC_ENFORCED=true`。这样后续接 SSO 或组织架构时，有一个清晰的策略入口。”
