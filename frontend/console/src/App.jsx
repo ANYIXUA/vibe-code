@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import MarkdownAnswer from "./MarkdownAnswer.jsx";
 import { responseError } from "./apiErrors.js";
 import {
   createCustomerReport,
@@ -1238,7 +1239,7 @@ function ResponsePreview({ preview }) {
   return (
     <section className="response-preview" aria-label="生成中的答复预览" aria-live="off">
       <p className="response-preview-label">{preview.state === "received" ? "正在验证" : "正在生成"} · 答复预览</p>
-      <div className="response-preview-text">{preview.text}</div>
+      <div className="response-preview-text"><MarkdownAnswer key={preview.stream_id} text={preview.text} /></div>
       {preview.truncated ? <p className="response-preview-note">预览已达到显示上限，完整内容将在验证后交付。</p> : null}
     </section>
   );
@@ -1386,7 +1387,7 @@ function ReportDownloadButton({ taskId, report }) {
 function CustomerFormalReport({ report }) {
   return (
     <div className="customer-formal-report message-bubble agent-answer final-answer-card">
-      {report.text}
+      <MarkdownAnswer text={report.text} />
     </div>
   );
 }
