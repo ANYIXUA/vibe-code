@@ -1,7 +1,5 @@
 # CodeAgent 运维手册
 
-AgentLoop checkpoint、幂等凭证、任务投递 Outbox 的迁移与恢复步骤见 [持久化执行与恢复](durable-agent-execution.md)。
-
 ## 启动前检查
 
 1. 复制 `.env.example`，设置 PostgreSQL、JWT、confirmation、alert 和模型凭据。

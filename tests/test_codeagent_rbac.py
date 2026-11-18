@@ -30,8 +30,6 @@ from app.services.policy_availability import (
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "config" / "rbac_policy.json"
-DOC = ROOT / "docs" / "rbac-policy.md"
-README = ROOT / "README.md"
 ENV_EXAMPLE = ROOT / ".env.example"
 ENV_PRODUCTION_EXAMPLE = ROOT / ".env.production.example"
 
@@ -124,19 +122,14 @@ def test_rbac_readiness_requires_enforced_flag_and_valid_policy() -> None:
     assert enforced_report["role_count"] >= 6
 
 
-def test_rbac_policy_is_documented_and_configured() -> None:
+def test_rbac_policy_is_configured_in_environment_examples() -> None:
     assert POLICY.exists()
-    assert DOC.exists()
 
-    doc = DOC.read_text(encoding="utf-8")
-    readme = README.read_text(encoding="utf-8")
     local_env = ENV_EXAMPLE.read_text(encoding="utf-8")
     production_env = ENV_PRODUCTION_EXAMPLE.read_text(encoding="utf-8")
 
-    assert "用户级 RBAC 策略" in doc
     assert "RBAC_POLICY_PATH" in local_env
     assert "RBAC_POLICY_PATH" in production_env
-    assert "docs/rbac-policy.md" in readme
 
 
 def test_invalid_domain_permission_tag_shape_is_reported_not_crashed(tmp_path: Path) -> None:

@@ -5,8 +5,6 @@ from app.services.model_gateway import evaluate_model_governance, model_status
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "docs" / "model-governance.md"
-README = ROOT / "README.md"
 ENV_EXAMPLE = ROOT / ".env.example"
 ENV_PRODUCTION_EXAMPLE = ROOT / ".env.production.example"
 
@@ -55,11 +53,7 @@ def test_model_status_exposes_governance_summary() -> None:
     assert status["governance"]["ready_for_pilot"] is False
 
 
-def test_model_governance_is_documented_and_configured() -> None:
-    assert DOC.exists()
-
-    doc = DOC.read_text(encoding="utf-8")
-    readme = README.read_text(encoding="utf-8")
+def test_model_governance_is_configured_in_environment_examples() -> None:
     local_env = ENV_EXAMPLE.read_text(encoding="utf-8")
     production_env = ENV_PRODUCTION_EXAMPLE.read_text(encoding="utf-8")
 
@@ -74,7 +68,3 @@ def test_model_governance_is_documented_and_configured() -> None:
     ):
         assert key in local_env
         assert key in production_env
-
-    assert "模型治理策略" in doc
-    assert "MODEL_PROMPT_REDACTION" in doc
-    assert "docs/model-governance.md" in readme

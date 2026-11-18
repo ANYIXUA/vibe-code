@@ -35,12 +35,8 @@ Console / API
 
 ## 关键文档
 
-- [架构说明](docs/codeagent-architecture.md)
 - [API 参考](docs/api-reference.md)
 - [运维手册](docs/runbook.md)
-- [Agent Profile](docs/opencode-agent-profiles.md)
-- [RBAC 策略](docs/rbac-policy.md)
-- [模型治理](docs/model-governance.md)
 
 ## 本地运行
 
