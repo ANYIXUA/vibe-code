@@ -24,9 +24,9 @@ class Response(io.BytesIO):
         return self.read(min(size, self.chunk_size))
 
 
-def sse(*deltas, usage=None, done=True):
+def sse(*deltas, usage=None, done=True, finish_reason="stop"):
     chunks = [{"model": "scripted", "choices": [{"index": 0, "delta": delta}]} for delta in deltas]
-    chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+    chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}]})
     if usage:
         chunks.append({"choices": [], "usage": usage})
     body = b": heartbeat\r\n\r\n" + b"".join(
@@ -219,6 +219,26 @@ def test_malformed_truncated_and_oversized_streams_settle_as_failed(gateway, mon
     assert response.closed
     [call] = calls(gateway)
     assert call.status == "failed" and call.error_code == "invalid_model_output"
+
+
+def test_output_limit_rejects_even_parseable_plain_text(gateway, monkeypatch):
+    content = "function bubbleSort(arr) { for (let i = 0; i <"
+    response = Response(sse({"content": content}, finish_reason="length",
+                            usage={"prompt_tokens": 4, "completion_tokens": 1024, "total_tokens": 1028}))
+    with pytest.raises(ModelGatewayError) as error:
+        run(gateway, monkeypatch, response)
+    assert error.value.code == "model_output_truncated"
+    [call] = calls(gateway)
+    assert call.status == "failed" and call.finish_reason == "length" and call.completion_tokens == 1024
+
+
+def test_nonstreaming_agent_output_limit_rejects_plain_text(gateway, monkeypatch):
+    monkeypatch.setattr(gateway, "_post_json", lambda *args, **kwargs: {"choices": [{
+        "message": {"content": "Half of an answer"}, "finish_reason": "length",
+    }]})
+    with pytest.raises(ModelGatewayError) as error:
+        gateway.chat_with_tools(messages=[], tools=[])
+    assert error.value.code == "model_output_truncated"
 
 
 def test_provider_retry_has_new_request_id_and_separate_accounting(gateway, monkeypatch):

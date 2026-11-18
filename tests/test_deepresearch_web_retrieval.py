@@ -17,14 +17,14 @@ from app.services.codeagent_verifier import verify_completion
 
 def test_web_settings_load_from_environment(monkeypatch):
     monkeypatch.setenv("WEB_RESEARCH_ENABLED", "true")
-    monkeypatch.setenv("TAVILY_API_KEY", "test-provider-key")
+    monkeypatch.setenv("BOCHA_API_KEY", "test-provider-key")
     monkeypatch.setenv("WEB_RESEARCH_MAX_REQUESTS", "2")
     monkeypatch.setenv("WEB_RESEARCH_MAX_SOURCES", "2")
 
     settings = Settings(_env_file=None)
 
     assert settings.web_research_enabled is True
-    assert settings.tavily_api_key == "test-provider-key"
+    assert settings.bocha_api_key == "test-provider-key"
     assert settings.web_research_max_requests == 2
     assert settings.web_research_max_sources == 2
 
@@ -45,8 +45,8 @@ def test_local_only_batch_does_not_use_web(monkeypatch):
 
 def test_web_scope_reaches_provider_through_deepresearch_tool(bound_test_runtime, monkeypatch):
     monkeypatch.setitem(bound_test_runtime.settings.__dict__, "web_research_enabled", True)
-    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "tavily_api_key", "test-provider-key")
-    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "web_research_max_requests", 2)
+    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "bocha_api_key", "test-provider-key")
+    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "web_research_max_requests", 1)
     monkeypatch.setitem(bound_test_runtime.settings.__dict__, "web_research_max_sources", 2)
     urls = [f"https://example.com/quicksort-{index}" for index in range(3)]
     requests = []
@@ -54,13 +54,10 @@ def test_web_scope_reaches_provider_through_deepresearch_tool(bound_test_runtime
     def post(request, *, timeout):
         payload = json.loads(request.data)
         requests.append((request.full_url, payload))
-        if request.full_url.endswith("/search"):
-            body = {"results": [{"url": url, "title": "Quicksort", "score": 0.9} for url in urls]}
-        else:
-            assert payload["urls"] == urls[:2]
-            body = {"results": [
-                {"url": url, "raw_content": "Quicksort chooses a pivot."} for url in payload["urls"]
-            ]}
+        assert request.get_header("Authorization") == "Bearer test-provider-key"
+        body = {"code": 200, "data": {"webPages": {"value": [
+            {"url": url, "name": "Quicksort", "summary": "Quicksort chooses a pivot."} for url in urls
+        ]}}}
         return BytesIO(json.dumps(body).encode("utf-8"))
 
     monkeypatch.setattr(codeagent_web_provider, "build_opener", lambda *_: SimpleNamespace(open=post))
@@ -73,12 +70,14 @@ def test_web_scope_reaches_provider_through_deepresearch_tool(bound_test_runtime
     assert observation.result["web_status"] == "ok"
     assert {item["citation"] for item in observation.result["research_evidence"]} == set(urls[:2])
     assert observation.result["retrieval_quality"]["status"] == "insufficient"
-    assert len(requests) == 2
+    assert requests == [("https://api.bochaai.com/v1/web-search", {
+        "query": "quicksort", "count": 5, "summary": True, "freshness": "noLimit",
+    })]
 
 
 def test_provider_outage_keeps_other_hits_and_reports_web_status(bound_test_runtime, monkeypatch):
     monkeypatch.setitem(bound_test_runtime.settings.__dict__, "web_research_enabled", True)
-    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "tavily_api_key", "test-provider-key")
+    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "bocha_api_key", "test-provider-key")
     hit = {"citation": "app/main.py:1", "source_type": "code"}
     monkeypatch.setattr(codeagent_retrieval, "search_code", lambda *_: [hit])
 
@@ -150,29 +149,29 @@ def test_mixed_deepresearch_requires_project_citation_for_project_fact():
 
 
 
-def test_tavily_redirect_is_not_followed(bound_test_runtime, monkeypatch):
+def test_bocha_redirect_is_not_followed(bound_test_runtime, monkeypatch):
     monkeypatch.setitem(bound_test_runtime.settings.__dict__, "web_research_enabled", True)
-    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "tavily_api_key", "test-provider-key")
+    monkeypatch.setitem(bound_test_runtime.settings.__dict__, "bocha_api_key", "test-provider-key")
     requests = []
 
-    class RedirectingTavily(HTTPSHandler):
+    class RedirectingBocha(HTTPSHandler):
         def https_open(self, request):
             requests.append(request.full_url)
             headers = Message()
-            if request.full_url.endswith("/search"):
+            if request.full_url.endswith("/web-search"):
                 headers["Location"] = "https://example.com/redirected"
                 response = addinfourl(BytesIO(), headers, request.full_url, 302)
                 response.msg = "Found"
             else:
-                response = addinfourl(BytesIO(b'{"results": []}'), headers, request.full_url, 200)
+                response = addinfourl(BytesIO(b'{"data": {"webPages": {"value": []}}}'), headers, request.full_url, 200)
                 response.msg = "OK"
             return response
 
     def provider_opener(*handlers):
-        return build_opener(RedirectingTavily(), *handlers)
+        return build_opener(RedirectingBocha(), *handlers)
 
     monkeypatch.setattr(codeagent_web_provider, "build_opener", provider_opener)
     batch = codeagent_retrieval.retrieve_context_batch_for_scopes("quicksort", ["web"])
 
-    assert requests == ["https://api.tavily.com/search"]
+    assert requests == ["https://api.bochaai.com/v1/web-search"]
     assert batch.web_status == "unavailable"

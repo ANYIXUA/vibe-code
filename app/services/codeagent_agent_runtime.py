@@ -10,11 +10,12 @@ from typing import Callable, Iterator
 from sqlalchemy.orm import Session
 
 from app import prompts
-from app.core.config import Settings
+from app.core.config import DEMO_ROLE, Settings
 from app.core.runtime import get_runtime
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentAttachmentTask, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context, _evidence_refs
+from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, extract_fingerprints
 from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError, compact_conversation_history, estimate_message_tokens
 from app.services.codeagent_entity_memory import EntityMemoryService
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
@@ -42,7 +43,7 @@ from app.services.model_gateway import (
     ModelGatewayError,
     ModelToolCall,
 )
-from app.services.model_errors import ModelProtocolError
+from app.services.model_errors import ModelOutputTruncated, ModelProtocolError
 from app.services.codeagent_verifier import (
     PARTIAL_COMPLETION_DISCLOSURES,
     RAG_DEGRADED_DISCLOSURE,
@@ -76,6 +77,7 @@ class AgentRunRequest:
     agent_name: str
     runtime_version: str = CURRENT_RUNTIME_VERSION
     execution_claim_id: str | None = None
+    web_search: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -407,7 +409,10 @@ class AgentRuntime:
                 raise ExecutionCheckpointError("invalid_attachment_ref")
             self._attachment_exposure["refs"].update(supplied_refs)
             self._attachment_exposure["truncated"] = bool(saved_exposure.get("truncated", False))
-        tools = mcp_tool_definitions_as_dicts(include_attachment_tools=self._attachment_run)
+        demo = request.user_role == DEMO_ROLE
+        tools = [] if demo else mcp_tool_definitions_as_dicts(include_attachment_tools=self._attachment_run)
+        if request.web_search is not None:
+            tools = [tool for tool in tools if tool["name"] != "web_search_engine"]
         tools_without_result_lookup = [tool for tool in tools if tool["name"] != GET_TOOL_RESULT]
         observations: list[dict[str, object]] = []
         decisions: list[dict[str, object]] = []
@@ -488,6 +493,9 @@ class AgentRuntime:
             self._loop_status = assess_turn(self._loop_policy, turn, observations, decisions, progress=loop_progress)
             finalization_reason = self._loop_status['finalization_reason']
             previous_decision = decisions[-1] if decisions else {}
+            repairing_truncation = previous_decision.get("protocol_error_code") == "output_truncated"
+            finish_after_web_failure = self._can_finish_after_web_failure(observations, explicit=request.web_search is True)
+            answer_only = demo or repairing_truncation or finish_after_web_failure
             duplicate_finalization = previous_decision.get('duplicate_correction_scheduled')
             if duplicate_finalization:
                 finalization_reason = 'duplicate_tool_call'
@@ -505,6 +513,13 @@ class AgentRuntime:
                     })
                     pending_decision = None
                     claim_correction_only = bool(decisions and decisions[-1].get('claim_correction_only'))
+                elif request.web_search is True and not demo and turn == 1 and not finalization_reason:
+                    decision = AgentDecision(
+                        action="call_tool", reason_codes=("WEB_SEARCH_REQUESTED",), evidence_refs=(),
+                        decision_summary="User enabled public web search for this turn.",
+                        tool_call=ModelToolCall("requested-web-search", "web_search_engine", {"query": request.query}),
+                        final_answer=None,
+                    )
                 else:
                     from app.services.model_governance import model_call_context
                     db = getattr(self.gateway, "db", None)
@@ -560,6 +575,23 @@ class AgentRuntime:
                         }
                         completion_messages = self._completion_messages(
                             messages, finalization_prompt=budget_notice if final_turn else None)
+                        if demo:
+                            completion_messages = [dict(completion_messages[0],
+                                content=completion_messages[0]["content"] +
+                                "\n当前是演示会话，直接回答问题。可以给方案或完整的示例代码，"
+                                "必要时提出澄清。不要调用工具或声称已经操作工作区。"),
+                                *completion_messages[1:]]
+                        elif finish_after_web_failure:
+                            completion_messages = [dict(completion_messages[0],
+                                content=completion_messages[0]["content"] +
+                                "\n补充网页检索失败。直接基于已有检索资料回答并引用可用来源，"
+                                "明确资料的时效范围。不要再请求工具。"), *completion_messages[1:]]
+                        elif request.web_search is not None:
+                            guidance = ("本轮公网检索已由用户通过按钮发起。根据网页结果回答，并引用实际来源链接。"
+                                        if request.web_search else "本轮联网检索开关关闭，可以使用本地资料回答。")
+                            completion_messages = [dict(completion_messages[0],
+                                content=completion_messages[0]["content"] + "\n" + guidance +
+                                "DeepResearch 仅使用本地检索范围。"), *completion_messages[1:]]
                         inference_task = request.query
                         if self._attachment_run:
                             from app.services.codeagent_attachment_context import build_attachment_context
@@ -599,6 +631,8 @@ class AgentRuntime:
                             and any(item.get("tool_name") != GET_TOOL_RESULT
                                     and item.get("status") in {"succeeded", "failed"} for item in observations)
                         ) else tools_without_result_lookup
+                        if final_turn or answer_only:
+                            active_tools = []
                         attachment_extras = {}
                         if self._attachment_run:
                             from app.services.codeagent_attachment_context import attachment_model_context
@@ -615,11 +649,11 @@ class AgentRuntime:
                             if callable(stream_model):
                                 preview_reporter = self._response_preview_reporter(request, turn, preview_events)
                                 response = stream_model(messages=model_messages,
-                                    tools=[] if final_turn else active_tools, model=None,
+                                    tools=active_tools, model=None,
                                     on_progress=preview_reporter or (lambda update: True))
                             else:
                                 response = model_client.chat_with_tools(  # type: ignore[union-attr]
-                                    messages=model_messages, tools=[] if final_turn else active_tools, model=None,
+                                    messages=model_messages, tools=active_tools, model=None,
                                 )
                     while preview_events:
                         yield preview_events.pop(0)
@@ -629,6 +663,15 @@ class AgentRuntime:
                         yield cancelled
                         return
                     decision = self._validated_dynamic_decision(response)
+                if answer_only and decision.action == "call_tool":
+                    raise ModelProtocolError("This turn requires a direct answer.")
+                if request.web_search is not None and decision.tool_call is not None:
+                    call = decision.tool_call
+                    scopes = call.arguments.get("retrieval_scopes")
+                    if ((call.name == "web_search_engine" and (request.web_search is not True or turn != 1))
+                        or (call.name == "deepresearch_retrieval" and isinstance(scopes, list)
+                            and any(str(scope).strip() == "web" for scope in scopes))):
+                        raise ModelProtocolError("Public web search is managed by the task.")
             except ModelGatewayError as exc:
                 if self._attachment_run:
                     self._attachment_model_error = exc.as_payload()
@@ -647,22 +690,31 @@ class AgentRuntime:
                         return
                     # 合法决策后重置连续格式纠正次数，整次运行仍受总轮次和预算约束。
                     previous_errors = int(bool(decisions and decisions[-1].get('action') == 'protocol_error'))
+                    truncated = isinstance(exc, ModelOutputTruncated)
+                    already_truncated = truncated and any(
+                        record.get('protocol_error_code') == 'output_truncated' for record in decisions)
                     decisions.append({'turn': turn, 'action': 'protocol_error',
                                       'reason_codes': ['MODEL_PROTOCOL_REJECTED'],
                                       'protocol_error_code': exc.protocol_error_code,
                                       'turn_limit': self._loop_status['turn_limit']})
                     # The rejected response is never executed or echoed as an example.
                     # A correction is a new normal turn, never an extra call in this turn.
-                    can_correct = (previous_errors == 0 and turn < self._loop_status['turn_limit']
+                    can_correct = (previous_errors == 0 and not already_truncated
+                                   and turn < self._loop_status['turn_limit']
                                    and not finalization_reason and not claim_correction_only
                                    and not self._deadline_exceeded(started_at)
                                    and self.clock() - model_started_at < self.model_timeout_seconds)
                     if can_correct:
+                        correction_instruction = (
+                            '直接返回完整答复正文，或返回一个有效的 finish 决策。不要调用工具。'
+                            if answer_only or truncated
+                            else '只返回一次原生工具调用或一个有效的 finish 决策。'
+                        )
                         messages.append({'role': 'user', 'content': json.dumps({
                             'model_protocol_correction': '上一条响应已整体拒绝，未执行任何工具。',
                             'protocol_error_code': exc.protocol_error_code,
                             'correction_hint': exc.correction_hint,
-                            'instruction': '只返回一次原生工具调用或一个有效的 finish 决策。'
+                            'instruction': correction_instruction +
                                 '不得包含运行时遥测数据，也不得直接删掉无效声明。'
                                 '应依据实际观察结果重新生成答复及全部声明。',
                             'finish_protocol': {
@@ -673,7 +725,8 @@ class AgentRuntime:
                             'claim_fields': ['text', 'tool_name', 'tool_call_id', 'claim_type', 'evidence_refs'],
                             'claim_types': ['executed', 'succeeded', 'found'],
                         }, ensure_ascii=False)})
-                    reason = ('verifier_correction_exhausted' if claim_correction_only else
+                    reason = ('model_output_truncated' if truncated or repairing_truncation else
+                              'verifier_correction_exhausted' if claim_correction_only else
                               'model_protocol_correction_exhausted' if previous_errors else
                               'deadline_exceeded' if self._deadline_exceeded(started_at) else
                               'model_timeout' if self.clock() - model_started_at >= self.model_timeout_seconds else
@@ -784,10 +837,7 @@ class AgentRuntime:
                 decisions.append(decision_record)
                 self._save_execution_snapshot(request, messages, observations, decisions,
                                               turn, started_at, asdict(decision), "model_decided")
-                yield self._event(
-                    "model_decision", "agent_runtime", "Model produced a governed Agent decision.",
-                    **self._public_decision(decision_record),
-                )
+                yield self._model_decision_event(decision_record)
 
             # 安全点②：决策阶段切换到工具或验证阶段，恢复的已保存决策也走此处。
             cancelled = self._cancel_at_safe_point(request)
@@ -807,6 +857,11 @@ class AgentRuntime:
                     or any(ref.startswith("tool:") for ref in decision.evidence_refs)
                 )
                 final_answer = self._apply_rag_disclosure(str(decision.final_answer or ""), observations)
+                if finish_after_web_failure:
+                    note = ("本轮联网检索失败，信息的时效性待核实。" if request.web_search is True
+                            else "补充网页检索失败，结论以已取得的检索资料为限。")
+                    if note not in final_answer:
+                        final_answer = f"{final_answer.rstrip()}\n\n{note}"
                 # 将模型提出的结论与实际工具事实核对，验证失败不能报告任务成功。
                 if claim_without_observation:
                     verification = VerificationResult(
@@ -1134,7 +1189,8 @@ class AgentRuntime:
                 "invalid_request",
                 "conflict",
                 "failed",
-            } and not self._is_recoverable_tool_failure(observation):
+            } and not (self._is_recoverable_tool_failure(observation)
+                       or self._can_finish_after_web_failure(observations, explicit=request.web_search is True)):
                 stop_reason = self._observation_stop_reason(observation)
                 yield self._dynamic_terminal(
                     request,
@@ -1195,6 +1251,12 @@ class AgentRuntime:
             return {key: decision[key] for key in ('action', 'turn', 'turn_limit') if key in decision}
         return decision
 
+    def _model_decision_event(self, decision):
+        message = ("Starting user-requested public web search."
+                   if "WEB_SEARCH_REQUESTED" in decision.get("reason_codes", [])
+                   else "Model produced a governed Agent decision.")
+        return self._event("model_decision", "agent_runtime", message, **self._public_decision(decision))
+
     # 构造当前轮次快照，并通过短事务保存恢复位置。
     def _save_execution_snapshot(self, request, messages, observations, decisions, next_turn,
                                  started_at, pending_decision, phase):
@@ -1213,8 +1275,7 @@ class AgentRuntime:
                 events.append(self._event('duplicate_tool_call_blocked', 'agent_runtime',
                     'Duplicate tool request blocked; preparing a final answer from existing results.', turn=decisions[-1]['turn']))
             if phase == "model_decided":
-                events.append(self._event("model_decision", "agent_runtime",
-                    "Model produced a governed Agent decision.", **self._public_decision(decisions[-1])))
+                events.append(self._model_decision_event(decisions[-1]))
             self._save_stage(request, self._execution_snapshot, events)
 
     # 在同一阶段事务中保存 checkpoint、关联事件和工具恢复信息。
@@ -1438,7 +1499,6 @@ class AgentRuntime:
             'TOOL_CLAIM_TOOL_MISMATCH', 'TOOL_CLAIM_EVIDENCE_MISMATCH',
         }:
             return False
-        from app.services.codeagent_evidence import extract_fingerprints
         from app.services.codeagent_mcp_tools import get_mcp_tool_definition
         assertions = detect_tool_claims(answer, [
             *(str(obs.get('tool_name') or '') for obs in observations),
@@ -1635,6 +1695,21 @@ class AgentRuntime:
             and get_tool_risk_tier(observation.tool_name) in {"T0", "T1"}
             and cls._observation_stop_reason(observation) == "failed"
         )
+
+    @staticmethod
+    def _can_finish_after_web_failure(observations: list[dict[str, object]], *, explicit: bool = False) -> bool:
+        if not observations:
+            return False
+        last = observations[-1]
+        if (last.get("tool_name"), last.get("status"), last.get("permission_action"), last.get("error_code")) != (
+            "web_search_engine", "failed", "allow", "MCP_EXECUTION_FAILED",
+        ):
+            return False
+        if explicit:
+            return True
+        contract = EVIDENCE_CONTRACTS["deepresearch_retrieval"]
+        return any(extract_fingerprints(item, contract) for item in observations[:-1]
+                   if item.get("tool_name") == "deepresearch_retrieval")
 
     # 将工具状态和错误码映射为稳定的任务停止原因。
     @staticmethod

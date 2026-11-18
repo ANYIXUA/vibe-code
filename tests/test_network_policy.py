@@ -10,12 +10,14 @@ from app.services.rag_knowledge_client import UrlLibRAGTransport
 
 
 def test_offline_mode_blocks_model_rag_and_web_before_urlopen(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, bound_test_runtime,
 ) -> None:
     from app.core.network_policy import OfflineNetworkViolation
-    from app.services.codeagent_mcp_tools import _duckduckgo_search
+    from app.services.codeagent_web_provider import retrieve_web
 
     monkeypatch.setenv("CODEAGENT_GOLDEN_OFFLINE", "1")
+    monkeypatch.setattr(bound_test_runtime.settings, "web_research_enabled", True)
+    monkeypatch.setattr(bound_test_runtime.settings, "bocha_api_key", "offline-test-key")
     urlopen_calls: list[str] = []
 
     def forbidden_urlopen(*args, **kwargs):
@@ -37,7 +39,7 @@ def test_offline_mode_blocks_model_rag_and_web_before_urlopen(
     with pytest.raises(OfflineNetworkViolation):
         UrlLibRAGTransport().post_json("https://rag.example/query", {"query": "x"}, 1)
     with pytest.raises(OfflineNetworkViolation):
-        _duckduckgo_search("python error")
+        retrieve_web("python error", top_k=3)
     assert urlopen_calls == []
 
 

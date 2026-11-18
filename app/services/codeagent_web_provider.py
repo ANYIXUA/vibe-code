@@ -9,10 +9,10 @@ from app.core.network_policy import assert_network_allowed
 from app.core.runtime import get_runtime
 from app.services.model_governance import remaining_execution_seconds
 
-API_ROOT = "https://api.tavily.com"
+BOCHA_WEB_SEARCH_URL = "https://api.bochaai.com/v1/web-search"
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_SEARCH_RESULTS = 5
-WEB_REQUESTS_PER_SEARCH = 2
+WEB_REQUESTS_PER_SEARCH = 1
 
 
 class WebSearchError(RuntimeError):
@@ -27,13 +27,12 @@ class _NoProviderRedirect(HTTPRedirectHandler):
         return None
 
 
-def _post(path: str, payload: dict, *, key: str) -> list[dict]:
-    url = API_ROOT + path
-    assert_network_allowed(url)
+def _post_search(payload: dict, *, key: str) -> list[dict]:
+    assert_network_allowed(BOCHA_WEB_SEARCH_URL)
     remaining = remaining_execution_seconds()
     timeout = min(8.0, remaining) if remaining is not None else 8.0
     request = Request(
-        url,
+        BOCHA_WEB_SEARCH_URL,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         method="POST",
@@ -52,9 +51,18 @@ def _post(path: str, payload: dict, *, key: str) -> list[dict]:
         result = json.loads(data)
     except ValueError as exc:
         raise WebSearchError("bad_response", "invalid_json") from exc
-    if not isinstance(result, dict) or not isinstance(result.get("results"), list):
+    if not isinstance(result, dict):
         raise WebSearchError("bad_response", "invalid_results")
-    return [item for item in result["results"] if isinstance(item, dict)]
+    if result.get("code") not in (None, 200, "200"):
+        raise WebSearchError("unavailable", "provider_error")
+    content = result.get("data", result)
+    if not isinstance(content, dict):
+        raise WebSearchError("bad_response", "invalid_results")
+    pages = content.get("webPages", {})
+    results = pages.get("value", []) if isinstance(pages, dict) else None
+    if not isinstance(results, list):
+        raise WebSearchError("bad_response", "invalid_results")
+    return [item for item in results if isinstance(item, dict)]
 
 
 def _valid_url(url: object) -> bool:
@@ -71,53 +79,41 @@ def retrieve_web(query: str, *, top_k: int) -> list[dict]:
     settings = get_runtime().settings
     if not settings.web_research_enabled:
         raise WebSearchError("disabled", "disabled")
-    key = settings.tavily_api_key.strip()
+    key = settings.bocha_api_key.strip()
     if not key:
         raise WebSearchError("unavailable", "missing_api_key")
 
-    search = _post("/search", {
-        "query": query, "search_depth": "basic", "max_results": MAX_SEARCH_RESULTS, "include_answer": False,
+    search = _post_search({
+        "query": query, "count": MAX_SEARCH_RESULTS, "summary": True, "freshness": "noLimit",
     }, key=key)
-    candidates = {}
+    hits = []
+    seen_urls = set()
     limit = min(top_k, settings.web_research_max_sources)
+    retrieved_at = datetime.now(timezone.utc).isoformat()
     for item in search[:MAX_SEARCH_RESULTS]:
         url = item.get("url")
-        if _valid_url(url):
-            candidates.setdefault(url, item)
-        if len(candidates) >= limit:
-            break
-    if not candidates:
-        return []
-
-    extracted = _post("/extract", {
-        "urls": list(candidates), "query": query, "chunks_per_source": 3, "extract_depth": "basic",
-    }, key=key)
-    contents = {
-        item["url"]: item["raw_content"]
-        for item in extracted
-        if isinstance(item.get("url"), str) and isinstance(item.get("raw_content"), str)
-    }
-    hits = []
-    retrieved_at = datetime.now(timezone.utc).isoformat()
-    for url, item in candidates.items():
-        content = contents.get(url, "").strip()
+        if not _valid_url(url) or url in seen_urls:
+            continue
+        content = next((text.strip() for text in (item.get("summary"), item.get("snippet"))
+                        if isinstance(text, str) and text.strip()), "")
         if not content:
             continue
-        score = item.get("score")
-        score = score if isinstance(score, (int, float)) and 0 <= score <= 1 else 0.0
+        seen_urls.add(url)
         hits.append({
             "source_type": "web",
             "path": url,
-            "title": str(item.get("title") or "")[:500],
+            "title": str(item.get("name") or "")[:500],
             "content": content[:4000],
-            "score": score,
+            "score": 0.0,
             "line_start": 0,
             "line_end": 0,
             "symbol": None,
             "citation": url,
-            "retrieval_strategy": "tavily_search_extract",
+            "retrieval_strategy": "bocha_web_search",
             "match_reason": "web_search_relevance",
             "retrieved_at": retrieved_at,
         })
+        if len(hits) >= limit:
+            break
 
     return hits

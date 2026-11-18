@@ -12,7 +12,7 @@ from typing import Any, Literal
 from app.core.config import Settings
 from app.core.codeagent_limits import MAX_AGENT_TURNS
 from app.core.network_policy import assert_network_allowed
-from app.services.model_errors import ModelGatewayError, ModelProtocolError
+from app.services.model_errors import ModelGatewayError, ModelOutputTruncated, ModelProtocolError
 from app.services.codeagent_tool_claims import ToolExecutionClaim, parse_tool_claims
 from app.services.model_governance import ModelAccounting, current_model_context, model_call_context, redact_payload, price_for
 
@@ -136,10 +136,7 @@ class ModelGateway:
                 self.settings.codeagent_agent_model_timeout_seconds,
             ),
         )
-        message = (raw.get("choices") or [{}])[0].get("message") or {}
-        if not isinstance(message, dict):
-            raise ModelGatewayError("Model response message is invalid.")
-        decision = self._parse_agent_decision(message)
+        decision = self._parse_agent_response(raw)
         return ModelAgentResponse(
             decision=decision,
             model=str(raw.get("model") or selected_model),
@@ -171,6 +168,16 @@ class ModelGateway:
                 "parameters": dict(tool.get("input_schema") or {}),
             },
         }
+
+    @classmethod
+    def _parse_agent_response(cls, raw: dict[str, Any]) -> ModelAgentDecision:
+        choice = (raw.get("choices") or [{}])[0]
+        if choice.get("finish_reason") == "length":
+            raise ModelOutputTruncated()
+        message = choice.get("message") or {}
+        if not isinstance(message, dict):
+            raise ModelGatewayError("Model response message is invalid.")
+        return cls._parse_agent_decision(message)
 
     # 严格解析单个原生工具调用或结构化决策，将普通文本答案转换为 finish。
     @classmethod

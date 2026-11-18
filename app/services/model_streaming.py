@@ -312,8 +312,7 @@ def stream_chat_with_tools(gateway: ModelGateway, *, messages, tools, model, on_
             sent = True
             with opener(request, timeout=remaining) as response:
                 raw = reader.read(response, deadline)
-            message = (raw.get("choices") or [{}])[0].get("message") or {}
-            decision = gateway._parse_agent_decision(message)
+            decision = gateway._parse_agent_response(raw)
             response_model = str(raw.get("model") or selected_model)
             # A provider may ignore stream=True. Show one full, validated prose delta,
             # timed only when the complete JSON response actually became available.

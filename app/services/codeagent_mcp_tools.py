@@ -4,10 +4,7 @@ import hashlib
 import json
 import math
 import re
-import urllib.parse
-import urllib.request
 from dataclasses import asdict, dataclass, field, replace
-from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -32,6 +29,7 @@ from app.services.codeagent_tool_runtime import (
     runtime_result_to_dict,
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
+from app.services.codeagent_web_provider import WebSearchError, retrieve_web
 from app.services.model_governance import model_call_context
 from app.services.policy_availability import PolicyUnavailableError
 
@@ -41,7 +39,6 @@ MAX_GREP_RESULTS = 40
 MAX_VIEW_LINES = 200
 MAX_SCAN_FILES = 3000
 MAX_WEB_RESULTS = 8
-WEB_SEARCH_TIMEOUT_SECONDS = 8
 TEXT_EXTENSIONS = {
     ".css",
     ".html",
@@ -956,13 +953,17 @@ def _deepresearch_retrieval(payload: dict[str, object]) -> dict[str, object]:
 # 检索公共网页并规范化来源、摘要与相关度分数。
 def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:
     query = _required_string(payload, "query")
-    raw_results = _duckduckgo_search(query)
+    try:
+        raw_results = retrieve_web(query, top_k=MAX_WEB_RESULTS)
+    except WebSearchError as exc:
+        return {"status": "failed", "error_code": "web_search_unavailable", "web_status": exc.status,
+                "summary": "公开网页检索暂不可用。"}
     results: list[dict[str, object]] = []
     for item in raw_results[:MAX_WEB_RESULTS]:
         normalized = {
             "title": str(item.get("title") or "").strip(),
-            "url": str(item.get("url") or "").strip(),
-            "snippet": str(item.get("snippet") or "").strip(),
+            "url": str(item.get("citation") or "").strip(),
+            "snippet": str(item.get("content") or "").strip(),
         }
         if not normalized["title"] and not normalized["snippet"]:
             continue
@@ -980,82 +981,6 @@ def _web_search_engine(payload: dict[str, object]) -> dict[str, object]:
     }
 
 
-# 通过网络策略检查后请求搜索页面，解析受数量限制的网页结果。
-def _duckduckgo_search(query: str) -> list[dict[str, object]]:
-    from app.core.network_policy import assert_network_allowed
-
-    params = urllib.parse.urlencode({"q": query})
-    endpoint = f"https://html.duckduckgo.com/html/?{params}"
-    assert_network_allowed(endpoint)
-    request = urllib.request.Request(
-        endpoint,
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
-            )
-        },
-    )
-    with urllib.request.urlopen(request, timeout=WEB_SEARCH_TIMEOUT_SECONDS) as response:
-        html = response.read().decode("utf-8", errors="ignore")
-    parser = _DuckDuckGoResultParser()
-    parser.feed(html)
-    return parser.results
-
-
-class _DuckDuckGoResultParser(HTMLParser):
-    # 初始化搜索结果列表及标题、摘要的 HTML 捕获状态。
-    def __init__(self) -> None:
-        super().__init__()
-        self.results: list[dict[str, object]] = []
-        self._active_result: dict[str, object] | None = None
-        self._capture_title = False
-        self._capture_snippet = False
-
-    # 识别搜索结果链接和摘要标签，开始收集对应字段。
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attributes = dict(attrs)
-        classes = str(attributes.get("class") or "")
-        if tag == "a" and "result__a" in classes:
-            self._active_result = {"title": "", "url": attributes.get("href") or "", "snippet": ""}
-            self._capture_title = True
-        elif self._active_result is not None and "result__snippet" in classes:
-            self._capture_snippet = True
-
-    # 将当前标签中的非空文本拼入结果标题或摘要。
-    def handle_data(self, data: str) -> None:
-        if self._active_result is None:
-            return
-        text = data.strip()
-        if not text:
-            return
-        if self._capture_title:
-            self._active_result["title"] = f"{self._active_result.get('title', '')} {text}".strip()
-        elif self._capture_snippet:
-            self._active_result["snippet"] = f"{self._active_result.get('snippet', '')} {text}".strip()
-
-    # 结束字段捕获并保存已解析、已还原链接的搜索结果。
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "a" and self._capture_title:
-            self._capture_title = False
-            if self._active_result is not None:
-                self._active_result["url"] = _normalize_duckduckgo_url(str(self._active_result.get("url") or ""))
-                self.results.append(self._active_result)
-        elif self._capture_snippet and tag in {"a", "div", "span"}:
-            self._capture_snippet = False
-
-
-# 从搜索引擎跳转链接中提取原始目标地址。
-def _normalize_duckduckgo_url(url: str) -> str:
-    parsed = urllib.parse.urlparse(url)
-    query = urllib.parse.parse_qs(parsed.query)
-    uddg = query.get("uddg")
-    if uddg:
-        return urllib.parse.unquote(uddg[0])
-    return url
-
-
-# 按网址区分 GitHub、问答社区和其他网页来源。
 def _web_result_source(url: str) -> str:
     normalized = url.lower()
     if "github.com" in normalized:

@@ -412,13 +412,14 @@ def create_codeagent_task(
     runtime_version: str = CURRENT_RUNTIME_VERSION,
     parent_task_id: str | None = None,
     sandbox_binding_id: str | None = None,
-    *, commit: bool = True,
+    *, commit: bool = True, web_search: bool | None = None,
 ) -> CodeAgentTask:
     # 保存用户选择的 agent_name，确保异步 Worker 后续仍按同一权限边界执行。
     task = CodeAgentTask(
         session_id=session_id,
         requested_by=requested_by,
         topic=topic,
+        web_search=web_search,
         agent_name=agent_name,
         tenant_id=tenant_id,
         permission_tags=list(DEFAULT_PERMISSION_TAGS if permission_tags is None else permission_tags),

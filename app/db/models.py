@@ -145,6 +145,7 @@ class CodeAgentTask(Base):
         json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
     )
     topic: Mapped[str] = mapped_column(String(4000))
+    web_search: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     agent_name: Mapped[str] = mapped_column(String(80), default="general", index=True)
     runtime_version: Mapped[str] = mapped_column(
         String(80), default=CURRENT_RUNTIME_VERSION, nullable=False, index=True

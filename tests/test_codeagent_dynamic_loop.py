@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
@@ -62,10 +62,12 @@ class FakeModel:
     def __init__(self, responses, *, clock=None):
         self.responses = list(responses)
         self.messages = []
+        self.tool_lists = []
         self.clock = clock
 
     def chat_with_tools(self, *, messages, tools, model=None):
         self.messages.append(messages)
+        self.tool_lists.append(tools)
         if self.clock is not None:
             self.clock.value += 2.0
         return self.responses.pop(0)
@@ -697,6 +699,76 @@ def test_dynamic_loop_stops_when_gateway_denies_model_requested_tool() -> None:
 
     assert result.stop_reason == "permission_denied"
     assert len(gateway.calls) == 1
+
+
+def test_demo_recovers_as_text_when_model_requests_a_tool() -> None:
+    gateway = RecordingGateway(statuses=["permission_denied"])
+    model = FakeModel([
+        tool_call("call-1", "search_code", {"query": "travel"}),
+        finish(answer="可以先设计行程规划和收藏功能。", reason_codes=(), evidence_refs=()),
+    ])
+    request = replace(REQUEST, user_role="demo", query="你能创建一个旅游助手的app吗")
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(request)
+
+    assert result.stop_reason == "completed"
+    assert result.final_report == "可以先设计行程规划和收藏功能。"
+    assert gateway.calls == []
+    assert model.tool_lists == [[], []]
+
+
+def test_failed_web_supplement_finishes_from_existing_deepresearch() -> None:
+    class SearchGateway(RecordingGateway):
+        def execute(self, request):
+            observation = super().execute(request)
+            if request.tool_name == "web_search_engine":
+                return replace(observation, status="failed", error_code="MCP_EXECUTION_FAILED")
+            return replace(observation, result={"research_evidence": [{
+                "claim": "LangGraph supports stateful agent workflows.", "citation": "LangGraph documentation",
+            }]})
+
+    gateway = SearchGateway()
+    model = FakeModel([
+        tool_call("search", "deepresearch_retrieval", {"query": "agent frameworks"}),
+        tool_call("web", "web_search_engine", {"query": "agent frameworks"}),
+        finish(answer="LangGraph supports stateful agent workflows.", reason_codes=(), evidence_refs=()),
+    ])
+    request = replace(REQUEST, user_role="admin", query="用 DeepResearch 调研 Agent 框架")
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=4).execute(request)
+
+    assert result.stop_reason == "completed"
+    assert "LangGraph supports stateful agent workflows." in result.final_report
+    assert "补充网页检索失败" in result.final_report
+    assert [call.tool_name for call in gateway.calls] == ["deepresearch_retrieval", "web_search_engine"]
+    assert model.tool_lists[-1] == []
+
+
+def test_explicit_web_search_uses_the_user_query_before_asking_the_model() -> None:
+    gateway = RecordingGateway()
+    model = FakeModel([finish(answer="Public results discuss Agent frameworks.", reason_codes=(), evidence_refs=())])
+    query = "主流 Agent 框架"
+    request = replace(REQUEST, user_role="user", query=query, web_search=True)
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(request)
+
+    assert result.stop_reason == "completed"
+    assert [(call.tool_name, call.arguments) for call in gateway.calls] == [("web_search_engine", {"query": query})]
+    assert "web_search_engine" not in {tool["name"] for tool in model.tool_lists[0]}
+
+
+@pytest.mark.parametrize(("name", "arguments"), [
+    ("web_search_engine", {"query": "agent frameworks"}),
+    ("deepresearch_retrieval", {"user_query": "agent frameworks", "retrieval_scopes": [" web "]}),
+])
+def test_web_search_disabled_blocks_model_attempt_to_send_a_web_query(name, arguments) -> None:
+    gateway = RecordingGateway()
+    model = FakeModel([
+        tool_call("call-1", name, arguments),
+        finish(answer="I can summarize common frameworks from existing knowledge.", reason_codes=(), evidence_refs=()),
+    ])
+    request = replace(REQUEST, user_role="user", query="介绍 Agent 框架", web_search=False)
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(request)
+
+    assert result.stop_reason == "completed"
+    assert gateway.calls == []
 
 
 def test_dynamic_loop_recovers_after_low_risk_source_path_failure() -> None:

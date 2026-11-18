@@ -182,7 +182,8 @@ export default function App() {
   const [composerBusy, setComposerBusy] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [attachmentDraft, setAttachmentDraft] = useState(undefined);
-  const [attachmentLoginRequired, setAttachmentLoginRequired] = useState(false);
+  const [loginRequiredFor, setLoginRequiredFor] = useState(null);
+  const [webSearch, setWebSearch] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [recentTasks, setRecentTasks] = useState([]);
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
@@ -225,7 +226,8 @@ export default function App() {
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
-  const canUpload = Boolean(auth.token && auth.user?.role !== "demo");
+  const hasAccount = Boolean(auth.token && auth.user && auth.user.role !== "demo");
+  const canUpload = hasAccount;
   const pendingAttachment = attachmentDraft === undefined ? activeTask?.attachment : attachmentDraft;
   const attachmentActionLabel = pendingAttachment ? "替换附件" : "添加附件";
   const attachmentExpired = pendingAttachment?.expired || (pendingAttachment?.expires_at
@@ -427,7 +429,7 @@ export default function App() {
       setOutput({ user, agents: profileResponse.agents, role: profileResponse.role });
       setCredentials((current) => ({ ...current, password: "" }));
       setAuth({ token: body.access_token, user, state: "signed_in", pill: "已登录" });
-      setAttachmentLoginRequired(false);
+      setLoginRequiredFor(null);
       setShowLogin(false);
     } catch (error) {
       setAuth((current) => ({ ...current, state: "error", pill: "登录失败" }));
@@ -458,7 +460,8 @@ export default function App() {
     setMobileHistoryOpen(false);
     setQuery("");
     setAttachmentDraft(undefined);
-    setAttachmentLoginRequired(false);
+    setLoginRequiredFor(null);
+    setWebSearch(false);
     setUploadingAttachment(false);
     setRecentTasks([]);
     setStreamState({ text: "Idle", state: "idle" });
@@ -474,6 +477,8 @@ export default function App() {
     cancelActiveStream();
     setQuery("");
     setAttachmentDraft(undefined);
+    setWebSearch(false);
+    setLoginRequiredFor(null);
     setEvents([]);
     setOutput({});
     setActiveTask(null);
@@ -549,7 +554,7 @@ export default function App() {
   async function queueTask(event) {
     event.preventDefault();
     const question = query.trim();
-    if (!auth.token || (!question && !pendingAttachment) || attachmentExpired || !canSend || composerOperation.current) return;
+    if (!auth.token || (!question && (webSearch || !pendingAttachment)) || attachmentExpired || !canSend || composerOperation.current) return;
 
     const operation = {};
     composerOperation.current = operation;
@@ -559,7 +564,7 @@ export default function App() {
     const tasksPath = "/api/v1/code-agent/tasks";
     try {
       const agent = selectedAgentName(agentName);
-      const requestBody = { query: question, agent };
+      const requestBody = { query: question, agent, web_search: hasAccount && webSearch };
       if (attachmentDraft?.file) {
         const form = new FormData();
         form.append("file", attachmentDraft.file);
@@ -584,6 +589,7 @@ export default function App() {
       resetResponsePreview(task);
       setPreviousTurns(history);
       setQuery("");
+      setWebSearch(false);
       setAttachmentDraft(undefined);
       setEvents([]);
       setOutput(body);
@@ -644,6 +650,8 @@ export default function App() {
       resetResponsePreview(task, restoredEvents);
       setMobileHistoryOpen(false);
       setAttachmentDraft(undefined);
+      setWebSearch(false);
+      setLoginRequiredFor(null);
       setPreviousTurns(snapshot.previous_turns || []);
       if (agents.some((agent) => agent.name === task.agent)) setAgentName(task.agent);
       setQuery("");
@@ -1045,9 +1053,9 @@ export default function App() {
               </div>
             ) : null}
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
-            {attachmentLoginRequired && !canUpload ? (
+            {loginRequiredFor && !hasAccount ? (
               <div className="attachment-login-prompt" role="status">
-                <span>上传附件需要登录账号。</span>
+                <span>{loginRequiredFor === "web" ? "联网检索需要登录账号。" : "上传附件需要登录账号。"}</span>
                 <button type="button" className="text-button" onClick={() => {
                   const unsentQuery = query;
                   handleLogout();
@@ -1089,7 +1097,7 @@ export default function App() {
                     disabled={(canUpload && !canSend) || composerBusy}
                     onClick={() => {
                       if (!canUpload) {
-                        setAttachmentLoginRequired(true);
+                        setLoginRequiredFor("attachment");
                         return;
                       }
                       attachmentInput.current?.click();
@@ -1100,6 +1108,19 @@ export default function App() {
                       <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                     </svg>
                   </button>
+              <button type="button" className="composer-web-toggle" aria-pressed={webSearch}
+                title={hasAccount ? "本轮查询公开网页" : "联网检索（登录后可用）"}
+                disabled={(hasAccount && !canSend) || composerBusy}
+                onClick={() => {
+                  if (!hasAccount) {
+                    setLoginRequiredFor("web");
+                    return;
+                  }
+                  setWebSearch((enabled) => !enabled);
+                  setComposerError("");
+                }}>
+                联网检索
+              </button>
               <details className="agent-profile">
                 <summary title="选择 Agent Profile">{selectedAgentName(agentName)}</summary>
                 <div className="agent-profile-options">
@@ -1116,7 +1137,7 @@ export default function App() {
                 aria-label={submitLabel}
                 aria-keyshortcuts="Enter"
                 title={canSend ? submitLabel : "当前任务结束后可继续追问"}
-                disabled={!auth.token || (!query.trim() && !pendingAttachment) || Boolean(attachmentExpired) || !canSend || composerBusy}
+                disabled={!auth.token || (!query.trim() && (webSearch || !pendingAttachment)) || Boolean(attachmentExpired) || !canSend || composerBusy}
               >
                 <span aria-hidden="true">→</span>
               </button>

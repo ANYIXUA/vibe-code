@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 import anyio
 from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from python_multipart.exceptions import MultipartParseError
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
@@ -127,6 +127,7 @@ def _retrieval_strategy() -> str:
 class AttachmentTaskInput(BaseModel):
     query: str = Field(default="", max_length=4000)
     file_id: str | None = Field(default=None, min_length=36, max_length=36)
+    web_search: StrictBool | None = None
 
 
 class AttachmentMultipartParser(MultiPartParser):
@@ -225,6 +226,7 @@ def _serialize_task(task) -> dict[str, object]:
         "permission_tags": task.permission_tags,
         "runtime_version": task.runtime_version,
         "query": task.topic,
+        "web_search": getattr(task, "web_search", None),
         "agent": task.agent_name,
         "status": task.status,
         "cancel_requested_at": task.cancel_requested_at.isoformat() if task.cancel_requested_at else None,
@@ -348,6 +350,20 @@ def _require_tool_not_denied(current_user: AuthenticatedUser, tool_name: str, ag
     )
     if decision.action == "deny":
         raise _forbidden(decision.reason)
+
+
+def _require_web_search_access(payload: AttachmentTaskInput, current_user: AuthenticatedUser, agent_name: str) -> None:
+    if payload.web_search is not True:
+        return
+    if current_user["role"] == DEMO_ROLE:
+        raise _forbidden("联网检索需要登录账号。")
+    if not payload.query.strip():
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, ErrorCode.VALIDATION_ERROR, "联网检索需要输入关键词或问题。")
+    _require_tool_not_denied(current_user, "web_search_engine", agent_name)
+    settings = get_runtime().settings
+    if not settings.web_research_enabled or not settings.bocha_api_key.strip():
+        raise ApiError(status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.DEPENDENCY_UNAVAILABLE,
+                       "联网检索暂未启用，请联系管理员配置博查搜索。")
 
 
 # 补齐事件序号、阶段和时间字段，生成 WebSocket 的公开事件载荷。
@@ -1089,6 +1105,7 @@ def queue_codeagent_task(
     :return:
     """
     _require_agent_access(current_user, payload.agent)
+    _require_web_search_access(payload, current_user, payload.agent)
     # 加载用户选定的 Agent 配置，并检查当前角色的访问权限。
     agent = _get_agent_profile(payload.agent)
     # 获取当前用户和租户可见的会话，未指定会话时创建新会话。
@@ -1132,6 +1149,7 @@ def queue_codeagent_task(
         tenant_id=current_user["tenant_id"],
         permission_tags=current_user["permission_tags"],
         runtime_version=CURRENT_RUNTIME_VERSION,
+        web_search=payload.web_search,
         commit=False,
     )
     # 保存用户消息，使会话历史能够关联本次任务。
@@ -1178,6 +1196,7 @@ def fork_codeagent_task(
 
     agent_name = payload.agent or parent.agent_name
     _require_agent_access(current_user, agent_name)
+    _require_web_search_access(payload, current_user, agent_name)
     agent = _get_agent_profile(agent_name)
     parent_attachment = db.get(CodeAgentAttachmentTask, parent.id)
     file_id = payload.file_id
@@ -1197,6 +1216,7 @@ def fork_codeagent_task(
         runtime_version=CURRENT_RUNTIME_VERSION,
         parent_task_id=parent.id,
         sandbox_binding_id=parent.sandbox_binding_id,
+        web_search=payload.web_search,
         commit=False,
     )
     if attachment:

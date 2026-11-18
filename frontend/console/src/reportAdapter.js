@@ -85,9 +85,13 @@ function eventFailureSummary(event) {
   );
 }
 
+const UNKNOWN_FAILURE_MESSAGE = "任务未能完成，可以重试。";
+
 // 根据错误码和公开摘要生成用户可理解的失败说明。
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
+  if (code.includes("web_search_unavailable")) return "公开网页检索暂不可用。";
+  if (code.includes("model_output_truncated")) return "答复达到模型输出上限，本轮未生成完整答案。";
   if (code.includes("model_protocol") || code.includes("invalid_model_output")) {
     return "模型输出格式未通过校验，本轮已停止。";
   }
@@ -117,7 +121,7 @@ function friendlyFailure(event) {
     }
     return "工具未能返回结果，请查看该步骤的公开错误摘要。";
   }
-  return "任务未能完成，请查看安全提示后重试。";
+  return UNKNOWN_FAILURE_MESSAGE;
 }
 
 // 限制参数展示数量与长度，并隐藏敏感字段值。
@@ -357,6 +361,10 @@ function actualToolCalls(events, task) {
         : ["waiting_confirmation", "manual_review"].includes(status) ? "waiting_confirmation"
           : ["permission_denied", "invalid_arguments"].includes(status) ? status : "failed";
       call.summary = toolResultSummary(observation);
+      if (!call.summary && call.status === "failed") {
+        const detail = friendlyFailure(observation);
+        if (detail !== UNKNOWN_FAILURE_MESSAGE) call.summary = detail;
+      }
     }
   }
   const terminal = ["completed", "failed", "cancelled"].includes(task?.status);
@@ -411,7 +419,11 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     state = TASK_STATES.analyzing;
   }
   const toolCalls = actualToolCalls(eventList, { status: task?.status || (["completed", "failed", "cancelled"].includes(state.key) ? state.key : "running") });
-  const failure = [...eventList].reverse().find((event) => ["failed", "task_failed", "attempt_failed"].includes(event.event));
+  const failureEvents = eventList.filter((event) => ["failed", "task_failed", "attempt_failed"].includes(event.event)).reverse();
+  const failure = failureEvents.find((event) => event.event !== "attempt_failed");
+  const lastAttempt = failureEvents.find((event) => event.event === "attempt_failed");
+  const failureMessage = [failure, { stop_reason: task?.last_error }, lastAttempt]
+    .map(friendlyFailure).find((message) => message !== UNKNOWN_FAILURE_MESSAGE) || UNKNOWN_FAILURE_MESSAGE;
   return {
     state,
     timeline,
@@ -419,7 +431,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     modelTiming: modelTiming(eventList),
     round: Math.max(0, ...eventList.map((event) => Number(event.turn) || 0)),
     activityMessage: activityMessage(state, toolCalls, eventList, task),
-    failureMessage: friendlyFailure(failure && eventErrorCode(failure) ? failure : { stop_reason: task?.last_error }),
+    failureMessage,
     pendingConfirmation: pendingConfirmation(eventList, task),
     contextTrust: contextTrust(eventList),
   };

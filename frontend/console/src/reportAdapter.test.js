@@ -109,6 +109,24 @@ test("conversation uses the delivered answer without report rewriting", () => {
   assert.equal(createCustomerReport({ result: { final_report: answer } }), null);
 });
 
+test("generic terminal events preserve the final attempt's actionable reason", () => {
+  const events = [
+    { event: "attempt_failed", stage: "agent_runtime", stop_reason: "permission_denied" },
+    { event: "task_failed", stage: "task_state", status: "failed" },
+    { event: "failed", stage: "task_state", status: "failed" },
+  ];
+  const failed = createTaskPresentation({
+    task: { status: "failed", last_error: "Dynamic Agent stopped: permission_denied." },
+    events,
+  });
+  assert.match(failed.failureMessage, /未获授权/);
+  const truncated = createTaskPresentation({
+    task: { status: "failed", last_error: "Dynamic Agent stopped: model_output_truncated." },
+    events,
+  });
+  assert.match(truncated.failureMessage, /输出上限/);
+});
+
 test("download includes only the completed answer", () => {
   const answer = '检查 Redis：\n\n```json\n{"ready": true}\n```';
   const report = createCustomerReport({

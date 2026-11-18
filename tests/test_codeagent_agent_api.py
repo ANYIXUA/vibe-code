@@ -74,3 +74,12 @@ def test_task_queue_rejects_agent_forbidden_by_role() -> None:
 
     assert exc.value.status_code == 403
     assert "cannot use agent" in str(exc.value.detail)
+
+
+def test_guest_cannot_enable_web_search_via_task_api() -> None:
+    db = _make_test_db()
+    guest = {"username": "demo_guest", "role": "demo", "tenant_id": "demo", "permission_tags": ["public"]}
+    with pytest.raises(HTTPException) as exc:
+        queue_codeagent_task(CodeAgentTaskRequest(query="联网查资料", web_search=True), current_user=guest, db=db)
+    assert exc.value.status_code == 403
+    assert db.query(ChatSession).count() == 0

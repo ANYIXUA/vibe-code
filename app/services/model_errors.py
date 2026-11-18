@@ -26,6 +26,8 @@ class ModelProtocolError(ModelGatewayError):
         diagnostics = (
             ("Model decision contains unknown fields", "unexpected_decision_fields", "finish 只允许约定字段，请移除轮次、预算和其他额外字段。"),
             ("Model must request exactly one tool", "multiple_tool_calls", "每轮只返回一个原生工具调用。"),
+            ("This turn requires a direct answer", "answer_only_tool_call", "直接提供答复正文，不要请求工具。"),
+            ("Public web search is managed by the task", "web_search_not_available", "本轮的公网检索由任务开关控制。请根据现有资料回答或使用本地检索。"),
             ("Model tool arguments", "invalid_tool_arguments", "工具 arguments 必须是合法 JSON 对象。"),
             ("Model tool call", "invalid_tool_call", "工具调用需有合法的 id、函数名和 arguments。"),
             ("Model function call", "invalid_tool_call", "函数调用只允许 name 和 arguments 字段。"),
@@ -40,3 +42,13 @@ class ModelProtocolError(ModelGatewayError):
                 self.protocol_error_code = code
                 self.correction_hint = hint
                 break
+
+
+class ModelOutputTruncated(ModelProtocolError):
+    """The provider hit the output limit before completing its turn."""
+
+    def __init__(self) -> None:
+        super().__init__("Model response reached its output limit.")
+        self.code = "model_output_truncated"
+        self.protocol_error_code = "output_truncated"
+        self.correction_hint = "上一份答复达到输出上限。重新生成更短且完整的答复，保留一个主要实现和必要说明。"

@@ -72,6 +72,7 @@ NON_RETRYABLE_STOP_REASONS = frozenset(
         "invalid_request",
         "max_turns",
         "model_failed",
+        "model_output_truncated",
         "permission_denied",
         "unsupported_runtime_version",
         "verification_failed",
@@ -333,6 +334,7 @@ def _run_workflow_with_event_persistence(
         agent_name=getattr(task, "agent_name", "general"),
         runtime_version=getattr(task, "runtime_version", CURRENT_RUNTIME_VERSION),
         execution_claim_id=required_claim_id,
+        web_search=getattr(task, "web_search", None),
     )
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):

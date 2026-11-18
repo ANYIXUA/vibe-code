@@ -158,16 +158,16 @@ def test_deepresearch_schema_allows_inferred_scopes_and_rejects_unknown_values()
 
 
 def test_web_search_engine_scores_external_technical_results(monkeypatch) -> None:
-    def fake_duckduckgo_search(query: str) -> list[dict[str, object]]:
+    def fake_web_search(query: str, *, top_k: int) -> list[dict[str, object]]:
         return [
             {
                 "title": "FastAPI 422 validation error GitHub Issue",
-                "url": "https://github.com/tiangolo/fastapi/issues/123",
-                "snippet": "FastAPI 422 validation error happens when the request body does not match the schema.",
+                "citation": "https://github.com/tiangolo/fastapi/issues/123",
+                "content": "FastAPI 422 validation error happens when the request body does not match the schema.",
             }
         ]
 
-    monkeypatch.setattr(codeagent_mcp_tools, "_duckduckgo_search", fake_duckduckgo_search)
+    monkeypatch.setattr(codeagent_mcp_tools, "retrieve_web", fake_web_search)
 
     result = execute_mcp_tool("web_search_engine", {"query": "FastAPI 422 validation error"})
 
