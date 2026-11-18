@@ -216,7 +216,11 @@ class ToolPolicyGateway:
             )
 
         attachment_task = self._task_context_cache[request.context.task_id][7]
-        if attachment_task != (request.tool_name in ATTACHMENT_TOOLS) and request.tool_name != "deepresearch_retrieval":
+        attachment_binding = self.db.get(CodeAgentAttachmentTask, request.context.task_id, populate_existing=True) if attachment_task else None
+        unified = bool(attachment_binding and (attachment_binding.state or {}).get("unified_agent"))
+        if ((not attachment_task and request.tool_name in ATTACHMENT_TOOLS)
+                or (attachment_task and not unified and request.tool_name not in ATTACHMENT_TOOLS
+                    and request.tool_name != "deepresearch_retrieval")):
             return ToolPolicyDecision(request.tool_call_id, request.tool_name, True, "deny", False,
                 "workspace_read", definition.risk_tier, self.policy_version,
                 "Tool is outside the current task's attachment scope.", "ATTACHMENT_TOOL_SCOPE")

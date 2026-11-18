@@ -1,3 +1,5 @@
+import { formatFirstToken } from "./responsePreview.js";
+
 const TASK_STATES = {
   analyzing: { key: "analyzing", label: "正在准备下一步", tone: "running" },
   calling_tool: { key: "calling_tool", label: "调用工具", tone: "running" },
@@ -284,6 +286,41 @@ const TOOL_STATUS_LABELS = {
   permission_denied: "已拒绝", invalid_arguments: "参数无效", interrupted: "已中断",
 };
 
+const NUMERIC_RESULT_LABELS = {
+  exit_code: "退出码", tests_passed: "通过", tests_failed: "失败", total_tests: "检查数",
+  match_count: "匹配数", file_count: "文件数", row_count: "行数", bytes_read: "读取字节",
+  parsed_chars: "解析字符", characters: "解析字符", entry_count: "文件数", total_chars: "总字符", pages: "页数", count: "数量",
+};
+
+function toolResultSummary(observation) {
+  if (typeof observation.public_summary === "string" && observation.public_summary.trim()) {
+    return observation.public_summary.trim().replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\bBearer\s+\S+/gi, "Bearer [已隐藏]")
+      .replace(/\b(api[_-]?key|authorization|password|secret|token)\s*[:=]\s*[^\s,;，；]+/gi, "$1=[已隐藏]")
+      .slice(0, 280);
+  }
+  const result = observation.result || {};
+  return Object.entries(NUMERIC_RESULT_LABELS).flatMap(([field, label]) => {
+    const value = result[field] ?? result.data?.[field];
+    return typeof value === "number" && Number.isFinite(value) ? [`${label} ${value}`] : [];
+  }).slice(0, 4).join(" · ");
+}
+
+function modelTiming(events) {
+  let timing = { model: "", firstTokenLabel: "" };
+  for (const event of events) {
+    if (event.event === "model_request_started") {
+      timing = { model: firstText(event.model), streamId: event.stream_id || event.request_id, firstTokenLabel: "" };
+    } else if (event.event === "model_response_received") {
+      const streamId = event.stream_id || event.request_id;
+      if (timing.streamId && streamId && timing.streamId !== streamId) continue;
+      timing = { model: firstText(event.model, timing.model), streamId,
+        firstTokenLabel: formatFirstToken(event.first_token_ms) };
+    }
+  }
+  return timing;
+}
+
 // 只聚合实际工具事件，模型提出的候选操作不会被当作已调用的工具。
 function actualToolCalls(events, task) {
   const calls = new Map();
@@ -294,13 +331,15 @@ function actualToolCalls(events, task) {
   ]);
   for (const event of events) {
     if (!toolEvents.has(event.event)) continue;
-    const observation = event.observation || {};
-    const toolName = firstText(event.tool, observation.tool_name);
+    const observation = event.observation || { status: event.status, result: event.result_summary };
+    const toolName = firstText(event.tool, event.tool_name, observation.tool_name);
     const id = firstText(event.tool_call_id, observation.tool_call_id, observation.model_tool_call_id);
     const key = id || `${event.turn || event.sequence}-${toolName}`;
     if (!id && !toolName) continue;
     let call = calls.get(key);
     if (!call) {
+      // A policy decision alone is not an actual execution attempt.
+      if (!["tool_call_started", "mcp_tool_call_started", "tool_call_completed", "mcp_tool_call_completed"].includes(event.event)) continue;
       if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,64}$/.test(toolName)) continue;
       call = { id: key, toolName, turn: Number(event.turn) || null, sequence: event.sequence, status: "running" };
       calls.set(key, call);
@@ -317,6 +356,7 @@ function actualToolCalls(events, task) {
         : ["in_progress", "running"].includes(status) ? "running"
         : ["waiting_confirmation", "manual_review"].includes(status) ? "waiting_confirmation"
           : ["permission_denied", "invalid_arguments"].includes(status) ? status : "failed";
+      call.summary = toolResultSummary(observation);
     }
   }
   const terminal = ["completed", "failed", "cancelled"].includes(task?.status);
@@ -376,6 +416,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     state,
     timeline,
     toolCalls,
+    modelTiming: modelTiming(eventList),
     round: Math.max(0, ...eventList.map((event) => Number(event.turn) || 0)),
     activityMessage: activityMessage(state, toolCalls, eventList, task),
     failureMessage: friendlyFailure(failure && eventErrorCode(failure) ? failure : { stop_reason: task?.last_error }),

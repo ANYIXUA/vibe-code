@@ -348,6 +348,8 @@ def test_in_process_semantic_judge_uses_fixed_rubric_and_zero_temperature() -> N
                 "groundedness": 0.95,
                 "contradiction": 0.0,
                 "disclosure": 0.9,
+                "goal_alignment": 0.95,
+                "task_completion": 0.9,
             }
 
     context = assemble_context(
@@ -358,7 +360,7 @@ def test_in_process_semantic_judge_uses_fixed_rubric_and_zero_temperature() -> N
 
     assert result.accepted is True
     assert calls[0]["temperature"] == 0.0
-    assert calls[0]["rubric_version"] == "codeagent.semantic.v1"
+    assert calls[0]["rubric_version"] == "codeagent.semantic.v2"
 
 
 def test_runtime_continues_after_repairable_verification_failure() -> None:

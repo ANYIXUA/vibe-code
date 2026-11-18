@@ -9,6 +9,25 @@ from zipfile import ZipFile
 import pytest
 
 
+def attachment_context(payload):
+    import json
+    return json.loads(payload["messages"][1]["content"])["untrusted_attachment_context"]
+
+
+def conversation_history(payload):
+    import json
+    for message in payload["messages"]:
+        if message["role"] != "user":
+            continue
+        try:
+            data = json.loads(message["content"])
+        except ValueError:
+            continue
+        if isinstance(data, dict) and "untrusted_conversation_history" in data:
+            return data["untrusted_conversation_history"]
+    return []
+
+
 def test_attachment_upload_keeps_exact_bytes_and_checks_owner(tmp_path, bound_test_runtime):
     from app.db.base import Base
     from app.services.codeagent_attachments import AttachmentError, bind_attachment, store_attachment
@@ -140,7 +159,7 @@ def test_pdf_question_and_followup_use_configured_model_directly(tmp_path, bound
         assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
         db.expire_all()
         final = code_agent.get_codeagent_task(task_id, user, db)["task"]
-        assert final["status"] == "completed", final
+        assert final["status"] == "completed", (final.get("last_error"), final.get("attachment_result"))
         assert "Penalty is 42 units [F0P2]." in final["final_answer"]
         assert len(calls) == db.query(ModelCall).filter_by(task_id=task_id).count() == 1
         request = json.dumps(calls[0])
@@ -177,7 +196,7 @@ def test_question_sheet_uses_rag_to_answer_both_questions(tmp_path, bound_test_r
     from app.api.routes import code_agent
     from app.core.runtime import bind_runtime
     from app.db.base import Base
-    from app.services import codeagent_attachment_run as runner
+    from app.workers import codeagent_worker as worker
     from app.services.codeagent_attachments import store_attachment
     from app.services.codeagent_mcp_tools import MCPToolResult
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
@@ -221,7 +240,7 @@ def test_question_sheet_uses_rag_to_answer_both_questions(tmp_path, bound_test_r
 
     def search(name, arguments):
         assert name == "deepresearch_retrieval"
-        assert arguments == {"user_query": queries[len(searches)], "retrieval_scopes": ["docs"]}
+        assert arguments == {"user_query": queries[len(searches)]}
         context = current_model_context()
         assert context.tenant_id == "default" and context.permission_tags == ("public",)
         index = len(searches)
@@ -231,7 +250,7 @@ def test_question_sheet_uses_rag_to_answer_both_questions(tmp_path, bound_test_r
         ]})
 
     monkeypatch.setattr(model, "_open_attachment_request", answer)
-    monkeypatch.setattr(runner, "ToolPolicyGateway", lambda *, db: ToolPolicyGateway(db=db, mcp_call=search))
+    monkeypatch.setattr(worker, "ToolPolicyGateway", lambda *, db: ToolPolicyGateway(db=db, mcp_call=search))
     monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
     with bind_runtime(runtime), runtime.session_factory() as db:
         file = store_attachment(db, settings, BytesIO("\n".join(questions).encode()), "问题.txt", "default", "alice")
@@ -250,7 +269,7 @@ def test_question_sheet_uses_rag_to_answer_both_questions(tmp_path, bound_test_r
         ]
 
 
-def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_runtime, monkeypatch):
+def test_provider_retries_use_shared_model_budget_and_account_each_attempt(tmp_path, bound_test_runtime, monkeypatch):
     from app.api.routes import code_agent
     from app.core.runtime import bind_runtime
     from app.db.base import Base
@@ -283,10 +302,11 @@ def test_provider_retry_cap_includes_each_failed_attempt(tmp_path, bound_test_ru
         assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
         db.expire_all()
         final = code_agent.get_codeagent_task(task_id, user, db)["task"]
-        assert len(calls) == db.query(ModelCall).filter_by(task_id=task_id).count() == 4
+        assert len(calls) == db.query(ModelCall).filter_by(task_id=task_id).count() == settings.model_max_retries + 1
         assert final["status"] == "failed"
-        assert final["attachment_result"]["stop_reason"] == "attachment_model_call_limit"
-        assert "This is known evidence" in final["final_answer"]
+        assert final["attachment_result"]["stop_reason"] == "model_unavailable"
+        assert final["attachment_result"]["model_error"]["retry_budget_consumed"]
+        assert "This is known evidence" not in final["final_answer"]
 
 
 def test_model_can_read_more_scoped_parts_without_auditing_their_text(tmp_path, bound_test_runtime, monkeypatch):
@@ -375,7 +395,7 @@ def test_long_attachment_reads_late_evidence_with_locations(tmp_path, bound_test
             message = {"tool_calls": [{"id": "late-evidence", "type": "function", "function": {
                 "name": tool, "arguments": json.dumps(arguments)}}]}
         else:
-            evidence = json.loads(payload["messages"][-1]["content"])
+            evidence = attachment_context(payload)["untrusted_evidence"]
             assert any(item["ref"] == "F0P150" and marker in item["text"]
                        and item["location"] == "第 150–150 行" for item in evidence)
             if operation != "read":
@@ -396,7 +416,8 @@ def test_long_attachment_reads_late_evidence_with_locations(tmp_path, bound_test
         assert marker in final["final_answer"]
         assert "160" in final["final_answer"]  # Reading coverage must not imply a full-document review.
         assert final["attachment_result"]["partial_result"] is True
-        tool = db.query(CodeAgentToolCall).filter_by(task_id=task["task_id"], tool_name="read_attachment_parts").one()
+        tool_name = "read_attachment_parts" if operation == "read" else "search_attachment_parts"
+        tool = db.query(CodeAgentToolCall).filter_by(task_id=task["task_id"], tool_name=tool_name).one()
         assert "F0P150" in str(tool.result_summary)
         assert marker not in str(tool.result_summary)
 
@@ -439,7 +460,8 @@ def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound
         if len(calls) == 1:
             content = draft
         else:
-            assert payload["messages"][-2] == {"role": "assistant", "content": draft}
+            assert payload["messages"][-2]["role"] == "assistant"
+            assert json.loads(payload["messages"][-2]["content"])["final_answer"] == draft
             content = "问题来自 [F0P1]。" + draft
         return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
 
@@ -454,7 +476,7 @@ def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound
         final = code_agent.get_codeagent_task(task["task_id"], user, db)["task"]
         assert final["attachment_result"]["stop_reason"] == "completed", final
         assert len(calls) == 2
-        assert "用户用中文提问时，用中文撰写" in calls[0]["messages"][0]["content"]
+        assert "中文" in calls[0]["messages"][0]["content"]
         assert draft in final["final_answer"]
 
 
@@ -530,7 +552,7 @@ def test_uploaded_source_can_explain_code_with_structured_source_refs(
              "final_answer": explanation, "evidence_refs": ["F0P1"]}
     result = run("这个代码是干什么的？", {"content": json.dumps(draft)}, contents=contents, filename=filename)
 
-    payload = json.loads(calls[0]["messages"][1]["content"])
+    payload = attachment_context(calls[0])
     assert source_line in payload["untrusted_evidence"][0]["text"]
     assert result["attachment_result"]["stop_reason"] == "completed"
     assert explanation in result["final_answer"]
@@ -552,13 +574,12 @@ def test_python_followup_receives_previous_answer_only_for_same_attachment(code_
     followup = run("你刚才说的那个接口返回什么？", {"content": "它返回 ready 为 true。[F0P1]"},
                    parent=preview["task_id"])
     assert followup["attachment_result"]["stop_reason"] == "completed"
-    payload = json.loads(calls[-1]["messages"][1]["content"])
-    assert payload["untrusted_conversation_history"] == [{"question": question, "answer": answer}]
-    assert "private.py" not in calls[-1]["messages"][1]["content"]
+    assert conversation_history(calls[-1]) == [{"question": question, "answer": answer}]
+    assert "private.py" not in str(calls[-1]["messages"])
 
     run("这个文件做什么？", {"content": "它提供就绪检查。[F0P1]"},
         parent=followup["task_id"], replacement=True)
-    assert "untrusted_conversation_history" not in json.loads(calls[-1]["messages"][1]["content"])
+    assert not conversation_history(calls[-1])
 
 
 def test_python_followup_can_read_late_source_even_with_long_history(code_attachment_conversation):
@@ -566,13 +587,17 @@ def test_python_followup_can_read_late_source_even_with_long_history(code_attach
 
     run, calls = code_attachment_conversation
     contents = b"".join(f"# file line {i:03} ".encode() + b"x" * 63 + b"\n" for i in range(105))
-    first = run("这个代码是干什么的？", {"content": "This is a Python attachment. " * 90 + "[F0P1]"},
+    read_first = {"tool_calls": [{"id": "first-part", "type": "function", "function": {
+        "name": "read_attachment_parts", "arguments": '{"refs":["F0P1"]}'}}]}
+    first = run("这个代码是干什么的？", read_first, {"content": "This is a Python attachment. " * 90 + "[F0P1]"},
                 contents=contents)
+    assert first["attachment_result"]["stop_reason"] == "completed"
+    followup_start = len(calls)
     more = {"tool_calls": [{"id": "late-part", "type": "function", "function": {
         "name": "read_attachment_parts", "arguments": '{"refs":["F0P7"]}'}}]}
     followup = run("你刚才说的文件结尾是什么？", more, {"content": "结尾仍然是注释。[F0P7]"}, parent=first["task_id"])
 
-    assert json.loads(calls[1]["messages"][1]["content"])["untrusted_conversation_history"]
+    assert conversation_history(calls[followup_start])
     assert followup["attachment_result"]["stop_reason"] == "completed"
     assert followup["attachment_result"]["sources"][0]["ref"] == "F0P7"
 
@@ -587,9 +612,12 @@ def test_python_followup_can_read_late_source_even_with_long_history(code_attach
 def test_attachment_fallback_identifies_why_answer_was_rejected(code_attachment_conversation, reply, reason):
     run, _ = code_attachment_conversation
     result = run("这段代码做什么？", *([reply] * 4))
-    assert result["attachment_result"]["stop_reason"] == reason
+    assert result["status"] == "failed"
+    if reason == "attachment_model_invalid_tool_call":
+        assert result["attachment_result"]["stop_reason"] == "duplicate_tool_call"
+    else:
+        assert reason in result["attachment_result"]["verification"]["reason_codes"]
     assert result["attachment_result"]["partial_result"]
-    assert "附件概览" in result["final_answer"]
     assert "F0P999" not in result["final_answer"]
 
 
@@ -601,7 +629,8 @@ def test_attachment_rejects_invalid_structured_ref_even_with_valid_inline_ref(co
              "final_answer": "它提供就绪检查。[F0P1]", "evidence_refs": ["F0P999"]}
     result = run("这段代码做什么？", {"content": json.dumps(draft)})
 
-    assert result["attachment_result"]["stop_reason"] == "attachment_model_invalid_citation"
+    assert result["status"] == "failed"
+    assert "attachment_model_invalid_citation" in result["attachment_result"]["verification"]["reason_codes"]
     assert "它提供就绪检查。" not in result["final_answer"]
 
 
@@ -697,7 +726,7 @@ def test_attachment_real_http_transport_reports_provider_errors(
                 if http_status != 200:
                     assert final["attachment_result"]["model_error"]["status"] == http_status
                     assert final["attachment_result"]["model_error"]["code"] == expected_reason
-                    assert expected_reason in final["final_answer"]
+                    assert final["status"] == "failed" and final["last_error"]
                     assert ledger.http_status == http_status
                     assert "fixture-key" not in str(final)
                 else:

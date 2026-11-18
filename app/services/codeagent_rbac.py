@@ -37,6 +37,8 @@ TOOL_DOMAINS: dict[str, str] = {
     "inspect_attachment_zip": "workspace_read",
     "parse_attachment_file": "workspace_read",
     "read_attachment_parts": "workspace_read",
+    "read_attachment_file": "workspace_read",
+    "search_attachment_parts": "workspace_read",
     "git_diff": "workspace_read",
     "apply_patch": "workspace_write",
     "run_test": "workspace_write",

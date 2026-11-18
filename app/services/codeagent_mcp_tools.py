@@ -75,7 +75,8 @@ SKIP_DIRS = {
 CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
 CODEAGENT_MCP_DEADLINE_KEY = "__codeagent_mcp_deadline_monotonic"
 GET_TOOL_RESULT = "get_tool_result"
-ATTACHMENT_TOOLS = frozenset({"inspect_attachment_zip", "parse_attachment_file", "read_attachment_parts"})
+ATTACHMENT_TOOLS = frozenset({"inspect_attachment_zip", "parse_attachment_file", "read_attachment_parts",
+                             "read_attachment_file", "search_attachment_parts"})
 MAX_ARCHIVED_TOOL_RESULT_BYTES = 1024 * 1024
 SANDBOX_TOOL_NAMES = frozenset({"read_file", "git_diff", "apply_patch", "run_test", "run_build"})
 DEADLINE_TOOL_NAMES = SANDBOX_TOOL_NAMES | {"deepresearch_retrieval"}
@@ -179,6 +180,18 @@ def _json_schema_type(type_name: str) -> str | list[str]:
 
 
 _RAW_MCP_TOOL_DEFINITIONS = [
+    MCPToolDefinition(
+        name="read_attachment_file", description="Read a bounded line window of the current attachment Markdown URI; evidence is supplied in refreshed attachment context.",
+        input_schema={"properties": {"uri": {"type": "string", "maxLength": 160},
+            "start_line": {"type": "integer", "minimum": 1},
+            "max_lines": {"type": "integer", "minimum": 1, "maximum": 120}},
+            "required": ["uri", "start_line"]},
+    ),
+    MCPToolDefinition(
+        name="search_attachment_parts", description="Search current attachment text and read matching evidence with citation references in refreshed attachment context.",
+        input_schema={"properties": {"query": {"type": "string", "minLength": 1, "maxLength": 800}},
+                      "required": ["query"]},
+    ),
     MCPToolDefinition(
         name="inspect_attachment_zip", description="Validate and prepare the current task's ZIP attachment.",
         input_schema={"properties": {}, "required": []},

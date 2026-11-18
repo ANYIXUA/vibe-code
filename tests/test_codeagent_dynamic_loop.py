@@ -970,7 +970,9 @@ def test_dynamic_loop_real_mcp_missing_path_remains_recoverable() -> None:
     assert result.state["tool_results"][0]["error_code"] == "MCP_EXECUTION_FAILED"
 
 
-def test_dynamic_loop_bounds_context_and_large_observations() -> None:
+def test_dynamic_loop_bounds_context_and_large_observations(monkeypatch) -> None:
+    # Keep this budget boundary independent of unrelated prompt wording changes.
+    monkeypatch.setattr("app.prompts.AGENT_SYSTEM_PROMPT", "Use the current goal and actual tool observations.")
     class LargeGateway(RecordingGateway):
         def execute(self, request):
             observation = super().execute(request)

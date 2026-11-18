@@ -378,7 +378,8 @@ def _read_events_once(
     owner_username: str,
     tenant_id: str,
     after_sequence: int,
-) -> tuple[tuple[_TaskEventSnapshot, ...], str | None]:
+    include_preview: bool = False,
+):
     db = session_factory()
     try:
         task = get_owned_task(db, task_id, owner_username, tenant_id=tenant_id)
@@ -402,6 +403,13 @@ def _read_events_once(
             )
             for event in events
         )
+        if include_preview:
+            from app.services.codeagent_response_preview import read_response_preview
+            claim = getattr(task, "execution_claim_id", None)
+            preview = (read_response_preview(get_runtime().redis_client,
+                task_id=task_id, execution_claim_id=claim, tenant_id=tenant_id, owner_username=owner_username)
+                if task_status == "running" and claim and not getattr(task, "cancel_requested_at", None) else None)
+            return snapshots, task_status, preview
         return snapshots, task_status
     finally:
         db.close()
@@ -451,16 +459,18 @@ async def stream_task_events_over_websocket(
     )
     last_sequence = max(0, int(after_sequence))
     delay_attempt = 1
+    last_preview_revision = None
 
     try:
         while True:
-            events, task_status = await anyio.to_thread.run_sync(
+            events, task_status, preview = await anyio.to_thread.run_sync(
                 _read_events_once,
                 session_factory,
                 task_id,
                 owner_username,
                 tenant_id,
                 last_sequence,
+                True,
             )
             if events:
                 delay_attempt = 1
@@ -489,7 +499,16 @@ async def stream_task_events_over_websocket(
                 await websocket.close(code=1000)
                 return
 
+            if preview is not None:
+                identity = (preview["stream_id"], preview["revision"])
+                if identity != last_preview_revision:
+                    await websocket.send_json({"type": "response_preview", "task_id": task_id, "preview": preview})
+                    last_preview_revision = identity
+                    delay_attempt = 1
+
             delay = backoff.delay_for_attempt(delay_attempt)
+            if preview is not None and preview["state"] in {"generating", "received"}:
+                delay = min(delay, 0.1)
             delay_attempt += 1
             if not await wait_for_activity(websocket, delay):
                 return

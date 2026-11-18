@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass
 from typing import Iterable, Mapping
@@ -7,7 +8,10 @@ from typing import Iterable, Mapping
 from app.services.codeagent_context import (
     AgentContext, collect_external_web_evidence_refs, collect_observed_evidence_refs,
 )
-from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
+from app.services.codeagent_semantic_judge import (
+    GOAL_SCORE_REJECTIONS, InProcessSemanticJudge, SemanticJudge, SemanticJudgeResult,
+    validate_semantic_result,
+)
 from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims, visible_assertion_text
 
 
@@ -124,6 +128,54 @@ class VerificationResult:
     required_next_actions: tuple[str, ...]
     notes: tuple[str, ...]
     semantic_scores: dict[str, float]
+    semantic_status: str = "not_run"
+
+
+def _missing_explicit_python_source(context: AgentContext, answer: str) -> bool:
+    if context.goal_truncated or any(
+        item.get("tool_name") == "apply_patch" and item.get("status") in {"success", "succeeded"}
+        and any(str(path).endswith(".py") for path in item.get("changed_files", ()))
+        for item in context.recent_observations
+    ):
+        return False
+    query = context.user_goal
+    if not re.search(r"(?<![A-Za-z0-9_])python(?![A-Za-z0-9_])", query, re.I):
+        return False
+    if re.search(r"(?:代码|脚本)\s*(?:生成|执行|监控|运行)?的?(?:原理|概念|说明|含义|区别|思路|设计)|"
+                 r"\b(?:code|script)\s+(?:(?:generation|execution)\s+)?"
+                 r"(?:principles|explanation|concepts|meaning)\b", query, re.I):
+        return False
+    if re.search(r"(?:不要|不需要|无需|不用|不必).{0,12}(?:代码|脚本|code)|"
+                 r"\b(?:do not|don't|no need to|without)\b.{0,25}\b(?:code|script)\b", query, re.I):
+        return False
+    if not re.search(r"(?:^|[。！？!\n])\s*(?:(?:请|帮我|麻烦|本轮必须|本轮请)\s*)?"
+                     r"(?:(?:用|使用)\s*python\s*)?(?:给出|提供|生成|编写|写出|写|实现)"
+                     r"[^。！？!\n]{0,80}(?:代码|脚本|\bcode\b|\bscript\b)|"
+                     r"(?:^|[.!?\n])\s*(?:please\s+|(?:can|could|would) you\s+)?"
+                     r"(?:write|generate|provide|show|give|implement)\b[^.!?\n]{0,80}\b(?:code|script)\b", query, re.I):
+        return False
+    prose = re.sub(r"```.*?```", "", answer, flags=re.S)
+    if re.search(r"请(?:先|你|您)?(?:问|提供|确认|说明|补充)|你(?:希望|想)|您(?:希望|想)|"
+                 r"需要先确认|(?:尚未|仅|部分)(?:完成|获得|获取|接入|运行|执行)|"
+                 r"(?:^|[。！？；;\n])\s*(?:我|本轮|本次|当前|目前|暂时)?(?:无法|未能|不能)"
+                 r"(?:访问|读取|获取|运行|执行|生成|提供|完成|确定|确认)|"
+                 r"\b(?:could you|can you|please (?:provide|clarify|confirm)|partially|partial result)\b|"
+                 r"(?:^|[.!?\n])\s*(?:I |we )?(?:cannot|can't|could not|am unable to)\b|"
+                 r"(?:^|[.!?\n])\s*(?:what|which|how|where|when|who)\b[^?\n]{0,300}\?|"
+                 r"[^。！？\n]{0,200}(?:哪些|哪种|什么|是否|多少|多大)[^。！？\n]{0,100}[？?]", prose, re.I):
+        return False
+    sources = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", answer, re.S | re.I)
+    sources.extend(re.findall(r"(?<!`)`([^`\n]+)`(?!`)", answer))
+    sources.append(answer)
+    for source in sources:
+        try:
+            tree = ast.parse(source.strip())
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if any(not isinstance(node, ast.Expr) or not isinstance(node.value, (ast.Constant, ast.Name))
+               for node in tree.body):
+            return False
+    return True
 
 
 # 核验补丁后检查、证据引用、测试声明和降级披露，再执行可选语义评判。
@@ -302,15 +354,38 @@ def verify_completion(
 
     judge = semantic_judge or InProcessSemanticJudge()
     # 确定性证据门禁全部通过后再做语义评判；模型不可用会在 notes 中明确记录。
-    semantic = judge.evaluate(context, answer)
+    try:
+        semantic = validate_semantic_result(judge.evaluate(context, answer))
+    except Exception:
+        semantic = SemanticJudgeResult(False, None, ("semantic_judge_error",), {})
     if not semantic.available:
         advisories.append("semantic_judge_unavailable")
+        advisories.extend(semantic.reason_codes)
+    goal_assessed = all(key in semantic.scores for key in GOAL_SCORE_REJECTIONS)
+    if semantic.available and not goal_assessed:
+        advisories.append("semantic_goal_assessment_unavailable")
+    if context.goal_truncated:
+        advisories.append("semantic_goal_context_truncated")
+    if context.conversation_history_compacted:
+        advisories.append("semantic_conversation_history_compacted")
+    if (not semantic.available or not goal_assessed) and _missing_explicit_python_source(context, answer):
+        semantic_reasons = semantic.reason_codes if semantic.available and not semantic.accepted else ()
+        return VerificationResult(
+            accepted=False, reason_codes=tuple(dict.fromkeys((*semantic_reasons, "TASK_REQUIREMENTS_MISSING"))),
+            missing_evidence=(),
+            contradictions=(), required_next_actions=(), notes=tuple(dict.fromkeys(advisories)),
+            semantic_scores=dict(semantic.scores), semantic_status="rejected" if semantic_reasons else "degraded",
+        )
+    accepted = semantic.accepted if semantic.available else True
     return VerificationResult(
-        accepted=semantic.accepted,
+        accepted=accepted,
         reason_codes=semantic.reason_codes if semantic.available and not semantic.accepted else (),
         missing_evidence=(),
         contradictions=(),
         required_next_actions=(),
-        notes=tuple(advisories),
+        notes=tuple(dict.fromkeys(advisories)),
         semantic_scores=dict(semantic.scores),
+        semantic_status=("rejected" if not accepted else "passed"
+                         if semantic.available and goal_assessed and not context.goal_truncated
+                         and not context.conversation_history_compacted else "degraded"),
     )

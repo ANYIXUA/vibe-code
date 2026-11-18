@@ -78,6 +78,26 @@ function message(socket, payload) {
   socket.emit("message", { data: JSON.stringify(payload) });
 }
 
+test("response previews use a separate callback without advancing the durable cursor", () => {
+  const previews = [];
+  const harness = makeHarness({ onResponsePreview: (frame) => previews.push(frame) });
+  const frame = { type: "response_preview", task_id: "task-1", sequence: 900,
+    preview: { stream_id: "attempt-1", revision: 3, state: "generating", text: "真实内容" } };
+  message(harness.sockets[0], frame);
+  message(harness.sockets[0], { ...frame, task_id: "other-task" });
+  assert.deepEqual(previews, [frame]);
+  assert.equal(harness.stream.getLastSequence(), 3);
+  assert.deepEqual(harness.events, []);
+  harness.sockets[0].emit("close", { code: 1006 });
+  harness.scheduled[0].callback();
+  assert.match(harness.sockets[1].url, /after_sequence=3$/);
+  message(harness.sockets[0], frame);
+  assert.equal(previews.length, 1);
+  harness.stream.cancel();
+  message(harness.sockets[1], frame);
+  assert.equal(previews.length, 1);
+});
+
 test("retry history and reconnect project the current task outcome instead of an old failure", () => {
   let task = { status: "queued" };
   let streamState;

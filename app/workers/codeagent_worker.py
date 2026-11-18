@@ -23,7 +23,7 @@ from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentTaskE
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.db.models import CodeAgentAttachmentTask
-from app.services.codeagent_attachment_run import run_attachment_task
+from app.services.codeagent_attachment_context import prepare_attachment_task
 from app.services.codeagent_attachments import reclaim_expired_attachments
 from app.services.codeagent_side_effects import reconcile_side_effects
 from app.services.codeagent_dispatch_outbox import flush_task_dispatch_outbox
@@ -415,8 +415,8 @@ def process_queue_message(queue_message: CodeAgentQueueMessage) -> bool:
             raise RuntimeError("Forced worker failure.")
 
         if db.get(CodeAgentAttachmentTask, task.id) is not None:
-            run_attachment_task(db, task, execution_claim_id, _resolve_task_user_role(db, task))
-            return True
+            if prepare_attachment_task(db, task, execution_claim_id, _resolve_task_user_role(db, task)):
+                return True
 
         result = _run_workflow_with_event_persistence(
             db,

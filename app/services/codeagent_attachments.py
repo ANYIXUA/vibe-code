@@ -90,11 +90,13 @@ def validate_attachment_model_request(db, settings, context, endpoint, model, in
             or task_lease_expired(task)):
         raise ModelGatewayError("Attachment execution claim is unavailable.", code="attachment_execution_lost")
     binding = db.get(CodeAgentAttachmentTask, task.id)
-    if not binding or not binding.model_route or not binding.deadline_at or not context.attachment_refs:
+    if (not binding or not binding.model_route or not binding.deadline_at
+            or context.attachment_refs is None
+            or (not context.attachment_refs and not (binding.state or {}).get("unified_agent"))):
         raise ModelGatewayError("Attachment model context is unavailable.", code="attachment_model_unavailable")
     file = db.query(CodeAgentAttachment).filter_by(id=binding.file_id, sha256=binding.sha256,
         tenant_id=task.tenant_id, owner_username=task.requested_by, session_id=task.session_id, status="ready").one_or_none()
-    if file is None or utc(binding.deadline_at) <= datetime.now(timezone.utc):
+    if file is None or min(utc(binding.deadline_at), utc(file.expires_at)) <= datetime.now(timezone.utc):
         raise ModelGatewayError("Attachment execution deadline exceeded.", code="model_deadline_exceeded")
     current = configured_attachment_model(settings)
     if (not current or endpoint != current["endpoint"] or model != current["model"] or interface != "chat"
@@ -103,7 +105,7 @@ def validate_attachment_model_request(db, settings, context, endpoint, model, in
     if not set(context.attachment_refs).issubset((binding.state or {}).get("refs", [])):
         raise ModelGatewayError("Attachment evidence is outside this task.", code="invalid_attachment_ref")
     calls = db.scalar(select(func.count()).select_from(ModelCall).where(ModelCall.task_id == task.id))
-    if calls >= 4:
+    if calls >= 4 and not (binding.state or {}).get("unified_agent"):
         raise ModelGatewayError("Attachment model request limit reached.", code="attachment_model_call_limit")
 
 

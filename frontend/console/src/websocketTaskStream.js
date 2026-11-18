@@ -22,6 +22,7 @@ export function createWebSocketTaskStream({
   cancelSchedule = (timer) => clearTimeout(timer),
   onReady = () => {},
   onTaskEvent = () => "continue",
+  onResponsePreview = () => {},
   onTaskState = () => {},
   onReconnect = () => {},
   onError = () => {},
@@ -128,6 +129,11 @@ export function createWebSocketTaskStream({
       }
       if (message.type === "ready") {
         onReady(message);
+        return;
+      }
+      if (message.type === "response_preview") {
+        // Preview revisions are transient and must never move the durable replay cursor.
+        if (message.task_id === taskId && message.preview) onResponsePreview(message);
         return;
       }
       if (message.type === "error") {

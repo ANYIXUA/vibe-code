@@ -6,6 +6,7 @@ import {
   formatCustomerReportDownload,
 } from "./reportAdapter.js";
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
+import { createResponsePreviewState, reduceResponsePreview, formatFirstToken, isNearConversationBottom } from "./responsePreview.js";
 
 const GUEST_TOKEN_KEY = "codeagent.guestToken";
 const SESSION_EXPIRED_MESSAGE = "当前登录已失效，请重新登录。";
@@ -171,6 +172,8 @@ export default function App() {
   const [agentName, setAgentName] = useState("general");
   const [query, setQuery] = useState("");
   const [events, setEvents] = useState([]);
+  const [responsePreviewState, setResponsePreviewState] = useState(() => createResponsePreviewState());
+  const [followingLatest, setFollowingLatest] = useState(true);
   const [output, setOutput] = useState({});
   const [activeTask, setActiveTask] = useState(null);
   const [previousTurns, setPreviousTurns] = useState([]);
@@ -192,6 +195,8 @@ export default function App() {
   const consoleShell = useRef(null);
   const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
+  const previewStateRef = useRef(responsePreviewState);
+  const followLatestRef = useRef(true);
   const activeStream = useRef(null);
   const guestConnecting = useRef(false);
   const historyRequest = useRef(null);
@@ -228,6 +233,12 @@ export default function App() {
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const isNewConversation = conversationTurns.length === 0;
   const activeTaskId = activeTask?.task_id;
+  const responsePreview = responsePreviewState.taskId === activeTaskId && !FINISHED_TASK_STATUSES.has(activeTask?.status)
+    ? responsePreviewState.preview : null;
+  const responseTiming = responsePreview ? {
+    model: responsePreview.model,
+    firstTokenLabel: formatFirstToken(responsePreview.first_token_ms),
+  } : taskPresentation.modelTiming;
 
   // 打开控制台时建立访客会话，卸载时释放事件流连接。
   useEffect(() => {
@@ -237,9 +248,49 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    followLatestRef.current = true;
+    setFollowingLatest(true);
+  }, [activeTaskId]);
+
+  useEffect(() => {
     const messages = conversationMessages.current;
-    if (messages) messages.scrollTop = messages.scrollHeight;
-  }, [activeTaskId, activeTask?.status, customerReport?.text, showConfirmation, taskPresentation.activityMessage, taskPresentation.toolCalls.length]);
+    if (messages && followLatestRef.current) messages.scrollTop = messages.scrollHeight;
+  }, [activeTaskId, activeTask?.status, customerReport?.text, responsePreview?.text, showConfirmation,
+    taskPresentation.activityMessage, taskPresentation.toolCalls]);
+
+  function handleConversationScroll(event) {
+    const following = isNearConversationBottom(event.currentTarget);
+    followLatestRef.current = following;
+    setFollowingLatest(following);
+  }
+
+  function returnToLatest() {
+    followLatestRef.current = true;
+    setFollowingLatest(true);
+    const messages = conversationMessages.current;
+    // Direct scrolling keeps keyboard actions immediate and respects reduced motion.
+    if (messages) {
+      messages.scrollTop = messages.scrollHeight;
+      messages.focus({ preventScroll: true });
+    }
+  }
+
+  function updateResponsePreview(update) {
+    const next = reduceResponsePreview(previewStateRef.current, update);
+    if (next === previewStateRef.current) return;
+    previewStateRef.current = next;
+    setResponsePreviewState(next);
+  }
+
+  function resetResponsePreview(task = null, restoredEvents = []) {
+    let next = createResponsePreviewState(task?.task_id);
+    for (const event of restoredEvents) {
+      next = reduceResponsePreview(next, { type: "event", task_id: task.task_id, event: { ...event, task_status: task.status } });
+    }
+    if (task) next = reduceResponsePreview(next, { type: "status", task_id: task.task_id, status: task.status });
+    previewStateRef.current = next;
+    setResponsePreviewState(next);
+  }
 
   useEffect(() => {
     const shell = consoleShell.current;
@@ -397,6 +448,7 @@ export default function App() {
     setEvents([]);
     setOutput({});
     setActiveTask(null);
+    resetResponsePreview();
     setPreviousTurns([]);
     setComposerError("");
     setComposerBusy(false);
@@ -424,6 +476,7 @@ export default function App() {
     setEvents([]);
     setOutput({});
     setActiveTask(null);
+    resetResponsePreview();
     setPreviousTurns([]);
     setMobileHistoryOpen(false);
     setComposerError("");
@@ -527,6 +580,7 @@ export default function App() {
       if (!task?.task_id) throw new Error("服务端未返回任务编号。");
       const history = body.previous_turns || [];
       setActiveTask({ ...task, query: task.query ?? question });
+      resetResponsePreview(task);
       setPreviousTurns(history);
       setQuery("");
       setAttachmentDraft(undefined);
@@ -586,6 +640,7 @@ export default function App() {
       const task = snapshot.task;
       if (!task?.task_id) throw new Error("服务端未返回任务快照。");
       setActiveTask(task);
+      resetResponsePreview(task, restoredEvents);
       setMobileHistoryOpen(false);
       setAttachmentDraft(undefined);
       setPreviousTurns(snapshot.previous_turns || []);
@@ -617,7 +672,9 @@ export default function App() {
       buildUrl: websocketUrl,
       onReady: () => setStreamState({ text: "Streaming", state: "running" }),
       onTaskEvent: (payload) => handleWebSocketTaskEvent(payload, taskId),
+      onResponsePreview: updateResponsePreview,
       onTaskState: ({ status, streamState: nextState }) => {
+        updateResponsePreview({ type: "status", task_id: taskId, status });
         setActiveTask((current) => current?.task_id === taskId ? { ...current, status } : current);
         setStreamState(nextState);
         updateRecentTaskStatus(taskId, status);
@@ -642,6 +699,8 @@ export default function App() {
 
   // 追加实时事件，并处理回答、人工确认与任务终态。
   function handleWebSocketTaskEvent(payload, taskId) {
+    if (previewStateRef.current.taskId !== taskId) return "continue";
+    updateResponsePreview({ type: "event", task_id: taskId, event: payload });
     appendEvent(payload);
     if (payload.stage === "attachment" && ["completed", "failed"].includes(payload.event)) {
       const path = `/api/v1/code-agent/tasks/${encodeURIComponent(taskId)}`;
@@ -696,6 +755,7 @@ export default function App() {
       message: String(error.message || error || "WebSocket connection failed."),
     });
     setStreamState({ text: "Interrupted", state: "error" });
+    updateResponsePreview({ type: "event", task_id: previewStateRef.current.taskId, event: { event: "model_response_error" } });
     finishActiveStream(stream);
   }
 
@@ -915,7 +975,8 @@ export default function App() {
           ) : (
             <>
               <h2 className="conversation-title" id="conversation-title">任务对话</h2>
-              <div className="conversation-messages" ref={conversationMessages} role="region" aria-label="对话消息" tabIndex={0}>
+              <div className="conversation-scroll-area">
+              <div className="conversation-messages" id="conversation-messages" ref={conversationMessages} onScroll={handleConversationScroll} role="region" aria-label="对话消息" tabIndex={0}>
                 {conversationTurns.map((turn) => {
                   const isActive = turn.task_id === activeTaskId;
                   const report = isActive ? customerReport : createCustomerReport({ task: turn });
@@ -924,6 +985,7 @@ export default function App() {
                       {report ? (
                         <>
                           <CustomerFormalReport report={report} />
+                          {isActive ? <ModelTiming timing={responseTiming} /> : null}
                           <div className="conversation-delivery">
                             <ReportDownloadButton taskId={turn.task_id} report={report} />
                           </div>
@@ -936,7 +998,10 @@ export default function App() {
                           onReject={() => handleConfirmation("reject")}
                         />
                       ) : isActive && !FINISHED_TASK_STATUSES.has(turn.status) ? (
-                        <AgentActivity presentation={taskPresentation} />
+                        <>
+                          {responsePreview?.text ? <ResponsePreview preview={responsePreview} /> : null}
+                          <AgentActivity presentation={taskPresentation} timing={responseTiming} previewState={responsePreview?.text ? responsePreview.state : null} />
+                        </>
                       ) : (
                         <div className="message-bubble agent-answer" role="status">
                           {turn.status === "cancelled" ? "本轮对话已取消。"
@@ -947,6 +1012,12 @@ export default function App() {
                     </ConversationTurn>
                   );
                 })}
+              </div>
+              {!followingLatest ? (
+                <button type="button" className="return-to-latest" aria-controls="conversation-messages" onClick={returnToLatest}>
+                  <span aria-hidden="true">↓ </span>回到最新
+                </button>
+              ) : null}
               </div>
             </>
           )}
@@ -1151,19 +1222,36 @@ function ToolCallList({ calls }) {
           <span className="tool-call-indicator" aria-hidden="true" />
           <code>{call.toolName}</code>
           <span>{call.statusLabel}</span>
+          {call.summary ? <span className="tool-call-summary">{call.summary}</span> : null}
         </li>
       ))}
     </ol>
   );
 }
 
-function AgentActivity({ presentation }) {
+function ModelTiming({ timing }) {
+  if (!timing?.model && !timing?.firstTokenLabel) return null;
+  return <p className="model-response-timing">{[timing.model, timing.firstTokenLabel].filter(Boolean).join(" · ")}</p>;
+}
+
+function ResponsePreview({ preview }) {
+  return (
+    <section className="response-preview" aria-label="生成中的答复预览" aria-live="off">
+      <p className="response-preview-label">{preview.state === "received" ? "正在验证" : "正在生成"} · 答复预览</p>
+      <div className="response-preview-text">{preview.text}</div>
+      {preview.truncated ? <p className="response-preview-note">预览已达到显示上限，完整内容将在验证后交付。</p> : null}
+    </section>
+  );
+}
+
+function AgentActivity({ presentation, timing, previewState }) {
   return (
     <div className="agent-activity">
       <div className="agent-activity-current" role="status" aria-live="polite">
         <span className="activity-pulse" aria-hidden="true" />
-        {presentation.activityMessage}
+        {previewState ? (previewState === "received" ? "正在验证答复" : "答复生成中，等待核验") : presentation.activityMessage}
       </div>
+      <ModelTiming timing={timing} />
       <ToolCallList calls={presentation.toolCalls} />
     </div>
   );

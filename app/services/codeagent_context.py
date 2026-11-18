@@ -5,6 +5,8 @@ import math
 from dataclasses import dataclass, replace
 from typing import Iterable, Mapping
 
+from app.services.codeagent_context_builder import compact_conversation_history
+
 
 RETRIEVAL_DEGRADATION_METADATA_LIMIT = 128
 
@@ -29,6 +31,9 @@ class AgentContext:
     compacted: bool
     estimated_tokens: int
     external_web_evidence_refs: tuple[str, ...] = ()
+    conversation_history: tuple[dict[str, str], ...] = ()
+    goal_truncated: bool = False
+    conversation_history_compacted: bool = False
 
 
 # 从真实工具观察与模型声明分别提取证据，再按预算组装受限上下文。
@@ -36,6 +41,9 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
     if budget < 32:
         raise ValueError("Context budget must be at least 32 tokens.")
     raw_observations = _observations(state)
+    history = list(state.get("conversation_history") or [])
+    compacted_history = compact_conversation_history(history, budget)
+    history_compacted = bool(state.get("conversation_history_compacted")) or compacted_history != history
     observations = [_compact_observation(item) for item in raw_observations]
     claimed_evidence_refs = _ordered_unique(
         str(ref)
@@ -70,7 +78,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
         source for observation in raw_observations for source in _observation_source_types(observation)
     )
     context = AgentContext(
-        user_goal=str(state.get("user_query") or state.get("user_goal") or "")[:4000],
+        user_goal=str(state.get("user_query") or state.get("user_goal") or ""),
         tenant_id=str(state.get("tenant_id") or ""),
         permission_tags=tuple(str(tag) for tag in list(state.get("permission_tags") or [])),
         current_plan=tuple(
@@ -95,9 +103,11 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
         ),
         source_types=tuple(source_types),
         retrieval_degradations=tuple(_retrieval_degradations(raw_observations)),
-        compacted=len(observations) > 12 or len(str(state.get("user_query") or "")) > 4000,
+        compacted=len(observations) > 12 or history_compacted,
         estimated_tokens=0,
         external_web_evidence_refs=tuple(ref[:500] for ref in collect_external_web_evidence_refs(raw_observations)[-40:]),
+        conversation_history=tuple(compacted_history),
+        conversation_history_compacted=history_compacted,
     )
     return _fit_budget(context, budget)
 
@@ -307,6 +317,8 @@ def _estimate(context: AgentContext) -> int:
     }
     if context.retrieval_degradations:
         values["retrieval_degradations"] = context.retrieval_degradations
+    if context.conversation_history:
+        values["untrusted_conversation_history"] = context.conversation_history
     return max(1, math.ceil(len(json.dumps(values, ensure_ascii=False, default=str)) / 4))
 
 
@@ -323,8 +335,14 @@ def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
     while _estimate(working) > budget and len(working.current_plan) > 1:
         working = replace(working, current_plan=working.current_plan[:1])
         compacted = True
+    while _estimate(working) > budget and working.conversation_history:
+        working = replace(working, conversation_history=working.conversation_history[1:],
+                          conversation_history_compacted=True)
+        compacted = True
     while _estimate(working) > budget and len(working.user_goal) > 8:
-        working = replace(working, user_goal=working.user_goal[: max(8, len(working.user_goal) // 2)])
+        width = max(8, len(working.user_goal) // 2)
+        working = replace(working, user_goal=working.user_goal[:width // 2] + "…" + working.user_goal[-(width // 2 - 1):],
+                          goal_truncated=True)
         compacted = True
     while _estimate(working) > budget and working.unresolved_risks:
         working = replace(working, unresolved_risks=working.unresolved_risks[:-1])
@@ -407,6 +425,7 @@ def _fit_budget(context: AgentContext, budget: int) -> AgentContext:
             working = replace(
                 working,
                 user_goal=working.user_goal[:next_length],
+                goal_truncated=True,
             )
             compacted = True
     estimate = _estimate(working)

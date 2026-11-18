@@ -3,6 +3,48 @@ import test from "node:test";
 
 import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload } from "./reportAdapter.js";
 
+
+test("attachment preparation uses the actual flat event contract and bounded result summary", () => {
+  const events = [
+    { event: "tool_call_started", stage: "tool_calling", tool_name: "parse_attachment_file", tool_call_id: "attachment-parse-root" },
+    { event: "tool_call_completed", stage: "tool_calling", tool_name: "parse_attachment_file", tool_call_id: "attachment-parse-root",
+      status: "succeeded", result_summary: { characters: 423, entry_count: 1, text: "private attachment body" } },
+  ];
+  const calls = createTaskPresentation({ task: { status: "running" }, events }).toolCalls;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].toolName, "parse_attachment_file");
+  assert.equal(calls[0].status, "succeeded");
+  assert.match(calls[0].summary, /解析字符 423/);
+  assert.doesNotMatch(JSON.stringify(calls), /private attachment body/);
+});
+
+test("tool result cards use bounded public summaries and real numeric facts only", () => {
+  const events = [
+    { event: "model_decision", tool_call: { name: "proposed_tool" } },
+    { event: "tool_policy_decided", tool_call_id: "policy-only", tool: "proposed_tool", permission_action: "allow" },
+    { event: "tool_call_started", tool: "run_test", tool_call_id: "test-1" },
+    { event: "tool_call_completed", observation: { tool_name: "run_test", tool_call_id: "test-1", status: "succeeded",
+      public_summary: "通过 12 项检查", result: { summary: "raw secret", data: { token: "raw-token", tests_passed: 12 } } } },
+    { event: "tool_call_completed", observation: { tool_name: "run_build", tool_call_id: "build-1", status: "succeeded",
+      result: { exit_code: 0, data: { tests_failed: 0, secret_count: 500, stdout: "private output" } } } },
+  ];
+  const calls = createTaskPresentation({ events }).toolCalls;
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].summary, "通过 12 项检查");
+  assert.match(calls[1].summary, /退出码 0/);
+  assert.match(calls[1].summary, /失败 0/);
+  assert.doesNotMatch(JSON.stringify(calls), /raw secret|raw-token|private output|secret_count|proposed_tool/);
+});
+
+test("first visible content latency preserves measured zero and never estimates missing timing", () => {
+  const events = [{ event: "model_request_started", stream_id: "s1", model: "actual-model", turn: 1 },
+    { event: "model_response_received", stream_id: "s1", model: "actual-model", first_token_ms: 0, elapsed_ms: 250 }];
+  assert.equal(createTaskPresentation({ events }).modelTiming.firstTokenLabel, "首字 0.0s");
+  assert.equal(createTaskPresentation({ events }).modelTiming.model, "actual-model");
+  events.push({ event: "model_request_started", stream_id: "s2", model: "legacy-model", turn: 2 });
+  assert.equal(createTaskPresentation({ events }).modelTiming.firstTokenLabel, "");
+});
+
 test("agent activity follows actual tools through checkpoint noise and repeated delivery", () => {
   const started = { event: "tool_call_started", sequence: 3, turn: 2, tool_call_id: "call-1", tool: "search_code" };
   const events = [

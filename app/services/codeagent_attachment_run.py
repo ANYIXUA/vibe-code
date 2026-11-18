@@ -66,10 +66,12 @@ def _live_task(db, task_id, claim, *, lock=False):
 
 
 def _binding_file(db, task, binding, *, lock=False):
+    if binding is None:
+        raise AttachmentStopped("attachment_expired")
     query = db.query(CodeAgentAttachment).filter_by(id=binding.file_id, tenant_id=task.tenant_id,
         owner_username=task.requested_by, session_id=task.session_id, status="ready", sha256=binding.sha256)
     file = (query.with_for_update() if lock else query).populate_existing().one_or_none()
-    if file is None:
+    if file is None or utc(file.expires_at) <= datetime.now(timezone.utc):
         raise AttachmentStopped("attachment_expired")
     return file
 
@@ -281,8 +283,16 @@ def execute_attachment_tool(db: Session, request, arguments: dict) -> MCPToolRes
         original = folder / "original"
         if _remaining(binding) <= 0:
             raise AttachmentStopped("task_timeout")
-        if name == "read_attachment_parts":
+        if name in {"read_attachment_parts", "read_attachment_file", "search_attachment_parts"}:
             _charge_tool(binding, name)
+            _check_original(original, binding.sha256)
+            if (binding.state or {}).get("unified_agent"):
+                from app.services.codeagent_attachment_context import execute_attachment_read
+                result = execute_attachment_read(db, task, binding, folder, name, arguments)
+                db.commit()
+                return MCPToolResult(name, arguments, "success", result)
+            if name != "read_attachment_parts":
+                raise AttachmentStopped("invalid_attachment_ref")
             # Authorize references here. The Worker reads text separately after this result is persisted.
             refs = arguments["refs"]
             allowed = set((binding.state or {}).get("refs", []))
@@ -365,7 +375,18 @@ def execute_attachment_tool(db: Session, request, arguments: dict) -> MCPToolRes
 
 def _tool(gateway, context, key, name, args):
     # Stable IDs allow the gateway to recover an interrupted read against the same arguments.
-    observation = gateway.execute(ToolCallRequest(f"attachment-{key}", context, name, args))
+    def started(ledger):
+        task = _live_task(gateway.db, context.task_id, context.execution_claim_id)
+        append_execution_event(gateway.db, task, "tool_call_started", "tool_calling", "正在处理附件。",
+            {"tool_call_id": ledger.tool_call_id, "tool_name": name})
+    def completed(observation):
+        task = _live_task(gateway.db, context.task_id, context.execution_claim_id)
+        append_execution_event(gateway.db, task, "tool_call_completed", "tool_calling", "附件处理已返回。",
+            {"tool_call_id": observation.tool_call_id, "tool_name": name, "status": observation.status,
+             "result_summary": {k: v for k, v in observation.result.items()
+                if k in {"characters", "truncated", "entry_count", "refs", "error_code"}}})
+    observation = gateway.execute(ToolCallRequest(f"attachment-{key}", context, name, args,
+        on_intent=started, on_observation=completed))
     if observation.status not in {"success", "succeeded"}:
         raise AttachmentStopped(str(observation.result.get("error_code") or observation.error_code
                                     or "attachment_tool_denied").lower())
@@ -696,7 +717,7 @@ def _finish(db, task_id, claim, *, status, reason, report, entries, sources, par
     db.commit()
 
 
-def run_attachment_task(db, task, claim, role):
+def run_attachment_task(db, task, claim, role, *, _prepare_only=False):
     task_id = task.id
     context = ToolCallContext(task_id, task.session_id, task.tenant_id, tuple(task.permission_tags or ()),
         task.requested_by, role, task.agent_name, claim)
@@ -761,6 +782,14 @@ def run_attachment_task(db, task, claim, role):
         if not task.topic.strip():
             reason = "awaiting_user_intent"
         elif binding.model_route:
+            if _prepare_only:
+                current = configured_attachment_model(settings)
+                if current != binding.model_route:
+                    raise AttachmentStopped("attachment_model_config_changed")
+                from app.services.codeagent_attachment_context import publish_attachment_context
+                publish_attachment_context(db, task, binding, folder, entries, parts)
+                db.commit()
+                return False
             final, cited = _model_answer(gateway, db, context, task, binding, parts, research_sources, read_refs)
         else:
             reason = "model_not_configured" if not settings.model_has_api_key else "attachment_model_endpoint_invalid"
@@ -849,3 +878,4 @@ def run_attachment_task(db, task, claim, role):
     public_entries = [{key: value for key, value in item.items() if key != "sha256"} for item in entries]
     _finish(db, task_id, claim, status=status, reason=reason or "completed", report=final,
             entries=public_entries, sources=sources, partial=partial, model_error=model_error)
+    return True

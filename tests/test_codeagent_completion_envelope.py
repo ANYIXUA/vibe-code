@@ -167,6 +167,8 @@ def test_rejected_candidate_is_hashed_in_public_audit_and_retained_in_private_ch
     assert events[-1].event == 'failed'
     assert marker not in json.dumps([e.payload for e in events])
     assert r._execution_snapshot['pending_decision']['final_answer'] == marker
+    assert r._execution_snapshot['dynamic_decisions'][-1]['verification_rejected']
+    assert r._execution_snapshot['dynamic_decisions'][-1]['verification_terminal_reason']
 
 
 @pytest.mark.parametrize('rag,fallback', [('degraded','local_keyword'),

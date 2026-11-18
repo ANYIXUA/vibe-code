@@ -147,6 +147,18 @@ class ModelGateway:
         )
 
     # 将内部 MCP 定义转换为 OpenAI 兼容函数工具格式，已规范的定义直接复制。
+    def stream_chat_with_tools(
+        self,
+        *,
+        messages: list[dict[str, object]],
+        tools: list[dict[str, object]],
+        model: str | None = None,
+        on_progress,
+    ) -> ModelAgentResponse:
+        from app.services.model_streaming import stream_chat_with_tools
+
+        return stream_chat_with_tools(self, messages=messages, tools=tools, model=model, on_progress=on_progress)
+
     @staticmethod
     def _openai_tool(tool: dict[str, object]) -> dict[str, object]:
         if tool.get("type") == "function" and isinstance(tool.get("function"), dict):
