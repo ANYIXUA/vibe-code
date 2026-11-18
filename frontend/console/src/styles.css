@@ -1748,116 +1748,6 @@ pre {
   color: #991b1b;
 }
 
-.execution-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.execution-chip {
-  --step-border: #dddff0;
-  --step-background: #eef1fa;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  border: 1px solid var(--step-border);
-  border-radius: 999px;
-  padding: 2px 9px;
-  background: var(--step-background);
-  color: var(--console-accent-ink);
-  font-size: 14px;
-}
-
-.execution-chip code {
-  color: #4e556c;
-  font: 11px var(--console-mono);
-}
-
-.execution-chip[data-step="executor"] {
-  --step-border: #f1e0e5;
-  --step-background: #fbefef;
-}
-
-.execution-chip[data-step="retrieval"],
-.execution-chip[data-step="finalizer"] {
-  --step-border: #f1e3d9;
-  --step-background: #fbf1e9;
-}
-
-.execution-chip.active {
-  --step-border: #c5e1d3;
-  --step-background: #e9f5ee;
-  color: #166045;
-}
-
-.execution-state-rail {
-  display: grid;
-  gap: 10px;
-  border: 1px solid #e7e4ef;
-  border-radius: 11px;
-  padding: 10px 8px;
-  background: #f8f7fa;
-}
-
-.execution-state-rail > strong {
-  color: #414962;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.execution-state-rail > div {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.execution-state-rail > div::before {
-  position: absolute;
-  top: 9px;
-  right: calc(100% / 12);
-  left: calc(100% / 12);
-  height: 1px;
-  background: #e2dfe9;
-  content: "";
-}
-
-.execution-state-rail span {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  color: var(--console-muted);
-  font-size: 11px;
-}
-
-.execution-state-rail span::before {
-  width: 16px;
-  height: 16px;
-  border: 2px solid white;
-  border-radius: 50%;
-  background: #e3e1e9;
-  box-shadow: 0 0 0 1px #dedbe7;
-  content: "";
-}
-
-.execution-state-rail span.reached {
-  color: var(--console-accent-ink);
-}
-
-.execution-state-rail span.reached::before {
-  background: #9280d9;
-  box-shadow: 0 0 0 1px #8670d0;
-}
-
-.execution-state-rail.waiting {
-  border-color: #eed5a9;
-}
-
-.execution-state-rail.waiting span[data-state="waiting_confirmation"]::before {
-  background: #e4a431;
-  box-shadow: 0 0 0 1px #b77b15;
-}
-
 .context-trust-badge {
   justify-self: start;
   display: flex;
@@ -2454,4 +2344,87 @@ pre {
   .confirmation-permit-header {
     flex-direction: column;
   }
+}
+.execution-loop-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted, #64748b);
+  font-size: 13px;
+}
+
+.execution-current {
+  padding: 12px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tool-call-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.tool-call-list li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.tool-call-list code {
+  color: #334155;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tool-call-indicator,
+.activity-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  margin-top: 6px;
+}
+
+.tool-call-list li[data-status="succeeded"] .tool-call-indicator { background: #1c8b68; }
+.tool-call-list li[data-status="running"] .tool-call-indicator,
+.activity-pulse { background: #7957d5; }
+.tool-call-list li[data-status="waiting_confirmation"] .tool-call-indicator { background: #b7791f; }
+.tool-call-list li[data-status="failed"] .tool-call-indicator,
+.tool-call-list li[data-status="permission_denied"] .tool-call-indicator { background: #c43c45; }
+
+.agent-activity {
+  width: min(100%, 520px);
+  padding: 14px 18px;
+  background: #f8f7fc;
+  border: 1px solid #e9e5f3;
+  border-radius: 12px;
+}
+
+.agent-activity-current {
+  display: flex;
+  gap: 10px;
+  line-height: 1.6;
+  font-size: 14px;
+  color: #53436f;
+  overflow-wrap: anywhere;
+}
+
+.activity-pulse { flex: 0 0 7px; }
+.agent-activity .tool-call-list { margin-top: 6px; }
+
+.attachment-login-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--console-muted);
 }

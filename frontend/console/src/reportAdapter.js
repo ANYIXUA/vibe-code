@@ -1,5 +1,5 @@
 const TASK_STATES = {
-  analyzing: { key: "analyzing", label: "正在分析", tone: "running" },
+  analyzing: { key: "analyzing", label: "正在准备下一步", tone: "running" },
   calling_tool: { key: "calling_tool", label: "调用工具", tone: "running" },
   waiting_confirmation: { key: "waiting_confirmation", label: "等待确认", tone: "waiting" },
   modifying: { key: "modifying", label: "正在修改", tone: "running" },
@@ -86,6 +86,16 @@ function eventFailureSummary(event) {
 // 根据错误码和公开摘要生成用户可理解的失败说明。
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
+  if (code.includes("model_protocol") || code.includes("invalid_model_output")) {
+    return "模型输出格式未通过校验，本轮已停止。";
+  }
+  if (code.includes("context_budget")) return "本轮上下文超过模型预算，任务已停止。";
+  if (code.includes("model_task_token_budget")) return "本轮模型用量已达到预算上限。";
+  if (code.includes("verification_failed") || code.includes("verifier_correction") || code.includes("claim_without_observation")) {
+    return "答复与实际执行结果未能通过校验，本轮已停止。";
+  }
+  if (code.includes("no_progress") || code.includes("soft_turn_limit")) return "连续检索未获得新增证据，本轮已结束。";
+  if (code.includes("max_turns")) return "本轮已达到执行次数上限。";
   if (code.includes("timeout") || code.includes("deadline")) {
     return "执行超过安全时限，任务已停止，可稍后重试。";
   }
@@ -158,6 +168,9 @@ function publicEventMessage(event) {
   }
   if (name === "tool_call_completed" || name === "mcp_tool_call_completed") {
     const observation = event?.observation || {};
+    if (["waiting_confirmation", "manual_review"].includes(observation.status)) {
+      return `${observation.tool_name || event?.tool || "工具"} 等待确认，工具尚未执行。`;
+    }
     if (["permission_denied", "invalid_arguments", "failed"].includes(observation.status)) {
       return friendlyFailure(observation);
     }
@@ -266,6 +279,70 @@ function contextTrust(events) {
   };
 }
 
+const TOOL_STATUS_LABELS = {
+  running: "调用中", succeeded: "已返回", failed: "失败", waiting_confirmation: "等待确认",
+  permission_denied: "已拒绝", invalid_arguments: "参数无效", interrupted: "已中断",
+};
+
+// 只聚合实际工具事件，模型提出的候选操作不会被当作已调用的工具。
+function actualToolCalls(events, task) {
+  const calls = new Map();
+  const toolEvents = new Set([
+    "tool_call_started", "mcp_tool_call_started", "tool_policy_decided",
+    "tool_execution_claimed", "tool_call_completed", "mcp_tool_call_completed",
+    "human_confirm_required", "waiting_confirmation",
+  ]);
+  for (const event of events) {
+    if (!toolEvents.has(event.event)) continue;
+    const observation = event.observation || {};
+    const toolName = firstText(event.tool, observation.tool_name);
+    const id = firstText(event.tool_call_id, observation.tool_call_id, observation.model_tool_call_id);
+    const key = id || `${event.turn || event.sequence}-${toolName}`;
+    if (!id && !toolName) continue;
+    let call = calls.get(key);
+    if (!call) {
+      if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,64}$/.test(toolName)) continue;
+      call = { id: key, toolName, turn: Number(event.turn) || null, sequence: event.sequence, status: "running" };
+      calls.set(key, call);
+    }
+    call.turn ||= Number(event.turn) || null;
+    if (event.event.endsWith("call_started") || event.event === "tool_execution_claimed") call.status = "running";
+    if (event.permission_action === "ask" || ["human_confirm_required", "waiting_confirmation"].includes(event.event)) {
+      call.status = "waiting_confirmation";
+    }
+    if (event.permission_action === "deny") call.status = "permission_denied";
+    if (event.event.endsWith("call_completed")) {
+      const status = observation.status || event.status;
+      call.status = ["success", "succeeded"].includes(status) ? "succeeded"
+        : ["in_progress", "running"].includes(status) ? "running"
+        : ["waiting_confirmation", "manual_review"].includes(status) ? "waiting_confirmation"
+          : ["permission_denied", "invalid_arguments"].includes(status) ? status : "failed";
+    }
+  }
+  const terminal = ["completed", "failed", "cancelled"].includes(task?.status);
+  return [...calls.values()].map((call) => {
+    const status = terminal && ["running", "waiting_confirmation"].includes(call.status) ? "interrupted" : call.status;
+    return { ...call, status, statusLabel: TOOL_STATUS_LABELS[status] };
+  });
+}
+
+function activityMessage(state, calls, events, task) {
+  if (state.key === "completed") return "任务已完成";
+  if (state.key === "failed") return "本轮已停止";
+  if (state.key === "cancelled") return "任务已取消";
+  if (state.key === "waiting_confirmation") return "等待你确认工具调用";
+  if (task?.status === "queued") return "任务已排队，等待执行";
+  const latest = calls[calls.length - 1];
+  if (latest?.status === "running") return `正在调用 ${latest.toolName}`;
+  if (latest?.status === "waiting_confirmation") return `等待确认 ${latest.toolName}`;
+  const lastEvent = events[events.length - 1];
+  if (["verification_failed", "model_output_rejected"].includes(lastEvent?.event)) return "正在修正答复";
+  if (["verification_passed", "answer_generated"].includes(lastEvent?.event)) return "正在生成最终答案";
+  if (latest?.status === "succeeded") return `${latest.toolName} 已返回，正在整理结果`;
+  if (latest) return `${latest.toolName} ${latest.statusLabel}，正在调整下一步`;
+  return "正在生成答复";
+}
+
 // 将事件历史和任务快照转换为时间线、状态与确认卡片。
 export function createTaskPresentation({ events = [], task = null } = {}) {
   const eventList = Array.isArray(events) ? events : [];
@@ -276,6 +353,8 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     state: stateFromEvent(event).key,
     message: publicEventMessage(event),
     toolName: firstText(event?.tool, event?.observation?.tool_name),
+    toolCallId: firstText(event?.tool_call_id, event?.observation?.tool_call_id),
+    turn: Number(event?.turn) || null,
   }));
   let state = eventList.length
     ? stateFromEvent(eventList[eventList.length - 1])
@@ -291,9 +370,15 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
            ["failed", "completed", "cancelled", "waiting_confirmation"].includes(state.key)) {
     state = TASK_STATES.analyzing;
   }
+  const toolCalls = actualToolCalls(eventList, { status: task?.status || (["completed", "failed", "cancelled"].includes(state.key) ? state.key : "running") });
+  const failure = [...eventList].reverse().find((event) => ["failed", "task_failed", "attempt_failed"].includes(event.event));
   return {
     state,
     timeline,
+    toolCalls,
+    round: Math.max(0, ...eventList.map((event) => Number(event.turn) || 0)),
+    activityMessage: activityMessage(state, toolCalls, eventList, task),
+    failureMessage: friendlyFailure(failure && eventErrorCode(failure) ? failure : { stop_reason: task?.last_error }),
     pendingConfirmation: pendingConfirmation(eventList, task),
     contextTrust: contextTrust(eventList),
   };

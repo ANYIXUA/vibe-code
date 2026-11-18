@@ -50,13 +50,6 @@ const DIAGNOSTICS = [
   { id: "intent", label: "意图预览", method: "POST", path: "/api/v1/code-agent/intent/preview", domain: "code_docs" },
 ];
 
-const WORKFLOW_STEPS = [
-  { id: "planner", label: "planner", title: "任务规划" },
-  { id: "executor", label: "executor", title: "执行核查" },
-  { id: "retrieval", label: "retrieval", title: "证据质量" },
-  { id: "finalizer", label: "finalizer", title: "生成报告" },
-];
-
 // 未选择 Agent 时回退到通用配置。
 function selectedAgentName(agentName) {
   return agentName || "general";
@@ -141,67 +134,6 @@ function normalizeTaskEvent(eventRecord) {
   return payload;
 }
 
-// 根据阶段和事件名称判断记录归属的工作流步骤。
-function eventBelongsToStep(event, stepId) {
-  const stage = String(event?.stage || "").toLowerCase();
-  const name = String(event?.event || "").toLowerCase();
-  if (stage === stepId || stage.includes(stepId)) {
-    return true;
-  }
-  if (stepId === "planner") {
-    return name.includes("plan") || name.includes("intent") || name === "task_queued" || name.includes("human_confirm");
-  }
-  if (stepId === "executor") {
-    return name.includes("react") || name.includes("executor") || name.includes("tool") || stage.includes("mcp");
-  }
-  if (stepId === "retrieval") {
-    return name.includes("retriev") || name.includes("context") || name.includes("evidence");
-  }
-  if (stepId === "finalizer") {
-    return name.includes("review") || name.includes("risk") || name.includes("answer") || name.includes("complete") || name.includes("report");
-  }
-  return false;
-}
-
-// 为事件选取第一个匹配步骤，未匹配时归入通用工作流。
-function stepIdForEvent(event) {
-  return WORKFLOW_STEPS.find((step) => eventBelongsToStep(event, step.id))?.id || "workflow";
-}
-
-// 按公开消息优先级生成步骤摘要。
-function summarizeStepEvent(event) {
-  return firstText(event?.customer_message, event?.public_message, event?.message, event?.summary, event?.event);
-}
-
-// 按工作流步骤聚合事件数量、最新状态和证据摘要。
-function buildStepCards(events = [], finalResult = {}) {
-  const eventList = Array.isArray(events) ? events : [];
-  return WORKFLOW_STEPS.map((step, index) => {
-    const matches = eventList.filter((event) => eventBelongsToStep(event, step.id));
-    const latest = matches[matches.length - 1];
-    const status = latest ? (latest.event === "failed" ? "异常" : "已记录") : index === 0 && !eventList.length ? "等待任务" : "待执行";
-    const evidenceCount =
-      latest?.evidence_count ||
-      latest?.research_evidence?.length ||
-      finalResult?.research_evidence?.length ||
-      finalResult?.evidence_count ||
-      0;
-    const detail = latest || {
-      stage: step.id,
-      status: "pending",
-      message: "该步骤还没有收到事件。提交任务后，这里会显示真实执行信息。",
-    };
-    return {
-      ...step,
-      status,
-      eventCount: matches.length,
-      evidenceCount,
-      summary: summarizeStepEvent(latest) || "等待该步骤产生真实事件。",
-      detail,
-    };
-  });
-}
-
 // 读取接口响应，区分空响应和无法解析的 JSON。
 async function readJsonResponse(response) {
   const text = await response.text();
@@ -246,6 +178,7 @@ export default function App() {
   const [composerBusy, setComposerBusy] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [attachmentDraft, setAttachmentDraft] = useState(undefined);
+  const [attachmentLoginRequired, setAttachmentLoginRequired] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [recentTasks, setRecentTasks] = useState([]);
   const [streamState, setStreamState] = useState({ text: "Idle", state: "idle" });
@@ -283,10 +216,6 @@ export default function App() {
     [activeTask, events],
   );
   const pendingConfirmation = taskPresentation.pendingConfirmation;
-  const stepCards = useMemo(
-    () => buildStepCards(taskPresentation.timeline, finalResult),
-    [finalResult, taskPresentation.timeline],
-  );
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
@@ -310,7 +239,7 @@ export default function App() {
   useEffect(() => {
     const messages = conversationMessages.current;
     if (messages) messages.scrollTop = messages.scrollHeight;
-  }, [activeTaskId, activeTask?.status, customerReport?.text, showConfirmation]);
+  }, [activeTaskId, activeTask?.status, customerReport?.text, showConfirmation, taskPresentation.activityMessage, taskPresentation.toolCalls.length]);
 
   useEffect(() => {
     const shell = consoleShell.current;
@@ -446,6 +375,7 @@ export default function App() {
       setOutput({ user, agents: profileResponse.agents, role: profileResponse.role });
       setCredentials((current) => ({ ...current, password: "" }));
       setAuth({ token: body.access_token, user, state: "signed_in", pill: "已登录" });
+      setAttachmentLoginRequired(false);
       setShowLogin(false);
     } catch (error) {
       setAuth((current) => ({ ...current, state: "error", pill: "登录失败" }));
@@ -475,6 +405,7 @@ export default function App() {
     setMobileHistoryOpen(false);
     setQuery("");
     setAttachmentDraft(undefined);
+    setAttachmentLoginRequired(false);
     setUploadingAttachment(false);
     setRecentTasks([]);
     setStreamState({ text: "Idle", state: "idle" });
@@ -853,7 +784,7 @@ export default function App() {
     window.clearTimeout(highlightTimer.current);
     setHighlightedStep(stepId);
     requestAnimationFrame(() => {
-      const target = document.querySelector(`.timeline-item[data-step-id="${stepId}"]`);
+      const target = document.querySelector(`.timeline-item[data-step-id="${CSS.escape(stepId)}"]`);
       target?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
     highlightTimer.current = window.setTimeout(() => {
@@ -992,12 +923,8 @@ export default function App() {
                     <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
                       {report ? (
                         <>
-                          <div className="message-bubble agent-answer">{report.text}</div>
+                          <CustomerFormalReport report={report} />
                           <div className="conversation-delivery">
-                            <details className="conversation-report">
-                              <summary>客户可读报告</summary>
-                              <CustomerFormalReport report={report} />
-                            </details>
                             <ReportDownloadButton taskId={turn.task_id} report={report} />
                           </div>
                         </>
@@ -1008,11 +935,13 @@ export default function App() {
                           onApprove={() => handleConfirmation("approve")}
                           onReject={() => handleConfirmation("reject")}
                         />
+                      ) : isActive && !FINISHED_TASK_STATUSES.has(turn.status) ? (
+                        <AgentActivity presentation={taskPresentation} />
                       ) : (
                         <div className="message-bubble agent-answer" role="status">
                           {turn.status === "cancelled" ? "本轮对话已取消。"
-                            : FINISHED_TASK_STATUSES.has(turn.status) ? "本轮未能生成可交付的答复，可以调整问题后继续。"
-                            : isActive ? taskPresentation.state.label : "正在处理"}
+                            : turn.status === "failed" ? (isActive ? taskPresentation.failureMessage : "本轮未能生成可交付的答复。")
+                              : "本轮未能生成可交付的答复。"}
                         </div>
                       )}
                     </ConversationTurn>
@@ -1044,6 +973,16 @@ export default function App() {
               </div>
             ) : null}
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
+            {attachmentLoginRequired && !canUpload ? (
+              <div className="attachment-login-prompt" role="status">
+                <span>上传附件需要登录账号。</span>
+                <button type="button" className="text-button" onClick={() => {
+                  const unsentQuery = query;
+                  handleLogout();
+                  setQuery(unsentQuery);
+                }}>账号登录</button>
+              </div>
+            ) : null}
             {pendingAttachment ? (
               <div className="composer-attachment">
                 <span role="status">{uploadingAttachment ? "正在上传…" : pendingAttachment.filename || "已关联附件"}
@@ -1056,7 +995,6 @@ export default function App() {
             ) : null}
             <div className="composer-toolbar">
               {canUpload ? (
-                <>
                   <input type="file" hidden ref={attachmentInput}
                     accept=".txt,.md,.log,.py,.js,.ts,.java,.go,.json,.yaml,.yml,.csv,.pdf,.docx,.xlsx,.zip"
                     onChange={(event) => {
@@ -1070,21 +1008,26 @@ export default function App() {
                       setAttachmentDraft({ file, filename: file.name });
                       setComposerError("");
                     }} />
+              ) : null}
                   <button
                     type="button"
                     className="composer-attach-button"
                     aria-label={attachmentActionLabel}
-                    title={attachmentActionLabel}
-                    disabled={!canSend || composerBusy}
-                    onClick={() => attachmentInput.current?.click()}
+                    title={canUpload ? attachmentActionLabel : "添加附件（登录后可用）"}
+                    disabled={(canUpload && !canSend) || composerBusy}
+                    onClick={() => {
+                      if (!canUpload) {
+                        setAttachmentLoginRequired(true);
+                        return;
+                      }
+                      attachmentInput.current?.click();
+                    }}
                   >
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                     </svg>
                   </button>
-                </>
-              ) : null}
               <details className="agent-profile">
                 <summary title="选择 Agent Profile">{selectedAgentName(agentName)}</summary>
                 <div className="agent-profile-options">
@@ -1112,19 +1055,19 @@ export default function App() {
         <aside className="execution-panel" aria-labelledby="execution-title">
           <div className="section-heading">
             <div className="execution-heading">
-              <h2 id="execution-title">Agent 执行链路</h2>
+              <h2 id="execution-title">Agent Loop 执行记录</h2>
               {activeTask?.task_id ? <p className="muted">Task {activeTask.task_id}</p> : null}
             </div>
             <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
           </div>
-          <div className="execution-strip" aria-live="polite">
-            {stepCards.map((step) => (
-              <span className={`execution-chip ${step.eventCount ? "active" : ""}`} data-step={step.id} key={step.id}>
-                <code>{step.label}:</code> {step.status}
-              </span>
-            ))}
+          <div className="execution-loop-summary">
+            <span>{taskPresentation.round ? `第 ${taskPresentation.round} 轮` : "等待任务"}</span>
+            <span>{taskPresentation.toolCalls.length} 次工具调用</span>
           </div>
-          <ExecutionStateRail activeState={taskPresentation.state} />
+          <div className={`execution-current ${taskPresentation.state.tone}`} role="status">
+            {activeTask ? taskPresentation.activityMessage : "提交问题后显示实际调用"}
+          </div>
+          <ToolCallList calls={taskPresentation.toolCalls} />
           {taskPresentation.contextTrust?.isSensitive ? (
             <div className="context-trust-badge" role="status">
               <strong>{taskPresentation.contextTrust.label}</strong>
@@ -1136,7 +1079,7 @@ export default function App() {
             <ol className="timeline">
               {taskPresentation.timeline.length === 0 ? <li className="timeline-empty">暂无任务事件</li> : null}
               {taskPresentation.timeline.map((item, index) => {
-                const stepId = stepIdForEvent(item);
+                const stepId = item.toolCallId || `turn-${item.turn || 0}`;
                 return (
                   <TimelineItem
                     payload={item}
@@ -1150,11 +1093,11 @@ export default function App() {
           </section>
           <div className="step-inspector-control" key={activeTaskId ?? ""}>
             <button type="button" className="step-inspector-trigger text-button" popovertarget="step-inspector-details">
-              <span id="step-inspector-label">步骤执行信息</span>
-              <span className="muted">{events.length} 条事件</span>
+              <span id="step-inspector-label">工具调用详情</span>
+              <span className="muted">{taskPresentation.toolCalls.length} 次调用</span>
             </button>
             <section className="step-inspector" id="step-inspector-details" popover="auto" aria-labelledby="step-inspector-label">
-              <StepInspectorPanel stepCards={stepCards} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+              <StepInspectorPanel toolCalls={taskPresentation.toolCalls} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
             </section>
           </div>
         </aside>
@@ -1199,27 +1142,29 @@ function SessionExpiredDialog({ open, hasDraft, onDismiss, onLogin }) {
   );
 }
 
-// 显示当前执行阶段及已到达的阶段节点。
-function ExecutionStateRail({ activeState }) {
-  const states = [
-    ["analyzing", "分析"],
-    ["calling_tool", "工具"],
-    ["waiting_confirmation", "确认"],
-    ["modifying", "修改"],
-    ["verifying", "验证"],
-    ["completed", "完成"],
-  ];
-  const activeIndex = Math.max(0, states.findIndex(([key]) => key === activeState?.key));
+function ToolCallList({ calls }) {
+  if (!calls.length) return null;
   return (
-    <div className={`execution-state-rail ${activeState?.tone || "running"}`} aria-label={`当前状态：${activeState?.label || "正在分析"}`}>
-      <strong>{activeState?.label || "正在分析"}</strong>
-      <div>
-        {states.map(([key, label], index) => (
-          <span className={index <= activeIndex ? "reached" : ""} data-state={key} key={key}>
-            {label}
-          </span>
-        ))}
+    <ol className="tool-call-list" aria-label="工具调用记录">
+      {calls.map((call) => (
+        <li key={call.id} data-status={call.status}>
+          <span className="tool-call-indicator" aria-hidden="true" />
+          <code>{call.toolName}</code>
+          <span>{call.statusLabel}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function AgentActivity({ presentation }) {
+  return (
+    <div className="agent-activity">
+      <div className="agent-activity-current" role="status" aria-live="polite">
+        <span className="activity-pulse" aria-hidden="true" />
+        {presentation.activityMessage}
       </div>
+      <ToolCallList calls={presentation.toolCalls} />
     </div>
   );
 }
@@ -1274,33 +1219,33 @@ function ConfirmationCard({ pending, confirmationSubmitting, onApprove, onReject
   );
 }
 
-// 按工作模式展示步骤摘要，并关联事件定位操作。
-function StepInspectorPanel({ stepCards, highlightedStep, onRevealStep }) {
+// 按实际工具调用展示状态，并关联事件定位操作。
+function StepInspectorPanel({ toolCalls, highlightedStep, onRevealStep }) {
   return (
     <div className="step-inspector-panel">
+      {!toolCalls.length ? <p className="muted">本轮尚未调用工具。</p> : null}
       <div className="step-card-list">
-        {stepCards.map((step) => (
+        {toolCalls.map((step) => (
           <article
-            className={`step-card ${step.eventCount ? "has-event" : "pending"}`}
+            className="step-card has-event"
             data-step-id={step.id}
             data-highlighted={highlightedStep === step.id ? "true" : "false"}
             key={step.id}
           >
             <div className="step-card-header">
               <div>
-                <span>{step.label}</span>
-                <h3>{step.title}</h3>
+                <code>{step.toolName}</code>
+                <h3>{step.turn ? `第 ${step.turn} 轮` : "工具调用"}</h3>
               </div>
-              <span className="step-status-muted">{step.eventCount ? "已记录" : "待执行"}</span>
+              <span className="step-status-muted">{step.statusLabel}</span>
             </div>
-            <p>{step.summary}</p>
             <details className="step-detail">
               <summary>
                 <span>查看完整信息</span>
               </summary>
-              <pre>{safeJson(step.detail)}</pre>
+              <pre>{safeJson(step)}</pre>
             </details>
-            {step.eventCount > 0 ? (
+            {step.sequence ? (
               <button
                 type="button"
                 className="text-button step-event-link"
@@ -1352,11 +1297,8 @@ function ReportDownloadButton({ taskId, report }) {
 
 function CustomerFormalReport({ report }) {
   return (
-    <div className="customer-formal-report">
-      <article className="formal-report-section result-section final-answer-card">
-        <h3>最终结果</h3>
-        <p className="report-answer">{report.text}</p>
-      </article>
+    <div className="customer-formal-report message-bubble agent-answer final-answer-card">
+      {report.text}
     </div>
   );
 }

@@ -3,6 +3,62 @@ import test from "node:test";
 
 import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload } from "./reportAdapter.js";
 
+test("agent activity follows actual tools through checkpoint noise and repeated delivery", () => {
+  const started = { event: "tool_call_started", sequence: 3, turn: 2, tool_call_id: "call-1", tool: "search_code" };
+  const events = [
+    { event: "dynamic_loop_started", max_turns: 100 },
+    { event: "model_decision", action: "call_tool", turn: 2, tool_call: { name: "never_render", arguments: { token: "secret" } } },
+    started,
+    started,
+    { event: "tool_execution_claimed", tool_call_id: "call-1" },
+    { event: "checkpoint_saved" },
+  ];
+  let presentation = createTaskPresentation({ task: { status: "running" }, events });
+  assert.equal(presentation.toolCalls.length, 1);
+  assert.equal(presentation.toolCalls[0].toolName, "search_code");
+  assert.equal(presentation.toolCalls[0].status, "running");
+  assert.equal(presentation.activityMessage, "正在调用 search_code");
+  assert.doesNotMatch(JSON.stringify(presentation.toolCalls), /never_render|secret|arguments/);
+
+  events.push({ event: "tool_call_completed", sequence: 6, turn: 2, observation: {
+    tool_call_id: "call-1", tool_name: "search_code", status: "succeeded", result: { secret: "private-result" },
+  } });
+  events.push({ event: "checkpoint_saved" });
+  presentation = createTaskPresentation({ task: { status: "running" }, events });
+  assert.equal(presentation.toolCalls[0].status, "succeeded");
+  assert.equal(presentation.activityMessage, "search_code 已返回，正在整理结果");
+  assert.equal(presentation.round, 2);
+  assert.doesNotMatch(JSON.stringify(presentation.toolCalls), /private-result/);
+});
+
+test("actual tool cards track approvals, distinct calls and terminal interruptions", () => {
+  const events = [
+    { event: "tool_call_started", turn: 1, tool_call_id: "call-1", tool: "apply_patch" },
+    { event: "tool_policy_decided", tool_call_id: "call-1", tool: "apply_patch", permission_action: "ask" },
+    { event: "tool_call_completed", observation: { tool_call_id: "call-1", tool_name: "apply_patch", status: "waiting_confirmation" } },
+  ];
+  assert.equal(createTaskPresentation({ task: { status: "waiting_confirmation" }, events }).toolCalls[0].status, "waiting_confirmation");
+  events.push({ event: "tool_call_completed", turn: 1, observation: { tool_call_id: "call-1", tool_name: "apply_patch", status: "succeeded" } });
+  events.push({ event: "tool_call_started", turn: 2, tool_call_id: "call-2", tool: "apply_patch" });
+  const presentation = createTaskPresentation({ task: { status: "cancelled" }, events });
+  assert.deepEqual(presentation.toolCalls.map(({ status }) => status), ["succeeded", "interrupted"]);
+  assert.equal(presentation.activityMessage, "任务已取消");
+});
+
+test("failed tools and attempts remain visible without fabricating execution steps", () => {
+  const presentation = createTaskPresentation({ task: { status: "failed" }, events: [
+    { event: "model_decision", action: "finish", turn: 4, final_answer: "rejected-draft" },
+    { event: "tool_call_completed", turn: 3, observation: { tool_call_id: "call-3", tool_name: "view_source_code", status: "failed" } },
+    { event: "failed", stop_reason: "model_protocol_correction_exhausted" },
+  ] });
+  assert.equal(presentation.toolCalls.length, 1);
+  assert.equal(presentation.toolCalls[0].status, "failed");
+  assert.match(presentation.failureMessage, /输出格式/);
+  assert.doesNotMatch(JSON.stringify(presentation.toolCalls), /rejected-draft|planner|executor|finalizer/);
+  const restored = createTaskPresentation({ task: { status: "failed", last_error: "Dynamic Agent stopped: context_budget_exceeded." } });
+  assert.match(restored.failureMessage, /上下文/);
+});
+
 test("conversation uses the delivered answer without report rewriting", () => {
   const answer = "检查 Redis 返回值：\n\n```json\n{\"ready\": true}\n```";
   const task = { status: "completed" };

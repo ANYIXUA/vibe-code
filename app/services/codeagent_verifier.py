@@ -8,7 +8,7 @@ from app.services.codeagent_context import (
     AgentContext, collect_external_web_evidence_refs, collect_observed_evidence_refs,
 )
 from app.services.codeagent_semantic_judge import InProcessSemanticJudge, SemanticJudge
-from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims
+from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims, visible_assertion_text
 
 
 RAG_UNAVAILABLE_DISCLOSURE = (
@@ -44,6 +44,52 @@ _UNCONFIRMED_ROOT_CAUSE = re.compile(
     r"(?=[ \t]*(?:[.!?。！？\n]|$))",
     re.IGNORECASE,
 )
+
+
+_ROOT_CAUSE_ASSERTION = re.compile(
+    r"根因(?:就|正|确实)?(?:是|为|在于)|根因(?:已经|已)?(?:确认|确定|定位|查明|找到|识别)|"
+    r"(?:确认|确定|定位|查明|找到|识别)(?:了)?(?:问题的|故障的|具体的|具体)?根因(?!分析)|"
+    r"\broot cause (?:is|was|has been|had been)\b|"
+    r"\b(?:identified|confirmed|determined|verified) (?:the )?root cause\b", re.I,
+)
+_ROOT_CAUSE_RELATIVE = re.compile(r"\broot cause(\s*,\s*)which\b", re.I)
+_ASSERTION_BOUNDARY = re.compile(r"[。！？!?；;\n，,]|\.(?=\s|$)|但是|但|不过|然而|\bbut\b", re.I)
+_RESULT_NONASSERTION_BEFORE = re.compile(
+    r"(?:未|没有|并非|并不|尚未|无法|不能|不)(?:确认|证明|保证|代表|意味着|假定|假设)?\s*$|"
+    r"(?:没有|缺少)(?:任何)?(?:证据|记录)(?:能够|可以)?(?:表明|证明|确认)?\s*$|"
+    r"(?:^|[：:\s])当(?:所有|全部|这些|这个|该|本次|本地)?\s*$|"
+    r"(?:如果|假如|若|只要|只有|等到|直到|待|假设|可能|也许)[^。！？!?；;\n，,]{0,60}$|"
+    r"(?:确保|保证|要求|建议|应当|应该|需要|必须|如何|是否)(?:先|再|能|让|做到|确认)?"
+    r"(?:所有|全部|本次|本地)?\s*$|"
+    r"^\s*(?:[-*]\s*)?(?:例如|示例|比如|验收标准|通过条件|预期结果)(?:输出|日志)?"
+    r"\s*[:：]\s*(?:所有|全部)?\s*$|"
+    r"^\s*(?:example|sample)(?:\s+(?:output|log))?\s*:\s*(?:all|the)?\s*$|"
+    r"\b(?:cannot|can't|could not|unable to|not|never|no)"
+    r"(?:\s+(?:yet|confirm|verify|determine|establish|prove|guarantee|assume|assert|claim|that|all|the|any)){0,6}\s*$|"
+    r"\b(?:if|unless|until|when|once|ensure|require|should|must|might|may|could|"
+    r"assume|assuming|suppose|whether|how to)[^.\n,;!?]{0,80}$", re.I,
+)
+_RESULT_NONASSERTION_AFTER = re.compile(
+    r"^\s*(?:后|时|才|之前|以后|之后|吗|了吗|与否|的(?:条件|标志|含义)|"
+    r"(?:并不|不)(?:代表|意味着)|表示|需要|必须|应当|应该)|"
+    r"^\s*(?:(?:still|yet)\s+)?(?:unknown|unconfirmed|unverified|unclear|undetermined|"
+    r"probably|possibly|likely|maybe|perhaps)\b", re.I,
+)
+_UNCONFIRMED_RESULT_AFTER = re.compile(
+    r"^\s*not\s+(?:yet\s+)?(?:confirmed|verified|known|determined|identified)\b", re.I,
+)
+
+
+def _asserts_result(text: str, pattern: re.Pattern[str]) -> bool:
+    """Require an affirmative local assertion, rather than a keyword anywhere in prose."""
+    for clause in _ASSERTION_BOUNDARY.split(text):
+        for match in pattern.finditer(clause):
+            if (_RESULT_NONASSERTION_BEFORE.search(clause[:match.start()])
+                    or _RESULT_NONASSERTION_AFTER.search(clause[match.end():])
+                    or _UNCONFIRMED_RESULT_AFTER.search(clause[match.end():])):
+                continue
+            return True
+    return False
 
 
 # 根据检索故障、回退和降级状态，选择答案必须包含的披露前缀。
@@ -93,6 +139,7 @@ def verify_completion(
 ) -> VerificationResult:
     answer = proposed_answer.strip()
     answer_lower = answer.lower()
+    assertion_text = visible_assertion_text(answer)
     reasons: list[str] = []
     missing: list[str] = []
     contradictions: list[str] = []
@@ -167,7 +214,7 @@ def verify_completion(
         [item for item in verification_observations if item.get("tool_name") == "run_test"]
     )
     successful_test = any(item.get("status") in successful_statuses for item in test_observations)
-    if _TEST_SUCCESS.search(answer) and not successful_test:
+    if _asserts_result(assertion_text, _TEST_SUCCESS) and not successful_test:
         reasons.append("UNVERIFIED_TEST_CLAIM")
         missing.append("successful test Observation")
         actions.append("run_tests")
@@ -176,13 +223,15 @@ def verify_completion(
         item.get("tool_name") == "run_build" and item.get("status") in successful_statuses
         for item in verification_observations
     )
-    if _BUILD_SUCCESS.search(answer) and not successful_build:
+    if _asserts_result(assertion_text, _BUILD_SUCCESS) and not successful_build:
         reasons.append("UNVERIFIED_BUILD_CLAIM")
         missing.append("successful build Observation")
         actions.append("run_build")
 
-    root_cause_text = _UNCONFIRMED_ROOT_CAUSE.sub("", answer) if allow_partial else answer
-    claims_root_cause = "root cause" in root_cause_text.lower() or "根因" in root_cause_text
+    root_cause_text = _UNCONFIRMED_ROOT_CAUSE.sub("", assertion_text) if allow_partial else assertion_text
+    # A disclaimer cannot hide the affirmative diagnosis in “root cause, which is X”.
+    root_cause_text = _ROOT_CAUSE_RELATIVE.sub(r"root cause\1the root cause", root_cause_text)
+    claims_root_cause = _asserts_result(root_cause_text, _ROOT_CAUSE_ASSERTION)
     has_successful_evidence = any(
         str(item.get("status") or "") in {"success", "succeeded"}
         and bool(list(item.get("evidence_refs") or []))

@@ -117,6 +117,10 @@ def test_unbound_natural_language_tool_assertions_are_rejected(answer):
     "示例：“我使用 Python 编写了快速排序，并运行了程序。”",
     "这个示例使用 TypeScript 实现快速排序。",
     "I used Python to implement quicksort in this example.",
+    "使用 Go 的实现如下。",
+    "下面是用 Golang 实现的冒泡排序。",
+    "用 Go 语言可以这样实现冒泡排序。",
+    "下面使用 Java 编写冒泡排序。",
 ])
 def test_programming_language_in_code_example_is_not_a_tool_claim(answer):
     assert verify(answer).accepted

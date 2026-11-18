@@ -509,9 +509,11 @@ class AgentRuntime:
                     if cancelled is not None:
                         yield cancelled
                         return
-                    previous_errors = sum(item.get('action') == 'protocol_error' for item in decisions)
+                    # 合法决策后重置连续格式纠正次数，整次运行仍受总轮次和预算约束。
+                    previous_errors = int(bool(decisions and decisions[-1].get('action') == 'protocol_error'))
                     decisions.append({'turn': turn, 'action': 'protocol_error',
                                       'reason_codes': ['MODEL_PROTOCOL_REJECTED'],
+                                      'protocol_error_code': exc.protocol_error_code,
                                       'turn_limit': self._loop_status['turn_limit']})
                     # The rejected response is never executed or echoed as an example.
                     # A correction is a new normal turn, never an extra call in this turn.
@@ -522,6 +524,8 @@ class AgentRuntime:
                     if can_correct:
                         messages.append({'role': 'user', 'content': json.dumps({
                             'model_protocol_correction': '上一条响应已整体拒绝，未执行任何工具。',
+                            'protocol_error_code': exc.protocol_error_code,
+                            'correction_hint': exc.correction_hint,
                             'instruction': '只返回一次原生工具调用或一个有效的 finish 决策。'
                                 '不得包含运行时遥测数据，也不得直接删掉无效声明。'
                                 '应依据实际观察结果重新生成答复及全部声明。',
@@ -545,6 +549,7 @@ class AgentRuntime:
                         turn + 1, started_at, None, 'protocol_feedback')
                     yield self._event('model_output_rejected', 'agent_runtime',
                         'Model response rejected without execution.', turn=turn,
+                        protocol_error_code=exc.protocol_error_code,
                         correction_scheduled=can_correct, correction_budget_remaining=int(can_correct))
                     if can_correct:
                         continue
@@ -1045,6 +1050,7 @@ class AgentRuntime:
             if phase == 'protocol_feedback':
                 events.append(self._event('model_output_rejected', 'agent_runtime',
                     'Model response rejected without execution.', turn=decisions[-1]['turn'],
+                    protocol_error_code=decisions[-1].get('protocol_error_code', 'invalid_decision'),
                     correction_scheduled=decisions[-1]['correction_scheduled'],
                     correction_budget_remaining=int(decisions[-1]['correction_scheduled'])))
             if phase == 'duplicate_feedback':

@@ -47,12 +47,12 @@ def test_main_console_shows_only_the_agent_workbench() -> None:
     assert 'id="work-mode"' not in app_source
     assert "RAG 模式" not in app_source
     assert "RAG 执行链路" not in app_source
-    assert "Agent 执行链路" in app_source
+    assert "Agent Loop 执行记录" in app_source
     assert "添加附件" in app_source
     assert "function StepInspectorPanel" in app_source
-    assert "buildStepCards" in app_source
+    assert "taskPresentation.toolCalls" in app_source
     assert "查看完整信息" in app_source
-    assert "步骤执行信息" in app_source
+    assert "工具调用详情" in app_source
 
     assert "可访问能力域" not in app_source
     assert "数据隔离状态" not in app_source
@@ -99,7 +99,6 @@ def test_console_hides_raw_json_behind_customer_friendly_panels() -> None:
     assert "<CustomerFormalReport" in app_source
     assert "<ReportDownloadButton" in app_source
     assert "<StepInspectorPanel" in app_source
-    assert "客户可读报告" in app_source
     assert "查看技术详情" in app_source
     assert "查看完整信息" in app_source
     assert "<pre className=\"answer-box\">" not in app_source
@@ -114,7 +113,6 @@ def test_console_review_feedback_visual_hierarchy_and_linkage() -> None:
     style_source = (CONSOLE_DIR / "src" / "styles.css").read_text(encoding="utf-8")
 
     assert "final-answer-card" in app_source
-    assert "result-section" in app_source
     assert "highlightedStep" in app_source
     assert "revealStepEvents" in app_source
     assert "data-step-id" in app_source

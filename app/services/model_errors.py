@@ -19,3 +19,24 @@ class ModelGatewayError(RuntimeError):
 
 class ModelProtocolError(ModelGatewayError):
     """A parsed assistant message violated the decision protocol; no tool ran."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        # 仅返回固定诊断，模型输出中的字段名和内容不能混入公开事件或纠正指令。
+        diagnostics = (
+            ("Model decision contains unknown fields", "unexpected_decision_fields", "finish 只允许约定字段，请移除轮次、预算和其他额外字段。"),
+            ("Model must request exactly one tool", "multiple_tool_calls", "每轮只返回一个原生工具调用。"),
+            ("Model tool arguments", "invalid_tool_arguments", "工具 arguments 必须是合法 JSON 对象。"),
+            ("Model tool call", "invalid_tool_call", "工具调用需有合法的 id、函数名和 arguments。"),
+            ("Model function call", "invalid_tool_call", "函数调用只允许 name 和 arguments 字段。"),
+            ("Model returned text tool-call markup", "text_tool_call", "执行工具使用原生 tool_calls，不要输出 XML 或文本调用标记。"),
+            ("Model returned a malformed structured", "malformed_decision", "请返回完整合法的 JSON finish 决策，或直接返回无工具声明的答复正文。"),
+            ("tool_claims", "invalid_tool_claims", "tool_claims 必须逐条使用约定的字段、声明类型和实际调用引用。"),
+        )
+        self.protocol_error_code = "invalid_decision"
+        self.correction_hint = "请按约定格式重新生成答复或单个原生工具调用。"
+        for prefix, code, hint in diagnostics:
+            if message.startswith(prefix):
+                self.protocol_error_code = code
+                self.correction_hint = hint
+                break

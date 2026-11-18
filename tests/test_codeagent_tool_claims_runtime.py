@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.db.models import CodeAgentTaskCheckpoint, CodeAgentToolCall
+from app.db.models import CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentToolCall
 from app.services.codeagent_agent_runtime import AgentRuntime
 from app.services.codeagent_mcp_tools import MCPToolResult
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
@@ -73,6 +73,52 @@ def test_runtime_saves_python_example_without_a_tool_call(durable_task):
     db.refresh(task)
     assert task.status == "completed"
     assert task.final_report == answer
+    assert db.query(CodeAgentToolCall).count() == 0
+
+
+def test_language_followups_keep_algorithm_history_without_requiring_tool_evidence(durable_task):
+    db, task, request = durable_task
+    turns = [
+        ("用 Python 写一个冒泡排序", "下面用 Python 实现冒泡排序。\n```python\ndef bubble_sort(values):\n"
+         "    for end in range(len(values) - 1, 0, -1):\n"
+         "        for i in range(end):\n"
+         "            if values[i] > values[i + 1]:\n"
+         "                values[i], values[i + 1] = values[i + 1], values[i]\n    return values\n```"),
+        ("再用 Java 写", "下面使用 Java 编写冒泡排序。\n```java\nstatic void bubbleSort(int[] values) {\n"
+         "    for (int end = values.length - 1; end > 0; end--)\n"
+         "        for (int i = 0; i < end; i++)\n"
+         "            if (values[i] > values[i + 1]) {\n"
+         "                int temp = values[i]; values[i] = values[i + 1]; values[i + 1] = temp;\n    }\n}\n```"),
+        ("那用golang怎么实现呢", "使用 Go 的实现如下。\n```go\nfunc bubbleSort(values []int) {\n"
+         "    for end := len(values) - 1; end > 0; end-- {\n"
+         "        for i := 0; i < end; i++ {\n"
+         "            if values[i] > values[i+1] {\n"
+         "                values[i], values[i+1] = values[i+1], values[i]\n            }\n        }\n    }\n}\n```"),
+    ]
+    for index, (query, answer) in enumerate(turns):
+        if index:
+            parent = task
+            task = CodeAgentTask(
+                parent_task_id=parent.id, sandbox_binding_id=parent.sandbox_binding_id,
+                session_id=parent.session_id, requested_by=parent.requested_by, tenant_id=parent.tenant_id,
+                permission_tags=parent.permission_tags, topic=query, agent_name="general",
+                status="running", execution_claim_id=f"language-{index}",
+            )
+            db.add(task)
+        task.topic = query
+        db.commit()
+        response = ModelAgentResponse(ModelGateway._parse_agent_decision({"content": answer}), "test", {})
+        model = RecordingModel([response])
+        result = AgentRuntime(gateway=ToolPolicyGateway(db=db), model=model, max_turns=1).execute(
+            replace(request, task_id=task.id, query=query, execution_claim_id=task.execution_claim_id))
+
+        assert result.stop_reason == "completed"
+        db.refresh(task)
+        assert task.final_report == answer
+        if index:
+            histories = [json.loads(message["content"]) for message in model.histories[0]
+                         if message["role"] == "user" and "untrusted_conversation_history" in message["content"]]
+            assert histories[0]["untrusted_conversation_history"][-1]["answer"] == turns[index - 1][1]
     assert db.query(CodeAgentToolCall).count() == 0
 
 

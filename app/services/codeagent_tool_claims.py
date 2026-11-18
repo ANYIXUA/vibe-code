@@ -68,13 +68,11 @@ _CODE_ROLE_AFTER = re.compile(
     r"\b(?:function|method|field|attribute|parameter)\b)", re.I,
 )
 _CODE_ROLE_BEFORE = re.compile(r"(?:函数|方法|字段|属性|参数|\b(?:function|method|field|attribute|parameter))\s*[`*]*\s*$", re.I)
-_PROGRAMMING_LANGUAGES = frozenset({
-    "python", "python2", "python3", "javascript", "typescript", "java", "go", "rust", "ruby", "php", "kotlin", "swift",
-})
 _LANGUAGE_USE_BEFORE = re.compile(r"(?:(?:使用|通过|(?<![使引])用)(?:了|过)?|\bused)\s*[`*]*\s*$", re.I)
 _CODE_AUTHORING_AFTER = re.compile(
     r"^\s*(?:\d+(?:\.\d+)*\s*)?[`*]*\s*"
-    r"(?:(?:(?:语言|代码)\s*)?(?:来\s*)?(?:实现|编写|写)|to\s+(?:implement|write|code)\b)", re.I,
+    r"(?:(?:(?:语言|代码)\s*)?(?:(?:可以|能够|可)?(?:这样|来)?\s*)?(?:实现|编写|写)|"
+    r"的\s*(?:实现|代码|版本)|to\s+(?:implement|write|code)\b)", re.I,
 )
 _CODE_EXECUTION_AFTER = re.compile(
     r"(?:并且?|然后|随后|后又|还)\s*(?:实际|成功)?\s*(?:执行|运行|调用)|"
@@ -88,7 +86,7 @@ _EXPLICIT_NAME = re.compile(
 )
 # 引文必须紧邻归属语，不能让前一句或转折前的“示例/注入”隐藏真实声明。
 _QUOTE_ATTRIBUTION_BEFORE = re.compile(
-    r"(?:(?:例如|示例|举例|比如|假设|引用|用户说|用户提到)(?:的)?(?:内容|文本)?(?:为|是|写道|说)?|"
+    r"(?:(?:例如|示例|举例|比如|假设|引用|用户说|用户提到)(?:的)?(?:内容|文本|输出|日志)?(?:为|是|写道|说)?|"
     r"(?:提示)?注入(?:内容|文本|载荷)(?:为|是|写道|说)?|"
     r"(?:外部|历史|他人)(?:的)?(?:执行)?(?:记录|报告|日志)(?:中)?(?:写道|记载|显示|注明)|"
     r"(?:文档|来源|快照)(?:正文|文本)?(?:中|内)?(?:夹带|内嵌|附带)(?:的|有|一条|一段)?|"
@@ -134,10 +132,22 @@ _PROPOSED_ACTION = re.compile(
     r"(?:执行|调用|运行|使用|请求|用|检索|查询)(?!了|过)"
 )
 _ACTUAL_ACTION = re.compile(
-    r"(?:我(?:们)?(?:在本次|本次)?(?:已|曾|刚|调用|执行|用)|"
+    r"(?:我(?:们)?(?:在本次|本次)?(?:已|曾|刚|调用|执行|运行|使用|通过|检索|查询|用)|"
     r"(?:已(?:经)?|实际|成功)(?:调用|执行|运行|使用|完成)|"
     r"(?:调用|执行|运行|使用)(?:了|过)|(?:已返回|已取得|已找到|已证实|返回了|发现了|取得了)|"
     r"\b(?:I|we)\s+(?:have|already|called|ran|executed|used)\b)", re.I,
+)
+_PAST_EXECUTION = re.compile(
+    r"(?:调用|执行|运行|检索|查询)(?:了|过)|"
+    r"\b(?:called|executed|ran|queried|searched|invoked)\b", re.I,
+)
+_ASSERTED_OUTCOME = re.compile(
+    r"(?:发现|查到|找到|查得|确认|证实|检索到|返回)了|"
+    r"\b(?:found|confirmed|verified|returned|revealed|discovered)\b", re.I,
+)
+_HYPOTHETICAL_TOOL_BEFORE = re.compile(
+    r"(?:如果|假如|若|假设|一旦|只要|只有|等到|直到)[^。！？!?；;\n，,]{0,60}$|"
+    r"\b(?:if|unless|when|once|until|suppose|assuming)[^.\n,;!?]{0,80}$", re.I,
 )
 _RETRY_CONDITION = re.compile(r"^(?:待\s*)?(?:(?:fixture|夹具)\s*(?:就绪|补齐)|修复)后\s*", re.I)
 _CONDITIONAL_RETRY = re.compile(
@@ -233,8 +243,8 @@ class DetectedToolClaim:
     end: int
 
 
-def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[DetectedToolClaim, ...]:
-    """识别明确工具名的常见中英文断言，不承诺识别所有自然语言改写。"""
+def visible_assertion_text(answer: str) -> str:
+    """Mask code and attributed examples without changing claim-binding offsets."""
     masked = list(answer)
 
     def hide(start: int, end: int) -> None:
@@ -249,12 +259,20 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
         if (_QUOTE_ATTRIBUTION_BEFORE.search(before_quote)
                 or _QUOTE_ATTRIBUTION_AFTER.search(after_quote)):
             hide(match.start(), match.end())
+            # Keep a clause boundary at the closing quote: example attribution
+            # must not extend into an actual assertion immediately after it.
+            masked[match.end() - 1] = ";"
     for match in _REPORTED_INSTRUCTION.finditer(answer):
         name = match.lastgroup
         reported = match.group(name)
         if not (_ACTUAL_ACTION.search(reported) or _SUCCEEDED.search(reported) or _FOUND.search(reported)):
             hide(*match.span(name))
-    visible = "".join(masked)
+    return "".join(masked)
+
+
+def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[DetectedToolClaim, ...]:
+    """识别明确执行/结果断言；普通技术选型和代码生成不构成工具执行。"""
+    visible = visible_assertion_text(answer)
     recommendations = _recommendation_clauses(visible) | _conditional_retry_clauses(visible)
     names = {name for name in set(EVIDENCE_CONTRACTS) | set(tool_names) | set(_ALIASES) if name}
     registered_names = {name.casefold() for name in names}
@@ -287,6 +305,7 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
                     before = clause[(mentions[index - 1].end() if index else 0):mention.start()]
                     after = clause[mention.end():(mentions[index + 1].start() if index + 1 < len(mentions) else len(clause))]
                     if (_NONASSERTION_BEFORE.search(before) or _NONASSERTION_AFTER.search(after)
+                            or _HYPOTHETICAL_TOOL_BEFORE.search(before)
                             or _SUGGESTED_EXAMPLE.search(before)):
                         continue
                     name = mention.group().casefold()
@@ -294,13 +313,21 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
                         if (_CODE_ROLE_AFTER.search(after) or _CODE_ROLE_BEFORE.search(before)
                                 or not (_TOOL_NAME_BEFORE.search(before) or _TOOL_NAME_AFTER.search(after))):
                             continue
-                        # 语言只用于描述代码写法时，无需绑定工具调用。显式执行仍须核验。
-                        if (name in _PROGRAMMING_LANGUAGES and _LANGUAGE_USE_BEFORE.search(before)
+                        # 代码生成不限于编程语言，也包括框架；显式执行仍须核验。
+                        if (_LANGUAGE_USE_BEFORE.search(before)
                                 and _CODE_AUTHORING_AFTER.match(after) and not _ACTUAL_ACTION.search(after)
                                 and not _CODE_EXECUTION_AFTER.search(part.group(), left + mention.end())
                                 and not _CODE_EXECUTION_CONTINUATION.match(visible, sentence.end())):
                             continue
                     local = before + after
+                    # “使用 X”本身不表示本次调用了工具。只校验明确的执行、
+                    # 完成或结果断言；未知名称也必须经过同样的语义边界。
+                    if not (_ACTUAL_ACTION.search(local) or _PAST_EXECUTION.search(local)
+                            or _SUCCEEDED.search(local) or _ASSERTED_OUTCOME.search(after)
+                            or ((name in registered_names or _TOOL_NAME_AFTER.search(after)
+                                 or re.search(r"工具\s*[`*]*\s*$", before))
+                                and (_FOUND.search(after) or _SUCCEEDED.search(local)))):
+                        continue
                     if not (_EXECUTED.search(local) or _FOUND.search(after) or _SUCCEEDED.search(after)):
                         continue
                     kind = "executed"
