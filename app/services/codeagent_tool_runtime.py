@@ -5,7 +5,6 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.core.config import Settings
@@ -162,21 +161,13 @@ def _should_mask_column(column_name: str, tables: list[str], policy: SqlToolPoli
     return any(normalized in _policy_values(policy.masked_fields, table) for table in tables or ["*"])
 
 
-# 在 PostgreSQL 当前事务设置语句超时，限制只读查询占用时间。
-def _apply_statement_timeout(connection: Connection, settings: Settings) -> None:
+def _apply_readonly_transaction(connection: Connection, settings: Settings) -> None:
+    """执行查询前设置 PostgreSQL 只读事务与事务内语句超时。"""
     if connection.dialect.name != "postgresql":
-        return
+        raise RuntimeError("Readonly SQL execution requires PostgreSQL.")
+    connection.exec_driver_sql("SET TRANSACTION READ ONLY")
     timeout_ms = max(1, int(settings.readonly_sql_timeout_seconds or 5)) * 1000
     connection.exec_driver_sql(f"SET LOCAL statement_timeout = {timeout_ms}")
-
-
-# 在 PostgreSQL 下设置只读事务和语句超时；其他数据库连接跳过此步骤。
-def _apply_readonly_transaction(connection: Connection, settings: Settings) -> None:
-    """执行 SQL 前建立 PostgreSQL 侧的只读事务边界；其他数据库直接返回。"""
-    if connection.dialect.name != "postgresql":
-        return
-    connection.exec_driver_sql("SET TRANSACTION READ ONLY")
-    _apply_statement_timeout(connection, settings)
 
 
 # 只使用已绑定的只读引擎，在策略校验和限行后执行查询并脱敏返回值。
@@ -220,11 +211,14 @@ def execute_readonly_sql(
 
     try:
         with runtime.readonly_engine.begin() as connection:
-            # PostgreSQL 下先启用只读事务，再执行规范化 SQL；其他数据库跳过事务设置。
             _apply_readonly_transaction(connection, active_settings)
-            result = connection.execute(text(validation.normalized_sql))
+            result = connection.exec_driver_sql(
+                validation.normalized_sql, execution_options={"no_parameters": True}
+            )
             rows = result.fetchmany(validation.effective_max_rows)
-            raw_rows = [dict(row._mapping) for row in rows]
+            columns = list(result.keys()) if rows else []
+            if len(columns) != len(set(columns)):
+                raise ValueError("SQL result has duplicate column names. Use unique aliases.")
     except Exception as exc:
         return RuntimeToolResult(
             "failed",
@@ -232,14 +226,19 @@ def execute_readonly_sql(
             {"validation": validation_payload, "columns": [], "rows": [], "row_count": 0},
         )
 
+    masked_indexes = set(validation.masked_projection_indexes)
+    masked_columns = [
+        column
+        for index, column in enumerate(columns)
+        if index in masked_indexes or _should_mask_column(column, validation.tables, active_policy)
+    ]
     masked_rows = [
         {
-            field: _mask_value(field, value, force=_should_mask_column(field, validation.tables, active_policy))
-            for field, value in row.items()
+            column: _mask_value(column, value, force=column in masked_columns)
+            for column, value in zip(columns, row, strict=True)
         }
-        for row in raw_rows
+        for row in rows
     ]
-    columns = list(masked_rows[0].keys()) if masked_rows else []
     return RuntimeToolResult(
         "success",
         f"Readonly SQL returned {len(masked_rows)} rows.",
@@ -248,9 +247,7 @@ def execute_readonly_sql(
             "columns": columns,
             "rows": masked_rows,
             "row_count": len(masked_rows),
-            "sensitive_columns_masked": [
-                column for column in columns if _should_mask_column(column, validation.tables, active_policy)
-            ],
+            "sensitive_columns_masked": masked_columns,
         },
     )
 

@@ -4,10 +4,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.db.base import Base
 from app.core.runtime import bind_runtime
 from app.db.models import (
     AgentToolAuditLog,
@@ -22,12 +19,6 @@ pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_mcp_tools import MCPToolResult
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
-
-
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _make_task(db) -> CodeAgentTask:
@@ -77,8 +68,8 @@ def _execute_allowed_call(db, task: CodeAgentTask) -> None:
     )
 
 
-def test_gateway_decision_and_outbox_are_atomic(monkeypatch) -> None:
-    db = _make_test_db()
+def test_gateway_decision_and_outbox_are_atomic(postgres_test_session, monkeypatch) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     real_commit = db.commit
 
@@ -95,8 +86,8 @@ def test_gateway_decision_and_outbox_are_atomic(monkeypatch) -> None:
     assert db.query(CodeAgentToolCall).count() == 0
 
 
-def test_flush_audit_outbox_is_batched_and_idempotent() -> None:
-    db = _make_test_db()
+def test_flush_audit_outbox_is_batched_and_idempotent(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     _execute_allowed_call(db, task)
     pending = db.query(CodeAgentAuditOutbox).filter_by(status="pending").count()
@@ -111,8 +102,8 @@ def test_flush_audit_outbox_is_batched_and_idempotent() -> None:
     assert db.query(CodeAgentAuditOutbox).filter_by(status="published").count() == 2
 
 
-def test_flush_audit_outbox_respects_batch_size() -> None:
-    db = _make_test_db()
+def test_flush_audit_outbox_respects_batch_size(postgres_test_session) -> None:
+    db = postgres_test_session
     now = datetime.now(timezone.utc)
     db.add_all(
         [

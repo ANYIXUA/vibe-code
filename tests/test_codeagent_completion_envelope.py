@@ -139,10 +139,10 @@ def test_untrusted_injection_stays_in_data_role():
     assert 'Completion Envelope V1' in model.messages[1][0]['content']
 
 
-def test_real_waiting_confirmation_does_not_execute_or_complete():
+def test_real_waiting_confirmation_does_not_execute_or_complete(postgres_test_session):
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
     from test_codeagent_agent_runtime import _runtime_context
-    db, task, request, _ = _runtime_context('inspect trace')
+    db, task, request, _ = _runtime_context(postgres_test_session, 'inspect trace')
     task.permission_tags = ['public', 'runtime:read']
     db.commit()
     calls = []

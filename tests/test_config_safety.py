@@ -15,7 +15,7 @@ from app.core.config import Settings
 def _hardened_runtime_settings(**overrides) -> Settings:
     values = {
         "app_env": "test",
-        "database_url_override": "sqlite:///:memory:",
+        "database_url_override": "postgresql+psycopg://app:runtime-test-password@unused/test",
         "jwt_secret_key": "j" * 48,
         "alert_webhook_token": "a" * 48,
         "codeagent_confirmation_secret": "c" * 48,
@@ -465,18 +465,30 @@ def test_production_accepts_generic_model_api_key_for_vllm() -> None:
 
 
 def test_database_url_can_be_overridden_for_local_sandbox(monkeypatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "sqlite:///./codeagent-dev.db")
+    database_url = "postgresql+psycopg://app:runtime-test-password@localhost/codeagent_dev"
+    monkeypatch.setenv("DATABASE_URL", database_url)
 
     settings = Settings()
 
-    assert settings.database_url == "sqlite:///./codeagent-dev.db"
-    assert settings.should_auto_init_db is True
+    assert settings.database_url == database_url
+
+
+@pytest.mark.parametrize(("field", "label"), [
+    ("database_url_override", "DATABASE_URL"),
+    ("readonly_database_url", "READONLY_DATABASE_URL"),
+])
+def test_runtime_rejects_non_postgres_database_urls(field, label):
+    settings = _hardened_runtime_settings(**{field: "mysql+pymysql://app:runtime-test-password@unused/test"})
+
+    with pytest.raises(RuntimeError, match=f"{label} must use PostgreSQL"):
+        settings.validate_runtime_security()
 
 
 def test_readonly_sql_settings_have_safe_defaults() -> None:
-    settings = Settings(readonly_database_url="sqlite:///readonly.db", readonly_sql_max_rows=25)
+    database_url = "postgresql+psycopg://readonly:runtime-test-password@unused/test"
+    settings = Settings(readonly_database_url=database_url, readonly_sql_max_rows=25)
 
-    assert settings.readonly_database_url == "sqlite:///readonly.db"
+    assert settings.readonly_database_url == database_url
     assert settings.readonly_sql_timeout_seconds == 5
     assert settings.readonly_sql_max_rows == 25
     assert settings.sql_tool_policy_path == "config/sql_tool_policy.json"

@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
+from threading import Barrier
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
@@ -39,10 +39,16 @@ def _write_policy(path: Path, buckets: list[dict]) -> None:
     )
 
 
-def _engine(url: str = "sqlite:///:memory:"):
-    engine = create_engine(url, connect_args={"timeout": 10} if url != "sqlite:///:memory:" else {})
-    Base.metadata.create_all(engine)
-    return engine
+@pytest.fixture
+def budget_sessions(postgres_test_engine):
+    Base.metadata.create_all(postgres_test_engine)
+    return sessionmaker(bind=postgres_test_engine, autoflush=False, autocommit=False)
+
+
+@pytest.fixture
+def db(budget_sessions):
+    with budget_sessions() as session:
+        yield session
 
 
 def _task_and_call(db, *, call_id: str = "call-1", tool_name: str = "apply_patch"):
@@ -82,7 +88,7 @@ def _task_and_call(db, *, call_id: str = "call-1", tool_name: str = "apply_patch
     return task, call
 
 
-def test_count_budget_consumes_once_for_same_canonical_tool_call(tmp_path: Path) -> None:
+def test_count_budget_consumes_once_for_same_canonical_tool_call(tmp_path: Path, db) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -97,7 +103,6 @@ def test_count_budget_consumes_once_for_same_canonical_tool_call(tmp_path: Path)
             }
         ],
     )
-    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
     task, call = _task_and_call(db)
 
     first = evaluate_and_consume_budget(
@@ -127,7 +132,7 @@ def test_count_budget_consumes_once_for_same_canonical_tool_call(tmp_path: Path)
     assert db.query(CodeAgentAuditOutbox).filter_by(event_type="budget_consumed").count() == 1
 
 
-def test_seconds_budget_uses_configured_pre_execution_reservation(tmp_path: Path) -> None:
+def test_seconds_budget_uses_configured_pre_execution_reservation(tmp_path: Path, db) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -142,7 +147,6 @@ def test_seconds_budget_uses_configured_pre_execution_reservation(tmp_path: Path
             }
         ],
     )
-    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
     task, call = _task_and_call(db, tool_name="run_test")
 
     check = evaluate_and_consume_budget(
@@ -161,7 +165,7 @@ def test_seconds_budget_uses_configured_pre_execution_reservation(tmp_path: Path
     assert record.amount == 30
 
 
-def test_hard_limit_denies_without_creating_second_record(tmp_path: Path) -> None:
+def test_hard_limit_denies_without_creating_second_record(tmp_path: Path, db) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -176,7 +180,6 @@ def test_hard_limit_denies_without_creating_second_record(tmp_path: Path) -> Non
             }
         ],
     )
-    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
     task, first_call = _task_and_call(db, call_id="call-1")
     evaluate_and_consume_budget(db, tenant_id=task.tenant_id, task_id=task.id, tool_call=first_call, tool_name="apply_patch", path=policy_path)
     db.commit()
@@ -193,7 +196,7 @@ def test_hard_limit_denies_without_creating_second_record(tmp_path: Path) -> Non
     assert db.query(CodeAgentAuditOutbox).filter_by(event_type="budget_exceeded").count() == 1
 
 
-def test_require_approval_consumes_once_after_explicit_overage_approval(tmp_path: Path) -> None:
+def test_require_approval_consumes_once_after_explicit_overage_approval(tmp_path: Path, db) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -208,7 +211,6 @@ def test_require_approval_consumes_once_after_explicit_overage_approval(tmp_path
             }
         ],
     )
-    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
     task, first_call = _task_and_call(db, call_id="call-1", tool_name="run_test")
     evaluate_and_consume_budget(db, tenant_id=task.tenant_id, task_id=task.id, tool_call=first_call, tool_name="run_test", path=policy_path)
     db.commit()
@@ -226,7 +228,7 @@ def test_require_approval_consumes_once_after_explicit_overage_approval(tmp_path
     assert db.query(CodeAgentAuditOutbox).filter_by(event_type="budget_approved").count() == 1
 
 
-def test_approval_does_not_cover_a_newly_exceeded_bucket(tmp_path: Path) -> None:
+def test_approval_does_not_cover_a_newly_exceeded_bucket(tmp_path: Path, db) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -242,7 +244,6 @@ def test_approval_does_not_cover_a_newly_exceeded_bucket(tmp_path: Path) -> None
             for name in ("bucket-a", "bucket-b")
         ],
     )
-    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
     task, first_call = _task_and_call(db, call_id="call-1", tool_name="run_test")
     evaluate_and_consume_budget(db, tenant_id=task.tenant_id, task_id=task.id, tool_call=first_call, tool_name="run_test", path=policy_path)
     db.commit()
@@ -265,7 +266,7 @@ def test_approval_does_not_cover_a_newly_exceeded_bucket(tmp_path: Path) -> None
     assert db.query(CodeAgentBudgetRecord).count() == 2
 
 
-def test_rolling_window_ignores_expired_records(tmp_path: Path) -> None:
+def test_rolling_window_ignores_expired_records(tmp_path: Path, db) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -280,7 +281,6 @@ def test_rolling_window_ignores_expired_records(tmp_path: Path) -> None:
             }
         ],
     )
-    db = sessionmaker(bind=_engine(), autoflush=False, autocommit=False)()
     task, old_call = _task_and_call(db, call_id="old", tool_name="run_test")
     db.add(
         CodeAgentBudgetRecord(
@@ -312,7 +312,7 @@ def test_rolling_window_ignores_expired_records(tmp_path: Path) -> None:
     assert check.usages[0].used == 0
 
 
-def test_concurrent_calls_cannot_both_cross_one_count_limit(tmp_path: Path) -> None:
+def test_concurrent_calls_cannot_both_cross_one_count_limit(tmp_path: Path, budget_sessions) -> None:
     policy_path = tmp_path / "budget.json"
     _write_policy(
         policy_path,
@@ -327,30 +327,27 @@ def test_concurrent_calls_cannot_both_cross_one_count_limit(tmp_path: Path) -> N
             }
         ],
     )
-    engine = _engine(f"sqlite:///{tmp_path / 'budget.db'}")
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    setup = factory()
-    task, first = _task_and_call(setup, call_id="call-a", tool_name="run_test")
-    _, second = _task_and_call(setup, call_id="call-b", tool_name="run_test")
-    task_id, tenant_id, first_id, second_id = task.id, task.tenant_id, first.id, second.id
-    setup.close()
+    with budget_sessions() as setup:
+        task, first = _task_and_call(setup, call_id="call-a", tool_name="run_test")
+        _, second = _task_and_call(setup, call_id="call-b", tool_name="run_test")
+        task_id, tenant_id, first_id, second_id = task.id, task.tenant_id, first.id, second.id
+
+    start = Barrier(2)
 
     def consume(call_db_id: str) -> bool:
-        db = factory()
-        try:
+        with budget_sessions() as db:
             call = db.query(CodeAgentToolCall).filter_by(id=call_db_id).one()
+            start.wait(timeout=5)
             check = evaluate_and_consume_budget(db, tenant_id=tenant_id, task_id=task_id, tool_call=call, tool_name="run_test", path=policy_path)
             db.commit()
             return check.allowed
-        finally:
-            db.close()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         outcomes = list(pool.map(consume, [first_id, second_id]))
 
-    verify = factory()
     assert sorted(outcomes) == [False, True]
-    assert verify.query(CodeAgentBudgetRecord).count() == 1
+    with budget_sessions() as db:
+        assert db.query(CodeAgentBudgetRecord).count() == 1
 
 
 def test_invalid_or_missing_budget_policy_fails_closed(tmp_path: Path) -> None:

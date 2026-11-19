@@ -11,12 +11,11 @@ from app.services.codeagent_agent_runtime import AgentRuntime
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.task_queue import CodeAgentQueueMessage
 from test_codeagent_durable_execution import durable_task, ScriptedModel, SourceProvider, model_tool, model_finish
-from test_state_transition_retry import _make_test_db, _make_task
+from test_state_transition_retry import _make_task, db, state_sessions
 
 
 @pytest.mark.parametrize('terminal', ['failed', 'completed', 'cancelled'])
-def test_terminal_task_cannot_be_reopened_by_transition_caller(terminal):
-    db = _make_test_db()
+def test_terminal_task_cannot_be_reopened_by_transition_caller(db, terminal):
     task = _make_task(db, status=terminal)
     with pytest.raises((ValueError, persistence.TaskStateConflict)):
         persistence.transition_codeagent_task(db, task.id, expected_version=0,
@@ -46,8 +45,7 @@ def test_stale_recovery_respects_retry_budget(bound_test_runtime, monkeypatch):
     assert sent == []
 
 
-def test_live_lease_wins_over_old_updated_at(bound_test_runtime):
-    db = _make_test_db()
+def test_live_lease_wins_over_old_updated_at(db, bound_test_runtime):
     task = _make_task(db, status='running')
     task.updated_at = persistence.utc_now() - timedelta(days=1)
     task.lease_expires_at = persistence.utc_now() + timedelta(minutes=1)
@@ -55,8 +53,7 @@ def test_live_lease_wins_over_old_updated_at(bound_test_runtime):
     assert persistence.list_stale_running_tasks(db, 30, 10) == []
 
 
-def test_heartbeat_is_claim_bound_and_does_not_change_task_version(bound_test_runtime):
-    db = _make_test_db()
+def test_heartbeat_is_claim_bound_and_does_not_change_task_version(db, bound_test_runtime):
     task = _make_task(db, status='running')
     task.execution_claim_id = 'current-owner'
     db.commit()
@@ -70,8 +67,7 @@ def test_heartbeat_is_claim_bound_and_does_not_change_task_version(bound_test_ru
 
 
 @pytest.mark.parametrize('initial', ['queued', 'waiting_confirmation'])
-def test_idle_task_cancel_is_terminal_and_idempotent(initial):
-    db = _make_test_db()
+def test_idle_task_cancel_is_terminal_and_idempotent(db, initial):
     task = _make_task(db, status=initial)
     cancel = getattr(persistence, 'request_codeagent_task_cancel', None)
     assert callable(cancel), 'task cancellation must persist an intent'
@@ -158,31 +154,33 @@ def test_expired_worker_cannot_call_model_or_save_progress(durable_task):
     assert result.stop_reason == 'execution_claim_lost'
 
 
-def test_heartbeat_uses_independent_session_and_stops_after_claim_replacement(tmp_path, bound_test_runtime):
+def test_heartbeat_uses_independent_session_and_stops_after_claim_replacement(bound_test_runtime, monkeypatch):
     import threading
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
     from app.workers import codeagent_worker as worker
-    engine = create_engine(f"sqlite:///{tmp_path / 'heartbeat.sqlite3'}")
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine)
-    with factory() as db:
+
+    Base.metadata.create_all(bound_test_runtime.engine)
+    with bound_test_runtime.session_factory() as db:
         task = _make_task(db, status='running')
         task.execution_claim_id = 'owner-a'
         db.commit()
         task_id = task.id
     observed = threading.Event()
-    def sessions():
-        observed.set()
-        return factory()
-    runtime = replace(bound_test_runtime, engine=engine, session_factory=sessions)
-    with bind_runtime(runtime):
-        heartbeat = worker._TaskHeartbeat(task_id, 'owner-a')
-        heartbeat.seconds = 0.3
-        heartbeat.thread.start()
-        assert observed.wait(2)
+
+    def renew(db, *args):
+        renewed = persistence.renew_codeagent_task_lease(db, *args)
+        if renewed:
+            observed.set()
+        return renewed
+
+    monkeypatch.setattr(worker, 'renew_codeagent_task_lease', renew)
+    heartbeat = worker._TaskHeartbeat(task_id, 'owner-a')
+    heartbeat.seconds = 0.3
+    heartbeat.thread.start()
+    try:
+        assert observed.wait(5)
+    finally:
         heartbeat.close()
-    with factory() as db:
+    with bound_test_runtime.session_factory() as db:
         task = db.get(CodeAgentTask, task_id)
         assert task.heartbeat_at is not None
         task.execution_claim_id = 'owner-b'
@@ -192,7 +190,6 @@ def test_heartbeat_uses_independent_session_and_stops_after_claim_replacement(tm
         db.refresh(task)
         assert task.heartbeat_at == old
     assert not heartbeat.thread.is_alive()
-    engine.dispose()
 
 
 def test_worker_cancel_during_model_has_complete_event_history(bound_test_runtime, monkeypatch):

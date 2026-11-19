@@ -1,8 +1,5 @@
 import pytest
-pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 from fastapi import HTTPException
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.api.routes.code_agent import (
     ReadonlySqlExecutionRequest,
@@ -10,17 +7,13 @@ from app.api.routes.code_agent import (
     execute_sql_tool_request,
     list_tools,
 )
-from app.db.base import Base
 
 
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
-def test_auditor_cannot_execute_readonly_sql_tool() -> None:
-    db = _make_test_db()
+def test_auditor_cannot_execute_readonly_sql_tool(postgres_test_session) -> None:
+    db = postgres_test_session
     payload = ReadonlySqlExecutionRequest(sql="select 1", human_confirmed=True)
 
     with pytest.raises(HTTPException) as exc:

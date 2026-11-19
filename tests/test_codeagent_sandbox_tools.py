@@ -5,10 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.db.base import Base
 from app.db.models import CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, ChatSession
 from app.services.codeagent_mcp_tools import (
     CODEAGENT_EXECUTION_CONTEXT_KEY,
@@ -316,11 +313,10 @@ def test_registered_coding_tools_are_closed_schema_and_write_tools_are_t3() -> N
 def test_sandbox_block_is_persisted_without_internal_context_leak(
     tmp_path: Path,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
     _, _, executor, manager, _ = _executor(tmp_path)
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()

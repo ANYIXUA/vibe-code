@@ -18,11 +18,11 @@ from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 import pytest
 from redis import Redis
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
-from sqlalchemy.orm import sessionmaker
 
 from app.core.runtime import bind_runtime
 from app.db.base import Base
@@ -84,12 +84,10 @@ def test_stream_retention_without_consumer_group_preserves_everything(bound_test
     assert client.xlen(stream) == 1
 
 
-# 在真实数据库上复用现有断言，避免复制整套 SQLite 测试。
-# 此测试自行创建 SQLite 引擎，必须排除，不能算作 PostgreSQL 覆盖。
-_EXCLUDED = {"test_confirmation_dispatch_failure_preserves_approval_token_and_waiting_state"}
+# 复用 PostgreSQL 回归断言，并在需要队列的测试中绑定 Redis。
 for _module in (checkpoint_tests, effect_tests, reconciliation_tests, atomicity_tests, dispatch_tests):
     for _name, _value in vars(_module).items():
-        if _name.startswith("test_") and callable(_value) and _name not in _EXCLUDED:
+        if _name.startswith("test_") and callable(_value):
             globals()[_name] = _value
 
 for _name, _value in vars(model_boundary_tests).items():
@@ -109,7 +107,7 @@ def model_db(bound_test_runtime):
     yield bound_test_runtime.session_factory
 
 
-def _service_urls():
+def _acceptance_redis_url():
     pg_value = os.getenv("VIBE_TEST_POSTGRES_URL", "")
     redis_value = os.getenv("VIBE_TEST_REDIS_URL", "")
     if not pg_value or not redis_value:
@@ -122,52 +120,29 @@ def _service_urls():
         pytest.fail("PostgreSQL acceptance requires a loopback durable_test_ database without URL options")
     if redis_url.scheme != "redis" or redis_url.hostname not in loopback or redis_url.query:
         pytest.fail("Redis acceptance requires a loopback redis:// URL without options")
-    return pg.set(drivername="postgresql+psycopg"), redis_value
+    return redis_value
 
 
 @pytest.fixture
-def bound_test_runtime(make_test_runtime):
-    pg_url, redis_url = _service_urls()
-    original = make_test_runtime()
+def bound_test_runtime(request):
+    redis_url = _acceptance_redis_url()
+    original = request.getfixturevalue("make_test_runtime")()
     namespace = "durable_test_" + uuid4().hex
-    options = "-cstatement_timeout=20000 -clock_timeout=8000"
-    admin = sa.create_engine(pg_url, connect_args={"connect_timeout": 5, "options": options})
-    scoped_url = pg_url.update_query_dict({
-        "connect_timeout": "5", "options": f"{options} -csearch_path={namespace}",
-    })
-    engine = sa.create_engine(scoped_url, pool_pre_ping=True)
     client = Redis.from_url(redis_url, decode_responses=True, socket_connect_timeout=3, socket_timeout=3)
-    runtime = replace(original, engine=engine,
-        session_factory=sessionmaker(bind=engine, autoflush=False, autocommit=False),
-        redis_client=client, settings=original.settings.model_copy(update={
-            "database_url_override": scoped_url.render_as_string(hide_password=False),
-            "redis_codeagent_stream": namespace + ":stream",
-            "redis_codeagent_group": namespace + ":workers",
-            "redis_stream_block_milliseconds": 20,
-        }))
-    created = False
+    runtime = replace(original, redis_client=client, settings=original.settings.model_copy(update={
+        "redis_codeagent_stream": namespace + ":stream",
+        "redis_codeagent_group": namespace + ":workers",
+        "redis_stream_block_milliseconds": 20,
+    }))
     try:
         assert client.ping()
-        with admin.begin() as connection:
-            connection.execute(sa.schema.CreateSchema(namespace))
-        created = True
         with bind_runtime(runtime):
             try:
                 yield runtime
             finally:
-                try:
-                    client.delete(runtime.settings.redis_codeagent_stream)
-                finally:
-                    runtime.close()
+                client.delete(runtime.settings.redis_codeagent_stream)
     finally:
-        engine.dispose()
-        client.close()
-        try:
-            if created:
-                with admin.begin() as connection:
-                    connection.execute(sa.schema.DropSchema(namespace, cascade=True))
-        finally:
-            admin.dispose()
+        runtime.close()
 
 
 def test_postgres_full_history_and_durable_migration_preserve_old_records(bound_test_runtime, monkeypatch):
@@ -177,6 +152,7 @@ def test_postgres_full_history_and_durable_migration_preserve_old_records(bound_
     root = Path(__file__).resolve().parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "alembic"))
+    head_revision = ScriptDirectory.from_config(config).get_current_head()
     command.upgrade(config, "20260811_0009")
     # 按历史表结构写入初始数据：当前 ORM 包含后续迁移才添加的字段。
     task_id, session_id = str(uuid4()), str(uuid4())
@@ -208,7 +184,7 @@ def test_postgres_full_history_and_durable_migration_preserve_old_records(bound_
         connection.execute(sa.text("INSERT INTO model_quota_buckets VALUES ('legacy-quota')"))
     command.upgrade(config, "head")
     with runtime.engine.begin() as connection:
-        assert connection.scalar(sa.text("SELECT version_num FROM alembic_version")) == "20261113_0014"
+        assert connection.scalar(sa.text("SELECT version_num FROM alembic_version")) == head_revision
         assert connection.scalar(sa.text('SELECT legacy_payload FROM model_calls')) == 'preserved'
         assert connection.scalar(sa.text('SELECT count(*) FROM usage_records')) == 1
         assert connection.scalar(sa.text('SELECT legacy_key FROM model_quota_buckets')) == 'legacy-quota'

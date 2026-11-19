@@ -6,7 +6,6 @@ import getpass
 from app.core.config import load_settings
 from app.core.logging import setup_logging
 from app.core.runtime import bind_runtime, create_runtime_resources
-from app.db.session import init_db
 from app.services.users import upsert_user_account
 
 
@@ -30,8 +29,6 @@ def main() -> None:
     runtime = create_runtime_resources(settings)
     try:
         with bind_runtime(runtime):
-            if runtime.settings.should_auto_init_db:
-                init_db()
             db = runtime.session_factory()
             try:
                 user = upsert_user_account(

@@ -171,7 +171,7 @@ Worker 先解析文件，提取带原文位置的片段。只上传文件时生�
 - `POST /code-agent/tools/readonly-sql/validate`
 - `POST /code-agent/tools/readonly-sql/execute`
 
-只读 SQL 的字符串验证会拒绝注释、多语句、DML/DDL 并强制 LIMIT，但它只是边界防护。生产 `READONLY_DATABASE_URL` 必须使用独立 PostgreSQL 只读角色；不得与应用主账号相同。
+只读 SQL 使用 SQLGlot 的 PostgreSQL 方言解析单条 SELECT，检查各子句引用的表和列，并限制最外层 LIMIT。解析失败、字段来源不明确和不支持的查询语法会被拒绝。`READONLY_DATABASE_URL` 只接受 PostgreSQL DSN，生产环境必须使用独立只读角色。
 
 ## 典型错误
 

@@ -8,7 +8,7 @@ import unicodedata
 from typing import TYPE_CHECKING, Callable, Literal, TypedDict
 
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import cast, func, select
+from sqlalchemy import cast
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
@@ -56,10 +56,7 @@ class EntityMemoryService:
                 CodeAgentTask.is_deleted.is_(False), ChatSession.is_deleted.is_(False))
         if user is None:
             return query.filter(False)
-        if self.db.get_bind().dialect.name == "postgresql":
-            return query.filter(CodeAgentUserEntityMemory.permission_tags.op("<@")(cast(tags, JSONB)))
-        required = func.json_each(CodeAgentUserEntityMemory.permission_tags).table_valued("value")
-        return query.filter(~select(1).select_from(required).where(required.c.value.not_in(tags)).exists())
+        return query.filter(CodeAgentUserEntityMemory.permission_tags.op("<@")(cast(tags, JSONB)))
 
     def prepare(self, request: AgentRunRequest, extract_json: Callable | None) -> tuple[list[EntityMemoryEntry], list[EntityMention]]:
         rows = self.visible(request).order_by(CodeAgentUserEntityMemory.last_seen_at.desc(),

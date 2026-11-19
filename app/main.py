@@ -20,7 +20,6 @@ from app.core.runtime import (
     create_runtime_resources,
     get_runtime,
 )
-from app.db.session import init_db
 from app.services.users import ensure_development_demo_user
 
 
@@ -54,9 +53,6 @@ def create_app(
                 active_app.state.runtime_routes_configured = True
             with bind_runtime(runtime):
                 active_app.state.runtime = runtime
-                if runtime.settings.should_auto_init_db:
-                    # 只有配置允许的本地 SQLite 自动初始化；生产迁移由启动编排执行。
-                    init_db()
                 if runtime.settings.auth_bootstrap_enabled:
                     db = runtime.session_factory()
                     try:

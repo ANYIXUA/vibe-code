@@ -1,7 +1,8 @@
 """服务入口不得在 Alembic 迁移之前创建 PostgreSQL 表。"""
 from types import SimpleNamespace
 
-from sqlalchemy import create_engine, create_mock_engine, inspect
+import pytest
+from sqlalchemy import create_mock_engine
 
 from app.cli import create_user
 from app.workers import codeagent_worker
@@ -20,24 +21,15 @@ def run_worker_once(monkeypatch, runtime):
     codeagent_worker.worker_main(resources=runtime)
 
 
-def test_postgres_worker_startup_emits_no_schema_ddl(monkeypatch, bound_test_runtime):
+@pytest.mark.parametrize("app_env", ["development", "test"])
+def test_postgres_worker_startup_emits_no_schema_ddl(monkeypatch, bound_test_runtime, app_env):
     statements = []
     engine = create_mock_engine('postgresql+psycopg://', lambda sql, *a, **k: statements.append(sql))
     settings = bound_test_runtime.settings.model_copy(update={
+        'app_env': app_env,
         'database_url_override': 'postgresql+psycopg://startup:startup-test-password@unused/startup'})
     run_worker_once(monkeypatch, runtime_for(settings, engine))
     assert not statements, 'Worker created tables before the API migration could run'
-
-
-def test_sqlite_development_worker_still_initializes_local_schema(monkeypatch, bound_test_runtime):
-    engine = create_engine('sqlite:///:memory:')
-    try:
-        settings = bound_test_runtime.settings.model_copy(update={
-            'app_env': 'development', 'database_url_override': 'sqlite:///:memory:'})
-        run_worker_once(monkeypatch, runtime_for(settings, engine))
-        assert {'codeagent_tasks', 'codeagent_model_calls'} <= set(inspect(engine).get_table_names())
-    finally:
-        engine.dispose()
 
 
 def test_postgres_user_cli_does_not_create_future_tables(monkeypatch, bound_test_runtime):

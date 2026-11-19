@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, text
+from sqlalchemy import event, text
 
 from app.core.config import Settings
 from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources
@@ -17,10 +17,12 @@ def test_readonly_sql_execution_requires_readonly_database_url(make_test_runtime
     assert "READONLY_DATABASE_URL" in result.summary
 
 
-def test_readonly_sql_execution_uses_readonly_dsn_max_rows_and_masking(tmp_path) -> None:
-    db_path = tmp_path / "readonly.db"
-    engine = create_engine(f"sqlite:///{db_path}")
-    with engine.begin() as connection:
+def test_readonly_sql_execution_uses_readonly_dsn_max_rows_and_masking(
+    postgres_test_engine,
+    postgres_test_url,
+) -> None:
+    with postgres_test_engine.begin() as connection:
+        schema = connection.scalar(text("SELECT current_schema()"))
         connection.execute(text("create table customers (id integer, email text, username text)"))
         connection.execute(
             text(
@@ -31,21 +33,34 @@ def test_readonly_sql_execution_uses_readonly_dsn_max_rows_and_masking(tmp_path)
             )
         )
 
+    table = f"{schema}.customers"
     policy = SqlToolPolicy(
-        allowed_tables=["customers"],
+        allowed_tables=[table],
         blocked_tables=[],
-        allowed_fields={"customers": ["id", "email", "username"]},
+        allowed_fields={table: ["id", "email", "username"]},
         blocked_fields={},
-        masked_fields={"customers": ["email"]},
+        masked_fields={table: ["email"]},
         allow_select_star_tables=[],
     )
-    settings = Settings(readonly_database_url=f"sqlite:///{db_path}", readonly_sql_max_rows=2)
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        database_url_override=postgres_test_url,
+        readonly_database_url=postgres_test_url,
+        readonly_sql_max_rows=2,
+    )
 
     runtime = create_runtime_resources(settings)
+
+    @event.listens_for(runtime.engine, "engine_connect")
+    def reject_primary_connection(_connection) -> None:
+        raise AssertionError("Readonly SQL execution must use the separate readonly engine.")
+
     try:
         with bind_runtime(runtime):
             result = execute_readonly_sql(
-                "select id, email, username from customers limit 99",
+                "select c.id, lower(c.address) as contact, c.username, 'a  :status' as label "
+                f"from (select id, email as address, username from {table}) c order by c.id limit 99",
                 max_rows=10,
                 settings=settings,
                 policy=policy,
@@ -55,7 +70,9 @@ def test_readonly_sql_execution_uses_readonly_dsn_max_rows_and_masking(tmp_path)
 
     assert result.status == "success"
     assert result.data["row_count"] == 2
-    assert result.data["rows"][0]["email"] == "al***om"
+    assert result.data["rows"][0]["contact"] == "al***om"
+    assert result.data["rows"][0]["label"] == "a  :status"
+    assert result.data["sensitive_columns_masked"] == ["contact"]
     assert result.data["validation"]["effective_max_rows"] == 2
     assert result.data["validation"]["normalized_sql"].endswith("LIMIT 2")
 
@@ -72,7 +89,7 @@ def test_readonly_sql_execution_blocks_settings_that_do_not_match_bound_engine()
         def close(self) -> None:
             pass
 
-    bound_settings = Settings(readonly_database_url="sqlite:///:memory:")
+    bound_settings = Settings(readonly_database_url="postgresql+psycopg://readonly@postgres/readonly")
     runtime = RuntimeResources(
         settings=bound_settings,
         engine=UnexpectedEngine(),  # type: ignore[arg-type]
@@ -85,7 +102,7 @@ def test_readonly_sql_execution_blocks_settings_that_do_not_match_bound_engine()
         with bind_runtime(runtime):
             result = execute_readonly_sql(
                 "select id from user_accounts",
-                settings=Settings(readonly_database_url="sqlite:///different.db"),
+                settings=Settings(readonly_database_url="postgresql+psycopg://readonly@postgres/different"),
             )
     finally:
         runtime.close()

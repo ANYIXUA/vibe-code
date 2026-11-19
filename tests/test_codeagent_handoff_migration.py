@@ -17,9 +17,8 @@ def migration(connection):
     return module
 
 
-def test_handoff_migration_preserves_tasks_and_protects_accounting_history():
-    engine = sa.create_engine('sqlite:///:memory:')
-    with engine.begin() as connection:
+def test_handoff_migration_preserves_tasks_and_protects_accounting_history(postgres_test_engine):
+    with postgres_test_engine.begin() as connection:
         connection.execute(sa.text('CREATE TABLE codeagent_tasks (id VARCHAR(36) PRIMARY KEY, status VARCHAR(32))'))
         connection.execute(sa.text("INSERT INTO codeagent_tasks VALUES ('existing', 'running')"))
         module = migration(connection)
@@ -40,10 +39,8 @@ def test_handoff_migration_preserves_tasks_and_protects_accounting_history():
         assert 'codeagent_model_calls' not in sa.inspect(connection).get_table_names()
 
 
-def test_handoff_migration_preserves_other_modules_model_ledger():
-    engine = sa.create_engine('sqlite:///:memory:')
-    with engine.begin() as connection:
-        connection.execute(sa.text('PRAGMA foreign_keys=ON'))
+def test_handoff_migration_preserves_other_modules_model_ledger(postgres_test_engine):
+    with postgres_test_engine.begin() as connection:
         connection.execute(sa.text('CREATE TABLE codeagent_tasks (id VARCHAR(36) PRIMARY KEY, status VARCHAR(32))'))
         connection.execute(sa.text('CREATE TABLE model_calls (id VARCHAR(36) PRIMARY KEY, legacy_payload TEXT)'))
         connection.execute(sa.text("INSERT INTO model_calls VALUES ('legacy-call', 'preserved')"))

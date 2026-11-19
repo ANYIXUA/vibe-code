@@ -7,8 +7,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
 from app.core.config import Settings
@@ -68,10 +66,11 @@ class RecordingGraph:
         return state
 
 
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+@pytest.fixture
+def db(bound_test_runtime):
+    Base.metadata.create_all(bound_test_runtime.engine)
+    with bound_test_runtime.session_factory() as session:
+        yield session
 
 
 def _make_task(
@@ -126,8 +125,7 @@ def _request(
     )
 
 
-def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
-    db = _make_test_db()
+def test_allowed_call_persists_decision_outbox_and_mcp_result(db) -> None:
     task = _make_task(db)
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -156,9 +154,9 @@ def test_allowed_call_persists_decision_outbox_and_mcp_result() -> None:
 
 
 def test_unavailable_policy_returns_safe_denial_without_executing_tool(
+    db,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    db = _make_test_db()
     task = _make_task(db)
     fake_mcp = FakeMCP()
     monkeypatch.setattr(
@@ -177,8 +175,7 @@ def test_unavailable_policy_returns_safe_denial_without_executing_tool(
     assert fake_mcp.calls == []
 
 
-def test_role_agent_denial_returns_permission_denied_without_calling_mcp() -> None:
-    db = _make_test_db()
+def test_role_agent_denial_returns_permission_denied_without_calling_mcp(db) -> None:
     task = _make_task(db)
     task.agent_name = "sql_analyst"
     db.commit()
@@ -197,6 +194,7 @@ def test_role_agent_denial_returns_permission_denied_without_calling_mcp() -> No
 
 
 def test_default_gateway_refreshes_deleted_and_repaired_rbac_policy(
+    db,
     bound_test_runtime,
     tmp_path: Path,
 ) -> None:
@@ -208,7 +206,6 @@ def test_default_gateway_refreshes_deleted_and_repaired_rbac_policy(
         update={"rbac_policy_path": str(policy_path)}
     )
     runtime = replace(bound_test_runtime, settings=settings)
-    db = _make_test_db()
     task = _make_task(db)
     fake_mcp = FakeMCP()
     clear_rbac_policy_cache()
@@ -244,6 +241,7 @@ def test_default_gateway_refreshes_deleted_and_repaired_rbac_policy(
 
 
 def test_default_gateway_does_not_reuse_decision_cache_after_policy_version_changes(
+    db,
     bound_test_runtime,
     tmp_path: Path,
 ) -> None:
@@ -255,7 +253,6 @@ def test_default_gateway_does_not_reuse_decision_cache_after_policy_version_chan
         update={"rbac_policy_path": str(policy_path)}
     )
     runtime = replace(bound_test_runtime, settings=settings)
-    db = _make_test_db()
     task = _make_task(db)
     request = _request(task)
     clear_rbac_policy_cache()
@@ -273,6 +270,7 @@ def test_default_gateway_does_not_reuse_decision_cache_after_policy_version_chan
 
 
 def test_default_gateway_blocks_when_opencode_dependency_revokes_rbac_agent(
+    db,
     bound_test_runtime,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -291,7 +289,6 @@ def test_default_gateway_blocks_when_opencode_dependency_revokes_rbac_agent(
         update={"rbac_policy_path": str(rbac_path)}
     )
     runtime = replace(bound_test_runtime, settings=settings)
-    db = _make_test_db()
     task = _make_task(db)
     task.agent_name = "debugger"
     db.commit()
@@ -337,6 +334,7 @@ def test_default_gateway_blocks_when_opencode_dependency_revokes_rbac_agent(
 
 
 def test_default_gateway_blocks_non_utf8_opencode_dependency_without_leaking(
+    db,
     bound_test_runtime,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -351,7 +349,6 @@ def test_default_gateway_blocks_non_utf8_opencode_dependency_without_leaking(
         update={"rbac_policy_path": str(rbac_path)}
     )
     runtime = replace(bound_test_runtime, settings=settings)
-    db = _make_test_db()
     task = _make_task(db)
     fake_mcp = FakeMCP()
     clear_opencode_project_config_cache()
@@ -380,8 +377,7 @@ def test_default_gateway_blocks_non_utf8_opencode_dependency_without_leaking(
     assert fake_mcp.calls == [("search_code", {"query": "planner"})]
 
 
-def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:
-    db = _make_test_db()
+def test_sandbox_call_receives_binding_from_persisted_task_only(db) -> None:
     task = _make_task(db)
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -407,8 +403,7 @@ def test_sandbox_call_receives_binding_from_persisted_task_only() -> None:
     assert "__codeagent_execution_context" not in str(outbox.payload)
 
 
-def test_invalid_handler_arguments_remain_specific_on_ledger_replay() -> None:
-    db = _make_test_db()
+def test_invalid_handler_arguments_remain_specific_on_ledger_replay(db) -> None:
     task = _make_task(db)
     gateway = ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool)
     request = _request(
@@ -430,9 +425,9 @@ def test_invalid_handler_arguments_remain_specific_on_ledger_replay() -> None:
 
 
 def test_deepresearch_without_scopes_passes_gateway_and_reaches_handler_inference(
+    db,
     monkeypatch,
 ) -> None:
-    db = _make_test_db()
     task = _make_task(db)
     graph = RecordingGraph()
     monkeypatch.setattr(
@@ -459,10 +454,10 @@ def test_deepresearch_without_scopes_passes_gateway_and_reaches_handler_inferenc
 
 
 def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(
+    db,
     monkeypatch,
     bound_test_runtime,
 ) -> None:
-    db = _make_test_db()
     task = _make_task(db)
     def large_sensitive_result(tool_name, arguments):
         return MCPToolResult(
@@ -502,8 +497,7 @@ def test_gateway_redacts_and_bounds_result_before_ledger_and_audit(
     assert ledger.result_summary["result_truncated"] is True
 
 
-def test_cached_decision_keeps_each_public_tool_call_id() -> None:
-    db = _make_test_db()
+def test_cached_decision_keeps_each_public_tool_call_id(db) -> None:
     task = _make_task(db)
     gateway = ToolPolicyGateway(db=db, mcp_call=FakeMCP())
 
@@ -514,8 +508,7 @@ def test_cached_decision_keeps_each_public_tool_call_id() -> None:
     assert second.tool_call_id == "call-b"
 
 
-def test_denied_call_never_reaches_mcp() -> None:
-    db = _make_test_db()
+def test_denied_call_never_reaches_mcp(db) -> None:
     task = _make_task(db, permission_tags=["public", "database:read"])
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -534,8 +527,7 @@ def test_denied_call_never_reaches_mcp() -> None:
     assert db.query(CodeAgentToolCall).one().status == "denied"
 
 
-def test_ask_call_waits_for_confirmation_without_reaching_mcp() -> None:
-    db = _make_test_db()
+def test_ask_call_waits_for_confirmation_without_reaching_mcp(db) -> None:
     task = _make_task(db, permission_tags=["public", "runtime:read"])
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -555,8 +547,7 @@ def test_ask_call_waits_for_confirmation_without_reaching_mcp() -> None:
     assert db.query(CodeAgentToolCall).one().status == "waiting_confirmation"
 
 
-def test_valid_confirmation_releases_waiting_call_once() -> None:
-    db = _make_test_db()
+def test_valid_confirmation_releases_waiting_call_once(db) -> None:
     task = _make_task(db, permission_tags=["public", "runtime:read"])
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(
@@ -581,8 +572,7 @@ def test_valid_confirmation_releases_waiting_call_once() -> None:
     assert fake_mcp.calls == [("log_query", {"trace_id": "trace-1", "limit": 20})]
 
 
-def test_repeated_succeeded_call_returns_ledger_result_without_second_mcp_call() -> None:
-    db = _make_test_db()
+def test_repeated_succeeded_call_returns_ledger_result_without_second_mcp_call(db) -> None:
     task = _make_task(db)
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -596,39 +586,30 @@ def test_repeated_succeeded_call_returns_ledger_result_without_second_mcp_call()
     assert len(fake_mcp.calls) == 1
 
 
-def test_two_gateways_competing_for_execution_call_mcp_once(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-    bound_test_runtime,
-) -> None:
-    engine = create_engine(
-        f"sqlite:///{tmp_path / 'tool-claim.sqlite3'}",
-        connect_args={"check_same_thread": False, "timeout": 30},
-    )
-    Base.metadata.create_all(bind=engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    setup = factory()
-    task = _make_task(setup)
-    request = _request(task)
-    decision = ToolPolicyGateway(db=setup, mcp_call=FakeMCP()).decide(request)
-    normalized, arguments_hash = tool_gateway_module._canonical_arguments(request.arguments)
-    create_or_get_tool_call(
-        setup,
-        ToolCallCreateRequest(
-            tenant_id=task.tenant_id,
-            task_id=task.id,
-            session_id=task.session_id,
-            tool_call_id=request.tool_call_id,
-            requested_by=task.requested_by,
-            agent_name=task.agent_name,
-            tool_name=request.tool_name,
-            permission_tags=list(task.permission_tags),
-            normalized_arguments=normalized,
-            policy_version=decision.policy_version,
-            permission_action="allow",
-        ),
-        arguments_hash,
-    )
+def test_two_gateways_competing_for_execution_call_mcp_once(bound_test_runtime) -> None:
+    Base.metadata.create_all(bound_test_runtime.engine)
+    with bound_test_runtime.session_factory() as setup:
+        task = _make_task(setup)
+        request = _request(task)
+        decision = ToolPolicyGateway(db=setup, mcp_call=FakeMCP()).decide(request)
+        normalized, arguments_hash = tool_gateway_module._canonical_arguments(request.arguments)
+        create_or_get_tool_call(
+            setup,
+            ToolCallCreateRequest(
+                tenant_id=task.tenant_id,
+                task_id=task.id,
+                session_id=task.session_id,
+                tool_call_id=request.tool_call_id,
+                requested_by=task.requested_by,
+                agent_name=task.agent_name,
+                tool_name=request.tool_name,
+                permission_tags=list(task.permission_tags),
+                normalized_arguments=normalized,
+                policy_version=decision.policy_version,
+                permission_action="allow",
+            ),
+            arguments_hash,
+        )
 
     claim_barrier = threading.Barrier(2)
     mcp_started = threading.Event()
@@ -647,28 +628,25 @@ def test_two_gateways_competing_for_execution_call_mcp_once(
         )
 
     def execute() -> object:
-        db = factory()
-        try:
-            with bind_runtime(bound_test_runtime):
-                claim_barrier.wait(timeout=5)
-                return ToolPolicyGateway(db=db, mcp_call=blocking_mcp).execute(request)
-        finally:
-            db.close()
+        with bound_test_runtime.session_factory() as db, bind_runtime(bound_test_runtime):
+            claim_barrier.wait(timeout=5)
+            return ToolPolicyGateway(db=db, mcp_call=blocking_mcp).execute(request)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         futures = {executor.submit(execute), executor.submit(execute)}
-        assert mcp_started.wait(timeout=5)
-        completed, pending = wait(futures, timeout=5, return_when=FIRST_COMPLETED)
-        assert len(completed) == 1
-        release_mcp.set()
+        try:
+            assert mcp_started.wait(timeout=5)
+            completed, pending = wait(futures, timeout=5, return_when=FIRST_COMPLETED)
+            assert len(completed) == 1
+        finally:
+            release_mcp.set()
         observations = [future.result(timeout=5) for future in completed | pending]
 
     assert sorted(observation.status for observation in observations) == ["in_progress", "succeeded"]
     assert mcp_calls == [request.tool_name]
 
 
-def test_context_tenant_mismatch_is_rejected_before_ledger_or_mcp() -> None:
-    db = _make_test_db()
+def test_context_tenant_mismatch_is_rejected_before_ledger_or_mcp(db) -> None:
     task = _make_task(db)
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -683,8 +661,7 @@ def test_context_tenant_mismatch_is_rejected_before_ledger_or_mcp() -> None:
     assert db.query(CodeAgentToolCall).count() == 0
 
 
-def test_existing_call_with_stale_policy_version_is_not_reexecuted() -> None:
-    db = _make_test_db()
+def test_existing_call_with_stale_policy_version_is_not_reexecuted(db) -> None:
     task = _make_task(db)
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -701,8 +678,7 @@ def test_existing_call_with_stale_policy_version_is_not_reexecuted() -> None:
     assert len(fake_mcp.calls) == 1
 
 
-def test_same_call_id_cannot_be_rebound_to_another_tool() -> None:
-    db = _make_test_db()
+def test_same_call_id_cannot_be_rebound_to_another_tool(db) -> None:
     task = _make_task(db)
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
@@ -718,8 +694,7 @@ def test_same_call_id_cannot_be_rebound_to_another_tool() -> None:
     assert len(fake_mcp.calls) == 1
 
 
-def test_existing_waiting_call_does_not_survive_permission_downgrade() -> None:
-    db = _make_test_db()
+def test_existing_waiting_call_does_not_survive_permission_downgrade(db) -> None:
     task = _make_task(db, permission_tags=["public", "runtime:read"])
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)

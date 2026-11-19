@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAttachmentTask, CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
-from app.services.codeagent_execution_store import begin_write, task_lease_expired
+from app.services.codeagent_execution_store import task_lease_expired
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.model_governance import model_call_context
 from app.services.codeagent_side_effects import (
@@ -449,7 +449,6 @@ class ToolPolicyGateway:
             permission_action=decision.permission_action,
         )
         try:
-            begin_write(self.db)
             self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
                 tenant_id=request.context.tenant_id).with_for_update().one()
             ledger, created = create_or_get_tool_call(
@@ -886,7 +885,6 @@ class ToolPolicyGateway:
             if len(json.dumps(marked_result, ensure_ascii=False, sort_keys=True).encode("utf-8")) <= max_result_bytes:
                 result = marked_result
         # 与意图持久化及对账流程保持相同锁顺序，迟到的提供方响应也遵循该顺序。
-        begin_write(self.db)
         active_task = self.db.query(CodeAgentTask).filter_by(id=request.context.task_id,
             tenant_id=request.context.tenant_id).populate_existing().with_for_update().one()
         owns_task = (not active_task.is_deleted and active_task.status in {"queued", "running"}

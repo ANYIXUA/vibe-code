@@ -11,13 +11,13 @@ from app.workers.codeagent_worker import _run_workflow_with_event_persistence
 from test_codeagent_agent_runtime import _runtime_context
 
 
-def test_sync_and_worker_use_identical_runtime_events() -> None:
-    db, task, request, runtime = _runtime_context("SSE progress events executor evidence")
+def test_sync_and_worker_use_identical_runtime_events(postgres_test_session) -> None:
+    db, task, request, runtime = _runtime_context(postgres_test_session, "SSE progress events executor evidence")
     sync_events = [stable_event_payload(event) for event in runtime.run(request)]
 
     # 一致性检查需要比较全新执行；重复执行同一任务时会回放
     # 其终态检查点，不会再次调用模型。
-    db, task, request, runtime = _runtime_context("SSE progress events executor evidence")
+    db, task, request, runtime = _runtime_context(postgres_test_session, "SSE progress events executor evidence")
 
     worker_result = _run_workflow_with_event_persistence(
         db,

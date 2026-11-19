@@ -7,9 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 from starlette.websockets import WebSocketDisconnect
 
 from app.api.routes import code_agent as route_module
@@ -19,6 +17,9 @@ from app.db.base import Base
 from app.main import create_app
 from app.services.persistence import create_codeagent_task, create_codeagent_task_event, create_session
 from app.services.users import create_user_account
+
+
+TEST_DATABASE_URL = "postgresql+psycopg://test:fixture-postgres-password@test-db.invalid/test"
 
 
 class _FakeSession:
@@ -78,16 +79,11 @@ class _FakeRedis:
 
 
 @pytest.fixture
-def websocket_api_app():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+def websocket_api_app(postgres_test_engine, postgres_test_url):
     settings = Settings(
         _env_file=None,
         app_env="test",
-        database_url_override="sqlite:///:memory:",
+        database_url_override=postgres_test_url,
         jwt_secret_key="test-websocket-jwt-secret-" + "j" * 32,
         alert_webhook_token="test-websocket-alert-token-" + "a" * 32,
         codeagent_confirmation_secret="test-websocket-confirmation-secret-" + "c" * 32,
@@ -103,13 +99,13 @@ def websocket_api_app():
     )
     runtime = RuntimeResources(
         settings=settings,
-        engine=engine,
-        session_factory=sessionmaker(bind=engine, autoflush=False, autocommit=False),
+        engine=postgres_test_engine,
+        session_factory=sessionmaker(bind=postgres_test_engine, autoflush=False, autocommit=False),
         redis_client=_FakeRedis(),
         model_gateway=object(),
         readonly_engine=None,
     )
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=postgres_test_engine)
     db = runtime.session_factory()
     try:
         create_user_account(db, "alice", "test-login-password", role="user")
@@ -139,8 +135,7 @@ def websocket_api_app():
         db.close()
     app = create_app(resources=runtime)
     app.state.websocket_test_task_id = task_id
-    yield app
-    engine.dispose()
+    return app
 
 
 def _event(sequence: int, event: str = "progress") -> SimpleNamespace:
@@ -174,7 +169,7 @@ def _settings(**overrides: object) -> Settings:
     values: dict[str, object] = {
         "_env_file": None,
         "app_env": "test",
-        "database_url_override": "sqlite:///:memory:",
+        "database_url_override": TEST_DATABASE_URL,
         "websocket_poll_initial_seconds": 0.25,
         "websocket_poll_max_seconds": 1.0,
         "websocket_poll_multiplier": 2.0,
@@ -539,7 +534,7 @@ def test_legacy_sse_environment_names_remain_accepted(monkeypatch: pytest.Monkey
     monkeypatch.setenv("SSE_POLL_INITIAL_SECONDS", "0.75")
     monkeypatch.setenv("SSE_POLL_MAX_SECONDS", "3")
 
-    settings = Settings(_env_file=None, app_env="test", database_url_override="sqlite:///:memory:")
+    settings = Settings(_env_file=None, app_env="test", database_url_override=TEST_DATABASE_URL)
 
     assert settings.websocket_poll_initial_seconds == 0.75
     assert settings.websocket_poll_max_seconds == 3.0
@@ -553,7 +548,7 @@ def test_websocket_environment_names_take_precedence_over_legacy_sse_names(
     monkeypatch.setenv("WEBSOCKET_POLL_MAX_SECONDS", "2")
     monkeypatch.setenv("SSE_POLL_MAX_SECONDS", "10")
 
-    settings = Settings(_env_file=None, app_env="test", database_url_override="sqlite:///:memory:")
+    settings = Settings(_env_file=None, app_env="test", database_url_override=TEST_DATABASE_URL)
 
     assert settings.websocket_poll_initial_seconds == 0.5
     assert settings.websocket_poll_max_seconds == 2.0

@@ -2,13 +2,85 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 import pytest_socket
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.core.network_policy import golden_offline_enabled
+
+
+@pytest.fixture(scope="session")
+def postgres_test_admin_engine():
+    value = os.getenv("VIBE_TEST_POSTGRES_URL", "").strip()
+    if not value:
+        pytest.fail("Set VIBE_TEST_POSTGRES_URL to a dedicated local PostgreSQL test database.")
+    url = make_url(value)
+    if (
+        url.get_backend_name() != "postgresql"
+        or url.host not in {"localhost", "127.0.0.1", "::1"}
+        or not (url.database or "").startswith(("codeagent_test", "durable_test_"))
+        or url.query
+    ):
+        pytest.fail("Use a loopback PostgreSQL database named codeagent_test* or durable_test_* without URL options.")
+    url = url.set(drivername="postgresql+psycopg")
+    engine = create_engine(url, connect_args={"connect_timeout": 5})
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def postgres_test_url_factory(postgres_test_admin_engine):
+    schemas: list[str] = []
+
+    def create_schema_url() -> str:
+        schema = f"codeagent_test_{uuid4().hex}"
+        with postgres_test_admin_engine.begin() as connection:
+            connection.execute(CreateSchema(schema))
+        schemas.append(schema)
+        url = postgres_test_admin_engine.url.update_query_dict({
+            "connect_timeout": "5",
+            "options": f"-csearch_path={schema} -cstatement_timeout=20000 -clock_timeout=8000",
+        })
+        return url.render_as_string(hide_password=False)
+
+    try:
+        yield create_schema_url
+    finally:
+        for schema in schemas:
+            with postgres_test_admin_engine.begin() as connection:
+                connection.exec_driver_sql("SET LOCAL lock_timeout = '8s'")
+                connection.execute(DropSchema(schema, cascade=True))
+
+
+@pytest.fixture
+def postgres_test_url(postgres_test_url_factory):
+    return postgres_test_url_factory()
+
+
+@pytest.fixture
+def postgres_test_engine(postgres_test_url):
+    engine = create_engine(postgres_test_url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def postgres_test_session(postgres_test_engine):
+    from app.db import models  # noqa: F401
+    from app.db.base import Base
+
+    Base.metadata.create_all(postgres_test_engine)
+    with Session(postgres_test_engine, autoflush=False) as session:
+        yield session
 
 
 @pytest.fixture
@@ -30,11 +102,11 @@ def poison_dotenv_directory(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def isolated_runtime_environment(monkeypatch) -> dict[str, str]:
+def isolated_runtime_environment(monkeypatch, postgres_test_url) -> dict[str, str]:
     """提供确定的测试运行配置，避免继承宿主机凭据。"""
     runtime_values = {
         "APP_ENV": "test",
-        "DATABASE_URL": "sqlite:///:memory:",
+        "DATABASE_URL": postgres_test_url,
         "JWT_SECRET_KEY": "test-cli-jwt-secret-" + "j" * 32,
         "ALERT_WEBHOOK_TOKEN": "test-cli-alert-token-" + "a" * 32,
         "CODEAGENT_CONFIRMATION_SECRET": "test-cli-confirmation-secret-" + "c" * 32,
@@ -98,19 +170,20 @@ class _FakeModelGateway:
 
 
 @pytest.fixture
-def make_test_runtime():
-    """创建隔离的 RuntimeResources，并在测试结束后释放其内存数据库引擎。"""
+def make_test_runtime(postgres_test_url_factory):
+    """创建使用专用 PostgreSQL schema 的测试运行时。"""
     from app.core.config import Settings
     from app.core.runtime import RuntimeResources
 
     runtimes: list[RuntimeResources] = []
 
     def _make(settings: Settings | None = None) -> RuntimeResources:
-        engine = create_engine("sqlite:///:memory:")
+        postgres_test_url = postgres_test_url_factory()
+        engine = create_engine(postgres_test_url)
         active_settings = settings or Settings(
             _env_file=None,
             app_env="test",
-            database_url_override="sqlite:///:memory:",
+            database_url_override=postgres_test_url,
             jwt_secret_key="test-runtime-jwt-secret-" + "j" * 32,
             alert_webhook_token="test-runtime-alert-token-" + "a" * 32,
             codeagent_confirmation_secret="test-runtime-confirmation-secret-" + "c" * 32,

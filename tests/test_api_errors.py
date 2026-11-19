@@ -9,10 +9,8 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from redis.exceptions import ConnectionError as RedisConnectionError
-from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.core.config import Settings
 from app.core.logging import JsonFormatter, log_exception
@@ -37,21 +35,16 @@ def demo_enabled():
 
 
 @pytest.fixture
-def api_app(monkeypatch, demo_enabled):
+def api_app(monkeypatch, demo_enabled, postgres_test_engine, postgres_test_url):
     monkeypatch.delenv("AUTH_DEMO_ENABLED", raising=False)
     if demo_enabled:
         monkeypatch.setenv("AUTH_DEMO_ENABLED", "true")
     monkeypatch.setenv("AUTH_DEMO_USERNAME", "test")
     monkeypatch.setenv("AUTH_DEMO_PASSWORD", "demo-password")
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
     settings = Settings(
         _env_file=None,
         app_env="test",
-        database_url_override="sqlite:///:memory:",
+        database_url_override=postgres_test_url,
         jwt_secret_key="test-api-jwt-secret-" + "j" * 32,
         alert_webhook_token="test-api-alert-token-" + "a" * 32,
         codeagent_confirmation_secret="test-api-confirmation-secret-" + "c" * 32,
@@ -67,8 +60,8 @@ def api_app(monkeypatch, demo_enabled):
     )
     runtime = RuntimeResources(
         settings=settings,
-        engine=engine,
-        session_factory=sessionmaker(bind=engine, autoflush=False, autocommit=False),
+        engine=postgres_test_engine,
+        session_factory=sessionmaker(bind=postgres_test_engine, autoflush=False, autocommit=False),
         redis_client=_FakeRedis(),
         model_gateway=object(),
         readonly_engine=None,
@@ -99,8 +92,7 @@ def api_app(monkeypatch, demo_enabled):
     def raises_dependency_error():
         raise SQLAlchemyError("postgresql://user:database-password@db/app")
 
-    yield app
-    engine.dispose()
+    return app
 
 
 @pytest.fixture

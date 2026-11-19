@@ -2,7 +2,7 @@
 
 ## 目标与边界
 
-`validate_readonly_sql()` 的语句解析、关键字拦截、表字段白名单和行数限制只是 **Border Guard**。它用于尽早拒绝明显不合法的参数，不能替代数据库权限。
+`validate_readonly_sql()` 使用 SQLGlot 的 PostgreSQL 方言解析单条 SELECT，按查询作用域检查表列策略，并限制最外层 LIMIT。字段来源不明确或包含不支持的 SQL 结构时会拒绝执行。未限定 schema 的表名固定解析到 `public`，其他 schema 的表在查询和策略中都要写成 `schema.table`。
 
 生产环境必须同时具备三层约束：
 
@@ -10,7 +10,7 @@
 2. 该角色只有目标 schema/table 的 `CONNECT`、`USAGE` 和 `SELECT` 权限，不拥有表、schema 或数据库，也没有 `CREATE`、`TEMP`、DML/DDL 等权限。
 3. 应用在每次执行前先发出 `SET TRANSACTION READ ONLY`，再设置本事务 `statement_timeout`。
 
-SQLite 只用于本地测试，不具备上述 PostgreSQL 角色和事务级物理边界，不能作为生产 `READONLY_DATABASE_URL`。
+各环境的 `READONLY_DATABASE_URL` 都只接受 PostgreSQL DSN。
 
 ## 创建专用只读角色
 
@@ -66,7 +66,7 @@ READONLY_SQL_MAX_ROWS=100
 
 - 未配置 `READONLY_DATABASE_URL`；
 - 使用非 PostgreSQL DSN；
-- 只读 DSN 与主业务 DSN 指向同一数据库且使用同一账号。
+- 只读 DSN 复用主业务 DSN 的数据库账号。
 
 ## 上线前验收
 

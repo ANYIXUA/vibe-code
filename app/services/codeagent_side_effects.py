@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.runtime import get_runtime
 from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
-from app.services.codeagent_execution_store import begin_write, append_execution_event
+from app.services.codeagent_execution_store import append_execution_event
 from app.services.codeagent_mcp_tools import MCPToolResult, bound_mcp_result_payload, get_mcp_tool_definition
 from app.services.codeagent_tool_call_store import transition_tool_call
 from app.services.codeagent_trusted_data import classify_tool_result
@@ -85,7 +85,6 @@ def default_side_effect_adapters(db: Session) -> dict[str, SideEffectAdapter]:
 
 # 先锁任务再按业务键领取持久化回执，冲突时复用并核对参数哈希。
 def claim_side_effect(db, request, ledger, adapter):
-    begin_write(db)
     task = db.query(CodeAgentTask).filter_by(id=ledger.task_id, tenant_id=ledger.tenant_id).with_for_update().one()
     key = adapter.key_builder(request, task)
     if not isinstance(key, str) or not key.strip() or len(key) > 255:
@@ -233,7 +232,6 @@ def _normalize_lookup_result(answer, tool, arguments):
 def _lock_reconciliation_scope(db, rid, tenant, tool, key, source_task_id, *, include_known=False):
     """沿用网关的任务 -> 回执 -> 调用加锁顺序，涵盖跨任务重放。"""
     for _ in range(3):
-        begin_write(db)
         statuses = {"executing", "outcome_unknown"} | ({"succeeded", "failed"} if include_known else set())
         query = db.query(CodeAgentToolCall).filter_by(tenant_id=tenant, tool_name=tool,
             side_effect_key=key).filter(CodeAgentToolCall.status.in_(statuses))

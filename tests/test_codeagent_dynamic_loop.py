@@ -754,6 +754,41 @@ def test_explicit_web_search_uses_the_user_query_before_asking_the_model() -> No
     assert "web_search_engine" not in {tool["name"] for tool in model.tool_lists[0]}
 
 
+@pytest.mark.parametrize("has_results", [True, False])
+def test_explicit_web_search_recovers_from_a_second_public_search_request(has_results) -> None:
+    class SearchGateway(RecordingGateway):
+        def execute(self, request):
+            observation = super().execute(request)
+            if request.tool_name == "web_search_engine":
+                results = [{"url": "https://example.com/agents", "title": "Agent 框架", "snippet": "框架概览"}] if has_results else []
+                return replace(observation, result={"result_count": len(results), "results": results})
+            return observation
+
+    gateway = SearchGateway()
+    model = FakeModel([
+        tool_call("second-web", "deepresearch_retrieval", {
+            "user_query": "Agent 框架", "retrieval_scopes": ["web"],
+        }),
+        *([] if has_results else [tool_call("local", "search_code", {"query": "Agent 框架"})]),
+        finish(answer="公开资料可以作为技术选型参考。", reason_codes=(), evidence_refs=()),
+    ])
+    request = replace(REQUEST, user_role="user", query="Agent 框架", web_search=True)
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=5).execute(request)
+
+    assert result.stop_reason == "completed"
+    expected_calls = ["web_search_engine"] if has_results else ["web_search_engine", "search_code"]
+    assert [call.tool_name for call in gateway.calls] == expected_calls
+    research = next(tool for tool in model.tool_lists[0] if tool["name"] == "deepresearch_retrieval")
+    scopes = research["input_schema"]["properties"]["retrieval_scopes"]["items"]["enum"]
+    assert "docs" in scopes and "web" not in scopes
+    if has_results:
+        assert model.tool_lists[1] == []
+    else:
+        assert "search_code" in {tool["name"] for tool in model.tool_lists[1]}
+    assert any('"web_search_not_available"' in message["content"] for message in model.messages[1])
+    assert any(message["role"] == "tool" for message in model.messages[1])
+
+
 @pytest.mark.parametrize(("name", "arguments"), [
     ("web_search_engine", {"query": "agent frameworks"}),
     ("deepresearch_retrieval", {"user_query": "agent frameworks", "retrieval_scopes": [" web "]}),
@@ -933,18 +968,13 @@ def test_dynamic_loop_marks_deterministic_sandbox_failure_non_retryable() -> Non
     assert result.stop_reason == "invalid_arguments"
 
 
-def _real_mcp_runtime_context():
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-
-    from app.db.base import Base
+@pytest.fixture
+def real_mcp_runtime_context(postgres_test_session):
     from app.db.models import ChatSession, CodeAgentTask
     from app.services.codeagent_mcp_tools import execute_mcp_tool
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
 
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -970,31 +1000,28 @@ def _real_mcp_runtime_context():
         user_role="developer",
         agent_name=task.agent_name,
     )
-    return db, ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool), request
+    return ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool), request
 
 
-def test_dynamic_loop_real_mcp_invalid_range_terminates_immediately() -> None:
-    db, gateway, request = _real_mcp_runtime_context()
-    try:
-        result = AgentRuntime(
-            model=FakeModel(
-                [
-                    tool_call(
-                        "call-invalid-range",
-                        "view_source_code",
-                        {
-                            "file_path": "app/core/config.py",
-                            "line_start": 2,
-                            "line_end": 1,
-                        },
-                    ),
-                    finish(evidence_refs=("tool:call-invalid-range",)),
-                ]
-            ),
-            gateway=gateway,
-        ).execute(request)
-    finally:
-        db.close()
+def test_dynamic_loop_real_mcp_invalid_range_terminates_immediately(real_mcp_runtime_context) -> None:
+    gateway, request = real_mcp_runtime_context
+    result = AgentRuntime(
+        model=FakeModel(
+            [
+                tool_call(
+                    "call-invalid-range",
+                    "view_source_code",
+                    {
+                        "file_path": "app/core/config.py",
+                        "line_start": 2,
+                        "line_end": 1,
+                    },
+                ),
+                finish(evidence_refs=("tool:call-invalid-range",)),
+            ]
+        ),
+        gateway=gateway,
+    ).execute(request)
 
     assert result.stop_reason == "invalid_arguments"
     assert len(result.state["tool_results"]) == 1
@@ -1004,8 +1031,8 @@ def test_dynamic_loop_real_mcp_invalid_range_terminates_immediately() -> None:
     assert observation["result"]["error_code"] == "MCP_INVALID_ARGUMENTS"
 
 
-def test_dynamic_loop_real_mcp_missing_path_remains_recoverable() -> None:
-    db, gateway, request = _real_mcp_runtime_context()
+def test_dynamic_loop_real_mcp_missing_path_remains_recoverable(real_mcp_runtime_context) -> None:
+    gateway, request = real_mcp_runtime_context
     model = FakeModel(
         [
             tool_call(
@@ -1029,10 +1056,7 @@ def test_dynamic_loop_real_mcp_missing_path_remains_recoverable() -> None:
             finish(evidence_refs=("tool:call-existing-path",)),
         ]
     )
-    try:
-        result = AgentRuntime(model=model, gateway=gateway).execute(request)
-    finally:
-        db.close()
+    result = AgentRuntime(model=model, gateway=gateway).execute(request)
 
     assert result.stop_reason == "completed"
     assert [item["status"] for item in result.state["tool_results"]] == [
@@ -1082,18 +1106,12 @@ def test_dynamic_loop_bounds_context_and_large_observations(monkeypatch) -> None
     assert '"result_truncated": true' in model.messages[1][-1]["content"]
 
 
-def test_dynamic_loop_ask_is_persisted_and_resumes_with_canonical_call_id(monkeypatch) -> None:
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-
-    from app.db.base import Base
+def test_dynamic_loop_ask_is_persisted_and_resumes_with_canonical_call_id(monkeypatch, postgres_test_session) -> None:
     from app.db.models import ChatSession, CodeAgentTask, CodeAgentTaskCheckpoint
     from app.services.codeagent_mcp_tools import MCPToolResult
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
 
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -1188,17 +1206,11 @@ def test_dynamic_runtime_never_falls_back_to_fixed_actions(monkeypatch) -> None:
     assert result.stop_reason == "completed"
 
 
-def test_new_tasks_are_always_pinned_to_dynamic_runtime(monkeypatch) -> None:
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-
+def test_new_tasks_are_always_pinned_to_dynamic_runtime(monkeypatch, postgres_test_session) -> None:
     from app.api.routes.code_agent import CodeAgentTaskRequest, queue_codeagent_task
-    from app.db.base import Base
     from app.db.models import CodeAgentTask
 
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    db = postgres_test_session
     monkeypatch.setattr(
         "app.api.routes.code_agent.enqueue_codeagent_task",
         lambda *args, **kwargs: "1-0",

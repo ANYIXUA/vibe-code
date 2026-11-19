@@ -14,7 +14,6 @@ def flush_audit_outbox(db: Session, batch_size: int = 100) -> int:
 
     PostgreSQL Worker 使用 ``FOR UPDATE SKIP LOCKED``，让多个 Worker
     跳过其他 Worker 已锁定的批次，避免等待和重复处理。
-    SQLite 忽略该锁定子句，便于本地运行和单元测试。
     """
     if batch_size < 1:
         raise ValueError("batch_size must be at least 1")
@@ -27,10 +26,8 @@ def flush_audit_outbox(db: Session, batch_size: int = 100) -> int:
             CodeAgentAuditOutbox.available_at <= now,
         )
         .order_by(CodeAgentAuditOutbox.created_at, CodeAgentAuditOutbox.id)
+        .with_for_update(skip_locked=True)
     )
-    if db.get_bind().dialect.name != "sqlite":
-        # 跳过其他 Worker 已领取的行，让同一批审计只由一个事务发布。
-        query = query.with_for_update(skip_locked=True)
     events = query.limit(batch_size).all()
     if not events:
         return 0

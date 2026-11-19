@@ -20,14 +20,15 @@ from app.services import codeagent_tool_call_store as tool_call_store_module
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
-from test_codeagent_confirmation import _make_test_db, _make_waiting_call
+from test_codeagent_confirmation import _make_waiting_call
 
 
 def test_approve_confirmation_is_one_time_and_requeues_task(
     monkeypatch,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
-    _, db = _make_test_db()
+    db = postgres_test_session
     task, call = _make_waiting_call(db)
     secret = bound_test_runtime.settings.codeagent_confirmation_secret
     now = datetime.now(timezone.utc)
@@ -99,8 +100,9 @@ def validate_exp(token: str) -> int:
 def test_rejected_confirmation_is_observed_without_reasking_or_execution(
     monkeypatch,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
-    _, db = _make_test_db()
+    db = postgres_test_session
     task, call = _make_waiting_call(db)
     secret = bound_test_runtime.settings.codeagent_confirmation_secret
     token = issue_confirmation_token(db, call, secret, 300)
@@ -179,8 +181,9 @@ def test_confirmation_api_enforces_tenant_and_permission_tag_boundaries(
     monkeypatch,
     boundary_user,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
-    _, db = _make_test_db()
+    db = postgres_test_session
     task, call = _make_waiting_call(db)
     secret = bound_test_runtime.settings.codeagent_confirmation_secret
     token = issue_confirmation_token(db, call, secret, 300)
@@ -206,8 +209,9 @@ def test_confirmation_api_enforces_tenant_and_permission_tag_boundaries(
 def test_confirmation_maps_exhausted_task_conflict_and_keeps_tool_call_pending(
     monkeypatch,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
-    _, db = _make_test_db()
+    db = postgres_test_session
     task, call = _make_waiting_call(db)
     token = issue_confirmation_token(
         db,
@@ -253,8 +257,9 @@ def test_confirmation_maps_exhausted_task_conflict_and_keeps_tool_call_pending(
 def test_confirmation_explicit_null_claim_rejects_a_claimed_waiting_call(
     monkeypatch,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
-    _, db = _make_test_db()
+    db = postgres_test_session
     task, call = _make_waiting_call(db)
     token = issue_confirmation_token(
         db,
@@ -300,8 +305,9 @@ def test_confirmation_tool_conflict_rolls_back_task_transition_atomically(
     monkeypatch,
     bound_test_runtime,
     caplog,
+    postgres_test_session,
 ) -> None:
-    _, db = _make_test_db()
+    db = postgres_test_session
     task, call = _make_waiting_call(db)
     token = issue_confirmation_token(
         db,

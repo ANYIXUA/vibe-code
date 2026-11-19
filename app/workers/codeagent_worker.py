@@ -18,7 +18,6 @@ from app.core.config import Settings, load_settings
 from app.core.logging import log_exception, setup_logging
 from app.core.retry import ExponentialBackoff
 from app.core.runtime import RuntimeResources, bind_runtime, create_runtime_resources, get_runtime
-from app.db.session import init_db
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentTask, CodeAgentTaskEvent
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
@@ -178,8 +177,6 @@ class _TaskHeartbeat:
 
 # 锁定任务并再次确认租约过期，再提交取消或安排重试与死信。
 def _recover_stale_task(db, task, queue_message):
-    from app.services.codeagent_execution_store import begin_write
-    begin_write(db)
     task = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one()
     if task.status != "running" or not _lease_expired(task):
         db.rollback()
@@ -301,8 +298,7 @@ def _require_live_execution_claim(db, task, required_claim_id):
     """
     if required_claim_id is None:
         return task  # 同步调用没有需要续期或校验的 Worker 租约。
-    from app.services.codeagent_execution_store import begin_write, task_lease_expired
-    begin_write(db)
+    from app.services.codeagent_execution_store import task_lease_expired
     current = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one_or_none()
     if (current is None or current.is_deleted or current.status != "running"
             or current.execution_claim_id != required_claim_id or task_lease_expired(current)):
@@ -609,8 +605,6 @@ def worker_main(
     runtime = resources or create_runtime_resources(active_settings)
     try:
         with bind_runtime(runtime):
-            if runtime.settings.should_auto_init_db:
-                init_db()
             ensure_codeagent_consumer_group(settings=runtime.settings)
             consumer_name = _build_consumer_name()
             if args.once:

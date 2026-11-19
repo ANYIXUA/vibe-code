@@ -3,10 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.db.base import Base
 from app.core.retry import ExponentialBackoff
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentToolCall
 from app.services.codeagent_tool_call_store import (
@@ -18,12 +15,6 @@ from app.services.codeagent_tool_call_store import (
     transition_tool_call,
 )
 from app.services import codeagent_tool_call_store as tool_call_store_module
-
-
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _make_task(db, *, tenant_id: str = "tenant-a", requested_by: str = "alice") -> CodeAgentTask:
@@ -61,8 +52,8 @@ def _request(task: CodeAgentTask, *, tool_call_id: str = "call-1") -> ToolCallCr
     )
 
 
-def test_tool_call_is_unique_by_tenant_task_and_call_id() -> None:
-    db = _make_test_db()
+def test_tool_call_is_unique_by_tenant_task_and_call_id(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
 
     first, created = create_or_get_tool_call(db, _request(task), "hash-a")
@@ -74,8 +65,8 @@ def test_tool_call_is_unique_by_tenant_task_and_call_id() -> None:
     assert db.query(CodeAgentToolCall).count() == 1
 
 
-def test_same_call_id_with_different_arguments_is_rejected() -> None:
-    db = _make_test_db()
+def test_same_call_id_with_different_arguments_is_rejected(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     create_or_get_tool_call(db, _request(task), "hash-a")
 
@@ -83,8 +74,8 @@ def test_same_call_id_with_different_arguments_is_rejected() -> None:
         create_or_get_tool_call(db, _request(task), "hash-b")
 
 
-def test_existing_tool_call_still_requires_the_persisted_task_boundary() -> None:
-    db = _make_test_db()
+def test_existing_tool_call_still_requires_the_persisted_task_boundary(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     request = _request(task)
     create_or_get_tool_call(db, request, "hash-a")
@@ -97,8 +88,8 @@ def test_existing_tool_call_still_requires_the_persisted_task_boundary() -> None
         )
 
 
-def test_same_public_call_id_is_isolated_by_tenant_and_task() -> None:
-    db = _make_test_db()
+def test_same_public_call_id_is_isolated_by_tenant_and_task(postgres_test_session) -> None:
+    db = postgres_test_session
     first_task = _make_task(db, tenant_id="tenant-a", requested_by="alice")
     second_task = _make_task(db, tenant_id="tenant-b", requested_by="bob")
 
@@ -109,8 +100,8 @@ def test_same_public_call_id_is_isolated_by_tenant_and_task() -> None:
     assert db.query(CodeAgentToolCall).count() == 2
 
 
-def test_transition_uses_compare_and_swap_and_full_tenant_identity() -> None:
-    db = _make_test_db()
+def test_transition_uses_compare_and_swap_and_full_tenant_identity(postgres_test_session) -> None:
+    db = postgres_test_session
     first_task = _make_task(db, tenant_id="tenant-a", requested_by="alice")
     second_task = _make_task(db, tenant_id="tenant-b", requested_by="bob")
     first, _ = create_or_get_tool_call(db, _request(first_task), "hash-a")
@@ -141,8 +132,8 @@ def test_transition_uses_compare_and_swap_and_full_tenant_identity() -> None:
         )
 
 
-def test_repeated_tool_transition_to_the_same_target_is_idempotent() -> None:
-    db = _make_test_db()
+def test_repeated_tool_transition_to_the_same_target_is_idempotent(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
 
@@ -193,9 +184,10 @@ def test_repeated_tool_transition_to_the_same_target_is_idempotent() -> None:
     [None, "", "   ", 42, "x" * 65],
 )
 def test_executing_transition_requires_a_valid_execution_claim(
+    postgres_test_session,
     execution_claim_id: object,
 ) -> None:
-    db = _make_test_db()
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
 
@@ -220,8 +212,8 @@ def test_executing_transition_requires_a_valid_execution_claim(
     assert persisted.status == "received"
 
 
-def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
-    db = _make_test_db()
+def test_terminal_incompatible_tool_transition_does_not_retry(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
     transition_tool_call(
@@ -248,8 +240,8 @@ def test_terminal_incompatible_tool_transition_does_not_retry() -> None:
         )
 
 
-def test_only_the_execution_claim_owner_can_finalize_a_tool_call() -> None:
-    db = _make_test_db()
+def test_only_the_execution_claim_owner_can_finalize_a_tool_call(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
     transition_tool_call(
@@ -283,8 +275,8 @@ def test_only_the_execution_claim_owner_can_finalize_a_tool_call() -> None:
     assert persisted.execution_claim_id == "claim-a"
 
 
-def test_executing_transition_rejects_an_omitted_owner_claim() -> None:
-    db = _make_test_db()
+def test_executing_transition_rejects_an_omitted_owner_claim(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
     transition_tool_call(
@@ -315,8 +307,8 @@ def test_executing_transition_rejects_an_omitted_owner_claim() -> None:
     assert persisted.result_summary == {}
 
 
-def test_explicit_null_claim_constraint_blocks_a_claimed_tool_call() -> None:
-    db = _make_test_db()
+def test_explicit_null_claim_constraint_blocks_a_claimed_tool_call(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
     transition_tool_call(
@@ -349,9 +341,10 @@ def test_explicit_null_claim_constraint_blocks_a_claimed_tool_call() -> None:
 
 
 def test_tool_transition_retries_a_transient_zero_row_update(
+    postgres_test_session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    db = _make_test_db()
+    db = postgres_test_session
     task = _make_task(db)
     call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
     real_update = tool_call_store_module._conditional_tool_call_update
@@ -389,8 +382,8 @@ def test_tool_transition_retries_a_transient_zero_row_update(
     assert delays == [0.01]
 
 
-def test_checkpoint_copies_task_boundary_and_is_unique_by_version() -> None:
-    db = _make_test_db()
+def test_checkpoint_copies_task_boundary_and_is_unique_by_version(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     tool_call, _ = create_or_get_tool_call(db, _request(task), "hash-a")
 

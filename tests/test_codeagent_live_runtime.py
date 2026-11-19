@@ -90,6 +90,7 @@ def test_verifier_repair_discards_first_draft_before_next_request(durable_task):
 
 @pytest.mark.parametrize(("reasons", "max_turns", "stop_reason"), [
     (["length", "stop"], 3, "completed"),
+    (["tool_calls", "length", "stop"], 3, "completed"),
     (["length", "length"], 3, "model_output_truncated"),
     (["length"], 1, "model_output_truncated"),
 ])
@@ -111,6 +112,13 @@ def test_truncated_stream_retries_once_with_no_tools_and_never_delivers_the_draf
         index = len(sent)
         sent.append(json.loads(http_request.data))
         reason = reasons[index]
+        if reason == "tool_calls":
+            return Response(sse({"tool_calls": [
+                {"index": 0, "id": "call-1", "type": "function",
+                 "function": {"name": "search_code", "arguments": '{"query":"first"}'}},
+                {"index": 1, "id": "call-2", "type": "function",
+                 "function": {"name": "api_doc_search", "arguments": '{"query":"second"}'}},
+            ]}, finish_reason=reason))
         return Response(sse({"content": truncated if reason == "length" else complete}, finish_reason=reason))
 
     monkeypatch.setattr(model, "_open_request", transport)
@@ -120,7 +128,8 @@ def test_truncated_stream_retries_once_with_no_tools_and_never_delivers_the_draf
     assert result.stop_reason == stop_reason
     assert result.final_report == (complete if stop_reason == "completed" else "")
     assert len(sent) == len(reasons)
-    if len(sent) > 1:
-        assert "tools" not in sent[1]
-        assert truncated not in json.dumps(sent[1], ensure_ascii=False)
-        assert "输出上限" in json.dumps(sent[1], ensure_ascii=False)
+    retry_turn = reasons.index("length") + 1
+    if retry_turn < len(sent):
+        assert "tools" not in sent[retry_turn]
+        assert truncated not in json.dumps(sent[retry_turn], ensure_ascii=False)
+        assert "输出上限" in json.dumps(sent[retry_turn], ensure_ascii=False)

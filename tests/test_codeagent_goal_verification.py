@@ -343,8 +343,10 @@ def test_offline_follow_up_bad_case_restores_history_and_repairs_after_checkpoin
 
 def test_runtime_preserves_history_compaction_marker_after_resume(durable_task):
     db, task, request = durable_task
+    # The topic fits the character limit but exceeds the context's UTF-8 byte budget.
+    topic = "Background " + "甲" * 1900 + " required event fields " + "乙" * 1900
     parent = CodeAgentTask(session_id=task.session_id, requested_by="alice", tenant_id="tenant-a",
-        permission_tags=["public"], topic="Background " + "x" * 12000 + " required event fields " + "y" * 12000,
+        permission_tags=["public"], topic=topic,
         status="completed", final_report="Track duration.")
     db.add(parent)
     db.flush()

@@ -12,7 +12,6 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -23,12 +22,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-
-
-# 选择 SQLite 可用的 JSON 类型，并为 PostgreSQL 切换到 JSONB。
-def json_column_type():
-    # SQLite 测试环境用 JSON，PostgreSQL 生产环境自动切到 JSONB。
-    return JSON().with_variant(JSONB, "postgresql")
 
 
 DEFAULT_TENANT_ID = "default"
@@ -86,7 +79,7 @@ class UserAccount(Base):
     role: Mapped[str] = mapped_column(String(50), default="user")
     tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
     permission_tags: Mapped[list[str]] = mapped_column(
-        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+        JSONB, default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -142,7 +135,7 @@ class CodeAgentTask(Base):
     requested_by: Mapped[str] = mapped_column(String(100), index=True)
     tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
     permission_tags: Mapped[list[str]] = mapped_column(
-        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+        JSONB, default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
     )
     topic: Mapped[str] = mapped_column(String(4000))
     web_search: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
@@ -166,8 +159,8 @@ class CodeAgentTask(Base):
     next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    plan: Mapped[list[str]] = mapped_column(json_column_type(), default=list)
-    findings: Mapped[list[str]] = mapped_column(json_column_type(), default=list)
+    plan: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    findings: Mapped[list[str]] = mapped_column(JSONB, default=list)
     final_report: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -203,10 +196,10 @@ class CodeAgentAttachmentTask(Base):
     file_id: Mapped[str] = mapped_column(String(36), index=True)
     sha256: Mapped[str] = mapped_column(String(64))
     # Keep the existing column name for databases upgraded from the original attachment flow.
-    model_route: Mapped[dict | None] = mapped_column("consent", json_column_type(), nullable=True)
+    model_route: Mapped[dict | None] = mapped_column("consent", JSONB, nullable=True)
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    state: Mapped[dict] = mapped_column(json_column_type(), default=dict)
-    result: Mapped[dict | None] = mapped_column(json_column_type(), nullable=True)
+    state: Mapped[dict] = mapped_column(JSONB, default=dict)
+    result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
 class CodeAgentAttachmentCapacity(Base):
@@ -238,7 +231,7 @@ class CodeAgentUserEntityMemory(Base):
     entity_type: Mapped[str] = mapped_column(String(16))
     entity_name: Mapped[str] = mapped_column(String(80))
     normalized_name: Mapped[str] = mapped_column(String(80))
-    permission_tags: Mapped[list[str]] = mapped_column(json_column_type())
+    permission_tags: Mapped[list[str]] = mapped_column(JSONB)
     permission_scope_key: Mapped[str] = mapped_column(String(64))
     source_task_id: Mapped[str] = mapped_column(ForeignKey("codeagent_tasks.id", ondelete="CASCADE"))
     source_session_id: Mapped[str] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"))
@@ -264,13 +257,13 @@ class CodeAgentTaskEvent(Base):
     requested_by: Mapped[str] = mapped_column(String(100), index=True)
     tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
     permission_tags: Mapped[list[str]] = mapped_column(
-        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+        JSONB, default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
     )
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
     event: Mapped[str] = mapped_column(String(100), index=True)
     stage: Mapped[str] = mapped_column(String(100), index=True)
     message: Mapped[str] = mapped_column(Text, default="")
-    payload: Mapped[dict] = mapped_column(json_column_type(), default=dict)
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
@@ -293,14 +286,14 @@ class AgentToolAuditLog(Base):
     requested_by: Mapped[str] = mapped_column(String(100), index=True)
     tenant_id: Mapped[str] = mapped_column(String(100), default=DEFAULT_TENANT_ID, nullable=False, index=True)
     permission_tags: Mapped[list[str]] = mapped_column(
-        json_column_type(), default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
+        JSONB, default=lambda: list(DEFAULT_PERMISSION_TAGS), nullable=False
     )
     tool_name: Mapped[str] = mapped_column(String(100), index=True)
     action: Mapped[str] = mapped_column(String(100), default="validate")
     risk_level: Mapped[str] = mapped_column(String(32), default="low", index=True)
     status: Mapped[str] = mapped_column(String(32), default="success", index=True)
-    input_summary: Mapped[dict] = mapped_column(json_column_type(), default=dict)
-    output_summary: Mapped[dict] = mapped_column(json_column_type(), default=dict)
+    input_summary: Mapped[dict] = mapped_column(JSONB, default=dict)
+    output_summary: Mapped[dict] = mapped_column(JSONB, default=dict)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -341,15 +334,15 @@ class CodeAgentToolCall(Base):
     requested_by: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     agent_name: Mapped[str] = mapped_column(String(80), nullable=False)
     tool_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    permission_tags: Mapped[list[str]] = mapped_column(json_column_type(), nullable=False)
+    permission_tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="received", nullable=False, index=True)
     arguments_hash: Mapped[str] = mapped_column(String(128), nullable=False)
-    normalized_arguments: Mapped[dict] = mapped_column(json_column_type(), nullable=False)
+    normalized_arguments: Mapped[dict] = mapped_column(JSONB, nullable=False)
     policy_version: Mapped[str] = mapped_column(String(80), nullable=False)
     permission_action: Mapped[str] = mapped_column(String(16), nullable=False)
     confirmation_token_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     confirmation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    result_summary: Mapped[dict] = mapped_column(json_column_type(), default=dict, nullable=False)
+    result_summary: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     archived_result: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
     observation_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     observation_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -404,7 +397,7 @@ class CodeAgentSideEffectReceipt(Base):
         String(36), ForeignKey("codeagent_tool_calls.id", ondelete="SET NULL"), nullable=True,
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="executing")
-    result: Mapped[dict] = mapped_column(json_column_type(), nullable=False, default=dict)
+    result: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     result_trust: Mapped[str | None] = mapped_column(String(16), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -455,11 +448,11 @@ class CodeAgentAuditOutbox(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    permission_tags: Mapped[list[str]] = mapped_column(json_column_type(), nullable=False)
+    permission_tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     aggregate_type: Mapped[str] = mapped_column(String(80), nullable=False)
     aggregate_id: Mapped[str] = mapped_column(String(120), nullable=False)
     event_type: Mapped[str] = mapped_column(String(120), nullable=False)
-    payload: Mapped[dict] = mapped_column(json_column_type(), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False, index=True)
     attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     available_at: Mapped[datetime] = mapped_column(
@@ -480,12 +473,12 @@ class CodeAgentTaskCheckpoint(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    permission_tags: Mapped[list[str]] = mapped_column(json_column_type(), nullable=False)
+    permission_tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     task_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), nullable=False, index=True
     )
     checkpoint_version: Mapped[int] = mapped_column(Integer, nullable=False)
-    state: Mapped[dict] = mapped_column(json_column_type(), nullable=False)
+    state: Mapped[dict] = mapped_column(JSONB, nullable=False)
     pending_tool_call_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("codeagent_tool_calls.id", ondelete="SET NULL"), nullable=True
     )

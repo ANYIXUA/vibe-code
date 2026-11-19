@@ -31,9 +31,8 @@ def old_schema(connection):
     connection.execute(sa.text("INSERT INTO codeagent_tool_calls (id,task_id,status) VALUES ('call-1','task-1','succeeded')"))
 
 
-def test_durable_migration_preserves_existing_calls_and_round_trips():
-    engine = sa.create_engine("sqlite:///:memory:")
-    with engine.begin() as connection:
+def test_durable_migration_preserves_existing_calls_and_round_trips(postgres_test_engine):
+    with postgres_test_engine.begin() as connection:
         old_schema(connection)
         upgrade = migration(connection)
         upgrade.upgrade()
@@ -46,9 +45,8 @@ def test_durable_migration_preserves_existing_calls_and_round_trips():
         assert connection.scalar(sa.text("SELECT status FROM codeagent_tool_calls WHERE id='call-1'")) == "succeeded"
 
 
-def test_downgrade_refuses_unknown_outcomes_without_dropping_receipts():
-    engine = sa.create_engine("sqlite:///:memory:")
-    with engine.begin() as connection:
+def test_downgrade_refuses_unknown_outcomes_without_dropping_receipts(postgres_test_engine):
+    with postgres_test_engine.begin() as connection:
         old_schema(connection)
         upgrade = migration(connection)
         upgrade.upgrade()
@@ -59,9 +57,8 @@ def test_downgrade_refuses_unknown_outcomes_without_dropping_receipts():
         assert connection.scalar(sa.text("SELECT status FROM codeagent_tool_calls WHERE id='call-1'")) == "outcome_unknown"
 
 
-def test_downgrade_refuses_pending_dispatch_without_dropping_tables():
-    engine = sa.create_engine("sqlite:///:memory:")
-    with engine.begin() as connection:
+def test_downgrade_refuses_pending_dispatch_without_dropping_tables(postgres_test_engine):
+    with postgres_test_engine.begin() as connection:
         old_schema(connection)
         upgrade = migration(connection)
         upgrade.upgrade()

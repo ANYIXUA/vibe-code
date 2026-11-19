@@ -26,15 +26,6 @@ class ExecutionCheckpointError(RuntimeError):
         self.stop_reason = stop_reason
 
 
-# 在 SQLite 中先建立真实外层写事务，避免嵌套保存点独立提交。
-def begin_write(db: Session) -> None:
-    """在任何嵌套保存点之前，为 SQLite 建立真实外层事务。"""
-    if db.get_bind().dialect.name == "sqlite":
-        connection = db.connection()
-        if not connection.connection.driver_connection.in_transaction:
-            connection.exec_driver_sql("BEGIN IMMEDIATE")
-
-
 # 深拷贝请求身份字段并规范权限标签，作为检查点恢复的绑定依据。
 def request_identity(request) -> dict[str, object]:
     return {name: deepcopy(getattr(request, name)) for name in (
@@ -51,8 +42,6 @@ def task_lease_expired(task) -> bool:
 
 # 校验请求与持久化任务的归属及执行认领，写入前可加任务行锁。
 def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask:
-    if lock:
-        begin_write(db)
     query = db.query(CodeAgentTask).filter(
         CodeAgentTask.id == request.task_id, CodeAgentTask.tenant_id == request.tenant_id,
     ).populate_existing()
@@ -200,7 +189,6 @@ def save_runtime_checkpoint(db: Session, request, state: dict[str, object], *,
 def append_execution_event(db: Session, task: CodeAgentTask, event: str, stage: str,
                            message: str, payload: dict[str, object] | None = None) -> CodeAgentTaskEvent:
     """在调用方事务中暂存公开事件及其审计意图。"""
-    begin_write(db)
     db.query(CodeAgentTask).filter_by(id=task.id, tenant_id=task.tenant_id).with_for_update().one()
     db.flush()
     sequence = int(db.query(func.max(CodeAgentTaskEvent.sequence)).filter_by(task_id=task.id).scalar() or 0) + 1

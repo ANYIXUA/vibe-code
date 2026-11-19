@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import text
 
 from app.core.config import Settings
-from app.core.runtime import RuntimeResources, bind_runtime
-from app.services import codeagent_tool_runtime
+from app.core.runtime import bind_runtime, create_runtime_resources
+from app.services import codeagent_tool_runtime, codeagent_tools
 from app.services.codeagent_tool_runtime import (
     _apply_readonly_transaction,
     execute_readonly_sql,
@@ -15,29 +15,11 @@ from app.services.codeagent_tool_runtime import (
 from app.services.codeagent_tools import SqlToolPolicy, SqlValidationResult
 
 
-class RecordingPostgresConnection:
-    dialect = SimpleNamespace(name="postgresql")
-
-    def __init__(self) -> None:
-        self.commands: list[str] = []
-        self.readonly = False
-
-    def exec_driver_sql(self, sql: str) -> None:
-        self.commands.append(sql)
-        if sql == "SET TRANSACTION READ ONLY":
-            self.readonly = True
-
-    def execute(self, statement):
-        if str(statement).lstrip().upper().startswith("DELETE") and self.readonly:
-            raise RuntimeError("cannot execute DELETE in a read-only transaction")
-        raise AssertionError("The bypass test must reach the database read-only boundary.")
-
-
-def _permissive_policy() -> SqlToolPolicy:
+def _permissive_policy(table: str = "user_accounts") -> SqlToolPolicy:
     return SqlToolPolicy(
-        allowed_tables=["user_accounts"],
+        allowed_tables=[table],
         blocked_tables=[],
-        allowed_fields={"user_accounts": ["id"]},
+        allowed_fields={table: ["id"]},
         blocked_fields={},
         masked_fields={},
         allow_select_star_tables=[],
@@ -64,18 +46,45 @@ def _hardened_production_settings(**overrides) -> Settings:
     return Settings(**values)
 
 
-def test_postgres_readonly_boundary_sets_transaction_before_timeout() -> None:
-    connection = RecordingPostgresConnection()
+def test_postgres_readonly_boundary_limits_settings_to_the_transaction(postgres_test_engine) -> None:
+    with postgres_test_engine.connect() as connection:
+        with connection.begin():
+            original_readonly = connection.exec_driver_sql("SHOW transaction_read_only").scalar_one()
+            original_timeout = connection.exec_driver_sql("SHOW statement_timeout").scalar_one()
 
-    _apply_readonly_transaction(
-        connection,
-        Settings(readonly_sql_timeout_seconds=7),
+        with connection.begin():
+            _apply_readonly_transaction(connection, Settings(_env_file=None, readonly_sql_timeout_seconds=7))
+
+            assert connection.exec_driver_sql("SHOW transaction_read_only").scalar_one() == "on"
+            assert connection.exec_driver_sql("SHOW statement_timeout").scalar_one() == "7s"
+
+        with connection.begin():
+            assert connection.exec_driver_sql("SHOW transaction_read_only").scalar_one() == original_readonly
+            assert connection.exec_driver_sql("SHOW statement_timeout").scalar_one() == original_timeout
+
+
+def test_readonly_transaction_rejects_a_non_postgresql_connection() -> None:
+    connection = SimpleNamespace(dialect=SimpleNamespace(name="mysql"))
+
+    with pytest.raises(RuntimeError, match="requires PostgreSQL"):
+        _apply_readonly_transaction(connection, Settings(_env_file=None))
+
+
+@pytest.mark.parametrize("readonly_dsn", ["mysql://readonly@mysql/database", "invalid-dsn"])
+def test_readonly_sql_validation_blocks_an_unsupported_configured_dsn(
+    monkeypatch: pytest.MonkeyPatch,
+    readonly_dsn: str,
+) -> None:
+    settings = Settings(_env_file=None).model_copy(update={"readonly_database_url": readonly_dsn})
+    monkeypatch.setattr(codeagent_tools, "get_runtime", lambda: SimpleNamespace(settings=settings))
+
+    validation = codeagent_tools.validate_readonly_sql(
+        "SELECT id FROM user_accounts",
+        policy=_permissive_policy(),
     )
 
-    assert connection.commands == [
-        "SET TRANSACTION READ ONLY",
-        "SET LOCAL statement_timeout = 7000",
-    ]
+    assert validation.allowed is False
+    assert "READONLY_DATABASE_URL must be a PostgreSQL DSN." in validation.reasons
 
 
 def test_production_rejects_reusing_primary_database_role_for_readonly_sql() -> None:
@@ -104,25 +113,26 @@ def test_production_rejects_primary_role_even_when_readonly_host_uses_an_alias()
 
 
 def test_database_readonly_transaction_blocks_dml_even_if_validator_is_bypassed(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
+    postgres_test_engine,
+    postgres_test_url,
 ) -> None:
-    connection = RecordingPostgresConnection()
-
-    class FakeEngine:
-        @contextmanager
-        def begin(self):
-            yield connection
+    with postgres_test_engine.begin() as connection:
+        schema = connection.scalar(text("SELECT current_schema()"))
+        connection.execute(text("CREATE TABLE user_accounts (id integer PRIMARY KEY)"))
+        connection.execute(text("INSERT INTO user_accounts (id) VALUES (1)"))
+    table = f"{schema}.user_accounts"
 
     monkeypatch.setattr(
         codeagent_tool_runtime,
         "validate_readonly_sql",
         lambda sql, max_rows, policy: SqlValidationResult(
             allowed=True,
-            normalized_sql="DELETE FROM user_accounts",
+            normalized_sql=f"DELETE FROM {table}",
             risk_level="low",
             reasons=[],
             enforced_controls=[],
-            tables=["user_accounts"],
+            tables=[table],
             selected_fields=["id"],
             effective_max_rows=1,
             policy_violations=[],
@@ -130,28 +140,25 @@ def test_database_readonly_transaction_blocks_dml_even_if_validator_is_bypassed(
     )
 
     settings = Settings(
-        readonly_database_url="postgresql+psycopg://readonly:pass@postgres/codeagent",
+        _env_file=None,
+        app_env="test",
+        database_url_override=postgres_test_url,
+        readonly_database_url=postgres_test_url,
         readonly_sql_timeout_seconds=3,
     )
-    runtime = RuntimeResources(
-        settings=settings,
-        engine=FakeEngine(),  # type: ignore[arg-type]
-        session_factory=None,  # type: ignore[arg-type]
-        redis_client=None,  # type: ignore[arg-type]
-        model_gateway=None,  # type: ignore[arg-type]
-        readonly_engine=FakeEngine(),  # type: ignore[arg-type]
-    )
-    with bind_runtime(runtime):
-        result = execute_readonly_sql(
-            "select id from user_accounts",
-            max_rows=1,
-            settings=settings,
-            policy=_permissive_policy(),
-        )
+    runtime = create_runtime_resources(settings)
+    try:
+        with bind_runtime(runtime):
+            result = execute_readonly_sql(
+                f"SELECT id FROM {table}",
+                max_rows=1,
+                settings=settings,
+                policy=_permissive_policy(table),
+            )
+    finally:
+        runtime.close()
 
     assert result.status == "failed"
     assert "read-only transaction" in result.summary
-    assert connection.commands == [
-        "SET TRANSACTION READ ONLY",
-        "SET LOCAL statement_timeout = 3000",
-    ]
+    with postgres_test_engine.connect() as connection:
+        assert connection.scalar(text("SELECT id FROM user_accounts")) == 1

@@ -514,10 +514,25 @@ def get_mcp_tool_definition(tool_name: str) -> MCPToolDefinition | None:
 
 
 # 将工具定义序列化为可传输的字典列表。
-def mcp_tool_definitions_as_dicts(*, include_attachment_tools: bool = False) -> list[dict[str, object]]:
+def mcp_tool_definitions_as_dicts(
+    *, include_attachment_tools: bool = False, include_public_web: bool = True,
+) -> list[dict[str, object]]:
     # 证据契约仅由本地运行时使用，不让模型或远端工具声明自己的进展。
-    return [{key: value for key, value in asdict(tool).items() if key != 'evidence_contract'}
-            for tool in list_mcp_tools(include_attachment_tools=include_attachment_tools)]
+    definitions = []
+    for tool in list_mcp_tools(include_attachment_tools=include_attachment_tools):
+        if not include_public_web and tool.name == "web_search_engine":
+            continue
+        definition = asdict(tool)
+        definition.pop("evidence_contract")
+        if not include_public_web and tool.name == "deepresearch_retrieval":
+            definition["description"] = (
+                "Retrieve repository or knowledge-base evidence with DeepResearch. "
+                "If retrieval_scopes is omitted, the server infers it from the query."
+            )
+            items = definition["input_schema"]["properties"]["retrieval_scopes"]["items"]
+            items["enum"] = sorted(ALLOWED_RETRIEVAL_SCOPES - {"web"})
+        definitions.append(definition)
+    return definitions
 
 
 # 将统一工具响应转换成字典，交给 MCP 传输层输出。

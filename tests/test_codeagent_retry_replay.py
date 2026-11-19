@@ -3,9 +3,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.routes.code_agent import stream_task_events_over_websocket
 from app.core.config import Settings
@@ -31,20 +29,18 @@ class RecordingWebSocket:
 
 
 @pytest.fixture
-def retry_runtime():
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    settings = Settings(_env_file=None, app_env="test", database_url_override="sqlite://",
+def retry_runtime(postgres_test_engine, postgres_test_url):
+    Base.metadata.create_all(postgres_test_engine)
+    factory = sessionmaker(bind=postgres_test_engine, autoflush=False, autocommit=False)
+    settings = Settings(_env_file=None, app_env="test", database_url_override=postgres_test_url,
                         codeagent_retry_backoff_seconds=0, codeagent_max_retries=3)
-    runtime = RuntimeResources(settings, engine, factory, object(), object(), None)
+    runtime = RuntimeResources(settings, postgres_test_engine, factory, object(), object(), None)
     with bind_runtime(runtime):
         with factory() as db:
             session = create_session(db, "alice", tenant_id="tenant-a")
             task = create_codeagent_task(db, session.id, "alice", "retry replay", tenant_id="tenant-a")
             task_id = task.id
         yield factory, task_id
-    engine.dispose()
 
 
 def seed_history(factory, task_id, *, final_status="completed", count=7):

@@ -3,11 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-pytestmark = pytest.mark.usefixtures("bound_test_runtime")
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentToolCall
 from app.services.codeagent_mcp_tools import MCPToolResult, list_mcp_tools
 from app.services.codeagent_tool_gateway import (
@@ -16,6 +12,9 @@ from app.services.codeagent_tool_gateway import (
     ToolPolicyGateway,
     get_tool_risk_tier,
 )
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 class FakeMCP:
@@ -32,10 +31,9 @@ class FakeMCP:
         )
 
 
-def _fixture():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+@pytest.fixture
+def tool_request(postgres_test_session):
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -64,7 +62,7 @@ def _fixture():
         tool_name="search_code",
         arguments={"query": "planner"},
     )
-    return db, request
+    return request
 
 
 @pytest.mark.parametrize(
@@ -77,12 +75,12 @@ def _fixture():
         {"query": "planner", "unknown": "x"},
     ],
 )
-def test_invalid_arguments_never_reach_mcp(arguments: dict[str, object]) -> None:
-    db, request = _fixture()
+def test_invalid_arguments_never_reach_mcp(arguments: dict[str, object], postgres_test_session, tool_request) -> None:
+    db = postgres_test_session
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
 
-    observation = gateway.execute(replace(request, arguments=arguments))
+    observation = gateway.execute(replace(tool_request, arguments=arguments))
 
     assert observation.status == "invalid_arguments"
     assert observation.error_code == "INVALID_TOOL_ARGUMENTS"
@@ -90,12 +88,12 @@ def test_invalid_arguments_never_reach_mcp(arguments: dict[str, object]) -> None
     assert db.query(CodeAgentToolCall).count() == 0
 
 
-def test_unknown_tool_is_rejected_before_ledger_or_mcp() -> None:
-    db, request = _fixture()
+def test_unknown_tool_is_rejected_before_ledger_or_mcp(postgres_test_session, tool_request) -> None:
+    db = postgres_test_session
     fake_mcp = FakeMCP()
     gateway = ToolPolicyGateway(db=db, mcp_call=fake_mcp)
 
-    observation = gateway.execute(replace(request, tool_name="not_registered"))
+    observation = gateway.execute(replace(tool_request, tool_name="not_registered"))
 
     assert observation.status == "invalid_request"
     assert observation.error_code == "UNKNOWN_TOOL"

@@ -7,7 +7,6 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
@@ -24,10 +23,16 @@ from app.services.persistence import (
 from app.services.task_queue import CodeAgentQueueMessage
 
 
-def _make_test_db() -> Session:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+@pytest.fixture
+def state_sessions(postgres_test_engine):
+    Base.metadata.create_all(postgres_test_engine)
+    return sessionmaker(bind=postgres_test_engine, autoflush=False, autocommit=False)
+
+
+@pytest.fixture
+def db(state_sessions):
+    with state_sessions() as session:
+        yield session
 
 
 def _make_task(
@@ -65,8 +70,7 @@ def _no_jitter_policy() -> ExponentialBackoff:
     )
 
 
-def test_task_state_version_defaults_to_zero() -> None:
-    db = _make_test_db()
+def test_task_state_version_defaults_to_zero(db) -> None:
     task = _make_task(db)
 
     assert task.state_version == 0
@@ -81,8 +85,7 @@ def test_state_transition_backoff_cap_must_cover_initial_delay() -> None:
         )
 
 
-def test_task_transition_retries_a_stale_compare_and_swap_version() -> None:
-    db = _make_test_db()
+def test_task_transition_retries_a_stale_compare_and_swap_version(db) -> None:
     task = _make_task(db)
     delays: list[float] = []
 
@@ -103,8 +106,7 @@ def test_task_transition_retries_a_stale_compare_and_swap_version() -> None:
     assert delays == [0.01]
 
 
-def test_task_transition_increments_version_exactly_once() -> None:
-    db = _make_test_db()
+def test_task_transition_increments_version_exactly_once(db) -> None:
     task = _make_task(db)
 
     result = transition_codeagent_task(
@@ -134,9 +136,9 @@ def test_task_transition_increments_version_exactly_once() -> None:
     ],
 )
 def test_running_transition_requires_a_valid_execution_claim(
+    db,
     updates: dict[str, object],
 ) -> None:
-    db = _make_test_db()
     task = _make_task(db)
 
     with pytest.raises(ValueError, match="execution_claim_id"):
@@ -155,8 +157,7 @@ def test_running_transition_requires_a_valid_execution_claim(
     assert persisted.state_version == 0
 
 
-def test_only_the_matching_task_execution_claim_is_idempotent() -> None:
-    db = _make_test_db()
+def test_only_the_matching_task_execution_claim_is_idempotent(db) -> None:
     task = _make_task(db)
 
     claimed = transition_codeagent_task(
@@ -204,8 +205,7 @@ def test_only_the_matching_task_execution_claim_is_idempotent() -> None:
     assert db.query(CodeAgentTask).filter_by(id=task.id).one().execution_claim_id == "claim-a"
 
 
-def test_replaced_task_claim_cannot_complete_the_new_owners_work() -> None:
-    db = _make_test_db()
+def test_replaced_task_claim_cannot_complete_the_new_owners_work(db) -> None:
     task = _make_task(db)
     first_claim = transition_codeagent_task(
         db,
@@ -249,8 +249,7 @@ def test_replaced_task_claim_cannot_complete_the_new_owners_work() -> None:
     assert persisted.state_version == second_claim.state_version
 
 
-def test_task_transition_is_idempotent_only_when_target_fields_match() -> None:
-    db = _make_test_db()
+def test_task_transition_is_idempotent_only_when_target_fields_match(db) -> None:
     task = _make_task(db, status="completed", state_version=4)
     task.final_report = "persisted report"
     db.commit()
@@ -284,8 +283,7 @@ def test_task_transition_is_idempotent_only_when_target_fields_match() -> None:
         )
 
 
-def test_terminal_incompatible_task_transition_does_not_sleep_or_retry() -> None:
-    db = _make_test_db()
+def test_terminal_incompatible_task_transition_does_not_sleep_or_retry(db) -> None:
     task = _make_task(db, status="failed", state_version=2)
 
     with pytest.raises(TaskStateConflict) as exc_info:
@@ -305,80 +303,72 @@ def test_terminal_incompatible_task_transition_does_not_sleep_or_retry() -> None
 
 
 def test_retry_schedule_recomputes_relative_count_after_a_cas_conflict(
-    tmp_path,
+    state_sessions,
     bound_test_runtime,
 ) -> None:
-    engine = create_engine(f"sqlite:///{tmp_path / 'state-retry.sqlite3'}")
-    Base.metadata.create_all(bind=engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    creator = factory()
-    task = _make_task(creator)
-    first = factory()
-    second = factory()
-    first_task = first.query(CodeAgentTask).filter_by(id=task.id).one()
-    stale_task = second.query(CodeAgentTask).filter_by(id=task.id).one()
+    with state_sessions() as creator:
+        task_id = _make_task(creator).id
+    with state_sessions() as first, state_sessions() as second:
+        first_task = first.get(CodeAgentTask, task_id)
+        stale_task = second.get(CodeAgentTask, task_id)
 
-    update_codeagent_task_retry_scheduled(
-        first,
-        first_task,
-        "first",
-        1,
-        required_claim_id=None,
-    )
-    with bind_runtime(bound_test_runtime):
-        result = update_codeagent_task_retry_scheduled(
-            second,
-            stale_task,
-            "second",
-            2,
+        update_codeagent_task_retry_scheduled(
+            first,
+            first_task,
+            "first",
+            1,
             required_claim_id=None,
         )
+        with bind_runtime(bound_test_runtime):
+            result = update_codeagent_task_retry_scheduled(
+                second,
+                stale_task,
+                "second",
+                2,
+                required_claim_id=None,
+            )
 
-    assert result.retry_count == 2
-    assert result.last_error == "second"
-    assert result.state_version == 2
+        assert result.retry_count == 2
+        assert result.last_error == "second"
+        assert result.state_version == 2
 
 
 def test_stale_unclaimed_task_cannot_fail_a_new_execution_owner(
-    tmp_path,
+    state_sessions,
     bound_test_runtime,
 ) -> None:
-    engine = create_engine(f"sqlite:///{tmp_path / 'state-owner.sqlite3'}")
-    Base.metadata.create_all(bind=engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    creator = factory()
-    task = _make_task(creator)
-    stale_session = factory()
-    owner_session = factory()
-    stale_task = stale_session.query(CodeAgentTask).filter_by(id=task.id).one()
-    owner_task = owner_session.query(CodeAgentTask).filter_by(id=task.id).one()
-    transition_codeagent_task(
-        owner_session,
-        task.id,
-        expected_version=owner_task.state_version,
-        allowed_statuses={"queued", "running"},
-        next_status="running",
-        updates={"execution_claim_id": "claim-b"},
-    )
-
-    with bind_runtime(bound_test_runtime), pytest.raises(TaskStateConflict):
-        update_codeagent_task_failed(
-            stale_session,
-            stale_task,
-            "stale failure",
-            required_claim_id=None,
+    with state_sessions() as creator:
+        task_id = _make_task(creator).id
+    with state_sessions() as stale_session, state_sessions() as owner_session:
+        stale_task = stale_session.get(CodeAgentTask, task_id)
+        owner_task = owner_session.get(CodeAgentTask, task_id)
+        transition_codeagent_task(
+            owner_session,
+            task_id,
+            expected_version=owner_task.state_version,
+            allowed_statuses={"queued", "running"},
+            next_status="running",
+            updates={"execution_claim_id": "claim-b"},
         )
 
-    owner_session.expire_all()
-    persisted = owner_session.query(CodeAgentTask).filter_by(id=task.id).one()
-    assert persisted.status == "running"
-    assert persisted.execution_claim_id == "claim-b"
+        with bind_runtime(bound_test_runtime), pytest.raises(TaskStateConflict):
+            update_codeagent_task_failed(
+                stale_session,
+                stale_task,
+                "stale failure",
+                required_claim_id=None,
+            )
+
+        owner_session.expire_all()
+        persisted = owner_session.get(CodeAgentTask, task_id)
+        assert persisted.status == "running"
+        assert persisted.execution_claim_id == "claim-b"
 
 
 def test_exhausted_task_transition_logs_safe_attempt_without_sleep(
+    db,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    db = _make_test_db()
     task = _make_task(db)
 
     with caplog.at_level(logging.WARNING), pytest.raises(TaskStateConflict) as exc_info:
@@ -410,6 +400,7 @@ def test_exhausted_task_transition_logs_safe_attempt_without_sleep(
     [("completed", True), ("queued", False)],
 )
 def test_worker_does_not_schedule_business_retry_for_state_conflicts(
+    db,
     monkeypatch: pytest.MonkeyPatch,
     bound_test_runtime,
     current_status: str,
@@ -417,7 +408,6 @@ def test_worker_does_not_schedule_business_retry_for_state_conflicts(
 ) -> None:
     from app.workers import codeagent_worker
 
-    db = _make_test_db()
     task = _make_task(db)
     factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False)
 
@@ -447,20 +437,14 @@ def test_worker_does_not_schedule_business_retry_for_state_conflicts(
 
 
 def test_two_workers_claiming_one_task_execute_the_workflow_once(
-    tmp_path,
+    state_sessions,
     monkeypatch: pytest.MonkeyPatch,
     bound_test_runtime,
 ) -> None:
     from app.workers import codeagent_worker
 
-    engine = create_engine(
-        f"sqlite:///{tmp_path / 'worker-claim.sqlite3'}",
-        connect_args={"check_same_thread": False, "timeout": 30},
-    )
-    Base.metadata.create_all(bind=engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    setup = factory()
-    task = _make_task(setup)
+    with state_sessions() as db:
+        task_id = _make_task(db).id
     workflow_started = threading.Event()
     release_workflow = threading.Event()
     workflow_calls: list[str] = []
@@ -478,8 +462,8 @@ def test_two_workers_claiming_one_task_execute_the_workflow_once(
     )
     monkeypatch.setattr(codeagent_worker, "create_message", lambda *args, **kwargs: None)
     monkeypatch.setattr(codeagent_worker, "_task_is_running_stale", lambda updated_at: False)
-    runtime = replace(bound_test_runtime, session_factory=factory)
-    message = CodeAgentQueueMessage(message_id="claim-race", task_id=task.id, source="test")
+    runtime = replace(bound_test_runtime, session_factory=state_sessions)
+    message = CodeAgentQueueMessage(message_id="claim-race", task_id=task_id, source="test")
 
     def process() -> bool:
         with bind_runtime(runtime):
@@ -487,13 +471,15 @@ def test_two_workers_claiming_one_task_execute_the_workflow_once(
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         first = executor.submit(process)
-        assert workflow_started.wait(timeout=5)
-        second = executor.submit(process)
-        assert second.result(timeout=5) is False
-        release_workflow.set()
+        try:
+            assert workflow_started.wait(timeout=5)
+            second = executor.submit(process)
+            assert second.result(timeout=5) is False
+        finally:
+            release_workflow.set()
         assert first.result(timeout=5) is True
 
-    assert workflow_calls == [task.id]
+    assert workflow_calls == [task_id]
 
 
 @pytest.mark.parametrize(
@@ -508,28 +494,22 @@ def test_two_workers_claiming_one_task_execute_the_workflow_once(
 )
 def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
     outcome: str,
-    tmp_path,
+    state_sessions,
     monkeypatch: pytest.MonkeyPatch,
     bound_test_runtime,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     from app.workers import codeagent_worker
 
-    engine = create_engine(
-        f"sqlite:///{tmp_path / f'worker-takeover-{outcome}.sqlite3'}",
-        connect_args={"check_same_thread": False, "timeout": 30},
-    )
-    Base.metadata.create_all(bind=engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    setup = factory()
-    task = _make_task(setup)
+    with state_sessions() as db:
+        task = _make_task(db)
+        task_id = task.id
+        if outcome == "dead_letter":
+            task.retry_count = bound_test_runtime.settings.codeagent_max_retries
+            db.commit()
     workflow_started = threading.Event()
     release_workflow = threading.Event()
     dlq_calls: list[str] = []
-
-    if outcome == "dead_letter":
-        task.retry_count = bound_test_runtime.settings.codeagent_max_retries
-        setup.commit()
 
     def run_workflow(db, claimed_task, **kwargs):
         workflow_started.set()
@@ -594,10 +574,10 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
         lambda task_id, *args, **kwargs: dlq_calls.append(task_id),
     )
     monkeypatch.setattr(codeagent_worker, "uuid", SimpleNamespace(uuid4=lambda: "claim-a"))
-    runtime = replace(bound_test_runtime, session_factory=factory)
+    runtime = replace(bound_test_runtime, session_factory=state_sessions)
     message = CodeAgentQueueMessage(
         message_id=f"takeover-{outcome}",
-        task_id=task.id,
+        task_id=task_id,
         source="test",
     )
 
@@ -607,30 +587,32 @@ def test_replaced_worker_claim_cannot_mutate_the_new_owner_after_refresh(
 
     with caplog.at_level(logging.WARNING), ThreadPoolExecutor(max_workers=1) as executor:
         future = executor.submit(process)
-        assert workflow_started.wait(timeout=5)
-        takeover_db = factory()
-        current = takeover_db.query(CodeAgentTask).filter_by(id=task.id).one()
-        transition_codeagent_task(
-            takeover_db,
-            task.id,
-            expected_version=current.state_version,
-            allowed_statuses={"running"},
-            next_status="running",
-            updates={"execution_claim_id": "claim-b"},
-        )
-        release_workflow.set()
+        try:
+            assert workflow_started.wait(timeout=5)
+            with state_sessions() as db:
+                current = db.get(CodeAgentTask, task_id)
+                transition_codeagent_task(
+                    db,
+                    task_id,
+                    expected_version=current.state_version,
+                    allowed_statuses={"running"},
+                    next_status="running",
+                    updates={"execution_claim_id": "claim-b"},
+                )
+        finally:
+            release_workflow.set()
         assert future.result(timeout=5) is False
 
-    verification_db = factory()
-    persisted = verification_db.query(CodeAgentTask).filter_by(id=task.id).one()
-    assert persisted.status == "running"
-    assert persisted.execution_claim_id == "claim-b"
+    with state_sessions() as db:
+        persisted = db.get(CodeAgentTask, task_id)
+        assert persisted.status == "running"
+        assert persisted.execution_claim_id == "claim-b"
     assert dlq_calls == []
     conflicts = [
         record
         for record in caplog.records
         if getattr(record, "event", "") == "worker_task_state_conflict"
-        and getattr(record, "task_id", "") == task.id
+        and getattr(record, "task_id", "") == task_id
     ]
     assert len(conflicts) == 1
     assert conflicts[0].attempt == 1

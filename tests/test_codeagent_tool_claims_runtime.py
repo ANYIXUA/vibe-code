@@ -1,4 +1,4 @@
-"""在真实 Runtime / SQLite 账本与 checkpoint 上验证声明门禁。"""
+"""在真实 Runtime、PostgreSQL 账本与 checkpoint 上验证声明门禁。"""
 from copy import deepcopy
 from dataclasses import asdict, replace
 import json

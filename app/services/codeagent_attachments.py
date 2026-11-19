@@ -12,12 +12,11 @@ from urllib.parse import urlsplit
 
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.db.models import CodeAgentAttachment, CodeAgentAttachmentCapacity, CodeAgentAttachmentTask, CodeAgentTask
 from app.db.model_call import ModelCall
 from app.services.codeagent_attachment_parser import MAX_FILE, MAX_ZIP, ParseError, detect_type
-from app.services.codeagent_execution_store import begin_write, task_lease_expired
+from app.services.codeagent_execution_store import task_lease_expired
 from app.services.model_errors import ModelGatewayError
 
 
@@ -110,10 +109,8 @@ def validate_attachment_model_request(db, settings, context, endpoint, model, in
 
 
 def _capacity_lock(db) -> None:
-    begin_write(db)
     table = CodeAgentAttachmentCapacity.__table__
-    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
-    db.execute(insert(table).values(id=1).on_conflict_do_nothing(index_elements=["id"]))
+    db.execute(pg_insert(table).values(id=1).on_conflict_do_nothing(index_elements=["id"]))
     db.execute(select(table.c.id).where(table.c.id == 1).with_for_update()).scalar_one()
 
 
@@ -139,7 +136,6 @@ def reserve_upload(db, settings, tenant_id: str, owner: str) -> str:
 
 def discard_upload(db, settings, file_id: str) -> None:
     db.rollback()
-    begin_write(db)
     row = db.query(CodeAgentAttachment).filter_by(id=file_id, status="uploading").with_for_update().one_or_none()
     if row is None:
         db.rollback()
@@ -182,7 +178,6 @@ def store_attachment(db, settings, source, filename: str, tenant_id: str, owner:
                 chunk = source.read(64 * 1024)
             destination.flush()
             os.fsync(destination.fileno())
-        begin_write(db)
         row = db.query(CodeAgentAttachment).filter_by(id=file_id, status="uploading", tenant_id=tenant_id,
             owner_username=owner).with_for_update().one_or_none()
         if row is None or utc(row.expires_at) <= datetime.now(timezone.utc):
@@ -202,7 +197,6 @@ def store_attachment(db, settings, source, filename: str, tenant_id: str, owner:
 
 
 def bind_attachment(db, file_id: str, tenant_id: str, owner: str, session_id: str) -> CodeAgentAttachment:
-    begin_write(db)
     row = db.query(CodeAgentAttachment).filter_by(
         id=file_id, tenant_id=tenant_id, owner_username=owner,
     ).populate_existing().with_for_update().one_or_none()
@@ -226,7 +220,6 @@ def reclaim_expired_attachments(db, settings, *, limit=16):
                      .order_by(CodeAgentAttachment.expires_at).limit(limit)).all()
     db.rollback()
     for file_id in ids:
-        begin_write(db)
         row = db.query(CodeAgentAttachment).filter_by(id=file_id).with_for_update().one_or_none()
         if row is None or utc(row.expires_at) > now:
             db.rollback()

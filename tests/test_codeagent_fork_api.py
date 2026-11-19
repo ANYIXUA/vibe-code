@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import pytest
-pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 from fastapi import HTTPException
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.api.routes import code_agent
-from app.db.base import Base
 from app.db.models import CURRENT_RUNTIME_VERSION, ChatSession, CodeAgentTask
 from app.services.persistence import create_codeagent_task
+
+
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 DEVELOPER = {
@@ -20,10 +19,9 @@ DEVELOPER = {
 }
 
 
-def _parent_task() -> tuple[object, CodeAgentTask]:
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+@pytest.fixture
+def parent_task(postgres_test_session) -> tuple[object, CodeAgentTask]:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a", title="fork")
     db.add(session)
     db.commit()
@@ -40,8 +38,8 @@ def _parent_task() -> tuple[object, CodeAgentTask]:
     return db, parent
 
 
-def test_fork_inherits_parent_security_session_and_sandbox_binding(monkeypatch) -> None:
-    db, parent = _parent_task()
+def test_fork_inherits_parent_security_session_and_sandbox_binding(monkeypatch, parent_task) -> None:
+    db, parent = parent_task
     queued: list[tuple[str, str]] = []
     monkeypatch.setattr(
         code_agent,
@@ -70,8 +68,8 @@ def test_fork_inherits_parent_security_session_and_sandbox_binding(monkeypatch) 
     assert queued == [(child.id, "codeagent_fork")]
 
 
-def test_completed_conversation_can_be_continued_and_restored(monkeypatch) -> None:
-    db, parent = _parent_task()
+def test_completed_conversation_can_be_continued_and_restored(monkeypatch, parent_task) -> None:
+    db, parent = parent_task
     parent.status = "completed"
     parent.runtime_version = "planner-executor-v1"
     parent.final_report = "The original diagnosis."
@@ -103,8 +101,8 @@ def test_completed_conversation_can_be_continued_and_restored(monkeypatch) -> No
     assert (parent.status, parent.runtime_version) == ("completed", "planner-executor-v1")
 
 
-def test_restoring_conversation_preserves_earliest_turns() -> None:
-    db, task = _parent_task()
+def test_restoring_conversation_preserves_earliest_turns(parent_task) -> None:
+    db, task = parent_task
     expected = ["parent task"]
     for index in range(9):
         question = f"Follow-up {index + 1}"
@@ -133,8 +131,8 @@ def test_restoring_conversation_preserves_earliest_turns() -> None:
         {**DEVELOPER, "tenant_id": "tenant-b"},
     ],
 )
-def test_fork_hides_parent_across_owner_and_tenant_boundaries(user) -> None:
-    db, parent = _parent_task()
+def test_fork_hides_parent_across_owner_and_tenant_boundaries(user, parent_task) -> None:
+    db, parent = parent_task
 
     with pytest.raises(HTTPException) as exc:
         code_agent.fork_codeagent_task(
@@ -147,8 +145,8 @@ def test_fork_hides_parent_across_owner_and_tenant_boundaries(user) -> None:
     assert exc.value.status_code == 404
 
 
-def test_fork_rejects_permission_tag_drift() -> None:
-    db, parent = _parent_task()
+def test_fork_rejects_permission_tag_drift(parent_task) -> None:
+    db, parent = parent_task
 
     with pytest.raises(HTTPException) as exc:
         code_agent.fork_codeagent_task(
@@ -161,8 +159,8 @@ def test_fork_rejects_permission_tag_drift() -> None:
     assert exc.value.status_code == 403
 
 
-def test_fork_rejects_soft_deleted_parent() -> None:
-    db, parent = _parent_task()
+def test_fork_rejects_soft_deleted_parent(parent_task) -> None:
+    db, parent = parent_task
     parent.is_deleted = True
     db.commit()
 
@@ -177,8 +175,8 @@ def test_fork_rejects_soft_deleted_parent() -> None:
     assert exc.value.status_code == 404
 
 
-def test_fork_rejects_agent_forbidden_to_current_role() -> None:
-    db, parent = _parent_task()
+def test_fork_rejects_agent_forbidden_to_current_role(parent_task) -> None:
+    db, parent = parent_task
 
     with pytest.raises(HTTPException) as exc:
         code_agent.fork_codeagent_task(

@@ -6,11 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.core.runtime import bind_runtime
-from app.db.base import Base
 from app.db.models import (
     CodeAgentAuditOutbox,
     CodeAgentBudgetRecord,
@@ -41,12 +38,6 @@ class FakeMCP:
             status="success",
             result={"status": "success", "summary": f"{tool_name} result"},
         )
-
-
-def _db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _task(db, *, tags: list[str] | None = None) -> CodeAgentTask:
@@ -151,10 +142,11 @@ def _write_budget_policy(path: Path, *, on_exceed: str) -> None:
 
 
 def test_untrusted_context_changes_static_t3_allow_to_deny(
+    postgres_test_session,
     bound_test_runtime,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    db = _db()
+    db = postgres_test_session
     task = _task(db, tags=["public", "workspace:write"])
     _contaminate(db, task)
     fake = FakeMCP()
@@ -191,10 +183,11 @@ def test_untrusted_context_changes_static_t3_allow_to_deny(
 
 
 def test_untrusted_context_changes_static_t1_allow_to_ask(
+    postgres_test_session,
     bound_test_runtime,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     _contaminate(db, task)
     fake = FakeMCP()
@@ -215,8 +208,8 @@ def test_untrusted_context_changes_static_t1_allow_to_ask(
     assert fake.calls == []
 
 
-def test_existing_static_ask_is_not_changed_by_untrusted_context(bound_test_runtime) -> None:
-    db = _db()
+def test_existing_static_ask_is_not_changed_by_untrusted_context(postgres_test_session, bound_test_runtime) -> None:
+    db = postgres_test_session
     task = _task(db, tags=["public", "workspace:write"])
     _contaminate(db, task)
 
@@ -236,10 +229,11 @@ def test_existing_static_ask_is_not_changed_by_untrusted_context(bound_test_runt
 
 
 def test_enabled_missing_trusted_data_policy_denies_before_execution(
+    postgres_test_session,
     bound_test_runtime,
     tmp_path: Path,
 ) -> None:
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     fake = FakeMCP()
     runtime = _trust_runtime(
@@ -258,8 +252,8 @@ def test_enabled_missing_trusted_data_policy_denies_before_execution(
     assert db.query(CodeAgentToolCall).count() == 0
 
 
-def test_successful_result_is_classified_and_published(bound_test_runtime) -> None:
-    db = _db()
+def test_successful_result_is_classified_and_published(postgres_test_session, bound_test_runtime) -> None:
+    db = postgres_test_session
     task = _task(db)
     fake = FakeMCP()
 
@@ -278,6 +272,7 @@ def test_successful_result_is_classified_and_published(bound_test_runtime) -> No
 
 
 def test_blocked_classification_replaces_result_before_model_observation(
+    postgres_test_session,
     bound_test_runtime,
     tmp_path: Path,
 ) -> None:
@@ -298,7 +293,7 @@ def test_blocked_classification_replaces_result_before_model_observation(
         ),
         encoding="utf-8",
     )
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
 
     with bind_runtime(
@@ -322,12 +317,13 @@ def test_blocked_classification_replaces_result_before_model_observation(
 
 
 def test_budget_overage_uses_existing_confirmation_and_resumes_same_call(
+    postgres_test_session,
     bound_test_runtime,
     tmp_path: Path,
 ) -> None:
     policy_path = tmp_path / "budget.json"
     _write_budget_policy(policy_path, on_exceed="require_approval")
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     fake = FakeMCP()
     runtime = _budget_runtime(bound_test_runtime, policy_path)
@@ -364,12 +360,13 @@ def test_budget_overage_uses_existing_confirmation_and_resumes_same_call(
 
 
 def test_budget_hard_limit_denies_without_mcp_execution(
+    postgres_test_session,
     bound_test_runtime,
     tmp_path: Path,
 ) -> None:
     policy_path = tmp_path / "budget.json"
     _write_budget_policy(policy_path, on_exceed="deny")
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     fake = FakeMCP()
 

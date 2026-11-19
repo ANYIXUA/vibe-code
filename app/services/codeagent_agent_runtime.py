@@ -65,6 +65,11 @@ from app.services.codeagent_safe_fallback import (
 )
 
 
+_REPEAT_WEB_SEARCH = re.compile(
+    r"(?:请)?(?:帮我)?(?:重新|再)(?:联网)?(?:检索|搜索|查找|查)(?:一下|一次|一遍)?[。！!？?]*"
+)
+
+
 @dataclass(frozen=True)
 class AgentRunRequest:
     task_id: str | None
@@ -317,6 +322,25 @@ class AgentRuntime:
         self._conversation_history = compact_conversation_history(history, budget)
         self._conversation_history_compacted = history_previously_compacted or self._conversation_history != history
 
+    def _requested_web_query(self, request: AgentRunRequest) -> str | None:
+        if not _REPEAT_WEB_SEARCH.fullmatch(request.query.strip()):
+            return request.query
+        db = getattr(self.gateway, "db", None)
+        if not isinstance(db, Session):
+            return None
+        try:
+            task = execution_task(db, request)
+            for ancestor in reversed(list_codeagent_task_ancestors(db, task)):
+                # 仅沿用同一对话分支中已明确用于联网的主题。
+                if ancestor.web_search is not True:
+                    break
+                topic = ancestor.topic.strip()
+                if topic and not _REPEAT_WEB_SEARCH.fullmatch(topic):
+                    return str(redact_sensitive_data(topic))
+            return None
+        finally:
+            db.rollback()
+
     # 检查持久化取消意图和执行权，仅由当前执行者提交取消状态。
     def _cancel_at_safe_point(self, request):
         db = getattr(self.gateway, "db", None)
@@ -410,9 +434,9 @@ class AgentRuntime:
             self._attachment_exposure["refs"].update(supplied_refs)
             self._attachment_exposure["truncated"] = bool(saved_exposure.get("truncated", False))
         demo = request.user_role == DEMO_ROLE
-        tools = [] if demo else mcp_tool_definitions_as_dicts(include_attachment_tools=self._attachment_run)
-        if request.web_search is not None:
-            tools = [tool for tool in tools if tool["name"] != "web_search_engine"]
+        tools = [] if demo else mcp_tool_definitions_as_dicts(
+            include_attachment_tools=self._attachment_run, include_public_web=request.web_search is None,
+        )
         tools_without_result_lookup = [tool for tool in tools if tool["name"] != GET_TOOL_RESULT]
         observations: list[dict[str, object]] = []
         decisions: list[dict[str, object]] = []
@@ -495,7 +519,14 @@ class AgentRuntime:
             previous_decision = decisions[-1] if decisions else {}
             repairing_truncation = previous_decision.get("protocol_error_code") == "output_truncated"
             finish_after_web_failure = self._can_finish_after_web_failure(observations, explicit=request.web_search is True)
-            answer_only = demo or repairing_truncation or finish_after_web_failure
+            has_web_evidence = request.web_search is True and any(
+                item.get("tool_name") == "web_search_engine"
+                and extract_fingerprints(item, EVIDENCE_CONTRACTS["web_search_engine"])
+                for item in observations
+            )
+            repairing_web_search = (has_web_evidence
+                                    and previous_decision.get("protocol_error_code") == "web_search_not_available")
+            answer_only = demo or repairing_truncation or finish_after_web_failure or repairing_web_search
             duplicate_finalization = previous_decision.get('duplicate_correction_scheduled')
             if duplicate_finalization:
                 finalization_reason = 'duplicate_tool_call'
@@ -503,6 +534,7 @@ class AgentRuntime:
                 finalization_reason = previous_decision['finalization_reason']
             claim_correction_only = bool(previous_decision.get('claim_correction_only')
                 or (duplicate_finalization and any(item.get('verification_rejected') for item in decisions)))
+            web_search_topic_required = False
             try:
                 model_started_at = self.clock()
                 replaying_decision = pending_decision is not None
@@ -514,12 +546,21 @@ class AgentRuntime:
                     pending_decision = None
                     claim_correction_only = bool(decisions and decisions[-1].get('claim_correction_only'))
                 elif request.web_search is True and not demo and turn == 1 and not finalization_reason:
-                    decision = AgentDecision(
-                        action="call_tool", reason_codes=("WEB_SEARCH_REQUESTED",), evidence_refs=(),
-                        decision_summary="User enabled public web search for this turn.",
-                        tool_call=ModelToolCall("requested-web-search", "web_search_engine", {"query": request.query}),
-                        final_answer=None,
-                    )
+                    web_query = self._requested_web_query(request)
+                    if web_query is None:
+                        web_search_topic_required = True
+                        decision = AgentDecision(
+                            action="finish", reason_codes=("WEB_SEARCH_TOPIC_REQUIRED",), evidence_refs=(),
+                            decision_summary="No previous public search topic is available.", tool_call=None,
+                            final_answer="请告诉我想重新检索的主题，我会按该主题联网检索。",
+                        )
+                    else:
+                        decision = AgentDecision(
+                            action="call_tool", reason_codes=("WEB_SEARCH_REQUESTED",), evidence_refs=(),
+                            decision_summary="User enabled public web search for this turn.",
+                            tool_call=ModelToolCall("requested-web-search", "web_search_engine", {"query": web_query}),
+                            final_answer=None,
+                        )
                 else:
                     from app.services.model_governance import model_call_context
                     db = getattr(self.gateway, "db", None)
@@ -586,6 +627,11 @@ class AgentRuntime:
                                 content=completion_messages[0]["content"] +
                                 "\n补充网页检索失败。直接基于已有检索资料回答并引用可用来源，"
                                 "明确资料的时效范围。不要再请求工具。"), *completion_messages[1:]]
+                        elif repairing_web_search:
+                            completion_messages = [dict(completion_messages[0],
+                                content=completion_messages[0]["content"] +
+                                "\n直接根据已返回的网页资料用 Markdown 作答并引用来源链接。"
+                                "证据不足的事项请注明待核实。不要再请求工具。"), *completion_messages[1:]]
                         elif request.web_search is not None:
                             guidance = ("本轮公网检索已由用户通过按钮发起。根据网页结果回答，并引用实际来源链接。"
                                         if request.web_search else "本轮联网检索开关关闭，可以使用本地资料回答。")
@@ -688,26 +734,29 @@ class AgentRuntime:
                     if cancelled is not None:
                         yield cancelled
                         return
-                    # 合法决策后重置连续格式纠正次数，整次运行仍受总轮次和预算约束。
-                    previous_errors = int(bool(decisions and decisions[-1].get('action') == 'protocol_error'))
                     truncated = isinstance(exc, ModelOutputTruncated)
-                    already_truncated = truncated and any(
-                        record.get('protocol_error_code') == 'output_truncated' for record in decisions)
+                    previous_protocol_error = previous_decision.get('action') == 'protocol_error'
+                    correction_available = not previous_protocol_error
+                    if truncated:
+                        # 首次截断有一次独立的短答重写机会。
+                        correction_available = not any(
+                            record.get('protocol_error_code') == 'output_truncated' for record in decisions)
                     decisions.append({'turn': turn, 'action': 'protocol_error',
                                       'reason_codes': ['MODEL_PROTOCOL_REJECTED'],
                                       'protocol_error_code': exc.protocol_error_code,
                                       'turn_limit': self._loop_status['turn_limit']})
                     # The rejected response is never executed or echoed as an example.
                     # A correction is a new normal turn, never an extra call in this turn.
-                    can_correct = (previous_errors == 0 and not already_truncated
+                    can_correct = (correction_available
                                    and turn < self._loop_status['turn_limit']
                                    and not finalization_reason and not claim_correction_only
                                    and not self._deadline_exceeded(started_at)
                                    and self.clock() - model_started_at < self.model_timeout_seconds)
                     if can_correct:
+                        finish_from_web_results = has_web_evidence and exc.protocol_error_code == 'web_search_not_available'
                         correction_instruction = (
                             '直接返回完整答复正文，或返回一个有效的 finish 决策。不要调用工具。'
-                            if answer_only or truncated
+                            if answer_only or truncated or finish_from_web_results
                             else '只返回一次原生工具调用或一个有效的 finish 决策。'
                         )
                         messages.append({'role': 'user', 'content': json.dumps({
@@ -727,7 +776,7 @@ class AgentRuntime:
                         }, ensure_ascii=False)})
                     reason = ('model_output_truncated' if truncated or repairing_truncation else
                               'verifier_correction_exhausted' if claim_correction_only else
-                              'model_protocol_correction_exhausted' if previous_errors else
+                              'model_protocol_correction_exhausted' if previous_protocol_error else
                               'deadline_exceeded' if self._deadline_exceeded(started_at) else
                               'model_timeout' if self.clock() - model_started_at >= self.model_timeout_seconds else
                               'invalid_model_output')
@@ -812,6 +861,8 @@ class AgentRuntime:
             }
             if claim_correction_only:
                 decision_record['claim_correction_only'] = True
+            if web_search_topic_required:
+                decision_record['web_search_topic_required'] = True
             if decision.tool_call is not None:
                 decision_record['model_tool_call_id'] = decision.tool_call.id
             if replaying_decision:
@@ -863,7 +914,13 @@ class AgentRuntime:
                     if note not in final_answer:
                         final_answer = f"{final_answer.rstrip()}\n\n{note}"
                 # 将模型提出的结论与实际工具事实核对，验证失败不能报告任务成功。
-                if claim_without_observation:
+                if decision_record.get('web_search_topic_required') is True:
+                    verification = VerificationResult(
+                        accepted=True, reason_codes=("WEB_SEARCH_TOPIC_REQUIRED",),
+                        missing_evidence=(), contradictions=(), required_next_actions=(), notes=(),
+                        semantic_scores={},
+                    )
+                elif claim_without_observation:
                     verification = VerificationResult(
                         accepted=False,
                         reason_codes=("CLAIM_WITHOUT_OBSERVATION",),
@@ -1310,7 +1367,7 @@ class AgentRuntime:
             if getattr(self, "_attachment_run", False) and task.status == "running":
                 from app.services.codeagent_attachment_context import finalize_attachment_answer
                 finalize_attachment_answer(db, request, self._attachment_answer_base,
-                    self._attachment_answer_observations)
+                    self._attachment_answer_observations, clarification_only=self._attachment_answer_clarification)
             if request.execution_claim_id is not None and task.status == "running":
                 task = transition_codeagent_task(db, task.id, expected_version=task.state_version,
                     expected_claim_id=request.execution_claim_id, allowed_statuses={"running"},
@@ -1828,7 +1885,11 @@ class AgentRuntime:
                         final_answer += f" [{ref}]"
                 self._attachment_answer_base = final_answer
                 self._attachment_answer_observations = deepcopy(observations)
-                final_answer = finalize_attachment_answer(self.gateway.db, request, final_answer, observations, persist=False)
+                self._attachment_answer_clarification = bool(decisions and decisions[-1].get('web_search_topic_required'))
+                final_answer = finalize_attachment_answer(
+                    self.gateway.db, request, final_answer, observations, persist=False,
+                    clarification_only=self._attachment_answer_clarification,
+                )
             except AttachmentStopped as exc:
                 raise ExecutionCheckpointError(exc.code) from exc
         public_observations = [

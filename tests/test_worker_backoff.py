@@ -21,7 +21,7 @@ def _raise_or_return(outcome: BaseException | None) -> None:
 def _worker_settings(**overrides: object) -> Settings:
     values: dict[str, object] = {
         "_env_file": None,
-        "database_url_override": "sqlite:///:memory:",
+        "database_url_override": "postgresql+psycopg://test:runtime-test-password@unused/test",
         "worker_error_backoff_initial_seconds": 1.0,
         "worker_error_backoff_max_seconds": 2.0,
         "worker_error_backoff_multiplier": 2.0,

@@ -1,19 +1,12 @@
 import pytest
-pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 from fastapi import HTTPException
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.api.routes.code_agent import CodeAgentTaskRequest, list_codeagent_agents, queue_codeagent_task
-from app.db.base import Base
 from app.db.models import ChatSession
 from app.services.persistence import create_codeagent_task
 
 
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 
 def test_task_request_accepts_agent_name() -> None:
@@ -22,8 +15,8 @@ def test_task_request_accepts_agent_name() -> None:
     assert payload.agent == "debugger"
 
 
-def test_task_persists_selected_agent() -> None:
-    db = _make_test_db()
+def test_task_persists_selected_agent(postgres_test_session) -> None:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", title="agent test")
     db.add(session)
     db.commit()
@@ -34,8 +27,8 @@ def test_task_persists_selected_agent() -> None:
     assert task.agent_name == "debugger"
 
 
-def test_root_task_owns_its_sandbox_binding() -> None:
-    db = _make_test_db()
+def test_root_task_owns_its_sandbox_binding(postgres_test_session) -> None:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", title="sandbox root")
     db.add(session)
     db.commit()
@@ -65,8 +58,8 @@ def test_agents_endpoint_filters_profiles_by_role() -> None:
     assert "domains" in response["role"]
 
 
-def test_task_queue_rejects_agent_forbidden_by_role() -> None:
-    db = _make_test_db()
+def test_task_queue_rejects_agent_forbidden_by_role(postgres_test_session) -> None:
+    db = postgres_test_session
     payload = CodeAgentTaskRequest(query="查数据库慢查询", agent="sql_analyst")
 
     with pytest.raises(HTTPException) as exc:
@@ -76,8 +69,8 @@ def test_task_queue_rejects_agent_forbidden_by_role() -> None:
     assert "cannot use agent" in str(exc.value.detail)
 
 
-def test_guest_cannot_enable_web_search_via_task_api() -> None:
-    db = _make_test_db()
+def test_guest_cannot_enable_web_search_via_task_api(postgres_test_session) -> None:
+    db = postgres_test_session
     guest = {"username": "demo_guest", "role": "demo", "tenant_id": "demo", "permission_tags": ["public"]}
     with pytest.raises(HTTPException) as exc:
         queue_codeagent_task(CodeAgentTaskRequest(query="联网查资料", web_search=True), current_user=guest, db=db)

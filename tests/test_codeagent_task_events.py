@@ -2,24 +2,15 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from fastapi import HTTPException
 
 from app.api.routes.code_agent import list_codeagent_task_events_for_task
-from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentTaskEvent
 from app.services.persistence import (
     create_codeagent_task_event,
     list_codeagent_task_events,
     update_codeagent_task_failed,
 )
-
-
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _make_task(db, requested_by: str = "alice") -> CodeAgentTask:
@@ -34,10 +25,10 @@ def _make_task(db, requested_by: str = "alice") -> CodeAgentTask:
     return task
 
 
-def test_worker_appends_events_after_existing_attempt() -> None:
+def test_worker_appends_events_after_existing_attempt(postgres_test_session) -> None:
     from app.workers.codeagent_worker import _event_sink_start_sequence
 
-    db = _make_test_db()
+    db = postgres_test_session
     task = _make_task(db)
     create_codeagent_task_event(
         db,
@@ -53,17 +44,17 @@ def test_worker_appends_events_after_existing_attempt() -> None:
     assert _event_sink_start_sequence(db, task) == 24
 
 
-def test_worker_starts_first_event_at_sequence_one() -> None:
+def test_worker_starts_first_event_at_sequence_one(postgres_test_session) -> None:
     from app.workers.codeagent_worker import _event_sink_start_sequence
 
-    db = _make_test_db()
+    db = postgres_test_session
     task = _make_task(db)
 
     assert _event_sink_start_sequence(db, task) == 1
 
 
-def test_create_task_event_is_idempotent_by_task_and_sequence() -> None:
-    db = _make_test_db()
+def test_create_task_event_is_idempotent_by_task_and_sequence(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     payload = {
         "sequence": 1,
@@ -85,8 +76,8 @@ def test_create_task_event_is_idempotent_by_task_and_sequence() -> None:
     assert first.payload["event"] == "workflow_started"
 
 
-def test_list_task_events_filters_owner_and_after_sequence() -> None:
-    db = _make_test_db()
+def test_list_task_events_filters_owner_and_after_sequence(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db, requested_by="alice")
     create_codeagent_task_event(
         db,
@@ -125,8 +116,8 @@ def test_list_task_events_filters_owner_and_after_sequence() -> None:
     assert events[0].event == "context_retrieved"
 
 
-def test_task_events_endpoint_returns_owned_events() -> None:
-    db = _make_test_db()
+def test_task_events_endpoint_returns_owned_events(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db, requested_by="alice")
     create_codeagent_task_event(
         db,
@@ -150,8 +141,8 @@ def test_task_events_endpoint_returns_owned_events() -> None:
     assert response["events"][0]["payload"]["event"] == "workflow_started"
 
 
-def test_task_events_endpoint_hides_other_users_task() -> None:
-    db = _make_test_db()
+def test_task_events_endpoint_hides_other_users_task(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db, requested_by="alice")
 
     try:
@@ -171,8 +162,8 @@ def test_task_events_endpoint_hides_other_users_task() -> None:
         raise AssertionError("Expected HTTPException for another user's task.")
 
 
-def test_failed_task_records_error_without_final_report() -> None:
-    db = _make_test_db()
+def test_failed_task_records_error_without_final_report(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db, requested_by="alice")
 
     updated = update_codeagent_task_failed(

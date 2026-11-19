@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
@@ -16,14 +16,12 @@ from app.services.model_gateway import ModelGateway, ModelGatewayError, evaluate
 
 
 @pytest.fixture
-def model_db(tmp_path):
+def model_db(postgres_test_engine):
     from app.db.base import Base
     from app.db import models  # noqa: F401
 
-    engine = create_engine(f"sqlite:///{tmp_path / 'model.db'}", connect_args={"timeout": 10})
-    Base.metadata.create_all(engine)
-    yield sessionmaker(bind=engine, expire_on_commit=False)
-    engine.dispose()
+    Base.metadata.create_all(postgres_test_engine)
+    return sessionmaker(bind=postgres_test_engine, expire_on_commit=False)
 
 
 def settings(**extra):

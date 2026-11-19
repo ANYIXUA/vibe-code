@@ -14,7 +14,8 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Any
 
-from sqlalchemy import select, text, func, or_
+from sqlalchemy import select, func, or_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
@@ -219,8 +220,6 @@ class ModelAccounting:
                 from app.core.runtime import get_runtime
                 factory = get_runtime().session_factory
             with factory() as db:
-                if db.get_bind().dialect.name == "sqlite":
-                    db.execute(text("BEGIN IMMEDIATE"))
                 try:
                     yield db
                     db.commit()
@@ -235,12 +234,6 @@ class ModelAccounting:
     # 按排序后的键创建并锁定配额桶，统一准入与结算的加锁顺序。
     @staticmethod
     def _lock_buckets(db, keys):
-        from sqlalchemy.dialects.postgresql import insert as pg_insert
-        from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-        dialect = db.get_bind().dialect.name
-        if dialect not in {"sqlite", "postgresql"}:
-            raise ModelGatewayError("Accounting requires SQLite or PostgreSQL.", code="model_accounting_unavailable")
-        insert = sqlite_insert if dialect == "sqlite" else pg_insert
         for key in sorted(keys):
             db.execute(insert(ModelQuotaBucket).values(key=key, charged_tokens=0, charged_cost=Decimal(0)).on_conflict_do_nothing(index_elements=["key"]))
         return {bucket.key: bucket for bucket in db.scalars(select(ModelQuotaBucket).where(ModelQuotaBucket.key.in_(keys)).order_by(ModelQuotaBucket.key).with_for_update())}

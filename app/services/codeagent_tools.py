@@ -2,31 +2,40 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-import sqlparse
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+from sqlglot import Dialect, ErrorLevel, exp
+from sqlglot.errors import SqlglotError
+from sqlglot.optimizer.normalize_identifiers import normalize_identifiers
+from sqlglot.optimizer.scope import Scope, traverse_scope
 
-from app.core.runtime import get_runtime
+from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.services.policy_availability import (
     clear_policy_availability_state,
     load_policy_file,
 )
 
 
-FORBIDDEN_SQL_PATTERNS = re.compile(
-    r"\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|call|execute|copy|vacuum)\b",
-    re.IGNORECASE,
-)
-SQL_COMMENT_PATTERNS = re.compile(r"(--|/\*|\*/|#)")
 SENSITIVE_FIELD_PATTERNS = re.compile(
     r"(password|passwd|secret|token|access_key|private_key|id_card|phone|mobile|email)",
     re.IGNORECASE,
 )
-LIMIT_PATTERN = re.compile(r"\blimit\s+(\d+)\b", re.IGNORECASE)
-TABLE_PATTERN = re.compile(r"\b(?:from|join)\s+([`\"A-Za-z_][`\"A-Za-z0-9_.]*)", re.IGNORECASE)
-SELECT_FIELDS_PATTERN = re.compile(r"^\s*select\s+(.*?)\s+from\s+", re.IGNORECASE | re.DOTALL)
+_DEFAULT_READONLY_SCHEMA = "public"
+_READONLY_SQL_NODES = {
+    exp.Select, exp.From, exp.Join, exp.Subquery, exp.With, exp.CTE,
+    exp.Table, exp.TableAlias, exp.Column, exp.Identifier, exp.Alias, exp.Star,
+    exp.Literal, exp.Null, exp.Boolean, exp.Paren, exp.Tuple,
+    exp.Where, exp.Group, exp.Having, exp.Order, exp.Ordered, exp.Limit, exp.Offset, exp.Distinct,
+    exp.And, exp.Or, exp.Not, exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE,
+    exp.Is, exp.In, exp.Between, exp.Like, exp.ILike, exp.Escape,
+    exp.Add, exp.Sub, exp.Mul, exp.Div, exp.Mod, exp.Neg,
+    exp.Case, exp.If, exp.Count, exp.Sum, exp.Avg, exp.Min, exp.Max,
+    exp.Lower, exp.Upper, exp.Coalesce, exp.Abs, exp.Round, exp.Length,
+}
 
 
 @dataclass(frozen=True)
@@ -64,6 +73,7 @@ class SqlValidationResult:
     selected_fields: list[str]
     effective_max_rows: int
     policy_violations: list[str]
+    masked_projection_indexes: list[int] = field(default_factory=list)
 
 
 RUNTIME_OUTPUT_SCHEMA = {"status": "string", "summary": "string", "data": "object"}
@@ -283,193 +293,278 @@ def _effective_max_rows(max_rows: int) -> int:
     return max(1, min(int(max_rows or 100), 500))
 
 
-# 使用解析器要求输入只包含一条非空 SQL 语句。
-def _single_statement(sql: str) -> tuple[object | None, list[str]]:
-    statements = [statement for statement in sqlparse.parse(sql) if str(statement).strip().strip(";")]
+def _readonly_database_url_is_supported() -> bool:
+    try:
+        url = get_runtime().settings.readonly_database_url.strip()
+    except RuntimeContextNotBound:
+        return True
+    try:
+        return not url or make_url(url).get_backend_name() == "postgresql"
+    except (ArgumentError, ValueError):
+        return False
+
+
+def _parse_readonly_select(sql: str, dialect: Dialect, reasons: list[str]) -> exp.Select | None:
+    tokens = dialect.tokenize(sql)
+    if any(token.comments for token in tokens):
+        reasons.append("SQL comments are not allowed.")
+        return None
+
+    statements = dialect.parser(error_level=ErrorLevel.RAISE).parse(tokens, sql)
     if len(statements) != 1:
-        return None, ["Only one SQL statement is allowed."]
-    return statements[0], []
+        reasons.append("Only one SQL statement is allowed.")
+        return None
+    statement = statements[0]
+    if not isinstance(statement, exp.Select):
+        reasons.append("Only SELECT queries are allowed.")
+        if isinstance(statement, (exp.DDL, exp.DML, exp.Command)):
+            reasons.append("SQL contains forbidden write or admin keyword.")
+        return None
+
+    for node in statement.walk():
+        if (
+            type(node) not in _READONLY_SQL_NODES
+            or (isinstance(node, exp.Join) and (node.args.get("using") or node.method))
+            or (isinstance(node, exp.With) and node.recursive)
+            or (isinstance(node, exp.TableAlias) and node.columns)
+            or (isinstance(node, exp.Star) and any(node.args.values()))
+        ):
+            reasons.append("SQL contains a construct outside the supported read-only SELECT syntax.")
+            return None
+    return normalize_identifiers(statement, dialect=dialect)
 
 
-# 移除语句末尾的一个分号，供后续多语句与 LIMIT 检查使用。
-def _strip_one_trailing_semicolon(statement: str) -> str:
-    stripped = statement.strip()
-    if stripped.endswith(";"):
-        return stripped[:-1].strip()
-    return stripped
-
-
-# 从查询中的表引用提取末级表名，规范化后按顺序去重。
-def _extract_tables(statement: str) -> list[str]:
-    tables = []
-    for match in TABLE_PATTERN.finditer(statement):
-        tables.append(_normalize_identifier(match.group(1).split(".")[-1]))
-    return list(dict.fromkeys(tables))
-
-
-# 拆分查询字段并去掉别名和引用符，保留星号字段标记。
-def _split_selected_fields(raw_fields: str) -> list[str]:
-    fields: list[str] = []
-    for item in raw_fields.split(","):
-        token = item.strip()
-        if not token:
-            continue
-        token = re.split(r"\s+as\s+|\s+", token, maxsplit=1, flags=re.I)[0]
-        if token == "*" or token.endswith(".*"):
-            fields.append("*")
-            continue
-        fields.append(_normalize_identifier(token.split(".")[-1]))
-    return list(dict.fromkeys(fields))
-
-
-# 提取 SELECT 字段区间，转换为字段策略校验使用的列表。
-def _extract_selected_fields(statement: str) -> list[str]:
-    match = SELECT_FIELDS_PATTERN.search(statement)
-    if not match:
-        return []
-    return _split_selected_fields(match.group(1))
-
-
-# 按系统最大行数追加或下调 LIMIT，同时记录执行限制原因。
-def _replace_or_append_limit(statement: str, effective_max_rows: int, reasons: list[str]) -> str:
-    limit_match = LIMIT_PATTERN.search(statement)
-    if not limit_match:
-        reasons.append("LIMIT was appended by system policy.")
-        return f"{statement} LIMIT {effective_max_rows}"
-    current_limit = int(limit_match.group(1))
-    if current_limit <= effective_max_rows:
-        return statement
-    reasons.append("LIMIT was reduced by system policy.")
-    return LIMIT_PATTERN.sub(f"LIMIT {effective_max_rows}", statement, count=1)
-
-
-# 合并全局星号配置与指定表的字段控制名单。
 def _policy_values(mapping: dict[str, list[str]], table: str) -> set[str]:
     return set(mapping.get("*", [])) | set(mapping.get(table, []))
 
 
-# 根据单表上下文或字段限定符确定字段归属，无法判断时返回空值。
-def _table_for_field(tables: list[str], field: str) -> str | None:
-    if len(tables) == 1:
-        return tables[0]
-    if "." in field:
-        return field.rsplit(".", 1)[0]
-    return None
+def _table_policy_key(table: exp.Table) -> str:
+    # 用显式 schema 固定物理表，避免数据库 search_path 选择同名表。
+    if not table.db:
+        table.set("db", exp.to_identifier(_DEFAULT_READONLY_SCHEMA))
+    return table.name if table.db == _DEFAULT_READONLY_SCHEMA else f"{table.db}.{table.name}"
 
 
-# 检查表、字段及星号查询权限，汇总违规项并记录需要脱敏的字段。
-def _apply_policy(
-    tables: list[str],
-    selected_fields: list[str],
+def _check_sql_scopes(
+    query: exp.Select,
     policy: SqlToolPolicy,
     reasons: list[str],
-) -> list[str]:
-    violations: list[str] = []
-    allowed_tables = set(policy.allowed_tables)
-    blocked_tables = set(policy.blocked_tables)
-    star_allowed_tables = set(policy.allow_select_star_tables)
+    violations: list[str],
+) -> tuple[list[str], list[int]]:
+    tables: dict[str, None] = {}
+    table_references: set[int] = set()
+    outputs: dict[Scope, dict[str, bool | None]] = {}
+    masked_columns: dict[int, bool] = {}
+    masked_indexes: list[int] = []
+    scopes = traverse_scope(query)
+    if len(scopes) != sum(isinstance(node, exp.Select) for node in query.walk()):
+        violations.append("SQL contains a SELECT whose scope cannot be resolved.")
+        return [], []
 
-    for table in tables:
-        if table in blocked_tables:
-            violations.append(f"Table {table} is blocked by SQL policy.")
-        if allowed_tables and table not in allowed_tables:
-            violations.append(f"Table {table} is not in allowed_tables policy.")
+    for scope in scopes:
+        projections = scope.expression.selects
+        sources = scope.selected_sources
+        base_tables: dict[str, str] = {}
+        for alias, (reference, source) in sources.items():
+            if isinstance(reference, exp.Table):
+                table_references.add(id(reference))
+            if isinstance(source, Scope):
+                continue
+            if (
+                not isinstance(source, exp.Table)
+                or not isinstance(source.this, exp.Identifier)
+                or source.catalog
+                or not source.name
+                or "." in source.name
+                or "." in source.db
+            ):
+                violations.append("SQL contains an unsupported table reference.")
+                continue
+            table = _table_policy_key(source)
+            base_tables[alias] = table
+            tables[table] = None
+            if source.name in policy.blocked_tables or f"{source.db}.{source.name}" in policy.blocked_tables:
+                violations.append(f"Table {table} is blocked by SQL policy.")
+            if table not in policy.allowed_tables:
+                violations.append(f"Table {table} is not in allowed_tables policy.")
 
-    for field in selected_fields:
-        if field == "*":
-            for table in tables:
-                if table not in star_allowed_tables:
+        for star in scope.find_all(exp.Star):
+            if isinstance(star.parent, exp.Count):
+                continue
+            projection = star.parent if isinstance(star.parent, exp.Column) else star
+            qualifier = projection.table if isinstance(projection, exp.Column) else ""
+            star_sources = [qualifier] if qualifier else list(sources)
+            if len(projections) != 1 or projection is not projections[0] or not star_sources:
+                violations.append("Only a standalone SELECT * projection can be authorized.")
+                continue
+            for alias in star_sources:
+                table = base_tables.get(alias)
+                if table is None:
+                    violations.append("Cannot resolve the source of SELECT *.")
+                elif (
+                    table not in policy.allow_select_star_tables
+                    or _policy_values(policy.blocked_fields, table)
+                    or _policy_values(policy.allowed_fields, table)
+                ):
                     violations.append(f"SELECT * is not allowed for table {table}.")
-            continue
 
-        table = _table_for_field(tables, field)
-        if table is None and len(tables) > 1:
-            violations.append(f"Unqualified field {field} is not allowed in multi-table SQL.")
-            continue
+        for column in scope.find_all(exp.Column):
+            if column.is_star:
+                # The wildcard's source is checked above. A schema qualifier must
+                # still identify that same physical table.
+                if column.catalog or (
+                    column.db
+                    and (
+                        column.table not in base_tables
+                        or sources[column.table][1].db != column.db
+                    )
+                ):
+                    violations.append("Cannot resolve the source of SELECT *.")
+                continue
+            name = column.name
+            if (
+                not column.table
+                and isinstance(column.parent, exp.Ordered)
+                and column.parent.parent is scope.expression.args.get("order")
+                and sum(
+                    isinstance(projection, (exp.Alias, exp.Column)) and projection.output_name == name
+                    for projection in projections
+                ) == 1
+            ):
+                continue
 
-        fields_to_check = tables if table is None else [table]
-        for active_table in fields_to_check:
-            if field in _policy_values(policy.blocked_fields, active_table):
-                violations.append(f"Field {active_table}.{field} is blocked by SQL policy.")
-            allowed_fields = _policy_values(policy.allowed_fields, active_table)
-            if allowed_fields and field not in allowed_fields:
-                violations.append(f"Field {active_table}.{field} is not in allowed_fields policy.")
-            if field in _policy_values(policy.masked_fields, active_table):
-                reasons.append(f"Field {active_table}.{field} will be masked by SQL policy.")
+            alias = column.table or (next(iter(sources)) if len(sources) == 1 else "")
+            if alias not in sources:
+                violations.append(f"Cannot resolve table for field {column.sql()}.")
+                continue
+            _, source = sources[alias]
+            if column.catalog or (
+                column.db and (alias not in base_tables or source.db != column.db)
+            ):
+                violations.append(f"Cannot resolve table for field {column.sql()}.")
+                continue
 
-    return violations
+            if alias in base_tables:
+                table = base_tables[alias]
+                field_name = name.lower()
+                if field_name in _policy_values(policy.blocked_fields, table):
+                    violations.append(f"Field {table}.{field_name} is blocked by SQL policy.")
+                allowed = _policy_values(policy.allowed_fields, table)
+                if allowed and name not in allowed:
+                    violations.append(f"Field {table}.{field_name} is not in allowed_fields policy.")
+                configured_mask = field_name in _policy_values(policy.masked_fields, table)
+                masked = configured_mask or bool(SENSITIVE_FIELD_PATTERNS.search(field_name))
+                if configured_mask:
+                    reasons.append(f"Field {table}.{field_name} will be masked by SQL policy.")
+            else:
+                masked = outputs.get(source, {}).get(name) if isinstance(source, Scope) else None
+                if masked is None:
+                    violations.append(f"Cannot resolve source field {column.sql()}.")
+                    continue
+            masked_columns[id(column)] = masked
+            if not column.table:
+                # Force the chosen binding instead of falling back to a whole-row
+                # or parent-scope reference.
+                column.set("table", exp.to_identifier(alias, quoted=True))
+
+        output: dict[str, bool | None] = {}
+        projection_masks = []
+        for index, projection in enumerate(projections):
+            masked = any(masked_columns.get(id(column)) for column in projection.find_all(exp.Column))
+            if masked:
+                projection_masks.append(index)
+            if isinstance(projection, (exp.Alias, exp.Column)) and not projection.is_star:
+                name = projection.output_name
+                output[name] = None if name in output else masked
+        outputs[scope] = output
+        if scope.is_root:
+            masked_indexes = projection_masks
+
+    if table_references != {id(table) for table in query.find_all(exp.Table)}:
+        violations.append("SQL contains a table whose scope cannot be resolved.")
+    return list(tables), masked_indexes
 
 
-# 依次检查单条 SELECT、危险语法、行数和表字段权限，生成只读校验结果。
+def _apply_top_level_limit(query: exp.Select, max_rows: int, reasons: list[str]) -> bool:
+    limit = query.args.get("limit")
+    if limit is None:
+        query.limit(max_rows, copy=False)
+        reasons.append("LIMIT was appended by system policy.")
+        return True
+    amount = limit.expression
+    if not isinstance(amount, exp.Literal) or not amount.is_int:
+        reasons.append("LIMIT must be a non-negative integer.")
+        return False
+    if int(amount.this) > max_rows:
+        query.limit(max_rows, copy=False)
+        reasons.append("LIMIT was reduced by system policy.")
+    return True
+
+
 def validate_readonly_sql(
     sql: str,
     max_rows: int = 100,
     policy: SqlToolPolicy | None = None,
 ) -> SqlValidationResult:
-    normalized = " ".join(sql.strip().split())
+    normalized = sql.strip()
     effective_max_rows = _effective_max_rows(max_rows)
     controls = [
         "single SELECT statement only",
-        "parser-confirmed SELECT",
-        "forbid DML/DDL/high-risk keywords",
+        "AST-validated read-only SELECT",
+        "forbid DML/DDL/unsupported syntax",
         "table and field policy",
         f"limit rows to {effective_max_rows}",
         "mask sensitive fields",
         "write audit log",
     ]
     reasons: list[str] = []
+    violations: list[str] = []
+    tables: list[str] = []
+    fields: list[str] = []
+    masked_indexes: list[int] = []
+    allowed = False
     if not normalized:
-        return SqlValidationResult(False, normalized, "high", ["SQL cannot be empty."], controls, [], [], effective_max_rows, [])
+        reasons.append("SQL cannot be empty.")
+    elif not _readonly_database_url_is_supported():
+        reasons.append("READONLY_DATABASE_URL must be a PostgreSQL DSN.")
+    else:
+        dialect = Dialect.get_or_raise("postgres")
+        try:
+            query = _parse_readonly_select(normalized, dialect, reasons)
+            if query is not None:
+                active_policy = policy or load_sql_tool_policy()
+                tables, masked_indexes = _check_sql_scopes(query, active_policy, reasons, violations)
+                fields = [
+                    column.name
+                    for projection in query.selects
+                    for column in projection.find_all(exp.Column)
+                ]
+                if any(isinstance(projection, exp.Star) for projection in query.selects):
+                    fields.append("*")
+                if not violations and _apply_top_level_limit(query, effective_max_rows, reasons):
+                    normalized = query.sql(dialect=dialect, unsupported_level=ErrorLevel.RAISE)
+                    allowed = True
+        except (SqlglotError, RecursionError, ValueError):
+            reasons.append("SQL could not be parsed or represented as a supported read-only SELECT.")
 
-    parsed_statement, parser_errors = _single_statement(normalized)
-    hard_blocked = bool(parser_errors)
-    reasons.extend(parser_errors)
-
-    statement = _strip_one_trailing_semicolon(normalized)
-    if ";" in statement:
-        hard_blocked = True
-        if "Only one SQL statement is allowed." not in reasons:
-            reasons.append("Only one SQL statement is allowed.")
-    if parsed_statement is not None and parsed_statement.get_type() != "SELECT":
-        hard_blocked = True
-        reasons.append("Only SELECT queries are allowed.")
-    if SQL_COMMENT_PATTERNS.search(statement):
-        hard_blocked = True
-        reasons.append("SQL comments are not allowed.")
-    if FORBIDDEN_SQL_PATTERNS.search(statement):
-        hard_blocked = True
-        reasons.append("SQL contains forbidden write or admin keyword.")
-
-    is_select = parsed_statement is not None and parsed_statement.get_type() == "SELECT"
-    tables = _extract_tables(statement) if is_select else []
-    selected_fields = _extract_selected_fields(statement) if is_select else []
-    if is_select:
-        statement = _replace_or_append_limit(statement, effective_max_rows, reasons)
-
-    selected_part = statement.lower().split(" from ", 1)[0] if is_select else ""
-    if selected_part and SENSITIVE_FIELD_PATTERNS.search(selected_part):
-        reasons.append("Selected fields may contain sensitive data and must be masked.")
-
-    active_policy = policy or load_sql_tool_policy()
-    policy_violations = _apply_policy(tables, selected_fields, active_policy, reasons) if is_select else []
-    if policy_violations:
-        hard_blocked = True
-    if not reasons and not policy_violations:
+    if allowed and not reasons:
         reasons.append("SQL passed readonly validation.")
-
     return SqlValidationResult(
-        allowed=not hard_blocked,
-        normalized_sql=statement,
-        risk_level="medium" if not hard_blocked else "high",
+        allowed=allowed,
+        normalized_sql=normalized,
+        risk_level="medium" if allowed else "high",
         reasons=list(dict.fromkeys(reasons)),
         enforced_controls=controls,
         tables=tables,
-        selected_fields=selected_fields,
+        selected_fields=list(dict.fromkeys(fields)),
         effective_max_rows=effective_max_rows,
-        policy_violations=list(dict.fromkeys(policy_violations)),
+        policy_violations=list(dict.fromkeys(violations)),
+        masked_projection_indexes=masked_indexes,
     )
 
 
 # 将只读 SQL 校验结果转换为可输出的字典。
 def sql_validation_to_dict(result: SqlValidationResult) -> dict[str, object]:
-    return asdict(result)
+    payload = asdict(result)
+    payload.pop("masked_projection_indexes")
+    return payload

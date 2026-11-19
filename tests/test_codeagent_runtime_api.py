@@ -4,22 +4,13 @@ from dataclasses import replace
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.api.routes.code_agent import get_codeagent_runtime_status, list_codeagent_tasks_for_user
 from app.core.runtime import bind_runtime
-from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
 
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
-
-
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _make_task(db, requested_by: str, topic: str, status: str = "queued") -> CodeAgentTask:
@@ -57,8 +48,8 @@ class FakeRedis:
         return 4
 
 
-def test_list_tasks_endpoint_returns_only_owned_tasks() -> None:
-    db = _make_test_db()
+def test_list_tasks_endpoint_returns_only_owned_tasks(postgres_test_session) -> None:
+    db = postgres_test_session
     first = _make_task(db, "alice", "第一个任务", status="completed")
     second = _make_task(db, "alice", "第二个任务", status="running")
     _make_task(db, "bob", "其他用户任务", status="failed")
@@ -80,8 +71,8 @@ def test_list_tasks_endpoint_returns_only_owned_tasks() -> None:
     assert all(task["requested_by"] == "alice" for task in response["tasks"])
 
 
-def test_list_tasks_endpoint_filters_status() -> None:
-    db = _make_test_db()
+def test_list_tasks_endpoint_filters_status(postgres_test_session) -> None:
+    db = postgres_test_session
     _make_task(db, "alice", "排队任务", status="queued")
     running = _make_task(db, "alice", "运行任务", status="running")
 
@@ -100,8 +91,8 @@ def test_list_tasks_endpoint_filters_status() -> None:
     assert response["total"] == 1
 
 
-def test_runtime_status_reports_task_counts_and_queue_metrics(bound_test_runtime) -> None:
-    db = _make_test_db()
+def test_runtime_status_reports_task_counts_and_queue_metrics(postgres_test_session, bound_test_runtime) -> None:
+    db = postgres_test_session
     _make_task(db, "alice", "排队任务", status="queued")
     _make_task(db, "alice", "运行任务", status="running")
     _make_task(db, "bob", "其他用户失败任务", status="failed")
@@ -137,8 +128,8 @@ def test_runtime_status_reports_task_counts_and_queue_metrics(bound_test_runtime
     }
 
 
-def test_runtime_status_rejects_roles_without_runtime_domain() -> None:
-    db = _make_test_db()
+def test_runtime_status_rejects_roles_without_runtime_domain(postgres_test_session) -> None:
+    db = postgres_test_session
 
     with pytest.raises(HTTPException) as exc:
         get_codeagent_runtime_status(

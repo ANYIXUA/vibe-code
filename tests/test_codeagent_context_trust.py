@@ -2,21 +2,11 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from app.db.base import Base
 from app.db.models import CodeAgentTask, CodeAgentToolCall, ChatSession
 from app.services.codeagent_context_trust import (
     clear_context_trust_cache,
     evaluate_context_trust,
 )
-
-
-def _db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _task(db) -> CodeAgentTask:
@@ -70,9 +60,9 @@ def _call(
     return call
 
 
-def test_first_succeeded_untrusted_result_is_the_context_boundary() -> None:
+def test_first_succeeded_untrusted_result_is_the_context_boundary(postgres_test_session) -> None:
     clear_context_trust_cache()
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     started = datetime(2026, 8, 11, tzinfo=timezone.utc)
     _call(db, task, "trusted-1", "read_file", status="succeeded", result_trust="trusted", created_at=started)
@@ -86,9 +76,9 @@ def test_first_succeeded_untrusted_result_is_the_context_boundary() -> None:
     assert state.boundary_tool_name == "web_search_engine"
 
 
-def test_failed_denied_and_legacy_null_rows_do_not_contaminate() -> None:
+def test_failed_denied_and_legacy_null_rows_do_not_contaminate(postgres_test_session) -> None:
     clear_context_trust_cache()
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     started = datetime(2026, 8, 11, tzinfo=timezone.utc)
     _call(db, task, "failed", "web_search_engine", status="failed", result_trust="untrusted", created_at=started)
@@ -102,9 +92,9 @@ def test_failed_denied_and_legacy_null_rows_do_not_contaminate() -> None:
     assert state.boundary_tool_name is None
 
 
-def test_cache_reuses_state_until_successful_ledger_projection_changes() -> None:
+def test_cache_reuses_state_until_successful_ledger_projection_changes(postgres_test_session) -> None:
     clear_context_trust_cache()
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
     started = datetime(2026, 8, 11, tzinfo=timezone.utc)
     call = _call(db, task, "call-1", "read_file", status="succeeded", result_trust="trusted", created_at=started)
@@ -122,9 +112,9 @@ def test_cache_reuses_state_until_successful_ledger_projection_changes() -> None
     assert changed.boundary_tool_call_id == "call-1"
 
 
-def test_disabled_context_trust_returns_trusted_without_ledger_state() -> None:
+def test_disabled_context_trust_returns_trusted_without_ledger_state(postgres_test_session) -> None:
     clear_context_trust_cache()
-    db = _db()
+    db = postgres_test_session
     task = _task(db)
 
     state = evaluate_context_trust(db, task.id, enabled=False)

@@ -53,9 +53,8 @@ def _create_0008_schema(connection: sa.Connection) -> None:
     )
 
 
-def test_0009_upgrade_and_downgrade_preserve_legacy_null_semantics() -> None:
-    engine = sa.create_engine("sqlite:///:memory:")
-    with engine.begin() as connection:
+def test_0009_upgrade_and_downgrade_preserve_legacy_null_semantics(postgres_test_engine) -> None:
+    with postgres_test_engine.begin() as connection:
         _create_0008_schema(connection)
         migration = _load_migration()
         migration.op = Operations(MigrationContext.configure(connection))

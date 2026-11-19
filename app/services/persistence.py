@@ -857,8 +857,7 @@ def renew_codeagent_task_lease(db: Session, task_id: str, claim_id: str, lease_s
 
 # 在任务行锁内记录取消意图，排队或待确认任务立即进入取消终态。
 def request_codeagent_task_cancel(db: Session, task: CodeAgentTask) -> CodeAgentTask:
-    from app.services.codeagent_execution_store import begin_write, append_execution_event
-    begin_write(db)
+    from app.services.codeagent_execution_store import append_execution_event
     task = db.query(CodeAgentTask).filter_by(id=task.id).populate_existing().with_for_update().one()
     if task.status in TASK_TERMINAL_STATUSES or task.cancel_requested_at is not None:
         db.rollback()

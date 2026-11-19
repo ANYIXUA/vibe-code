@@ -496,6 +496,8 @@ def code_attachment_conversation(tmp_path, bound_test_runtime, monkeypatch):
         "model_api_key": "fixture-key",
         "model_base_url": "https://fixture.invalid/v1",
         "model_max_retries": 0,
+        "web_research_enabled": True,
+        "bocha_api_key": "fixture-search-key",
     })
     model = ModelGateway(settings, session_factory=bound_test_runtime.session_factory)
     runtime = replace(bound_test_runtime, settings=settings, model_gateway=model)
@@ -513,7 +515,7 @@ def code_attachment_conversation(tmp_path, bound_test_runtime, monkeypatch):
     monkeypatch.setattr(model, "_open_attachment_request", respond)
     monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
     with bind_runtime(runtime), runtime.session_factory() as db:
-        def run(query, *messages, parent=None, replacement=False, contents=None, filename=None):
+        def run(query, *messages, parent=None, replacement=False, contents=None, filename=None, web_search=None):
             replies[:] = messages
             if parent is None or replacement:
                 if contents is None:
@@ -526,13 +528,29 @@ def code_attachment_conversation(tmp_path, bound_test_runtime, monkeypatch):
             else:
                 fields = {"file_id": file.id} if replacement else {}
                 queued = code_agent.fork_codeagent_task(parent,
-                    code_agent.ForkCodeAgentTaskRequest(query=query, **fields), user, db)
+                    code_agent.ForkCodeAgentTaskRequest(query=query, web_search=web_search, **fields), user, db)
             task_id = queued["task"]["task_id"]
             assert process_queue_message(CodeAgentQueueMessage("1-0", task_id, "stream"))
             db.expire_all()
             return code_agent.get_codeagent_task(task_id, user, db)["task"]
 
         yield run, calls
+
+
+def test_topicless_web_search_clarifies_without_reading_the_inherited_attachment(code_attachment_conversation):
+    run, calls = code_attachment_conversation
+    first = run("这个代码是干什么的？", {"content": "它定义了一个就绪检查接口。[F0P1]"})
+    assert first["status"] == "completed"
+    calls.clear()
+
+    followup = run("重新检索一下", {"content": "这是不应调用模型生成的答复。"},
+                   parent=first["task_id"], web_search=True)
+
+    assert followup["status"] == "completed"
+    assert "请告诉我想重新检索的主题" in followup["final_answer"]
+    assert "阅读范围" not in followup["final_answer"]
+    assert followup["attachment_result"]["sources"] == []
+    assert calls == []
 
 
 @pytest.mark.parametrize(("filename", "contents", "source_line", "explanation", "location"), [
@@ -739,8 +757,6 @@ def test_attachment_real_http_transport_reports_provider_errors(
 def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tmp_path, make_test_runtime):
     import asyncio
     from starlette.requests import Request
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
 
     from app.api.routes.code_agent import upload_codeagent_file
     from app.core.errors import ApiError
@@ -752,10 +768,8 @@ def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tm
     settings = original.settings.model_copy(update={
         "codeagent_attachment_root": str(tmp_path / "files"), "codeagent_attachment_max_per_owner": 1,
     })
-    engine = create_engine(f"sqlite:///{(tmp_path / 'uploads.db').as_posix()}")
-    factory = sessionmaker(bind=engine)
-    Base.metadata.create_all(engine)
-    runtime = replace(original, settings=settings, engine=engine, session_factory=factory)
+    runtime = replace(original, settings=settings)
+    Base.metadata.create_all(runtime.engine)
     user = {
         "username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"],
     }
@@ -772,7 +786,7 @@ def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tm
     async def exercise():
         header = b'--example\r\nContent-Disposition: form-data; name="file"; filename="notes.txt"\r\n\r\n'
         end = b"\r\n--example--\r\n"
-        with bind_runtime(runtime), factory() as db:
+        with bind_runtime(runtime), runtime.session_factory() as db:
             with pytest.raises(ApiError) as exc:
                 await upload_codeagent_file(request_for([header, *([b"x" * 1024**2] * 22), end]), user, db)
             assert exc.value.status_code == 413
@@ -783,12 +797,10 @@ def test_multipart_upload_counts_stream_bytes_and_releases_failed_reservation(tm
             stored = db.query(CodeAgentAttachment).one()
             assert stored.id == good["file_id"]
             assert stored.sha256 == sha256(b"real bytes").hexdigest()
-    try:
-        asyncio.run(exercise())
-    finally:
-        engine.dispose()
+    asyncio.run(exercise())
 
-def test_attachment_migration_preserves_existing_tasks_and_model_calls():
+
+def test_attachment_migration_preserves_existing_tasks_and_model_calls(postgres_test_engine):
     import importlib.util
     from pathlib import Path
 
@@ -800,11 +812,11 @@ def test_attachment_migration_preserves_existing_tasks_and_model_calls():
     spec = importlib.util.spec_from_file_location("attachment_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    with sa.create_engine("sqlite:///:memory:").begin() as connection:
+    with postgres_test_engine.begin() as connection:
         connection.exec_driver_sql("CREATE TABLE codeagent_tasks (id VARCHAR(36) PRIMARY KEY)")
         connection.exec_driver_sql("CREATE TABLE codeagent_model_calls (id VARCHAR(36) PRIMARY KEY)")
-        connection.exec_driver_sql("INSERT INTO codeagent_tasks VALUES ('old-task')")
-        connection.exec_driver_sql("INSERT INTO codeagent_model_calls VALUES ('old-call')")
+        connection.exec_driver_sql("INSERT INTO codeagent_tasks (id) VALUES ('old-task')")
+        connection.exec_driver_sql("INSERT INTO codeagent_model_calls (id) VALUES ('old-call')")
         migration.op = Operations(MigrationContext.configure(connection))
         migration.upgrade()
         assert connection.exec_driver_sql("SELECT attachment_request FROM codeagent_model_calls").scalar() is None
@@ -937,7 +949,10 @@ def test_office_parser_preserves_locations_and_formula_literals(tmp_path, kind, 
             archive.writestr(name, content)
     assert parse_file(path, kind, 1000)["segments"] == [{"location": location, "text": expected}]
 
-def test_task_deadline_terminates_running_parser(tmp_path, bound_test_runtime, monkeypatch):
+@pytest.mark.parametrize("cleanup_locked", [False, True], ids=["clean", "locked-output"])
+def test_task_deadline_terminates_running_parser(tmp_path, bound_test_runtime, monkeypatch, cleanup_locked):
+    from pathlib import Path
+
     from app.api.routes import code_agent
     from app.core.runtime import bind_runtime
     from app.db.base import Base
@@ -967,6 +982,15 @@ def test_task_deadline_terminates_running_parser(tmp_path, bound_test_runtime, m
         return process
 
     monkeypatch.setattr(runner.subprocess, "Popen", capture)
+    if cleanup_locked:
+        rmdir = runner.os.rmdir
+
+        def remove_directory(path, *args, **kwargs):
+            if Path(path).name == "output":
+                raise PermissionError("The parser output directory is still in use")
+            return rmdir(path, *args, **kwargs)
+
+        monkeypatch.setattr(runner.os, "rmdir", remove_directory)
     with bind_runtime(runtime), runtime.session_factory() as db:
         file = store_attachment(db, settings, BytesIO(b"parser input"), "notes.txt", "default", "alice")
         task = code_agent.queue_codeagent_task(code_agent.CodeAgentTaskRequest(file_id=file.id), user, db)["task"]

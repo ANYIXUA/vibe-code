@@ -139,10 +139,10 @@ def test_runtime_rejects_foreign_tagged_observation_without_echo():
     assert 'FOREIGN_MARKER' not in json.dumps(result)
 
 
-def test_real_waiting_keeps_status_and_never_calls_provider():
+def test_real_waiting_keeps_status_and_never_calls_provider(postgres_test_session):
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
     from test_codeagent_agent_runtime import _runtime_context
-    db, task, request, _ = _runtime_context('inspect trace')
+    db, task, request, _ = _runtime_context(postgres_test_session, 'inspect trace')
     task.permission_tags = ['public', 'runtime:read']
     db.commit()
     request = replace(request, user_role='developer', permission_tags=('public','runtime:read'))
@@ -157,11 +157,11 @@ def test_real_waiting_keeps_status_and_never_calls_provider():
     assert result['stop_reason'] == 'waiting_confirmation'
 
 
-def test_completed_database_audit_and_replay_are_private_and_do_not_run_again():
+def test_completed_database_audit_and_replay_are_private_and_do_not_run_again(postgres_test_session):
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
     from app.services.codeagent_execution_store import load_runtime_checkpoint
     from test_codeagent_agent_runtime import _runtime_context
-    db, task, request, _ = _runtime_context('give a short reply')
+    db, task, request, _ = _runtime_context(postgres_test_session, 'give a short reply')
     original = '已停在确认点。 INTERNAL_AUDIT_SECRET'
     r = runtime(FakeModel([finish(answer=original, reason_codes=(), evidence_refs=())]),
                 ToolPolicyGateway(db=db))

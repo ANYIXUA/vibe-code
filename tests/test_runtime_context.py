@@ -45,7 +45,7 @@ def test_mcp_stdio_entrypoint_binds_and_closes_its_runtime(monkeypatch) -> None:
     events: list[str] = []
     resources = SimpleNamespace(
         settings=Settings(
-            database_url_override="sqlite:///:memory:",
+            database_url_override="postgresql+psycopg://test:runtime-test-password@unused/test",
             jwt_secret_key="j" * 48,
             alert_webhook_token="a" * 48,
             codeagent_confirmation_secret="c" * 48,
@@ -243,20 +243,11 @@ def test_postgres_engine_receives_explicit_queue_pool_settings(monkeypatch) -> N
     assert calls["pool_pre_ping"] is True
 
 
-def test_sqlite_engine_does_not_receive_queue_pool_arguments(monkeypatch) -> None:
-    calls: dict[str, object] = {}
-    monkeypatch.setattr(
-        runtime_module,
-        "create_engine",
-        lambda url, **kwargs: calls.update(kwargs) or object(),
-    )
+def test_database_engine_rejects_a_non_postgres_dsn(monkeypatch) -> None:
+    monkeypatch.setattr(runtime_module, "create_engine", pytest.fail)
 
-    create_database_engine(Settings(database_url_override="sqlite:///:memory:"))
-
-    assert "pool_size" not in calls
-    assert "max_overflow" not in calls
-    assert "pool_timeout" not in calls
-    assert "pool_recycle" not in calls
+    with pytest.raises(ValueError, match="PostgreSQL DSN"):
+        create_database_engine(Settings(database_url_override="mysql+pymysql://test@unused/test"))
 
 
 def test_session_dependency_uses_the_bound_runtime_factory(make_test_runtime) -> None:
@@ -351,12 +342,12 @@ def test_mcp_clients_are_isolated_by_runtime_and_closed_once(make_test_runtime, 
     monkeypatch.setattr(codeagent_mcp_client, "_CodeAgentMCPClient", RecordingMCPClient)
     first_settings = Settings(
         _env_file=None,
-        database_url_override="sqlite:///:memory:",
+        database_url_override="postgresql+psycopg://test:runtime-test-password@unused/test",
         codeagent_mcp_max_pending_calls=3,
     )
     second_settings = Settings(
         _env_file=None,
-        database_url_override="sqlite:///:memory:",
+        database_url_override="postgresql+psycopg://test:runtime-test-password@unused/test",
         codeagent_mcp_max_pending_calls=7,
     )
     first_runtime = make_test_runtime(first_settings)
@@ -488,7 +479,7 @@ def test_runtime_bound_queue_and_model_defaults_never_read_global_settings() -> 
             return "1-0"
 
     runtime_settings = Settings(
-        database_url_override="sqlite:///:memory:",
+        database_url_override="postgresql+psycopg://test:runtime-test-password@unused/test",
         redis_codeagent_stream="bound-runtime-stream",
         model_provider="vllm",
         model_api_key="test-key",

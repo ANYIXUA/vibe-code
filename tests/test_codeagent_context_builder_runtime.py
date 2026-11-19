@@ -64,6 +64,37 @@ def test_follow_up_model_receives_its_conversation_and_keeps_it_after_resume(dur
         assert "secret123" not in str(call)
 
 
+@pytest.mark.parametrize("parent_web_search", [True, False])
+def test_repeat_web_search_uses_only_the_previous_explicit_search_topic(durable_task, parent_web_search):
+    db, task, request = durable_task
+    topic = "当前主流的 Agent 框架"
+    parent = CodeAgentTask(session_id=task.session_id, requested_by=task.requested_by, tenant_id=task.tenant_id,
+        permission_tags=task.permission_tags, topic=topic, status="completed", web_search=parent_web_search)
+    db.add(parent)
+    db.flush()
+    task.parent_task_id = parent.id
+    task.topic = "重新检索一下"
+    task.web_search = True
+    db.commit()
+
+    queries = []
+
+    def provider(name, arguments):
+        assert name == "web_search_engine"
+        queries.append(arguments["query"])
+        return MCPToolResult(name, arguments, "success", {"result_count": 0, "results": []})
+
+    request = replace(request, query=task.topic, user_role="admin", web_search=True)
+    model = FakeModel([finish(answer="现有资料有限。", evidence_refs=(), reason_codes=())])
+    result = AgentRuntime(gateway=ToolPolicyGateway(db=db, mcp_call=provider), model=model).execute(request)
+
+    assert result.stop_reason == "completed"
+    assert queries == ([topic] if parent_web_search else [])
+    if not parent_web_search:
+        assert "请告诉我想重新检索的主题" in result.final_report
+        assert not model.messages
+
+
 @pytest.mark.parametrize("resume_budget, effective_budget, legacy", [
     (8000, 4000, False),
     (3500, 3500, False),

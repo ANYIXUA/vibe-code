@@ -55,7 +55,7 @@ docker compose up --build
 
 API 和 Worker 共用 Compose 环境映射，MCP 子进程继承其环境。配置示例中的应用参数均会传入容器；旧 `SSE_POLL_*` 仅在对应 `WEBSOCKET_POLL_*` 未设置时使用。`DATABASE_URL`、`READONLY_DATABASE_URL` 同样优先于各自的 `*_OVERRIDE` 别名。显式数据库 DSN 必须使用容器可达的地址，不能直接照搬宿主机的 `127.0.0.1`。
 
-API 启动时先执行 Alembic 迁移，Worker 等待 API 健康后才启动。PostgreSQL 结构由迁移管理，Worker 和创建用户 CLI 仅在开发 SQLite 环境自动初始化表。模型调用账本使用 `codeagent_model_calls`、`codeagent_model_quota_buckets`，可以与其他模块的通用模型表共存。
+Compose 在启动 API 前执行 Alembic 迁移，Worker 等待 API 健康后再启动。直接运行 API、Worker 或创建用户 CLI 前，请先对目标 PostgreSQL 库执行 `python -m alembic upgrade head`。模型调用账本使用 `codeagent_model_calls`、`codeagent_model_quota_buckets`，可以与其他模块的通用模型表共存。
 
 `API_PORT` 是宿主机访问端口，默认 `8000`。`POSTGRES_PORT`、`REDIS_PORT` 在 Compose 中只决定宿主机端口映射，API/Worker 始终连接 `postgres:5432`、`redis:6379`。标准 Compose 以 `local` provider 读取镜像内 `/app`，默认关闭写入和命令执行。生产示例使用相同的只读模式；自定义工作区必须另行挂载到容器内同一位置。
 
@@ -134,9 +134,10 @@ npm.cmd run build
 
 ## 测试与准入
 
-完整后端测试：
+完整后端测试需要一个本机 PostgreSQL 测试库。数据库名以 `codeagent_test` 开头，测试用户需要创建 schema 的权限，并使用至少 12 个字符的密码。测试会为每个用例创建隔离的 schema，并在结束后删除该 schema。
 
 ```powershell
+$env:VIBE_TEST_POSTGRES_URL = 'postgresql+psycopg://test_user:<test-password>@127.0.0.1:5432/codeagent_test'
 python -m compileall app tests alembic
 python -m pytest -q
 ```

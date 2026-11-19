@@ -155,11 +155,11 @@ def _close_managed_resources(resources: tuple[Any | None, ...]) -> list[Exceptio
     return errors
 
 
-# 根据 SQLite 或服务端数据库的差异配置连接池。
+# 为 PostgreSQL 配置连接池。
 def create_database_engine(settings: Settings, *, readonly: bool = False) -> Engine:
     url = settings.readonly_database_url if readonly else settings.database_url
-    if make_url(url).get_backend_name() == "sqlite":
-        return create_engine(url, pool_pre_ping=settings.db_pool_pre_ping)
+    if make_url(url).get_backend_name() != "postgresql":
+        raise ValueError("Database engines require a PostgreSQL DSN.")
     return create_engine(
         url,
         pool_size=settings.db_pool_size,

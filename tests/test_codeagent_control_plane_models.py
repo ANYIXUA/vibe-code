@@ -5,15 +5,12 @@ from datetime import datetime, timezone
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.api.dependencies import auth as auth_dependency
 from app.api.routes.code_agent import CodeAgentTaskRequest, queue_codeagent_task
 from app.core.config import Settings
 from app.core.runtime import bind_runtime
 from app.core.security import create_access_token
-from app.db.base import Base
 from app.db.models import (
     AgentToolAuditLog,
     ChatSession,
@@ -37,14 +34,8 @@ from app.services.persistence import (
 )
 
 
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
-
-
-def test_control_plane_models_persist_tenant_permission_and_runtime_facts() -> None:
-    db = _make_test_db()
+def test_control_plane_models_persist_tenant_permission_and_runtime_facts(postgres_test_session) -> None:
+    db = postgres_test_session
     user = UserAccount(
         username="alice",
         password_hash="hash",
@@ -116,8 +107,8 @@ def test_control_plane_models_persist_tenant_permission_and_runtime_facts() -> N
     assert outbox.payload["tool_name"] == "log_query"
 
 
-def test_task_event_and_audit_copy_task_tenant_boundary() -> None:
-    db = _make_test_db()
+def test_task_event_and_audit_copy_task_tenant_boundary(postgres_test_session) -> None:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -161,9 +152,10 @@ def test_task_event_and_audit_copy_task_tenant_boundary() -> None:
 
 
 def test_queue_task_copies_authenticated_boundary_to_session_and_task(
+    postgres_test_session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    db = _make_test_db()
+    db = postgres_test_session
     monkeypatch.setattr("app.api.routes.code_agent.enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
 
     response = queue_codeagent_task(
@@ -187,9 +179,10 @@ def test_queue_task_copies_authenticated_boundary_to_session_and_task(
 
 
 def test_queue_task_preserves_explicit_empty_permission_tags(
+    postgres_test_session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    db = _make_test_db()
+    db = postgres_test_session
     monkeypatch.setattr("app.api.routes.code_agent.enqueue_codeagent_task", lambda *args, **kwargs: "1-0")
 
     queue_codeagent_task(
@@ -206,8 +199,8 @@ def test_queue_task_preserves_explicit_empty_permission_tags(
     assert db.query(CodeAgentTask).one().permission_tags == []
 
 
-def test_queue_task_rejects_same_owner_session_from_another_tenant() -> None:
-    db = _make_test_db()
+def test_queue_task_rejects_same_owner_session_from_another_tenant(postgres_test_session) -> None:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -228,8 +221,8 @@ def test_queue_task_rejects_same_owner_session_from_another_tenant() -> None:
     assert exc.value.status_code == 404
 
 
-def test_task_reads_and_events_require_matching_tenant_even_for_same_owner() -> None:
-    db = _make_test_db()
+def test_task_reads_and_events_require_matching_tenant_even_for_same_owner(postgres_test_session) -> None:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -261,8 +254,8 @@ def test_task_reads_and_events_require_matching_tenant_even_for_same_owner() -> 
     }
 
 
-def test_task_status_counts_exclude_soft_deleted_tasks() -> None:
-    db = _make_test_db()
+def test_task_status_counts_exclude_soft_deleted_tasks(postgres_test_session) -> None:
+    db = postgres_test_session
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -300,10 +293,11 @@ def test_task_status_counts_exclude_soft_deleted_tasks() -> None:
 
 
 def test_authenticated_user_returns_stored_tenant_and_permission_tags(
+    postgres_test_session,
     monkeypatch: pytest.MonkeyPatch,
     bound_test_runtime,
 ) -> None:
-    db = _make_test_db()
+    db = postgres_test_session
     settings = Settings(jwt_secret_key="golden-control-plane-secret-key")
     user = UserAccount(
         username="alice",

@@ -24,7 +24,7 @@ from app.services.codeagent_attachment_parser import (
 )
 from app.services.codeagent_attachments import attachment_directory, configured_attachment_model, utc
 from app.services.codeagent_context_builder import compact_conversation_history
-from app.services.codeagent_execution_store import begin_write, append_execution_event, task_lease_expired
+from app.services.codeagent_execution_store import append_execution_event, task_lease_expired
 from app.services.codeagent_mcp_tools import MCPToolResult, mcp_tool_definitions_as_dicts
 from app.services.codeagent_tool_gateway import ToolCallContext, ToolCallRequest, ToolPolicyGateway
 from app.services.model_errors import ModelGatewayError, ModelProtocolError
@@ -53,8 +53,6 @@ class AttachmentStopped(Exception):
 
 
 def _live_task(db, task_id, claim, *, lock=False):
-    if lock:
-        begin_write(db)
     query = db.query(CodeAgentTask).filter_by(id=task_id).populate_existing()
     task = (query.with_for_update() if lock else query).one_or_none()
     if (task is None or task.is_deleted or task.status != "running" or not claim
@@ -340,7 +338,9 @@ def execute_attachment_tool(db: Session, request, arguments: dict) -> MCPToolRes
             _charge_tool(binding, name)
             db.commit()
             remaining = int((binding.state or {}).get("remaining", MAX_TEXT))
-            with tempfile.TemporaryDirectory(prefix="parse-", dir=folder) as tmp:
+            # Windows can briefly hold the output directory after the parser exits.
+            # Cleanup must not replace the parser outcome. Attachment expiry removes leftover staging files.
+            with tempfile.TemporaryDirectory(prefix="parse-", dir=folder, ignore_cleanup_errors=True) as tmp:
                 output = Path(tmp) / "output"
                 output.mkdir(mode=0o700)
                 result = _run_parser(db, context, binding, source, output,
@@ -695,7 +695,6 @@ def _model_answer(gateway, db, context, task, binding, parts, research_sources, 
 
 
 def _finish(db, task_id, claim, *, status, reason, report, entries, sources, partial, model_error=None):
-    begin_write(db)
     try:
         task = _live_task(db, task_id, claim, lock=True)
     except AttachmentStopped:

@@ -346,14 +346,14 @@ from redis import Redis as RedisClient
 from sqlalchemy import create_engine as build_engine
 
 @Config()
-def decorated(value: Config(), *items: Config(), option: Config() = build_engine("sqlite://"), **kwargs: Config()) -> Gateway():
+def decorated(value: Config(), *items: Config(), option: Config() = build_engine("postgresql+psycopg://"), **kwargs: Config()) -> Gateway():
     return RedisClient.from_url("redis://inside-a-function")
 
 class Registered(Gateway(), metaclass=Config()):
     resource = RedisClient.from_url("redis://at-import")
 
     def method(default=Config()):
-        return build_engine("sqlite://inside-method")
+        return build_engine("postgresql+psycopg://inside-method")
 
 async def asynchronous(default=Config()):
     return Gateway(Config())
@@ -390,7 +390,7 @@ cache.from_url("redis://module-alias")
 open_cache("redis://direct-import")
 factory("redis://assignment-alias")
 chained_factory("redis://chained-alias")
-engine_factory("sqlite://")
+engine_factory("postgresql+psycopg://")
 session_factory()
 
 def safe_local_body():
@@ -458,8 +458,8 @@ Gateway()
             """
 from .engine import create_engine
 from .engine import create_engine as build_engine
-create_engine("sqlite://")
-build_engine("sqlite://")
+create_engine("postgresql+psycopg://")
+build_engine("postgresql+psycopg://")
 """,
             ["create_engine", "create_engine"],
         ),
@@ -468,8 +468,8 @@ build_engine("sqlite://")
             """
 from .. import create_engine
 from .. import create_engine as build_engine
-create_engine("sqlite://")
-build_engine("sqlite://")
+create_engine("postgresql+psycopg://")
+build_engine("postgresql+psycopg://")
 """,
             ["create_engine", "create_engine"],
         ),
@@ -478,8 +478,8 @@ build_engine("sqlite://")
             """
 from .asyncio import create_async_engine
 from .asyncio import create_async_engine as build_async_engine
-create_async_engine("sqlite+aiosqlite://")
-build_async_engine("sqlite+aiosqlite://")
+create_async_engine("postgresql+psycopg://")
+build_async_engine("postgresql+psycopg://")
 """,
             ["create_async_engine", "create_async_engine"],
         ),
@@ -488,8 +488,8 @@ build_async_engine("sqlite+aiosqlite://")
             """
 from .. import create_async_engine
 from .. import create_async_engine as build_async_engine
-create_async_engine("sqlite+aiosqlite://")
-build_async_engine("sqlite+aiosqlite://")
+create_async_engine("postgresql+psycopg://")
+build_async_engine("postgresql+psycopg://")
 """,
             ["create_async_engine", "create_async_engine"],
         ),
@@ -559,12 +559,12 @@ from sqlalchemy import create_engine
 
 class Scoped:
     factory = create_engine
-    factory("sqlite://class-scope")
+    factory("postgresql+psycopg://class-scope")
 
-factory("sqlite://outside-class")
+factory("postgresql+psycopg://outside-class")
 factory = create_engine
 factory = harmless
-factory("sqlite://after-clear")
+factory("postgresql+psycopg://after-clear")
 third_party.Redis.from_url("redis://foreign")
 """
 

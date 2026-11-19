@@ -16,8 +16,8 @@ from test_codeagent_agent_runtime import _runtime_context
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_dynamic_agent_is_the_only_current_runtime_and_legacy_is_fail_closed() -> None:
-    _, _, request, runtime = _runtime_context()
+def test_dynamic_agent_is_the_only_current_runtime_and_legacy_is_fail_closed(postgres_test_session) -> None:
+    _, _, request, runtime = _runtime_context(postgres_test_session)
 
     legacy = AgentRuntime(gateway=runtime.gateway).execute(
         replace(request, runtime_version="planner-executor-v1")

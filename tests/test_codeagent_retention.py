@@ -3,14 +3,13 @@ import importlib.util
 
 from app.db.models import CodeAgentTaskDispatchOutbox
 from app.services.persistence import utc_now
-from test_state_transition_retry import _make_test_db, _make_task
+from test_state_transition_retry import _make_task, db, state_sessions
 
 
-def test_retention_only_selects_old_delivered_records_of_terminal_tasks():
+def test_retention_only_selects_old_delivered_records_of_terminal_tasks(db):
     spec = importlib.util.find_spec('app.services.codeagent_retention')
     assert spec is not None, 'safe retention entry point is missing'
     from app.services.codeagent_retention import prune_dispatch_history
-    db = _make_test_db()
     old = utc_now() - timedelta(days=60)
     ids = {}
     for name, task_status, delivery_status in [('safe', 'completed', 'published'),

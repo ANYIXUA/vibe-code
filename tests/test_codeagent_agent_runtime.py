@@ -1,10 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.db.base import Base
 from app.db.models import ChatSession, CodeAgentTask
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
@@ -31,10 +28,7 @@ class FinishModel:
         )
 
 
-def _runtime_context(topic: str = "HTTP 是什么意思"):
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+def _runtime_context(db, topic: str = "HTTP 是什么意思"):
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -66,8 +60,13 @@ def _runtime_context(topic: str = "HTTP 是什么意思"):
     )
 
 
-def test_runtime_execute_consumes_the_same_run_contract() -> None:
-    _, _, request, runtime = _runtime_context()
+@pytest.fixture
+def runtime_context(postgres_test_session):
+    return _runtime_context(postgres_test_session)
+
+
+def test_runtime_execute_consumes_the_same_run_contract(runtime_context) -> None:
+    _, _, request, runtime = runtime_context
 
     events = list(runtime.run(request))
     result = runtime.execute(request)
@@ -79,10 +78,10 @@ def test_runtime_execute_consumes_the_same_run_contract() -> None:
     assert result.final_report == events[-1].payload["result"]["final_report"]
 
 
-def test_database_event_sink_replay_is_idempotent_per_task_sequence() -> None:
+def test_database_event_sink_replay_is_idempotent_per_task_sequence(runtime_context) -> None:
     from app.db.models import CodeAgentTaskEvent
 
-    db, task, request, runtime = _runtime_context()
+    db, task, request, runtime = runtime_context
     first_event = next(runtime.run(request))
 
     first = DatabaseEventSink(db).persist(task, first_event)
@@ -93,13 +92,11 @@ def test_database_event_sink_replay_is_idempotent_per_task_sequence() -> None:
     assert db.query(CodeAgentTaskEvent).count() == 1
 
 
-def test_database_event_sink_rejects_changed_event_at_same_sequence() -> None:
-    import pytest
-
+def test_database_event_sink_rejects_changed_event_at_same_sequence(runtime_context) -> None:
     from app.services.codeagent_agent_runtime import AgentEvent
     from app.services.codeagent_event_sink import EventSequenceConflict
 
-    db, task, request, runtime = _runtime_context()
+    db, task, request, runtime = runtime_context
     DatabaseEventSink(db).persist(task, next(runtime.run(request)))
 
     with pytest.raises(EventSequenceConflict):
@@ -109,8 +106,8 @@ def test_database_event_sink_rejects_changed_event_at_same_sequence() -> None:
         )
 
 
-def test_current_runtime_executes_dynamic_path_only() -> None:
-    _, _, request, runtime = _runtime_context()
+def test_current_runtime_executes_dynamic_path_only(runtime_context) -> None:
+    _, _, request, runtime = runtime_context
 
     result = runtime.execute(request)
 

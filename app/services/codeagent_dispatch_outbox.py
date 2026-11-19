@@ -4,7 +4,6 @@ from uuid import uuid4
 
 from sqlalchemy import or_
 from app.db.models import CodeAgentTask, CodeAgentTaskDispatchOutbox
-from app.services.codeagent_execution_store import begin_write
 
 
 # 为任务当前状态版本暂存唯一派发意图，由外层事务连同状态变更提交。
@@ -49,7 +48,6 @@ def flush_task_dispatch_outbox(db, *, publisher=None, dead_letter_publisher=None
     db.rollback()
     published = 0
     for record_id in ids:
-        begin_write(db)
         record = db.query(CodeAgentTaskDispatchOutbox).filter_by(id=record_id).with_for_update(skip_locked=True).one_or_none()
         if record is None or record.status not in {"pending", "publishing"}:
             db.rollback()
@@ -85,7 +83,6 @@ def flush_task_dispatch_outbox(db, *, publisher=None, dead_letter_publisher=None
             delivered = False
         else:
             delivered = True
-        begin_write(db)
         # 只允许当前领取者回写，超时接管后的旧投递结果不能覆盖新状态。
         record = db.query(CodeAgentTaskDispatchOutbox).filter_by(id=record_id,
             status="publishing", delivery_claim_id=claim).with_for_update().one_or_none()

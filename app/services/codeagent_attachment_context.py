@@ -291,7 +291,14 @@ def attachment_verification(db, request, answer, observations):
     return [], [], []
 
 
-def finalize_attachment_answer(db, request, answer, observations, *, persist=True) -> str:
+def finalize_attachment_answer(db, request, answer, observations, *, persist=True, clarification_only=False) -> str:
+    if clarification_only:
+        bound = _request_binding(db, request)
+        if bound is not None and persist:
+            _, binding = bound
+            binding.result = {"stop_reason": "completed", "partial_result": False,
+                              "entries": binding.state["entries"], "sources": []}
+        return answer
     owned = _owned(db, request)
     if owned is None:
         return answer

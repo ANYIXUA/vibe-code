@@ -4,6 +4,7 @@ from sqlalchemy import event
 import pytest
 from redis.exceptions import RedisError
 
+from app.db.base import Base
 from app.db.models import CodeAgentTaskCheckpoint, CodeAgentTaskEvent, CodeAgentToolCall, CodeAgentAuditOutbox, ChatMessage
 from app.services.codeagent_agent_runtime import AgentRuntime
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
@@ -161,32 +162,33 @@ def test_confirmation_dispatch_failure_preserves_approval_token_and_waiting_stat
     from app.api.routes import code_agent
     from app.db.models import CodeAgentTaskDispatchOutbox
     from app.services.codeagent_confirmation import issue_confirmation_token
-    from test_codeagent_confirmation import _make_test_db, _make_waiting_call
-    _, db = _make_test_db()
-    task, call = _make_waiting_call(db)
-    token = issue_confirmation_token(db, call, bound_test_runtime.settings.codeagent_confirmation_secret, 300)
-    task.status = "waiting_confirmation"
-    db.commit()
-    expected_hash = call.confirmation_token_hash
-    initial_audits = db.query(CodeAgentAuditOutbox).count()
-    monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: pytest.fail("Uncommitted approval dispatched"))
-    def reject(mapper, connection, row):
-        raise RuntimeError("approval outbox failed")
-    event.listen(CodeAgentTaskDispatchOutbox, "before_insert", reject)
-    try:
-        with pytest.raises(RuntimeError, match="approval outbox"):
-            code_agent.confirm_codeagent_tool_call(task.id,
-                code_agent.ConfirmToolCallRequest(tool_call_id=call.tool_call_id, decision="approve", confirmation_token=token),
-                current_user={"username": "alice", "role": "developer", "tenant_id": "tenant-a",
-                              "permission_tags": ["public", "runtime:read"]}, db=db)
-    finally:
-        event.remove(CodeAgentTaskDispatchOutbox, "before_insert", reject)
-        db.rollback()
-    db.refresh(task)
-    db.refresh(call)
-    assert task.status == call.status == "waiting_confirmation"
-    assert call.confirmation_token_hash == expected_hash
-    assert db.query(CodeAgentTaskDispatchOutbox).count() == 0
-    assert db.query(CodeAgentTaskEvent).count() == 0
-    assert db.query(CodeAgentAuditOutbox).count() == initial_audits
-    db.close()
+    from test_codeagent_confirmation import _make_waiting_call
+
+    Base.metadata.create_all(bound_test_runtime.engine)
+    with bound_test_runtime.session_factory() as db:
+        task, call = _make_waiting_call(db)
+        token = issue_confirmation_token(db, call, bound_test_runtime.settings.codeagent_confirmation_secret, 300)
+        task.status = "waiting_confirmation"
+        db.commit()
+        expected_hash = call.confirmation_token_hash
+        initial_audits = db.query(CodeAgentAuditOutbox).count()
+        monkeypatch.setattr(code_agent, "enqueue_codeagent_task", lambda *args, **kwargs: pytest.fail("Uncommitted approval dispatched"))
+        def reject(mapper, connection, row):
+            raise RuntimeError("approval outbox failed")
+        event.listen(CodeAgentTaskDispatchOutbox, "before_insert", reject)
+        try:
+            with pytest.raises(RuntimeError, match="approval outbox"):
+                code_agent.confirm_codeagent_tool_call(task.id,
+                    code_agent.ConfirmToolCallRequest(tool_call_id=call.tool_call_id, decision="approve", confirmation_token=token),
+                    current_user={"username": "alice", "role": "developer", "tenant_id": "tenant-a",
+                                  "permission_tags": ["public", "runtime:read"]}, db=db)
+        finally:
+            event.remove(CodeAgentTaskDispatchOutbox, "before_insert", reject)
+            db.rollback()
+        db.refresh(task)
+        db.refresh(call)
+        assert task.status == call.status == "waiting_confirmation"
+        assert call.confirmation_token_hash == expected_hash
+        assert db.query(CodeAgentTaskDispatchOutbox).count() == 0
+        assert db.query(CodeAgentTaskEvent).count() == 0
+        assert db.query(CodeAgentAuditOutbox).count() == initial_audits

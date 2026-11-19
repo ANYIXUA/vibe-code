@@ -5,10 +5,8 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.db.base import Base
 from app.core.runtime import bind_runtime
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentToolCall, UserAccount
 from app.db.models import CodeAgentTaskCheckpoint
@@ -26,13 +24,6 @@ from app.services.task_queue import CodeAgentQueueMessage
 
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
-
-
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    return factory, factory()
 
 
 def _make_waiting_call(db):
@@ -82,8 +73,8 @@ def _make_waiting_call(db):
     return task, db.query(CodeAgentToolCall).one()
 
 
-def test_confirmation_token_is_bound_to_actor_and_arguments() -> None:
-    _, db = _make_test_db()
+def test_confirmation_token_is_bound_to_actor_and_arguments(postgres_test_session) -> None:
+    db = postgres_test_session
     _, call = _make_waiting_call(db)
     now = datetime(2026, 7, 11, tzinfo=timezone.utc)
     token = create_confirmation_token(call, "s" * 32, 300, now=now)
@@ -101,8 +92,8 @@ def test_confirmation_token_is_bound_to_actor_and_arguments() -> None:
         validate_confirmation_token(token, call, "bob", "s" * 32, now=now)
 
 
-def test_expired_confirmation_token_is_rejected() -> None:
-    _, db = _make_test_db()
+def test_expired_confirmation_token_is_rejected(postgres_test_session) -> None:
+    db = postgres_test_session
     _, call = _make_waiting_call(db)
     now = datetime(2026, 7, 11, tzinfo=timezone.utc)
     token = create_confirmation_token(call, "s" * 32, 60, now=now)
@@ -120,11 +111,13 @@ def test_expired_confirmation_token_is_rejected() -> None:
 def test_waiting_confirmation_is_not_retried_or_dead_lettered(
     monkeypatch,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
     from app.services.codeagent_agent_runtime import AgentEvent
     from app.workers import codeagent_worker
 
-    factory, db = _make_test_db()
+    db = postgres_test_session
+    factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False)
     task, _ = _make_waiting_call(db)
 
     class WaitingRuntime:
@@ -156,13 +149,12 @@ def test_waiting_confirmation_is_not_retried_or_dead_lettered(
         processed = codeagent_worker.process_queue_message(
             CodeAgentQueueMessage(message_id="1-0", task_id=task.id, source="test")
         )
-    verify = factory()
-    persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
-
-    assert processed is True
-    assert persisted.status == "waiting_confirmation"
-    assert persisted.retry_count == 0
-    assert persisted.next_retry_at is None
+    with factory() as verify:
+        persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
+        assert processed is True
+        assert persisted.status == "waiting_confirmation"
+        assert persisted.retry_count == 0
+        assert persisted.next_retry_at is None
 
 
 @pytest.mark.parametrize(
@@ -173,11 +165,13 @@ def test_governed_failure_is_terminal_without_retry_or_dead_letter(
     monkeypatch,
     stop_reason: str,
     bound_test_runtime,
+    postgres_test_session,
 ) -> None:
     from app.services.codeagent_agent_runtime import AgentEvent
     from app.workers import codeagent_worker
 
-    factory, db = _make_test_db()
+    db = postgres_test_session
+    factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False)
     user = UserAccount(
         username="reviewer-user",
         password_hash="hash",
@@ -229,14 +223,13 @@ def test_governed_failure_is_terminal_without_retry_or_dead_letter(
         processed = codeagent_worker.process_queue_message(
             CodeAgentQueueMessage(message_id="deny-1", task_id=task.id, source="test")
         )
-    verify = factory()
-    persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
-
-    assert processed is True
-    assert persisted.status == "failed"
-    assert persisted.retry_count == 0
-    assert persisted.next_retry_at is None
-    assert persisted.last_error == f"Dynamic Agent stopped: {stop_reason}."
+    with factory() as verify:
+        persisted = verify.query(CodeAgentTask).filter(CodeAgentTask.id == task.id).one()
+        assert processed is True
+        assert persisted.status == "failed"
+        assert persisted.retry_count == 0
+        assert persisted.next_retry_at is None
+        assert persisted.last_error == f"Dynamic Agent stopped: {stop_reason}."
 
 
 @pytest.mark.parametrize(
@@ -247,11 +240,12 @@ def test_runtime_persists_checkpoint_and_resumes_confirmed_call_once(
     monkeypatch,
     decision: str,
     expected_sql_calls: int,
+    postgres_test_session,
 ) -> None:
     from app.api.routes.code_agent import ConfirmToolCallRequest, confirm_codeagent_tool_call
     from app.workers.codeagent_worker import _run_workflow_with_event_persistence
 
-    _, db = _make_test_db()
+    db = postgres_test_session
     user = UserAccount(
         username="dba-user",
         password_hash="hash",

@@ -2,11 +2,8 @@ import pytest
 
 pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.api.routes.code_agent import ReadonlySqlValidationRequest, validate_sql_tool_request
-from app.db.base import Base
 from app.db.models import AgentToolAuditLog, ChatSession, CodeAgentTask
 from app.services.codeagent_audit_outbox import flush_audit_outbox
 from app.services.codeagent_tool_audit import audit_agent_tool_call, audit_workflow_tool_decision
@@ -15,12 +12,6 @@ from app.services.codeagent_tool_gateway import (
     ToolCallRequest,
     ToolPolicyGateway,
 )
-
-
-def _make_test_db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
 def _make_task(db):
@@ -41,8 +32,8 @@ def _make_task(db):
     return task
 
 
-def test_api_sql_validate_writes_tool_audit_log() -> None:
-    db = _make_test_db()
+def test_api_sql_validate_writes_tool_audit_log(postgres_test_session) -> None:
+    db = postgres_test_session
 
     response = validate_sql_tool_request(
         ReadonlySqlValidationRequest(sql="select id from user_accounts", max_rows=10),
@@ -64,8 +55,8 @@ def test_api_sql_validate_writes_tool_audit_log() -> None:
     assert audit.permission_tags == ["public", "DB_READ"]
 
 
-def test_gateway_tool_decisions_can_be_persisted_as_audit_logs() -> None:
-    db = _make_test_db()
+def test_gateway_tool_decisions_can_be_persisted_as_audit_logs(postgres_test_session) -> None:
+    db = postgres_test_session
     task = _make_task(db)
     gateway = ToolPolicyGateway(db=db)
 
@@ -97,8 +88,8 @@ def test_gateway_tool_decisions_can_be_persisted_as_audit_logs() -> None:
     assert readonly_audit.status == "ask"
 
 
-def test_mcp_coding_tool_keeps_its_real_audit_status() -> None:
-    db = _make_test_db()
+def test_mcp_coding_tool_keeps_its_real_audit_status(postgres_test_session) -> None:
+    db = postgres_test_session
 
     audit = audit_agent_tool_call(
         db=db,

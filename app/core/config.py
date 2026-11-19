@@ -59,8 +59,8 @@ def _database_password_errors(name: str, database_url: str) -> list[str]:
         _ = url.port
     except (ArgumentError, ValueError):
         return [f"{name} must be a valid database DSN."]
-    if url.get_backend_name() == "sqlite":
-        return []
+    if url.get_backend_name() != "postgresql":
+        return [f"{name} must use PostgreSQL."]
 
     password = (url.password or "").strip()
     if not password:
@@ -399,11 +399,6 @@ class Settings(BaseSettings):
             database=self.postgres_db,
         ).render_as_string(hide_password=False)
 
-    # 判断当前连接是否为允许入口自动建表的本地 SQLite。
-    @property
-    def should_auto_init_db(self) -> bool:
-        return not self.is_production and self.database_url.startswith("sqlite")
-
     # 根据 Redis 的主机、端口与数据库编号构造连接地址。
     @property
     def redis_url(self) -> str:
@@ -555,8 +550,6 @@ class Settings(BaseSettings):
             except (ArgumentError, ValueError):
                 pass
             else:
-                if readonly_identity.backend != "postgresql":
-                    errors.append("READONLY_DATABASE_URL must use PostgreSQL in production.")
                 if (
                     readonly_identity == primary_identity
                     or readonly_identity.username == primary_identity.username
