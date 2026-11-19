@@ -28,10 +28,22 @@ class ExecutionCheckpointError(RuntimeError):
 
 # 深拷贝请求身份字段并规范权限标签，作为检查点恢复的绑定依据。
 def request_identity(request) -> dict[str, object]:
-    return {name: deepcopy(getattr(request, name)) for name in (
-        "task_id", "session_id", "tenant_id", "query", "requested_by",
-        "agent_name", "runtime_version",
-    )} | {"permission_tags": sorted(request.permission_tags)}
+    identity = {
+        name: deepcopy(getattr(request, name))
+        for name in (
+            "task_id", "session_id", "tenant_id", "query", "requested_by",
+            "agent_name", "runtime_version",
+        )
+    }
+    identity["permission_tags"] = sorted(request.permission_tags)
+
+    skill = request.skill_snapshot
+    if skill is not None:
+        identity["skill"] = {
+            key: skill[key]
+            for key in ("name", "version", "sha256")
+        }
+    return identity
 
 
 # 判断任务租约是否已经到期，兼容数据库返回的无时区时间。
@@ -50,9 +62,13 @@ def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask
     task = query.one_or_none()
     if task is None or task.is_deleted:
         raise ExecutionCheckpointError("invalid_checkpoint")
-    if (task.session_id != request.session_id or task.requested_by != request.requested_by
-            or task.agent_name != request.agent_name
-            or sorted(task.permission_tags or []) != sorted(request.permission_tags)):
+    if (
+        task.session_id != request.session_id
+        or task.requested_by != request.requested_by
+        or task.agent_name != request.agent_name
+        or sorted(task.permission_tags or []) != sorted(request.permission_tags)
+        or task.skill_snapshot != request.skill_snapshot
+    ):
         raise ExecutionCheckpointError("invalid_checkpoint")
     if request.execution_claim_id is not None:
         if (task.execution_claim_id != request.execution_claim_id

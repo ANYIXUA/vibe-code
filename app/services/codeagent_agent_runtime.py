@@ -83,6 +83,7 @@ class AgentRunRequest:
     runtime_version: str = CURRENT_RUNTIME_VERSION
     execution_claim_id: str | None = None
     web_search: bool | None = None
+    skill_snapshot: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -638,6 +639,21 @@ class AgentRuntime:
                             completion_messages = [dict(completion_messages[0],
                                 content=completion_messages[0]["content"] + "\n" + guidance +
                                 "DeepResearch 仅使用本地检索范围。"), *completion_messages[1:]]
+                        skill = request.skill_snapshot
+                        if skill is not None:
+                            system_message = completion_messages[0]
+                            completion_messages = [
+                                {
+                                    **system_message,
+                                    "content": (
+                                        f"{system_message['content']}\n\n"
+                                        f"## 已启用 Skill {skill['name']}\n"
+                                        "以当前任务为目标，遵守本轮模式和现有工具权限。\n\n"
+                                        f"{skill['instructions']}"
+                                    ),
+                                },
+                                *completion_messages[1:],
+                            ]
                         inference_task = request.query
                         if self._attachment_run:
                             from app.services.codeagent_attachment_context import build_attachment_context

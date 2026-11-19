@@ -7,6 +7,7 @@ pytestmark = pytest.mark.usefixtures("bound_test_runtime")
 
 from app.core.config import Settings
 from app.services.codeagent_agent_runtime import AgentRunRequest, AgentRuntime
+from app.services.codeagent_skills import load_skill
 from app.services.codeagent_tool_gateway import ToolObservation
 from app.services.model_gateway import AgentDecision, ModelAgentResponse, ModelToolCall
 
@@ -564,7 +565,8 @@ def test_dynamic_loop_enforces_turn_and_total_deadline_budgets() -> None:
     assert deadline_result.stop_reason == "deadline_exceeded"
 
 
-def test_final_turn_is_reserved_for_grounded_answer_within_total_budget():
+@pytest.mark.parametrize("use_skill", [False, True])
+def test_final_turn_is_reserved_for_grounded_answer_within_total_budget(use_skill):
     class BudgetAwareModel:
         def __init__(self):
             self.requests = []
@@ -578,12 +580,17 @@ def test_final_turn_is_reserved_for_grounded_answer_within_total_budget():
                           evidence_refs=('tool:call-2',))
 
     model, gateway = BudgetAwareModel(), RecordingGateway()
-    result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(REQUEST)
+    skill = load_skill("code-explain") if use_skill else None
+    request = replace(REQUEST, skill_snapshot=skill)
+    result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(request)
     assert result.stop_reason == 'completed'
     assert len(model.requests) == 3 and len(gateway.calls) == 2
     assert model.requests[-1]['tools'] == []
     assert '当前第 3 轮，最多 3 轮' in model.requests[-1]['messages'][0]['content']
     assert '本轮只生成最终答复' in model.requests[-1]['messages'][0]['content']
+    if skill:
+        for model_request in model.requests:
+            assert skill["instructions"] in model_request["messages"][0]["content"]
 
 
 def test_final_turn_cannot_execute_a_model_tool_call_despite_no_tools_offered():
@@ -707,13 +714,15 @@ def test_demo_recovers_as_text_when_model_requests_a_tool() -> None:
         tool_call("call-1", "search_code", {"query": "travel"}),
         finish(answer="可以先设计行程规划和收藏功能。", reason_codes=(), evidence_refs=()),
     ])
-    request = replace(REQUEST, user_role="demo", query="你能创建一个旅游助手的app吗")
+    skill = load_skill("code-explain")
+    request = replace(REQUEST, user_role="demo", query="你能创建一个旅游助手的app吗", skill_snapshot=skill)
     result = AgentRuntime(model=model, gateway=gateway, max_turns=3).execute(request)
 
     assert result.stop_reason == "completed"
     assert result.final_report == "可以先设计行程规划和收藏功能。"
     assert gateway.calls == []
     assert model.tool_lists == [[], []]
+    assert all(skill["instructions"] in messages[0]["content"] for messages in model.messages)
 
 
 def test_failed_web_supplement_finishes_from_existing_deepresearch() -> None:
