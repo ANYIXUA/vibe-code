@@ -108,7 +108,7 @@ from app.services.rag_knowledge_client import (
 )
 from app.services.task_queue import enqueue_codeagent_task
 from app.services.codeagent_dispatch_outbox import flush_task_dispatch_outbox, stage_task_dispatch
-from app.services.codeagent_skills import load_skill
+from app.services.codeagent_skills import infer_skill_snapshot, load_skill
 
 
 router = APIRouter()
@@ -369,8 +369,18 @@ def _require_web_search_access(payload: AttachmentTaskInput, current_user: Authe
                        "联网检索暂未启用，请联系管理员配置博查搜索。")
 
 
-def _resolve_skill_snapshot(name: str | None) -> dict[str, str] | None:
+def _resolve_skill_snapshot(
+    payload: AttachmentTaskInput,
+    *,
+    agent_name: str,
+    file_id: str | None,
+    parent_snapshot: dict[str, str] | None = None,
+) -> dict[str, str] | None:
+    name = payload.skill
     if name is None:
+        if ("skill" not in payload.model_fields_set and agent_name == "general"
+                and file_id is None and payload.web_search is not True):
+            return infer_skill_snapshot(payload.query, parent_snapshot)
         return None
 
     try:
@@ -1125,7 +1135,7 @@ def queue_codeagent_task(
     _require_web_search_access(payload, current_user, payload.agent)
     # 加载用户选定的 Agent 配置，并检查当前角色的访问权限。
     agent = _get_agent_profile(payload.agent)
-    skill_snapshot = _resolve_skill_snapshot(payload.skill)
+    skill_snapshot = _resolve_skill_snapshot(payload, agent_name=agent.name, file_id=payload.file_id)
     # 获取当前用户和租户可见的会话，未指定会话时创建新会话。
     if payload.session_id:
         session = get_owned_session(
@@ -1217,11 +1227,13 @@ def fork_codeagent_task(
     _require_agent_access(current_user, agent_name)
     _require_web_search_access(payload, current_user, agent_name)
     agent = _get_agent_profile(agent_name)
-    skill_snapshot = _resolve_skill_snapshot(payload.skill)
     parent_attachment = db.get(CodeAgentAttachmentTask, parent.id)
     file_id = payload.file_id
     if "file_id" not in payload.model_fields_set and parent_attachment:
         file_id = parent_attachment.file_id
+    skill_snapshot = _resolve_skill_snapshot(
+        payload, agent_name=agent.name, file_id=file_id, parent_snapshot=parent.skill_snapshot,
+    )
     attachment, model_route = _attachment_binding(db, payload, current_user, parent.session_id, file_id)
     intent = classify_codeagent_intent(payload.query)
     # 先保存任务事实，队列消息只负责调度，不能替代数据库中的任务状态。

@@ -97,6 +97,7 @@ function friendlyFailure(event) {
   if (["model_transport_error", "model_unavailable"].includes(code)) return "暂时无法连接模型服务，可稍后重试。";
   if (code.includes("web_search_unavailable")) return "公开网页检索暂不可用。";
   if (code.includes("model_output_truncated")) return "答复达到模型输出上限，本轮未生成完整答案。";
+  if (code === "model_response_too_large") return "模型响应超过接收大小上限，本轮已停止。";
   if (code.includes("model_protocol") || code.includes("invalid_model_output")) {
     return "模型输出格式未通过校验，本轮已停止。";
   }

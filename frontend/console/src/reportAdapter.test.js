@@ -98,6 +98,17 @@ test("historical timeouts use the actual attempt failure code", () => {
   assert.match(presentation.failureMessage, /模型请求超时/);
 });
 
+test("response size failures identify the receiver limit", () => {
+  const events = [
+    { event: "model_response_error", error_code: "model_response_too_large" },
+    { event: "attempt_failed", model_error: { code: "model_response_too_large" } },
+    { event: "failed", stage: "task_state" },
+  ];
+  const presentation = createTaskPresentation({ events, task: { status: "failed" } });
+  assert.match(presentation.timeline[0].message, /超过接收大小上限/);
+  assert.match(presentation.failureMessage, /超过接收大小上限/);
+});
+
 test("agent activity follows actual tools through checkpoint noise and repeated delivery", () => {
   const started = { event: "tool_call_started", sequence: 3, turn: 2, tool_call_id: "call-1", tool: "search_code" };
   const events = [
