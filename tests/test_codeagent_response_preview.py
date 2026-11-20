@@ -115,6 +115,23 @@ def test_accept_clears_temporary_body():
     assert preview["text"] == ""
 
 
+def test_timeout_records_one_body_free_error_and_retires_the_preview():
+    module, redis, reporter, _, metadata = setup_reporter()
+    reporter({"event": "model_request_started", "request_id": "stream-1",
+              "model": "fixture-model", "timeout_ms": 20_000, "max_output_tokens": 4096})
+    delta(reporter, "draft")
+    reporter({"event": "model_response_error", "request_id": "stream-1",
+              "code": "model_deadline_exceeded", "elapsed_ms": 20_003})
+    reporter.discard("interrupted")
+    assert [event for event, _ in metadata] == ["model_request_started", "model_response_error"]
+    assert metadata[0][1]["timeout_ms"] == 20_000
+    assert metadata[0][1]["max_output_tokens"] == 4096
+    assert metadata[1][1]["error_code"] == "model_deadline_exceeded"
+    assert metadata[1][1]["elapsed_ms"] == 20_003
+    assert "draft" not in json.dumps(metadata)
+    assert module.read_response_preview(redis, **IDENTITY)["text"] == ""
+
+
 def test_inactive_worker_requests_provider_interruption_without_publishing():
     _, redis, reporter, _, metadata = setup_reporter(live=lambda: False)
     assert start(reporter) is False

@@ -36,13 +36,66 @@ test("tool result cards use bounded public summaries and real numeric facts only
   assert.doesNotMatch(JSON.stringify(calls), /raw secret|raw-token|private output|secret_count|proposed_tool/);
 });
 
-test("first visible content latency preserves measured zero and never estimates missing timing", () => {
-  const events = [{ event: "model_request_started", stream_id: "s1", model: "actual-model", turn: 1 },
-    { event: "model_response_received", stream_id: "s1", model: "actual-model", first_token_ms: 0, elapsed_ms: 250 }];
-  assert.equal(createTaskPresentation({ events }).modelTiming.firstTokenLabel, "首字 0.0s");
-  assert.equal(createTaskPresentation({ events }).modelTiming.model, "actual-model");
-  events.push({ event: "model_request_started", stream_id: "s2", model: "legacy-model", turn: 2 });
-  assert.equal(createTaskPresentation({ events }).modelTiming.firstTokenLabel, "");
+test("model calls are visible before the first token and keep separate attempt timings", () => {
+  const events = [{ event: "model_request_started", stream_id: "s1", model: "actual-model",
+    turn: 1, attempt: 1, timeout_ms: 20000, max_output_tokens: 4096 }];
+  const task = { status: "running" };
+  let presentation = createTaskPresentation({ events, task });
+  assert.equal(presentation.modelCalls[0].statusLabel, "等待首字");
+  assert.equal(presentation.modelCalls[0].timeoutMs, 20000);
+  assert.equal(presentation.modelCalls[0].maxOutputTokens, 4096);
+  assert.equal(presentation.hasActiveCall, true);
+  assert.equal(presentation.toolCalls.length, 0);
+  assert.match(presentation.timeline[0].message, /等待首字/);
+
+  const responsePreview = { stream_id: "s1", text: "未核验草稿", state: "generating", first_token_ms: 0 };
+  presentation = createTaskPresentation({ events, task, responsePreview });
+  assert.equal(presentation.modelCalls[0].firstTokenLabel, "首字 0.0s");
+  assert.equal(presentation.modelCalls[0].statusLabel, "接收答复中");
+  assert.doesNotMatch(JSON.stringify(presentation.modelCalls), /未核验草稿/);
+
+  events.push(
+    { event: "model_response_error", stream_id: "s1", error_code: "model_deadline_exceeded", elapsed_ms: 20000 },
+    { event: "model_request_started", stream_id: "s2", model: "actual-model", turn: 1, attempt: 2 },
+    { event: "model_response_received", stream_id: "s2", action: "call_tool", elapsed_ms: 250 },
+    { event: "model_response_discarded", stream_id: "s2", state: "interrupted" },
+  );
+  presentation = createTaskPresentation({ events, task });
+  assert.equal(presentation.modelCalls[0].statusLabel, "超时");
+  assert.equal(presentation.modelCalls[0].elapsedMs, 20000);
+  assert.equal(presentation.modelCalls[1].statusLabel, "已请求工具");
+  assert.equal(presentation.modelCalls[1].firstTokenLabel, "");
+  assert.equal(presentation.toolCalls.length, 0);
+  assert.equal(presentation.hasActiveCall, false);
+});
+
+test("tool duration on approval resume starts at execution and excludes approval wait", () => {
+  const call = { tool_call_id: "call-1", tool: "apply_patch" };
+  const events = [
+    { ...call, event: "tool_call_started", created_at: "2026-11-20T12:00:00Z" },
+    { ...call, event: "tool_call_completed", status: "waiting_confirmation", created_at: "2026-11-20T12:00:01Z" },
+  ];
+  let presentation = createTaskPresentation({ events, task: { status: "waiting_confirmation" } });
+  assert.equal(presentation.toolCalls[0].elapsedMs, undefined);
+  events.push(
+    { ...call, event: "tool_call_started", created_at: "2026-11-20T12:04:59Z" },
+    { ...call, event: "tool_execution_claimed", created_at: "2026-11-20T12:05:00Z" },
+    { ...call, event: "tool_call_completed", status: "succeeded", created_at: "2026-11-20T12:05:01Z" },
+  );
+  presentation = createTaskPresentation({ events, task: { status: "running" } });
+  assert.equal(presentation.toolCalls[0].elapsedMs, 1000);
+});
+
+test("historical timeouts use the actual attempt failure code", () => {
+  const events = [
+    { event: "model_request_started", stream_id: "s1", model: "actual-model", turn: 1 },
+    { event: "model_response_discarded", stream_id: "s1", state: "interrupted", elapsed_ms: 20004 },
+    { event: "attempt_failed", stage: "agent_runtime", model_error: { code: "model_deadline_exceeded" } },
+    { event: "failed", stage: "task_state" },
+  ];
+  const presentation = createTaskPresentation({ events, task: { status: "failed" } });
+  assert.equal(presentation.modelCalls[0].statusLabel, "超时");
+  assert.match(presentation.failureMessage, /模型请求超时/);
 });
 
 test("agent activity follows actual tools through checkpoint noise and repeated delivery", () => {

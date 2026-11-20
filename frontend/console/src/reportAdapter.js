@@ -69,6 +69,7 @@ function eventErrorCode(event) {
     event?.observation?.result?.error_code,
     event?.observation?.result?.data?.error_code,
     event?.error_code,
+    event?.model_error?.code,
     event?.observation?.error_code,
     event?.result?.stop_reason,
     event?.stop_reason,
@@ -90,6 +91,10 @@ const UNKNOWN_FAILURE_MESSAGE = "任务未能完成，可以重试。";
 // 根据错误码和公开摘要生成用户可理解的失败说明。
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
+  if (["model_deadline_exceeded", "model_timeout", "model request deadline exceeded."].includes(code)) {
+    return "模型请求超时，本轮已停止，可稍后重试。";
+  }
+  if (["model_transport_error", "model_unavailable"].includes(code)) return "暂时无法连接模型服务，可稍后重试。";
   if (code.includes("web_search_unavailable")) return "公开网页检索暂不可用。";
   if (code.includes("model_output_truncated")) return "答复达到模型输出上限，本轮未生成完整答案。";
   if (code.includes("model_protocol") || code.includes("invalid_model_output")) {
@@ -147,6 +152,16 @@ function safeArgumentSummary(value) {
 // 将内部事件转换为面向用户的安全状态说明。
 function publicEventMessage(event) {
   const name = String(event?.event || "");
+  if (name === "model_request_started") return "已发起模型请求，等待首字。";
+  if (name === "model_response_streaming") return "模型已开始返回数据。";
+  if (name === "model_response_received") {
+    return event.action === "call_tool" ? "模型已返回工具请求。" : "已收到模型响应。";
+  }
+  if (name === "model_response_error") {
+    const failure = friendlyFailure(event);
+    return failure === UNKNOWN_FAILURE_MESSAGE ? "模型请求失败。" : failure;
+  }
+  if (name === "model_response_discarded") return "该次答复预览已结束。";
   if (name === "attempt_failed") return "本次尝试未完成，任务状态以最新执行结果为准。";
   if (name === "cancel_requested") return "已收到取消请求，正在等待当前操作结束。";
   if (name === "cancelled" || name === "task_cancelled") return "任务已取消，已经发生的操作结果已保留。";
@@ -170,7 +185,7 @@ function publicEventMessage(event) {
   if (name === "budget_exceeded") return "任务工具预算已达到上限，执行已暂停或拒绝。";
   if (name === "budget_approved") return "本次预算超额已获批准并完成预留。";
   if (name === "tool_call_started" || name === "mcp_tool_call_started") {
-    return `正在调用 ${event?.tool || "受控工具"}。`;
+    return `正在调用 ${firstText(event?.tool, event?.tool_name) || "受控工具"}。`;
   }
   if (name === "tool_call_completed" || name === "mcp_tool_call_completed") {
     const observation = event?.observation || {};
@@ -310,19 +325,77 @@ function toolResultSummary(observation) {
   }).slice(0, 4).join(" · ");
 }
 
-function modelTiming(events) {
-  let timing = { model: "", firstTokenLabel: "" };
+const MODEL_STATUS_LABELS = {
+  waiting: "等待首字",
+  responding: "已收到数据，等待首字",
+  streaming: "接收答复中",
+  succeeded: "已返回",
+  tool_requested: "已请求工具",
+  discarded: "预览已结束",
+  timeout: "超时",
+  failed: "请求失败",
+  interrupted: "已中断",
+};
+const ACTIVE_MODEL_STATUSES = new Set(["waiting", "responding", "streaming"]);
+
+function milliseconds(value) {
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function modelFailedStatus(event) {
+  const code = eventErrorCode(event);
+  if (["model_deadline_exceeded", "model_timeout"].includes(code)) return "timeout";
+  if (code === "model_interrupted") return "interrupted";
+  return "failed";
+}
+
+function actualModelCalls(events, task, responsePreview) {
+  const calls = new Map();
+  let latest;
   for (const event of events) {
+    const streamId = event.stream_id || event.request_id;
     if (event.event === "model_request_started") {
-      timing = { model: firstText(event.model), streamId: event.stream_id || event.request_id, firstTokenLabel: "" };
-    } else if (event.event === "model_response_received") {
-      const streamId = event.stream_id || event.request_id;
-      if (timing.streamId && streamId && timing.streamId !== streamId) continue;
-      timing = { model: firstText(event.model, timing.model), streamId,
-        firstTokenLabel: formatFirstToken(event.first_token_ms) };
+      if (!streamId || calls.has(streamId)) continue;
+      if (latest && ACTIVE_MODEL_STATUSES.has(latest.status)) latest.status = "interrupted";
+      latest = { id: streamId, model: firstText(event.model), status: "waiting",
+        turn: Number(event.turn) || null, attempt: Number(event.attempt) || 1,
+        startedAt: event.created_at || event.timestamp, timeoutMs: milliseconds(event.timeout_ms),
+        maxOutputTokens: Number.isSafeInteger(event.max_output_tokens) && event.max_output_tokens > 0
+          ? event.max_output_tokens : null };
+      calls.set(streamId, latest);
+      continue;
     }
+    if (event.event === "attempt_failed" && latest?.status === "interrupted" && eventErrorCode(event).startsWith("model_")) {
+      latest.status = modelFailedStatus(event);
+    }
+    const call = calls.get(streamId);
+    if (!call) continue;
+    if (event.event === "model_response_streaming" && call.status === "waiting") call.status = "responding";
+    if (event.event === "model_response_received") {
+      call.model = firstText(event.model, call.model);
+      call.status = event.action === "call_tool" ? "tool_requested" : "succeeded";
+    }
+    if (event.event === "model_response_error") call.status = modelFailedStatus(event);
+    if (event.event === "model_response_discarded" && call.status !== "tool_requested") {
+      if (ACTIVE_MODEL_STATUSES.has(call.status)) call.status = "interrupted";
+      else if (call.status === "succeeded") call.status = "discarded";
+    }
+    if (event.event !== "model_response_streaming") call.elapsedMs = milliseconds(event.elapsed_ms) ?? call.elapsedMs;
+    call.firstTokenMs = milliseconds(event.first_token_ms) ?? call.firstTokenMs;
   }
-  return timing;
+  const stopped = ["completed", "failed", "cancelled", "waiting_confirmation", "queued"].includes(task?.status);
+  return [...calls.values()].map((call) => {
+    let status = call.status;
+    let firstTokenMs = call.firstTokenMs;
+    if (ACTIVE_MODEL_STATUSES.has(status)) {
+      if (stopped) status = "interrupted";
+      else if (responsePreview?.stream_id === call.id && responsePreview.state === "generating" && responsePreview.text) {
+        status = "streaming";
+        firstTokenMs = milliseconds(responsePreview.first_token_ms) ?? firstTokenMs;
+      }
+    }
+    return { ...call, status, statusLabel: MODEL_STATUS_LABELS[status], firstTokenLabel: formatFirstToken(firstTokenMs) };
+  });
 }
 
 // 只聚合实际工具事件，模型提出的候选操作不会被当作已调用的工具。
@@ -349,7 +422,14 @@ function actualToolCalls(events, task) {
       calls.set(key, call);
     }
     call.turn ||= Number(event.turn) || null;
-    if (event.event.endsWith("call_started") || event.event === "tool_execution_claimed") call.status = "running";
+    const timestamp = event.created_at || event.timestamp;
+    if (event.event.endsWith("call_started") || event.event === "tool_execution_claimed") {
+      if (timestamp && (!call.startedAt || call.status === "waiting_confirmation" || event.event === "tool_execution_claimed")) {
+        call.startedAt = timestamp;
+        delete call.elapsedMs;
+      }
+      call.status = "running";
+    }
     if (event.permission_action === "ask" || ["human_confirm_required", "waiting_confirmation"].includes(event.event)) {
       call.status = "waiting_confirmation";
     }
@@ -361,6 +441,11 @@ function actualToolCalls(events, task) {
         : ["waiting_confirmation", "manual_review"].includes(status) ? "waiting_confirmation"
           : ["permission_denied", "invalid_arguments"].includes(status) ? status : "failed";
       call.summary = toolResultSummary(observation);
+      const started = Date.parse(call.startedAt);
+      const finished = Date.parse(timestamp);
+      if (call.status !== "waiting_confirmation" && call.status !== "running" && finished >= started) {
+        call.elapsedMs = finished - started;
+      }
       if (!call.summary && call.status === "failed") {
         const detail = friendlyFailure(observation);
         if (detail !== UNKNOWN_FAILURE_MESSAGE) call.summary = detail;
@@ -374,7 +459,7 @@ function actualToolCalls(events, task) {
   });
 }
 
-function activityMessage(state, calls, events, task) {
+function activityMessage(state, calls, modelCalls, events, task) {
   if (state.key === "completed") return "任务已完成";
   if (state.key === "failed") return "本轮已停止";
   if (state.key === "cancelled") return "任务已取消";
@@ -383,7 +468,10 @@ function activityMessage(state, calls, events, task) {
   const latest = calls[calls.length - 1];
   if (latest?.status === "running") return `正在调用 ${latest.toolName}`;
   if (latest?.status === "waiting_confirmation") return `等待确认 ${latest.toolName}`;
+  const modelCall = modelCalls.at(-1);
+  if (ACTIVE_MODEL_STATUSES.has(modelCall?.status)) return `模型调用 · ${modelCall.statusLabel}`;
   const lastEvent = events[events.length - 1];
+  if (lastEvent?.event === "model_response_received" && lastEvent.action === "finish") return "正在验证答复";
   if (["verification_failed", "model_output_rejected"].includes(lastEvent?.event)) return "正在修正答复";
   if (["verification_passed", "answer_generated"].includes(lastEvent?.event)) return "正在生成最终答案";
   if (latest?.status === "succeeded") return `${latest.toolName} 已返回，正在整理结果`;
@@ -392,7 +480,7 @@ function activityMessage(state, calls, events, task) {
 }
 
 // 将事件历史和任务快照转换为时间线、状态与确认卡片。
-export function createTaskPresentation({ events = [], task = null } = {}) {
+export function createTaskPresentation({ events = [], task = null, responsePreview = null } = {}) {
   const eventList = Array.isArray(events) ? events : [];
   const timeline = eventList.map((event, index) => ({
     event: String(event?.event || "status"),
@@ -400,7 +488,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     stage: String(event?.stage || "runtime"),
     state: stateFromEvent(event).key,
     message: publicEventMessage(event),
-    toolName: firstText(event?.tool, event?.observation?.tool_name),
+    toolName: firstText(event?.tool, event?.tool_name, event?.observation?.tool_name),
     toolCallId: firstText(event?.tool_call_id, event?.observation?.tool_call_id),
     turn: Number(event?.turn) || null,
   }));
@@ -419,6 +507,7 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     state = TASK_STATES.analyzing;
   }
   const toolCalls = actualToolCalls(eventList, { status: task?.status || (["completed", "failed", "cancelled"].includes(state.key) ? state.key : "running") });
+  const modelCalls = actualModelCalls(eventList, task, responsePreview);
   const failureEvents = eventList.filter((event) => ["failed", "task_failed", "attempt_failed"].includes(event.event)).reverse();
   const failure = failureEvents.find((event) => event.event !== "attempt_failed");
   const lastAttempt = failureEvents.find((event) => event.event === "attempt_failed");
@@ -428,9 +517,11 @@ export function createTaskPresentation({ events = [], task = null } = {}) {
     state,
     timeline,
     toolCalls,
-    modelTiming: modelTiming(eventList),
+    modelCalls,
+    hasActiveCall: modelCalls.some((call) => ACTIVE_MODEL_STATUSES.has(call.status))
+      || toolCalls.some((call) => call.status === "running"),
     round: Math.max(0, ...eventList.map((event) => Number(event.turn) || 0)),
-    activityMessage: activityMessage(state, toolCalls, eventList, task),
+    activityMessage: activityMessage(state, toolCalls, modelCalls, eventList, task),
     failureMessage,
     pendingConfirmation: pendingConfirmation(eventList, task),
     contextTrust: contextTrust(eventList),

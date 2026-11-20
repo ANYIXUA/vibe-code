@@ -7,7 +7,7 @@ import {
   formatCustomerReportDownload,
 } from "./reportAdapter.js";
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
-import { createResponsePreviewState, reduceResponsePreview, formatFirstToken, isNearConversationBottom } from "./responsePreview.js";
+import { createResponsePreviewState, reduceResponsePreview, isNearConversationBottom } from "./responsePreview.js";
 
 const GUEST_TOKEN_KEY = "codeagent.guestToken";
 const SESSION_EXPIRED_MESSAGE = "当前登录已失效，请重新登录。";
@@ -217,10 +217,13 @@ export default function App() {
   const finalResult = completedEvent?.result || output || {};
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
+  const activeTaskId = activeTask?.task_id;
+  const responsePreview = responsePreviewState.taskId === activeTaskId && !FINISHED_TASK_STATUSES.has(activeTask?.status)
+    ? responsePreviewState.preview : null;
   // 将任务快照与事件历史统一投影为状态、时间线和确认信息。
   const taskPresentation = useMemo(
-    () => createTaskPresentation({ events, task: activeTask }),
-    [activeTask, events],
+    () => createTaskPresentation({ events, task: activeTask, responsePreview }),
+    [activeTask, events, responsePreview],
   );
   const pendingConfirmation = taskPresentation.pendingConfirmation;
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
@@ -235,14 +238,6 @@ export default function App() {
   const submitLabel = activeTask ? "发送追问" : "发送消息";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const isNewConversation = conversationTurns.length === 0;
-  const activeTaskId = activeTask?.task_id;
-  const responsePreview = responsePreviewState.taskId === activeTaskId && !FINISHED_TASK_STATUSES.has(activeTask?.status)
-    ? responsePreviewState.preview : null;
-  const responseTiming = responsePreview ? {
-    model: responsePreview.model,
-    firstTokenLabel: formatFirstToken(responsePreview.first_token_ms),
-  } : taskPresentation.modelTiming;
-
   // 打开控制台时建立访客会话，卸载时释放事件流连接。
   useEffect(() => {
     checkHealth();
@@ -259,7 +254,7 @@ export default function App() {
     const messages = conversationMessages.current;
     if (messages && followLatestRef.current) messages.scrollTop = messages.scrollHeight;
   }, [activeTaskId, activeTask?.status, customerReport?.text, responsePreview?.text, showConfirmation,
-    taskPresentation.activityMessage, taskPresentation.toolCalls]);
+    taskPresentation.activityMessage, taskPresentation.modelCalls, taskPresentation.toolCalls]);
 
   function handleConversationScroll(event) {
     const following = isNearConversationBottom(event.currentTarget);
@@ -991,10 +986,15 @@ export default function App() {
                   const report = isActive ? customerReport : createCustomerReport({ task: turn });
                   return (
                     <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
+                      {isActive && (taskPresentation.modelCalls.length || taskPresentation.toolCalls.length) ? (
+                        <div className="agent-activity call-previews">
+                          <ModelCallList calls={taskPresentation.modelCalls} />
+                          <ToolCallList calls={taskPresentation.toolCalls} />
+                        </div>
+                      ) : null}
                       {report ? (
                         <>
                           <CustomerFormalReport report={report} />
-                          {isActive ? <ModelTiming timing={responseTiming} /> : null}
                           <div className="conversation-delivery">
                             <ReportDownloadButton taskId={turn.task_id} report={report} />
                           </div>
@@ -1009,7 +1009,12 @@ export default function App() {
                       ) : isActive && !FINISHED_TASK_STATUSES.has(turn.status) ? (
                         <>
                           {responsePreview?.text ? <ResponsePreview preview={responsePreview} /> : null}
-                          <AgentActivity presentation={taskPresentation} timing={responseTiming} previewState={responsePreview?.text ? responsePreview.state : null} />
+                          {!responsePreview?.text && !taskPresentation.hasActiveCall ? (
+                            <div className="agent-activity agent-activity-current" role="status">
+                              <span className="activity-pulse" aria-hidden="true" />
+                              {taskPresentation.activityMessage}
+                            </div>
+                          ) : null}
                         </>
                       ) : (
                         <div className="message-bubble agent-answer" role="status">
@@ -1155,6 +1160,7 @@ export default function App() {
           </div>
           <div className="execution-loop-summary">
             <span>{taskPresentation.round ? `第 ${taskPresentation.round} 轮` : "等待任务"}</span>
+            <span>{taskPresentation.modelCalls.length} 次模型调用</span>
             <span>{taskPresentation.toolCalls.length} 次工具调用</span>
           </div>
           <div className={`execution-current ${taskPresentation.state.tone}`} role="status">
@@ -1238,22 +1244,65 @@ function SessionExpiredDialog({ open, hasDraft, onDismiss, onLogin }) {
 function ToolCallList({ calls }) {
   if (!calls.length) return null;
   return (
-    <ol className="tool-call-list" aria-label="工具调用记录">
-      {calls.map((call) => (
-        <li key={call.id} data-status={call.status}>
-          <span className="tool-call-indicator" aria-hidden="true" />
-          <code>{call.toolName}</code>
-          <span>{call.statusLabel}</span>
-          {call.summary ? <span className="tool-call-summary">{call.summary}</span> : null}
-        </li>
-      ))}
-    </ol>
+    <section className="call-preview-group" aria-label="工具调用预览">
+      <h3>工具调用</h3>
+      <ol className="tool-call-list">
+        {[...calls].reverse().map((call) => (
+          <li key={call.id} data-status={call.status}>
+            <span className="tool-call-indicator" aria-hidden="true" />
+            <code>{call.toolName}</code>
+            <span>{call.statusLabel}</span>
+            {call.elapsedMs != null || call.summary ? (
+              <span className="tool-call-summary">{[
+                call.elapsedMs != null ? `耗时 ${(call.elapsedMs / 1000).toFixed(1)}s` : "",
+                call.summary,
+              ].filter(Boolean).join(" · ")}</span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
-function ModelTiming({ timing }) {
-  if (!timing?.model && !timing?.firstTokenLabel) return null;
-  return <p className="model-response-timing">{[timing.model, timing.firstTokenLabel].filter(Boolean).join(" · ")}</p>;
+function ModelCallList({ calls }) {
+  const live = calls.some((call) => ["waiting", "responding", "streaming"].includes(call.status));
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!live) return;
+    setNow(Date.now());
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [live]);
+  if (!calls.length) return null;
+  return (
+    <section className="call-preview-group" aria-label="模型调用预览">
+      <h3>模型调用</h3>
+      <ol className="model-call-list">
+        {[...calls].reverse().map((call) => {
+          const pending = ["waiting", "responding", "streaming"].includes(call.status);
+          const started = Date.parse(call.startedAt);
+          const elapsed = pending && Number.isFinite(started) ? Math.max(0, now - started) : call.elapsedMs;
+          const details = [
+            call.turn ? `第 ${call.turn} 轮` : "",
+            call.attempt > 1 ? `第 ${call.attempt} 次尝试` : "",
+            call.firstTokenLabel,
+            elapsed != null ? `${pending ? "已用" : "耗时"} ${(elapsed / 1000).toFixed(pending ? 0 : 1)}s` : "",
+            pending && call.timeoutMs != null ? `时限 ${Math.ceil(call.timeoutMs / 1000)}s` : "",
+            call.maxOutputTokens != null ? `输出上限 ${call.maxOutputTokens} Token` : "",
+          ].filter(Boolean).join(" · ");
+          return (
+            <li key={call.id} data-status={pending ? "running" : call.status}>
+              <span className="tool-call-indicator" aria-hidden="true" />
+              <code>{call.model || "模型"}</code>
+              <span>{call.statusLabel}</span>
+              {details ? <span className="tool-call-summary">{details}</span> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 function ResponsePreview({ preview }) {
@@ -1263,19 +1312,6 @@ function ResponsePreview({ preview }) {
       <div className="response-preview-text"><MarkdownAnswer key={preview.stream_id} text={preview.text} /></div>
       {preview.truncated ? <p className="response-preview-note">预览已达到显示上限，完整内容将在验证后交付。</p> : null}
     </section>
-  );
-}
-
-function AgentActivity({ presentation, timing, previewState }) {
-  return (
-    <div className="agent-activity">
-      <div className="agent-activity-current" role="status" aria-live="polite">
-        <span className="activity-pulse" aria-hidden="true" />
-        {previewState ? (previewState === "received" ? "正在验证答复" : "答复生成中，等待核验") : presentation.activityMessage}
-      </div>
-      <ModelTiming timing={timing} />
-      <ToolCallList calls={presentation.toolCalls} />
-    </div>
   );
 }
 

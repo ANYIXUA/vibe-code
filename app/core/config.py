@@ -311,7 +311,7 @@ class Settings(BaseSettings):
     model_circuit_breaker_enabled: bool = False
     model_fallback_enabled: bool = True
     model_audit_enabled: bool = False
-    model_max_output_tokens: int = Field(default=1024, ge=1, le=131072)
+    model_max_output_tokens: int = Field(default=4096, ge=1, le=131072)
     model_budget_currency: str = "USD"
     model_price_catalog: dict[str, dict[str, object]] = Field(default_factory=dict)
 

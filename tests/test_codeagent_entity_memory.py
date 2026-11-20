@@ -153,6 +153,14 @@ def test_ordinary_extraction_errors_skip_new_memory_but_task_budget_errors_propa
     assert error.value.code == "model_task_token_budget_exceeded"
 
 
+def test_identity_question_skips_the_auxiliary_model_call(memory_db):
+    db, task = memory_db
+    _, request = task("你是谁？")
+    model = ExtractingModel([])
+    assert EntityMemoryService(db).prepare(request, model.chat_json) == ([], [])
+    assert model.requests == []
+
+
 def test_ambiguous_reference_returns_candidates_requiring_confirmation(memory_db):
     db, task = memory_db
     service = EntityMemoryService(db)

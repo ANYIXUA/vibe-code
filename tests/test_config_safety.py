@@ -47,6 +47,13 @@ def test_sensitive_settings_have_no_operational_defaults(monkeypatch) -> None:
     assert settings.auth_bootstrap_password == ""
 
 
+def test_model_output_limit_defaults_to_4096_and_can_be_overridden(monkeypatch) -> None:
+    monkeypatch.delenv("MODEL_MAX_OUTPUT_TOKENS", raising=False)
+    assert Settings(_env_file=None).model_max_output_tokens == 4096
+    monkeypatch.setenv("MODEL_MAX_OUTPUT_TOKENS", "1024")
+    assert Settings(_env_file=None).model_max_output_tokens == 1024
+
+
 @pytest.mark.parametrize(
     ("field_name", "environment_name", "unsafe_value"),
     (

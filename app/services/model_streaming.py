@@ -132,12 +132,14 @@ class VisibleText:
 
 
 class StreamResponse:
-    def __init__(self, emit_content):
+    def __init__(self, emit_content, emit_stream_started):
         self.raw = {"choices": [{"message": {"role": "assistant", "content": ""}}]}
         self.message = self.raw["choices"][0]["message"]
         self.calls = {}
         self.visible = VisibleText()
         self.emit_content = emit_content
+        self.emit_stream_started = emit_stream_started
+        self.stream_started = False
         self.done = False
 
     def event(self, data):
@@ -164,6 +166,9 @@ class StreamResponse:
         delta = choice.get("delta")
         if not isinstance(delta, dict):
             raise ValueError("Invalid SSE delta")
+        if delta and not self.stream_started:
+            self.stream_started = True
+            self.emit_stream_started()
         content = delta.get("content")
         if content is not None:
             if not isinstance(content, str):
@@ -298,11 +303,15 @@ def stream_chat_with_tools(gateway: ModelGateway, *, messages, tools, model, on_
                 first_token_ms = elapsed
             emit("model_content_delta", delta=delta, first_token_ms=first_token_ms, elapsed_ms=elapsed)
 
-        reader = StreamResponse(emit_content)
+        def emit_stream_started():
+            emit("model_response_streaming", elapsed_ms=max(0, int((time.monotonic() - started) * 1000)))
+
+        reader = StreamResponse(emit_content, emit_stream_started)
         try:
             if started >= deadline:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
-            emit("model_request_started")
+            emit("model_request_started", timeout_ms=max(0, int((deadline - started) * 1000)),
+                 max_output_tokens=payload["max_tokens"])
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)

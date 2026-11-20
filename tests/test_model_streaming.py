@@ -81,6 +81,10 @@ def test_streams_fragmented_utf8_before_response_completion_and_accounts_usage(g
     assert all(0 <= event["first_token_ms"] <= event["elapsed_ms"] for event in deltas)
     assert any(event["event"] == "model_content_delta" and offset < size for event, offset, size in observed)
     assert events[-1]["action"] == "finish"
+    assert events[0]["timeout_ms"] > 0
+    assert events[0]["max_output_tokens"] == sent[0]["max_tokens"]
+    progress = [event for event in events if event["event"] == "model_response_streaming"]
+    assert len(progress) == 1 and events.index(progress[0]) < events.index(deltas[0])
     assert all(uuid.UUID(event["request_id"]) and event["attempt"] == 1 for event in events)
     assert "secret" not in json.dumps(events)
     assert sent[0]["stream"] is True and sent[0]["stream_options"] == {"include_usage": True}

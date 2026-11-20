@@ -388,8 +388,10 @@ class AgentRuntime:
                 return False
 
         def emit_metadata(name, payload):
-            messages = {"model_request_started": "模型开始生成答复。",
-                        "model_response_received": "已收到模型答复，正在验证。",
+            messages = {"model_request_started": "已发起模型请求，正在等待响应。",
+                        "model_response_streaming": "模型已开始返回数据。",
+                        "model_response_received": "已收到模型响应。",
+                        "model_response_error": "模型请求失败。",
                         "model_response_discarded": "本轮生成预览已结束。"}
             try:
                 task = execution_task(db, request, lock=True)
