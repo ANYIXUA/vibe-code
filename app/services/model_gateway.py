@@ -172,9 +172,19 @@ class ModelGateway:
     @classmethod
     def _parse_agent_response(cls, raw: dict[str, Any]) -> ModelAgentDecision:
         choice = (raw.get("choices") or [{}])[0]
-        if choice.get("finish_reason") == "length":
-            raise ModelOutputTruncated()
         message = choice.get("message") or {}
+        if choice.get("finish_reason") == "length":
+            from app.services.model_streaming import VisibleText
+
+            draft = ""
+            if isinstance(message, dict) and not (message.get("tool_calls") or message.get("function_call")):
+                content = message.get("content")
+                if isinstance(content, str):
+                    try:
+                        draft = VisibleText().feed(content[:8192])
+                    except ValueError:
+                        pass
+            raise ModelOutputTruncated(visible_draft=draft)
         if not isinstance(message, dict):
             raise ModelGatewayError("Model response message is invalid.")
         return cls._parse_agent_decision(message)

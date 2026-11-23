@@ -47,8 +47,9 @@ class ModelProtocolError(ModelGatewayError):
 class ModelOutputTruncated(ModelProtocolError):
     """The provider hit the output limit before completing its turn."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, visible_draft: str = "") -> None:
         super().__init__("Model response reached its output limit.")
         self.code = "model_output_truncated"
         self.protocol_error_code = "output_truncated"
-        self.correction_hint = "上一份答复达到输出上限。重新生成更短且完整的答复，保留一个主要实现和必要说明。"
+        self.correction_hint = "上一份答复达到输出上限。总结现有内容，优先给出结论、关键依据和必要限制。"
+        self.visible_draft = visible_draft.strip()[:1200]

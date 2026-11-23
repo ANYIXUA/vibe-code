@@ -48,17 +48,17 @@ def test_new_evidence_extends_soft_budget_but_never_hard_ceiling():
     model, gateway = ExploringModel(), EvidenceGateway('new')
     result = AgentRuntime(model=model, gateway=gateway, settings=adaptive_settings()).execute(REQUEST)
     assert result.stop_reason == 'completed'
-    assert len(model.requests) == 10 and len(gateway.calls) == 9
+    assert len(model.requests) == 9 and len(gateway.calls) == 8
     assert model.requests[3]['tools'] and model.requests[-1]['tools'] == []
     assert result.state['loop_budget']['finalization_reason'] == 'max_turns'
 
 
-def test_default_hard_cap_reserves_round_100_for_final_answer():
+def test_default_hard_cap_reserves_round_100_for_truncation_recovery():
     model, gateway = ExploringModel(), EvidenceGateway('new')
     result = AgentRuntime(model=model, gateway=gateway, settings=Settings(_env_file=None)).execute(REQUEST)
 
     assert result.stop_reason == 'completed'
-    assert len(model.requests) == 100 and len(gateway.calls) == 99
+    assert len(model.requests) == 99 and len(gateway.calls) == 98
     assert model.requests[-1]['tools'] == []
     assert result.state['loop_budget']['finalization_reason'] == 'max_turns'
 

@@ -91,10 +91,11 @@ def test_verifier_repair_discards_first_draft_before_next_request(durable_task):
 @pytest.mark.parametrize(("reasons", "max_turns", "stop_reason"), [
     (["length", "stop"], 3, "completed"),
     (["tool_calls", "length", "stop"], 3, "completed"),
-    (["length", "length"], 3, "model_output_truncated"),
+    (["length", "length"], 2, "model_output_truncated"),
+    (["length", "length", "stop"], 4, "completed"),
     (["length"], 1, "model_output_truncated"),
 ])
-def test_truncated_stream_retries_once_with_no_tools_and_never_delivers_the_draft(
+def test_truncated_stream_summarizes_with_no_tools_and_never_delivers_the_draft(
     durable_task, monkeypatch, reasons, max_turns, stop_reason,
 ):
     db, task, request = durable_task
@@ -106,6 +107,7 @@ def test_truncated_stream_retries_once_with_no_tools_and_never_delivers_the_draf
     monkeypatch.setattr(model, "chat_json", None)
     sent = []
     truncated = "function bubbleSort(arr) { for (let i = 0; i <"
+    private_reasoning = "unreleased-provider-reasoning"
     complete = "可以用相邻交换实现冒泡排序。"
 
     def transport(http_request, *, timeout):
@@ -119,7 +121,9 @@ def test_truncated_stream_retries_once_with_no_tools_and_never_delivers_the_draf
                 {"index": 1, "id": "call-2", "type": "function",
                  "function": {"name": "api_doc_search", "arguments": '{"query":"second"}'}},
             ]}, finish_reason=reason))
-        return Response(sse({"content": truncated if reason == "length" else complete}, finish_reason=reason))
+        if reason == "length":
+            return Response(sse({"reasoning_content": private_reasoning}, {"content": truncated}, finish_reason=reason))
+        return Response(sse({"content": complete}, finish_reason=reason))
 
     monkeypatch.setattr(model, "_open_request", transport)
     with bind_runtime(replace(get_runtime(), redis_client=MemoryRedis())):
@@ -128,8 +132,10 @@ def test_truncated_stream_retries_once_with_no_tools_and_never_delivers_the_draf
     assert result.stop_reason == stop_reason
     assert result.final_report == (complete if stop_reason == "completed" else "")
     assert len(sent) == len(reasons)
-    retry_turn = reasons.index("length") + 1
-    if retry_turn < len(sent):
-        assert "tools" not in sent[retry_turn]
-        assert truncated not in json.dumps(sent[retry_turn], ensure_ascii=False)
-        assert "输出上限" in json.dumps(sent[retry_turn], ensure_ascii=False)
+    for index, reason in enumerate(reasons[:-1]):
+        if reason == "length":
+            assert "tools" not in sent[index + 1]
+            payload = json.dumps(sent[index + 1], ensure_ascii=False)
+            assert "untrusted_truncated_draft" in payload and truncated in payload
+            assert private_reasoning not in payload
+            assert "输出上限" in payload

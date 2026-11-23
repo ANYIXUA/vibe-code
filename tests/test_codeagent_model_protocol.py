@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from app.services.model_gateway import ModelGateway, ModelAgentResponse
+from app.services.model_errors import ModelOutputTruncated
 from app.services.model_governance import current_model_context
 
 
@@ -38,6 +39,71 @@ class MessagesModel:
 from test_codeagent_durable_execution import durable_task, SourceProvider, interrupt_at
 from app.services.codeagent_agent_runtime import AgentRuntime
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
+
+
+@pytest.mark.parametrize(("close_at", "soft_turns", "max_turns", "resume"), [
+    (2, 3, 3, False),
+    (8, 8, 12, True),
+])
+def test_finalization_truncation_summarizes_existing_results(durable_task, close_at, soft_turns, max_turns, resume):
+    from app.core.config import Settings
+
+    db, _, request = durable_task
+    provider = SourceProvider()
+    gateway = ToolPolicyGateway(db=db, mcp_call=provider)
+    settings = Settings(_env_file=None, codeagent_agent_soft_turns=soft_turns,
+                        codeagent_agent_turn_extension=1, codeagent_agent_no_progress_turns=8)
+    answer = "现有结果只支持继续核查。"
+    calls = []
+
+    def truncate(messages, tools):
+        calls.append(tools)
+        raise ModelOutputTruncated()
+
+    def summarize(messages, tools):
+        assert not tools
+        projected = json.dumps(messages, ensure_ascii=False)
+        assert "Index is defined in app/main.py" in projected
+        assert "source-1" in projected
+        assert feedback(messages, "model_protocol_correction")["protocol_error_code"] == "output_truncated"
+        return {"content": answer}
+
+    steps = [{"tool_calls": [native("search_code", {"query": f"Index {turn}"}, f"source-{turn}")]}
+             for turn in range(1, close_at)]
+    steps.append(truncate)
+    first = MessagesModel(steps if resume else [*steps, summarize])
+    runtime = AgentRuntime(gateway=gateway, model=first, max_turns=max_turns, settings=settings)
+    if resume:
+        interrupt_at(runtime, request, "model_output_rejected")
+        assert first.turns == list(range(1, close_at + 1))
+        second = MessagesModel([summarize])
+        result = AgentRuntime(gateway=gateway, model=second, max_turns=max_turns, settings=settings).execute(request)
+        assert second.turns == [close_at + 1]
+    else:
+        result = runtime.execute(request)
+        assert first.turns == [1, 2, 3]
+    assert not calls[0]
+    assert result.stop_reason == "completed"
+    assert result.final_report.startswith(answer)
+    assert len(result.state["tool_results"]) == close_at - 1
+    assert provider.calls == close_at - 1
+
+
+def test_truncation_with_no_task_time_left_does_not_call_model_again(durable_task):
+    db, _, request = durable_task
+    now = 0
+
+    def truncate(messages, tools):
+        nonlocal now
+        now = 10
+        raise ModelOutputTruncated(visible_draft="Unfinished draft")
+
+    model = MessagesModel([truncate])
+    result = AgentRuntime(gateway=ToolPolicyGateway(db=db), model=model, max_turns=3,
+                          total_timeout_seconds=10, clock=lambda: now).execute(request)
+    assert result.stop_reason == "model_output_truncated"
+    assert model.turns == [1]
+    assert not result.final_report
 
 
 def test_p1_a_protocol_allowance_survives_checkpoint(durable_task):
