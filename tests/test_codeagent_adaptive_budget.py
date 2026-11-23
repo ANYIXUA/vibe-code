@@ -144,9 +144,9 @@ def test_stale_evidence_cannot_extend_budget_during_verifier_feedback_only_turns
     result = AgentRuntime(model=model, gateway=EvidenceGateway('new'),
                           settings=adaptive_settings(codeagent_max_agent_turns=24,
                               codeagent_agent_soft_turns=8, codeagent_agent_turn_extension=4)).execute(REQUEST)
-    assert result.stop_reason == 'verification_failed'
-    assert len(model.requests) == 8
-    assert result.state['loop_budget']['finalization_reason'] == 'soft_turn_limit'
+    assert result.stop_reason == 'verifier_correction_exhausted'
+    assert len(model.requests) == 3
+    assert result.state['loop_budget']['finalization_reason'] is None
 
 
 def test_tool_nested_model_calls_receive_same_task_budget():

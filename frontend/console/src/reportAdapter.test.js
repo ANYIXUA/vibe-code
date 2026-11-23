@@ -3,6 +3,21 @@ import test from "node:test";
 
 import { createCustomerReport, createTaskPresentation, formatCustomerReportDownload } from "./reportAdapter.js";
 
+test("a direct answer and a blocked verification explain their own outcomes", () => {
+  const direct = createTaskPresentation({ task: { status: "completed" },
+    events: [{ event: "answer_generated", completion_outcome: "direct" }] });
+  assert.equal(direct.timeline[0].message, "已生成答复。");
+  const blocked = createTaskPresentation({ task: { status: "failed" }, events: [
+    { event: "verification_failed", turn: 1, correction_scheduled: true },
+    { event: "verification_failed", turn: 2, correction_scheduled: false,
+      verification: { reason_codes: ["UNVERIFIED_TEST_CLAIM"], missing_evidence: ["PRIVATE"] } },
+    { event: "attempt_failed", stop_reason: "verifier_correction_exhausted" },
+    { event: "task_failed" },
+  ] });
+  assert.match(blocked.failureMessage, /测试.*通过/);
+  assert.doesNotMatch(blocked.failureMessage, /PRIVATE/);
+});
+
 
 test("attachment preparation uses the actual flat event contract and bounded result summary", () => {
   const events = [

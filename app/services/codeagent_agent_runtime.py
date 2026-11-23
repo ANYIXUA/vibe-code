@@ -15,7 +15,8 @@ from app.core.runtime import get_runtime
 from app.db.models import CURRENT_RUNTIME_VERSION, CodeAgentAttachmentTask, CodeAgentTask, CodeAgentToolCall, CodeAgentUserEntityMemory
 from app.services.codeagent_confirmation import issue_confirmation_token
 from app.services.codeagent_context import assemble_context, _evidence_refs
-from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, extract_fingerprints
+from app.services.codeagent_completion_operations import CompletionOperation, requested_operations
+from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, command_exited_with_error, extract_fingerprints, operation_target
 from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError, compact_conversation_history, estimate_message_tokens
 from app.services.codeagent_entity_memory import EntityMemoryService
 from app.services.codeagent_tool_call_store import get_latest_task_checkpoint, save_task_checkpoint
@@ -50,8 +51,8 @@ from app.services.codeagent_verifier import (
     RAG_FAIL_CLOSED_DISCLOSURE,
     RAG_UNAVAILABLE_DISCLOSURE,
     VerificationResult,
+    check_turn_stop,
     required_rag_disclosure,
-    verify_completion,
 )
 from app.services.persistence import list_codeagent_task_ancestors, update_codeagent_task_waiting_confirmation
 from app.services.codeagent_loop_budget import LoopPolicy, LoopProgress, assess_turn
@@ -443,6 +444,7 @@ class AgentRuntime:
         tools_without_result_lookup = [tool for tool in tools if tool["name"] != GET_TOOL_RESULT]
         observations: list[dict[str, object]] = []
         decisions: list[dict[str, object]] = []
+        required_tools = requested_operations(request.query)
         loop_progress = LoopProgress()
         seen_call_ids: set[str] = set()
         seen_fingerprints: set[str] = set()
@@ -494,6 +496,14 @@ class AgentRuntime:
         # event, including when next_turn is already beyond the hard ceiling.
         protocol_terminal = (decisions[-1].get('protocol_terminal_reason')
                              or decisions[-1].get('verification_terminal_reason')) if decisions else None
+        if not protocol_terminal and checkpoint_state:
+            rejected = [item for item in decisions if item.get("verification_rejected")]
+            if len(rejected) > 1:
+                # Old Workers could already have reserved a third attempt. Preserve
+                # committed observations and stop before dispatching any new work.
+                yield self._dynamic_terminal(request, "failed", "verifier_correction_exhausted", observations,
+                                             decisions, verification=rejected[-1].get("verification"))
+                return
         if protocol_terminal:
             yield self._dynamic_terminal(request, 'failed', protocol_terminal, observations, decisions,
                                          verification=decisions[-1].get('verification'))
@@ -529,7 +539,9 @@ class AgentRuntime:
             )
             repairing_web_search = (has_web_evidence
                                     and previous_decision.get("protocol_error_code") == "web_search_not_available")
-            answer_only = demo or repairing_truncation or finish_after_web_failure or repairing_web_search
+            requested_check_failed = bool(observations and command_exited_with_error(observations[-1])
+                                          and len(required_tools) == 1 and required_tools[0].matches(observations[-1]))
+            answer_only = demo or repairing_truncation or finish_after_web_failure or repairing_web_search or requested_check_failed
             duplicate_finalization = previous_decision.get('duplicate_correction_scheduled')
             if duplicate_finalization:
                 finalization_reason = 'duplicate_tool_call'
@@ -793,7 +805,8 @@ class AgentRuntime:
                             'claim_types': ['executed', 'succeeded', 'found'],
                         }, ensure_ascii=False)})
                     reason = ('model_output_truncated' if truncated or repairing_truncation else
-                              'verifier_correction_exhausted' if claim_correction_only else
+                              'verifier_correction_exhausted' if claim_correction_only and
+                              exc.protocol_error_code == "answer_only_tool_call" else
                               'model_protocol_correction_exhausted' if previous_protocol_error else
                               'deadline_exceeded' if self._deadline_exceeded(started_at) else
                               'model_timeout' if self.clock() - model_started_at >= self.model_timeout_seconds else
@@ -949,13 +962,15 @@ class AgentRuntime:
                         semantic_scores={},
                     )
                 else:
-                    verification = self._verify_dynamic_completion(request, observations, decisions, final_answer)
+                    verification = self._verify_dynamic_completion(request, observations, decisions, final_answer, required_tools)
                 # 安全点②：验证阶段结束，进入反馈或答复阶段前检查。
                 cancelled = self._cancel_at_safe_point(request)
                 if cancelled is not None:
                     yield cancelled
                     return
                 verification_payload = asdict(verification)
+                # The stop route is runtime metadata. Keep the established model feedback schema.
+                verification_payload.pop("mode")
                 decision_record['verification'] = verification_payload
                 if not verification.accepted:
                     if self._attachment_run:
@@ -967,12 +982,23 @@ class AgentRuntime:
                     decision_record['verification_rejected'] = True
                     # 仅绑定/表达错误无需新的工具证据。沿用现有 finish-only 状态，
                     # 在可中断事件前持久化；缺少执行或业务证据仍走原授权流程。
+                    wording_reasons = set(verification.reason_codes)
+                    if "EXECUTION_NOT_OBSERVED" in wording_reasons:
+                        # An unbound command can report both the missing observation and its missing binding.
+                        wording_reasons.discard("TOOL_CLAIM_NOT_DECLARED")
                     correction_only = (
                         claim_correction_only or finalization_only or not verification.required_next_actions
+                        or (not observations and not required_tools and
+                            wording_reasons <= {"UNVERIFIED_TEST_CLAIM", "UNVERIFIED_BUILD_CLAIM",
+                                                "EXECUTION_NOT_OBSERVED", "EVIDENCE_REF_NOT_OBSERVED"})
                         or self._declaration_correction_only(
                             observations, decision.tool_claims, final_answer, verification.reason_codes)
                     )
-                    can_correct = turn < self._loop_status['turn_limit'] and not self._deadline_exceeded(started_at)
+                    # Historical feedback checkpoints also carry verification_rejected. A
+                    # restart, a tool call or a different rejection never resets this allowance.
+                    correction_used = any(item.get("verification_rejected") for item in decisions[:-1])
+                    can_correct = (not correction_used and turn < self._loop_status['turn_limit']
+                                   and not self._deadline_exceeded(started_at))
                     if can_correct:
                         if correction_only:
                             decision_record['claim_correction_only'] = True
@@ -1014,15 +1040,12 @@ class AgentRuntime:
                                                       turn + 1, started_at, None, "verification_feedback")
                     else:
                         decision_record['verification_terminal_reason'] = (
+                            "verifier_correction_exhausted" if correction_used else
                             "claim_without_observation" if claim_without_observation else
                             "verifier_correction_exhausted" if claim_correction_only else "verification_failed")
                         self._save_execution_snapshot(request, messages, observations, decisions,
                                                       turn + 1, started_at, asdict(decision), "verification_feedback")
-                    yield self._event(
-                        "verification_failed", "verifier",
-                        "Completion verification rejected the proposed answer.",
-                        verification=verification_payload, turn=turn, correction_scheduled=can_correct,
-                    )
+                    yield self._verification_failed_event(decision_record)
                     if can_correct:
                         continue
                     stop_reason = decision_record['verification_terminal_reason']
@@ -1051,17 +1074,17 @@ class AgentRuntime:
                 partial_result = bool(disclosures)
                 if partial_result:
                     final_answer += '\n\n' + ''.join(disclosures)
+                outcome = "partial" if partial_result else "direct" if verification.mode == "direct" else "verified"
+                decision_record["completion_outcome"] = outcome
                 if preview_reporter is not None:
                     preview_reporter.accept()
                 self._execution_snapshot['dynamic_decisions'] = deepcopy(decisions)
-                yield self._event(
-                    "verification_passed",
-                    "verifier",
-                    "Existing evidence was checked with open items." if partial_result else "Completion verification passed.",
-                    verification=verification_payload,
-                    partial_result=partial_result,
-                    turn=turn,
-                )
+                if verification.mode != "direct":
+                    yield self._event(
+                        "verification_passed", "verifier",
+                        "Existing evidence was checked with open items." if partial_result else "Completion verification passed.",
+                        verification=verification_payload, partial_result=partial_result, turn=turn,
+                    )
                 terminal = self._dynamic_terminal(
                     request, "completed" if self._attachment_run else "answer_generated", "completed", observations, decisions,
                     final_answer=final_answer, reason_codes=decision.reason_codes,
@@ -1071,8 +1094,9 @@ class AgentRuntime:
                     yield self._event(
                         "answer_generated",
                         "answer",
-                        "A partial answer is ready." if partial_result else "A grounded final answer is ready.",
+                        "A partial answer is ready." if partial_result else "The final answer is ready.",
                         partial_result=partial_result,
+                        completion_outcome=terminal.payload["result"]["completion_outcome"],
                         final_answer=terminal.payload['result']['final_report'],
                         reason_codes=terminal.payload['result']['reason_codes'],
                         evidence_refs=(list(decision.evidence_refs) if terminal.payload['result'].get(
@@ -1167,7 +1191,7 @@ class AgentRuntime:
                     on_intent=on_intent,
                     on_observation=on_observation,
                 ))
-            observation_record = self._dynamic_observation(observation)
+            observation_record = self._dynamic_observation(observation, tool_call)
             observation_record['turn'] = turn
             observation_record["model_tool_call_id"] = tool_call.id
             # 安全点⑤：网关及结果回调已提交工具事实，再处理取消并停止后续轮次。
@@ -1265,6 +1289,7 @@ class AgentRuntime:
                 "conflict",
                 "failed",
             } and not (self._is_recoverable_tool_failure(observation)
+                       or command_exited_with_error(observation_record)
                        or self._can_finish_after_web_failure(observations, explicit=request.web_search is True)):
                 stop_reason = self._observation_stop_reason(observation)
                 yield self._dynamic_terminal(
@@ -1332,6 +1357,11 @@ class AgentRuntime:
                    else "Model produced a governed Agent decision.")
         return self._event("model_decision", "agent_runtime", message, **self._public_decision(decision))
 
+    def _verification_failed_event(self, decision):
+        return self._event("verification_failed", "verifier", "Completion verification rejected the proposed answer.",
+                           verification=decision["verification"], turn=decision["turn"],
+                           correction_scheduled=not bool(decision.get("verification_terminal_reason")))
+
     # 构造当前轮次快照，并通过短事务保存恢复位置。
     def _save_execution_snapshot(self, request, messages, observations, decisions, next_turn,
                                  started_at, pending_decision, phase):
@@ -1351,6 +1381,8 @@ class AgentRuntime:
                     'Duplicate tool request blocked; preparing a final answer from existing results.', turn=decisions[-1]['turn']))
             if phase == "model_decided":
                 events.append(self._model_decision_event(decisions[-1]))
+            if phase == "verification_feedback":
+                events.append(self._verification_failed_event(decisions[-1]))
             self._save_stage(request, self._execution_snapshot, events)
 
     # 在同一阶段事务中保存 checkpoint、关联事件和工具恢复信息。
@@ -1444,7 +1476,7 @@ class AgentRuntime:
         def on_observation(value):
             if value.status == "in_progress":
                 return  # 保留待执行决策；调用仍在进行，不能将其当作已取得的证据。
-            record = self._dynamic_observation(value)
+            record = self._dynamic_observation(value, tool_call)
             record['turn'] = turn
             record["model_tool_call_id"] = tool_call.id
             candidates = [*deepcopy(observations), record]
@@ -1678,8 +1710,10 @@ class AgentRuntime:
 
     # 将工具观察整理为运行时可保存和回写的结构。
     @staticmethod
-    def _dynamic_observation(observation: ToolObservation) -> dict[str, object]:
+    def _dynamic_observation(observation: ToolObservation, tool_call: ModelToolCall) -> dict[str, object]:
+        target = operation_target(tool_call.name, tool_call.arguments)
         return {
+            **({"operation_target": target} if target else {}),
             "tool_call_id": observation.tool_call_id,
             "tool_name": observation.tool_name,
             "status": observation.status,
@@ -1940,10 +1974,16 @@ class AgentRuntime:
                     final_answer.encode('utf-8')).hexdigest()
             if delivery.status != 'passed':
                 # Rejected content/foreign records must not leak via adjacent public fields.
+                envelope["completion_outcome"] = "blocked"
                 public_observations = []
                 decisions = []
                 reason_codes = ()
                 verification = {'accepted': bool((verification or {}).get('accepted'))}
+        if status == "failed" and stop_reason in {"verification_failed", "verifier_correction_exhausted", "claim_without_observation"}:
+            envelope["completion_outcome"] = "blocked"
+        elif stop_reason == "completed" and decisions and decisions[-1].get("completion_outcome"):
+            envelope["completion_outcome"] = decisions[-1]["completion_outcome"]
+            envelope["partial_result"] = envelope["completion_outcome"] == "partial"
         return {
             **envelope,
             "topic": request.query,
@@ -2067,6 +2107,7 @@ class AgentRuntime:
         observations: list[dict[str, object]],
         decisions: list[dict[str, object]],
         proposed_answer: str,
+        required_tools: tuple[CompletionOperation, ...],
     ):
         verifier_observations = self._completion_verifier_observations(observations)
         conflicts = [
@@ -2095,13 +2136,16 @@ class AgentRuntime:
         claimed_refs = list(decisions[-1].get('evidence_refs', []) if decisions else ())
         attachment_refs = [ref for ref in claimed_refs if isinstance(ref, str)
                            and re.fullmatch(r"F\d+P\d+|R\d+", ref)] if getattr(self, "_attachment_run", False) else []
-        verified = verify_completion(
+        verified = check_turn_stop(
             context,
             proposed_answer,
             semantic_judge=self.semantic_judge,  # type: ignore[arg-type]
             tool_observations=observations,
             claimed_evidence_refs=[ref for ref in claimed_refs if ref not in attachment_refs],
-            allow_partial=bool(decisions and decisions[-1].get('finalization_only')),
+            requested_tools=required_tools,
+            require_review=bool(self._attachment_run or request.web_search is True),
+            allow_partial=bool(decisions and decisions[-1].get('finalization_only')
+                               or any(item.get("verification_rejected") for item in decisions[:-1])),
             tool_claims=parse_tool_claims([
                 {**claim, "evidence_refs": list(claim.get("evidence_refs") or [])}
                 for claim in (decisions[-1].get("tool_claims", []) if decisions else [])

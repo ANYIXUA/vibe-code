@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import MarkdownAnswer from "./MarkdownAnswer.jsx";
 import { responseError } from "./apiErrors.js";
 import {
@@ -1008,7 +1008,7 @@ export default function App() {
                         />
                       ) : isActive && !FINISHED_TASK_STATUSES.has(turn.status) ? (
                         <>
-                          {responsePreview?.text ? <ResponsePreview preview={responsePreview} /> : null}
+                          {responsePreview?.text ? <ResponsePreview key={responsePreview.stream_id} preview={responsePreview} /> : null}
                           {!responsePreview?.text && !taskPresentation.hasActiveCall ? (
                             <div className="agent-activity agent-activity-current" role="status">
                               <span className="activity-pulse" aria-hidden="true" />
@@ -1306,10 +1306,31 @@ function ModelCallList({ calls }) {
 }
 
 function ResponsePreview({ preview }) {
+  const viewport = useRef(null);
+  const previousBottom = useRef(0);
+  const followIfAtBottom = useCallback(() => {
+    const element = viewport.current;
+    const bottom = element.scrollHeight - element.clientHeight;
+    // Read the actual position against the old content height. A scroll event
+    // may still be queued when the next model frame is committed.
+    if (element.scrollTop >= previousBottom.current - 1) element.scrollTop = bottom;
+    previousBottom.current = bottom;
+  }, []);
+  useLayoutEffect(followIfAtBottom, [followIfAtBottom, preview.text]);
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    const observer = new ResizeObserver(followIfAtBottom);
+    observer.observe(element);
+    observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, [followIfAtBottom]);
+
   return (
     <section className="response-preview" aria-label="生成中的答复预览" aria-live="off">
       <p className="response-preview-label">{preview.state === "received" ? "正在验证" : "正在生成"} · 答复预览</p>
-      <div className="response-preview-text"><MarkdownAnswer key={preview.stream_id} text={preview.text} /></div>
+      <div className="response-preview-text" role="region" aria-label="答复预览正文" tabIndex={0} ref={viewport}>
+        <MarkdownAnswer text={preview.text} />
+      </div>
       {preview.truncated ? <p className="response-preview-note">预览已达到显示上限，完整内容将在验证后交付。</p> : null}
     </section>
   );

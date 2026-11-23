@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentTaskEvent, CodeAgentAuditOutbox, CodeAgentToolCall
 from app.services.codeagent_tool_call_store import save_task_checkpoint
+from app.services.codeagent_evidence import operation_target
 from app.core.codeagent_limits import (
     MAX_CHECKPOINT_NEXT_TURN, MAX_CHECKPOINT_MESSAGES, MAX_TASK_TOKENS, MAX_AGENT_DEADLINE_SECONDS,
 )
@@ -157,6 +158,10 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
             tool_call_id=observation.get("tool_call_id")).one_or_none()
         if ledger is None or ledger.tool_name != observation.get("tool_name"):
             raise ExecutionCheckpointError("invalid_checkpoint")
+        observation.pop("operation_target", None)
+        target = operation_target(ledger.tool_name, ledger.normalized_arguments or {})
+        if target:
+            observation["operation_target"] = target
         parked = (pending is not None and index == len(state["dynamic_observations"]) - 1
                   and observation.get("status") in {"waiting_confirmation", "manual_review"})
         if not parked and (observation.get("result") != (ledger.result_summary or {})

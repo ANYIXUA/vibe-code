@@ -88,6 +88,42 @@ function eventFailureSummary(event) {
 
 const UNKNOWN_FAILURE_MESSAGE = "任务未能完成，可以重试。";
 
+const VERIFICATION_PROBLEMS = {
+  UNVERIFIED_TEST_CLAIM: "现有执行记录无法证明测试通过。",
+  UNVERIFIED_BUILD_CLAIM: "现有执行记录无法证明构建成功。",
+  REQUESTED_TEST_NOT_VERIFIED: "尚未取得本轮要求的测试结果。",
+  REQUESTED_BUILD_NOT_VERIFIED: "尚未取得本轮要求的构建结果。",
+  REQUESTED_PATCH_NOT_VERIFIED: "尚未核实本轮要求的文件修改。",
+  PATCH_DIFF_NOT_VERIFIED: "最后一次修改后缺少差异检查。",
+  PATCH_TEST_NOT_VERIFIED: "最后一次修改后缺少测试或构建结果。",
+  PATCH_TEST_FAILED: "最后一次修改后的测试或构建未通过。",
+  EVIDENCE_REF_NOT_OBSERVED: "答复中的引用缺少对应的工具记录。",
+  UNGROUNDED_ROOT_CAUSE: "现有证据无法确认答复中的根因。",
+  CLAIM_WITHOUT_OBSERVATION: "答复中提到的工具操作缺少执行记录。",
+  EXECUTION_NOT_OBSERVED: "答复中提到的文件修改或命令缺少对应的执行记录。",
+  TASK_REQUIREMENTS_MISSING: "答复尚未提供本轮要求的交付内容。",
+  USER_GOAL_NOT_SATISFIED: "答复未解决本轮提出的问题。",
+  attachment_model_missing_citation: "答复缺少所用附件片段的引用。",
+  attachment_model_invalid_citation: "答复引用了本轮未读取的附件片段。",
+  RAG_DEGRADATION_NOT_DISCLOSED: "答复缺少本轮检索降级的说明。",
+  UNDISCLOSED_TOOL_FAILURE: "答复遗漏了工具执行失败的情况。",
+  UNDISCLOSED_CONFLICT: "答复遗漏了证据之间的冲突。",
+  EXTERNAL_SOURCE_AS_PROJECT_FACT: "答复将外部来源作为项目事实，缺少项目内的佐证。",
+  FACT_WITHOUT_EVIDENCE: "答复中的事实缺少可核对的来源。",
+};
+
+function verificationProblem(event) {
+  const reasons = (event?.verification || event?.result?.verification)?.reason_codes;
+  if (!Array.isArray(reasons)) return "";
+  const details = reasons.flatMap((reason) => {
+    if (typeof reason !== "string") return [];
+    if (Object.hasOwn(VERIFICATION_PROBLEMS, reason)) return [VERIFICATION_PROBLEMS[reason]];
+    return reason.startsWith("TOOL_CLAIM_")
+      ? ["答复中的工具声明与执行记录不一致。"] : [];
+  });
+  return [...new Set(details)].join("");
+}
+
 // 根据错误码和公开摘要生成用户可理解的失败说明。
 function friendlyFailure(event) {
   const code = eventErrorCode(event).toLowerCase();
@@ -104,7 +140,7 @@ function friendlyFailure(event) {
   if (code.includes("context_budget")) return "本轮上下文超过模型预算，任务已停止。";
   if (code.includes("model_task_token_budget")) return "本轮模型用量已达到预算上限。";
   if (code.includes("verification_failed") || code.includes("verifier_correction") || code.includes("claim_without_observation")) {
-    return "答复与实际执行结果未能通过校验，本轮已停止。";
+    return verificationProblem(event) || "答复与实际执行结果未能通过校验，本轮已停止。";
   }
   if (code.includes("no_progress") || code.includes("soft_turn_limit")) return "连续检索未获得新增证据，本轮已结束。";
   if (code.includes("max_turns")) return "本轮已达到执行次数上限。";
@@ -199,12 +235,15 @@ function publicEventMessage(event) {
     return `${observation.tool_name || event?.tool || "工具"} 已返回受控结果。`;
   }
   if (name === "verification_failed") {
-    return event.correction_scheduled === false ? "本轮未形成可交付的答复。" : "正在核查并完善答复。";
+    return event.correction_scheduled === false
+      ? verificationProblem(event) || "本轮未形成可交付的答复。" : "正在核查并完善答复。";
   }
   if (name === "verification_passed") {
     return event.partial_result ? "已核验现有证据，仍有检查项待确认。" : "修改与证据校验已通过。";
   }
   if (name === "answer_generated") {
+    if (event.completion_outcome === "blocked") return "原答复未通过核验，已提供可公开的运行状态。";
+    if (event.completion_outcome === "direct") return "已生成答复。";
     return event.partial_result ? "已生成部分结果，详情见答复。" : "已生成经过验证的结果。";
   }
   if (name === "completed") return "任务已完成。";
@@ -512,7 +551,10 @@ export function createTaskPresentation({ events = [], task = null, responsePrevi
   const failureEvents = eventList.filter((event) => ["failed", "task_failed", "attempt_failed"].includes(event.event)).reverse();
   const failure = failureEvents.find((event) => event.event !== "attempt_failed");
   const lastAttempt = failureEvents.find((event) => event.event === "attempt_failed");
-  const failureMessage = [failure, { stop_reason: task?.last_error }, lastAttempt]
+  const blocked = eventList.findLast((event) => event.event === "verification_failed" && event.correction_scheduled === false);
+  const terminalAttempt = lastAttempt && blocked && !lastAttempt.result?.verification
+    ? { ...lastAttempt, verification: blocked.verification } : lastAttempt;
+  const failureMessage = [failure, { stop_reason: task?.last_error }, terminalAttempt]
     .map(friendlyFailure).find((message) => message !== UNKNOWN_FAILURE_MESSAGE) || UNKNOWN_FAILURE_MESSAGE;
   return {
     state,

@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Iterable, Mapping
 
 from app.services.codeagent_context_builder import compact_conversation_history
+from app.services.codeagent_evidence import changed_paths, operation_succeeded
 
 
 RETRIEVAL_DEGRADATION_METADATA_LIMIT = 128
@@ -148,6 +149,7 @@ def _observation_source_types(observation: Mapping[str, object]) -> list[str]:
 # 保留工具状态、证据引用和文件变更摘要，控制单条观察的上下文体积。
 def _compact_observation(observation: dict[str, object]) -> dict[str, object]:
     result = observation.get("result") if isinstance(observation.get("result"), dict) else {}
+    paths = changed_paths(observation)
     refs = _evidence_refs(result)
     if observation.get("tool_call_id"):
         refs.append(f"tool:{observation['tool_call_id']}")
@@ -158,6 +160,8 @@ def _compact_observation(observation: dict[str, object]) -> dict[str, object]:
         "model_tool_call_id": observation.get("model_tool_call_id"),
         "tool_name": observation.get("tool_name") or observation.get("tool"),
         "status": observation.get("status"),
+        **({"operation_succeeded": False} if not operation_succeeded(observation) else {}),
+        **({"operation_paths": sorted(paths)[:12]} if paths is not None else {}),
         "error_code": observation.get("error_code"),
         "summary": str(result.get("summary") or result.get("status") or "")[:500],
         "evidence_refs": _ordered_unique(refs)[:12],
@@ -194,7 +198,7 @@ def collect_observed_evidence_refs(observations: Iterable[Mapping[str, object]])
     """成功结果可提供内容引用，所有调用编号可用于披露实际调用状态。"""
     trace = tuple(observations)
     return _ordered_unique([
-        *(ref for observation in trace if observation.get("status") in {"success", "succeeded"}
+        *(ref for observation in trace if operation_succeeded(observation)
           for ref in _evidence_refs(observation.get("result"))),
         *(f"tool:{observation[key]}" for key in ("tool_call_id", "model_tool_call_id")
           for observation in trace if observation.get(key)),
