@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CallStatusDot, ConversationCallCards, callTone, isCallFinished, isCallRunning, latestRunningCall } from "./CallCards.jsx";
 import MarkdownAnswer from "./MarkdownAnswer.jsx";
 import { responseError } from "./apiErrors.js";
 import {
@@ -8,6 +9,7 @@ import {
 } from "./reportAdapter.js";
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 import { createResponsePreviewState, reduceResponsePreview, isNearConversationBottom } from "./responsePreview.js";
+import { useExecutionPanel } from "./useExecutionPanel.js";
 
 const GUEST_TOKEN_KEY = "codeagent.guestToken";
 const SESSION_EXPIRED_MESSAGE = "当前登录已失效，请重新登录。";
@@ -175,6 +177,7 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [responsePreviewState, setResponsePreviewState] = useState(() => createResponsePreviewState());
   const [followingLatest, setFollowingLatest] = useState(true);
+  const [collapseCallsVersion, setCollapseCallsVersion] = useState(0);
   const [output, setOutput] = useState({});
   const [activeTask, setActiveTask] = useState(null);
   const [previousTurns, setPreviousTurns] = useState([]);
@@ -197,6 +200,7 @@ export default function App() {
   const consoleShell = useRef(null);
   const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
+  const lastRunningCall = useRef(null);
   const previewStateRef = useRef(responsePreviewState);
   const followLatestRef = useRef(true);
   const activeStream = useRef(null);
@@ -205,6 +209,7 @@ export default function App() {
   const composerOperation = useRef(null);
   const highlightTimer = useRef(null);
   const confirmationInFlight = useRef(null);
+  const executionPanel = useExecutionPanel();
 
   const activeAgent = useMemo(
     () => agents.find((agent) => agent.name === selectedAgentName(agentName)) || agents[0] || FALLBACK_AGENTS[0],
@@ -225,9 +230,15 @@ export default function App() {
     () => createTaskPresentation({ events, task: activeTask, responsePreview }),
     [activeTask, events, responsePreview],
   );
+  const { modelCalls, toolCalls } = taskPresentation;
+  const finishedCallCount = modelCalls.filter(isCallFinished).length + toolCalls.filter(isCallFinished).length;
+  const runningCall = latestRunningCall(modelCalls, toolCalls);
+  const executionTone = !activeTask ? "idle" : activeTask.status === "queued" ? "waiting" : taskPresentation.state.tone;
   const pendingConfirmation = taskPresentation.pendingConfirmation;
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
+  const previewInCall = !showConfirmation && !customerReport && responsePreview?.state === "generating"
+    && responsePreview.text && modelCalls.some((call) => call.id === responsePreview.stream_id && isCallRunning(call));
   const canSend = !activeTask || FINISHED_TASK_STATUSES.has(activeTask.status);
   const hasAccount = Boolean(auth.token && auth.user && auth.user.role !== "demo");
   const canUpload = hasAccount;
@@ -247,14 +258,29 @@ export default function App() {
 
   useEffect(() => {
     followLatestRef.current = true;
+    lastRunningCall.current = null;
     setFollowingLatest(true);
   }, [activeTaskId]);
 
   useEffect(() => {
     const messages = conversationMessages.current;
-    if (messages && followLatestRef.current) messages.scrollTop = messages.scrollHeight;
+    if (!messages) return;
+    if (followLatestRef.current) messages.scrollTop = messages.scrollHeight;
+    if (runningCall && runningCall !== lastRunningCall.current) {
+      const card = messages.querySelector(`[data-running-call="${CSS.escape(runningCall)}"]`);
+      if (card) {
+        const viewport = messages.getBoundingClientRect();
+        const bounds = card.getBoundingClientRect();
+        if (bounds.top < viewport.top || bounds.height > messages.clientHeight) {
+          messages.scrollTop += bounds.top - viewport.top;
+        } else if (bounds.bottom > viewport.bottom) {
+          messages.scrollTop += bounds.bottom - viewport.bottom;
+        }
+      }
+    }
+    lastRunningCall.current = runningCall;
   }, [activeTaskId, activeTask?.status, customerReport?.text, responsePreview?.text, showConfirmation,
-    taskPresentation.activityMessage, taskPresentation.modelCalls, taskPresentation.toolCalls]);
+    taskPresentation.activityMessage, modelCalls, toolCalls, runningCall]);
 
   function handleConversationScroll(event) {
     const following = isNearConversationBottom(event.currentTarget);
@@ -978,7 +1004,19 @@ export default function App() {
             </div>
           ) : (
             <>
-              <h2 className="conversation-title" id="conversation-title">任务对话</h2>
+              <div className="conversation-heading" data-has-actions={finishedCallCount > 1}>
+                <h2 className="conversation-title" id="conversation-title">任务对话</h2>
+                {finishedCallCount > 1 ? (
+                  <button
+                    type="button"
+                    className="text-button conversation-collapse-calls"
+                    aria-controls="conversation-messages"
+                    onClick={() => setCollapseCallsVersion((version) => version + 1)}
+                  >
+                    折叠全部已完成
+                  </button>
+                ) : null}
+              </div>
               <div className="conversation-scroll-area">
               <div className="conversation-messages" id="conversation-messages" ref={conversationMessages} onScroll={handleConversationScroll} role="region" aria-label="对话消息" tabIndex={0}>
                 {conversationTurns.map((turn) => {
@@ -986,11 +1024,14 @@ export default function App() {
                   const report = isActive ? customerReport : createCustomerReport({ task: turn });
                   return (
                     <ConversationTurn key={turn.task_id} query={turn.query || turn.attachment?.filename || "附件"}>
-                      {isActive && (taskPresentation.modelCalls.length || taskPresentation.toolCalls.length) ? (
-                        <div className="agent-activity call-previews">
-                          <ModelCallList calls={taskPresentation.modelCalls} />
-                          <ToolCallList calls={taskPresentation.toolCalls} />
-                        </div>
+                      {isActive && (modelCalls.length || toolCalls.length) ? (
+                        <ConversationCallCards
+                          modelCalls={modelCalls}
+                          toolCalls={toolCalls}
+                          collapseVersion={collapseCallsVersion}
+                          previewCallId={previewInCall ? responsePreview.stream_id : undefined}
+                          preview={previewInCall ? <ResponsePreview key={responsePreview.stream_id} preview={responsePreview} /> : null}
+                        />
                       ) : null}
                       {report ? (
                         <>
@@ -1008,7 +1049,9 @@ export default function App() {
                         />
                       ) : isActive && !FINISHED_TASK_STATUSES.has(turn.status) ? (
                         <>
-                          {responsePreview?.text ? <ResponsePreview key={responsePreview.stream_id} preview={responsePreview} /> : null}
+                          {responsePreview?.text && !previewInCall ? (
+                            <ResponsePreview key={responsePreview.stream_id} preview={responsePreview} />
+                          ) : null}
                           {!responsePreview?.text && !taskPresentation.hasActiveCall ? (
                             <div className="agent-activity agent-activity-current" role="status">
                               <span className="activity-pulse" aria-hidden="true" />
@@ -1150,55 +1193,97 @@ export default function App() {
           </form>
         </section>
 
-        <aside className="execution-panel" aria-labelledby="execution-title">
-          <div className="section-heading">
-            <div className="execution-heading">
-              <h2 id="execution-title">Agent Loop 执行记录</h2>
-              {activeTask?.task_id ? <p className="muted">Task {activeTask.task_id}</p> : null}
+        <aside
+          className="execution-panel"
+          aria-label="Agent Loop 执行记录"
+          ref={executionPanel.panel}
+          data-expanded={executionPanel.expanded}
+          style={{ "--execution-width": `${executionPanel.width}px` }}
+        >
+          <button
+            type="button"
+            className="execution-rail"
+            ref={executionPanel.rail}
+            aria-controls="execution-content"
+            aria-expanded={false}
+            aria-disabled={executionPanel.forcedClosed}
+            inert={executionPanel.expanded ? "" : undefined}
+            title={executionPanel.forcedClosed ? "窗口宽度达到 1280px 时可展开" : "展开 Agent Loop 执行记录"}
+            onClick={executionPanel.toggle}
+          >
+            <CallStatusDot tone={executionTone} />
+            <span className="sr-only">Agent Loop 执行记录，{activeTask ? taskPresentation.state.label : "等待任务"}，</span>
+            <span>{taskPresentation.round ? `第${taskPresentation.round}轮` : "等待"}</span>
+            <span className="execution-rail-count"><span>模型</span><strong>{modelCalls.length}</strong></span>
+            <span className="execution-rail-count"><span>工具</span><strong>{toolCalls.length}</strong></span>
+            <span className="execution-rail-chevron" aria-hidden="true"><span className="disclosure-chevron" /></span>
+          </button>
+          <div className="execution-content" id="execution-content" inert={executionPanel.expanded ? undefined : ""}>
+            <div className="section-heading">
+              <div className="execution-heading">
+                <h2 id="execution-title">Agent Loop 执行记录</h2>
+                {activeTask?.task_id ? <p className="muted">Task {activeTask.task_id}</p> : null}
+              </div>
+              <button
+                type="button"
+                className="text-button execution-collapse"
+                ref={executionPanel.collapseButton}
+                aria-expanded={true}
+                aria-controls="execution-content"
+                onClick={executionPanel.toggle}
+              >
+                收起 <span className="disclosure-chevron" aria-hidden="true" />
+              </button>
             </div>
             <span className={`stream-state ${streamState.state}`}>{streamState.text}</span>
-          </div>
-          <div className="execution-loop-summary">
-            <span>{taskPresentation.round ? `第 ${taskPresentation.round} 轮` : "等待任务"}</span>
-            <span>{taskPresentation.modelCalls.length} 次模型调用</span>
-            <span>{taskPresentation.toolCalls.length} 次工具调用</span>
-          </div>
-          <div className={`execution-current ${taskPresentation.state.tone}`} role="status">
-            {activeTask ? taskPresentation.activityMessage : "提交问题后显示实际调用"}
-          </div>
-          <ToolCallList calls={taskPresentation.toolCalls} />
-          {taskPresentation.contextTrust?.isSensitive ? (
-            <div className="context-trust-badge" role="status">
-              <strong>{taskPresentation.contextTrust.label}</strong>
-              <span>{taskPresentation.contextTrust.boundaryToolName || "受控工具结果"}</span>
+            <div className="execution-loop-summary">
+              <span>{taskPresentation.round ? `第 ${taskPresentation.round} 轮` : "等待任务"}</span>
+              <span>{taskPresentation.modelCalls.length} 次模型调用</span>
+              <span>{taskPresentation.toolCalls.length} 次工具调用</span>
             </div>
-          ) : null}
-          <section aria-labelledby="timeline-title">
-            <h3 id="timeline-title">事件时间线</h3>
-            <ol className="timeline">
-              {taskPresentation.timeline.length === 0 ? <li className="timeline-empty">暂无任务事件</li> : null}
-              {taskPresentation.timeline.map((item, index) => {
-                const stepId = item.toolCallId || `turn-${item.turn || 0}`;
-                return (
-                  <TimelineItem
-                    payload={item}
-                    stepId={stepId}
-                    highlighted={Boolean(stepId) && highlightedStep === stepId}
-                    key={eventKey(item, index)}
-                  />
-                );
-              })}
-            </ol>
-          </section>
-          <div className="step-inspector-control" key={activeTaskId ?? ""}>
-            <button type="button" className="step-inspector-trigger text-button" popovertarget="step-inspector-details">
-              <span id="step-inspector-label">工具调用详情</span>
-              <span className="muted">{taskPresentation.toolCalls.length} 次调用</span>
-            </button>
-            <section className="step-inspector" id="step-inspector-details" popover="auto" aria-labelledby="step-inspector-label">
-              <StepInspectorPanel toolCalls={taskPresentation.toolCalls} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+            <div className={`execution-current ${taskPresentation.state.tone}`} role="status">
+              {activeTask ? taskPresentation.activityMessage : "提交问题后显示实际调用"}
+            </div>
+            <ToolCallList calls={taskPresentation.toolCalls} />
+            {taskPresentation.contextTrust?.isSensitive ? (
+              <div className="context-trust-badge" role="status">
+                <strong>{taskPresentation.contextTrust.label}</strong>
+                <span>{taskPresentation.contextTrust.boundaryToolName || "受控工具结果"}</span>
+              </div>
+            ) : null}
+            <section aria-labelledby="timeline-title">
+              <h3 id="timeline-title">事件时间线</h3>
+              <ol className="timeline">
+                {taskPresentation.timeline.length === 0 ? <li className="timeline-empty">暂无任务事件</li> : null}
+                {taskPresentation.timeline.map((item, index) => {
+                  const stepId = item.toolCallId || `turn-${item.turn || 0}`;
+                  return (
+                    <TimelineItem
+                      payload={item}
+                      stepId={stepId}
+                      highlighted={Boolean(stepId) && highlightedStep === stepId}
+                      key={eventKey(item, index)}
+                    />
+                  );
+                })}
+              </ol>
             </section>
+            <div className="step-inspector-control" key={activeTaskId ?? ""}>
+              <button type="button" className="step-inspector-trigger text-button" popovertarget="step-inspector-details">
+                <span id="step-inspector-label">工具调用详情</span>
+                <span className="muted">{taskPresentation.toolCalls.length} 次调用</span>
+              </button>
+              <section className="step-inspector" id="step-inspector-details" popover="auto" aria-labelledby="step-inspector-label">
+                <StepInspectorPanel toolCalls={taskPresentation.toolCalls} highlightedStep={highlightedStep} onRevealStep={revealStepEvents} />
+              </section>
+            </div>
           </div>
+          <div className="execution-resize execution-resize-left" {...executionPanel.resizeHandle("left")} />
+          <div
+            className="execution-resize execution-resize-right"
+            title="向左拖动加宽，按住 Shift 向左拖动缩窄"
+            {...executionPanel.resizeHandle("right")}
+          />
         </aside>
       </section>
     </main>
@@ -1249,7 +1334,7 @@ function ToolCallList({ calls }) {
       <ol className="tool-call-list">
         {[...calls].reverse().map((call) => (
           <li key={call.id} data-status={call.status}>
-            <span className="tool-call-indicator" aria-hidden="true" />
+            <CallStatusDot tone={callTone(call.status)} />
             <code>{call.toolName}</code>
             <span>{call.statusLabel}</span>
             {call.elapsedMs != null || call.summary ? (
@@ -1260,46 +1345,6 @@ function ToolCallList({ calls }) {
             ) : null}
           </li>
         ))}
-      </ol>
-    </section>
-  );
-}
-
-function ModelCallList({ calls }) {
-  const live = calls.some((call) => ["waiting", "responding", "streaming"].includes(call.status));
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!live) return;
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [live]);
-  if (!calls.length) return null;
-  return (
-    <section className="call-preview-group" aria-label="模型调用预览">
-      <h3>模型调用</h3>
-      <ol className="model-call-list">
-        {[...calls].reverse().map((call) => {
-          const pending = ["waiting", "responding", "streaming"].includes(call.status);
-          const started = Date.parse(call.startedAt);
-          const elapsed = pending && Number.isFinite(started) ? Math.max(0, now - started) : call.elapsedMs;
-          const details = [
-            call.turn ? `第 ${call.turn} 轮` : "",
-            call.attempt > 1 ? `第 ${call.attempt} 次尝试` : "",
-            call.firstTokenLabel,
-            elapsed != null ? `${pending ? "已用" : "耗时"} ${(elapsed / 1000).toFixed(pending ? 0 : 1)}s` : "",
-            pending && call.timeoutMs != null ? `时限 ${Math.ceil(call.timeoutMs / 1000)}s` : "",
-            call.maxOutputTokens != null ? `输出上限 ${call.maxOutputTokens} Token` : "",
-          ].filter(Boolean).join(" · ");
-          return (
-            <li key={call.id} data-status={pending ? "running" : call.status}>
-              <span className="tool-call-indicator" aria-hidden="true" />
-              <code>{call.model || "模型"}</code>
-              <span>{call.statusLabel}</span>
-              {details ? <span className="tool-call-summary">{details}</span> : null}
-            </li>
-          );
-        })}
       </ol>
     </section>
   );

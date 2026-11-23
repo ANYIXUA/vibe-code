@@ -1,0 +1,150 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import MarkdownAnswer from "./MarkdownAnswer.jsx";
+
+const RUNNING_STATUSES = new Set(["running", "waiting", "responding", "streaming"]);
+const SUCCESS_STATUSES = new Set(["succeeded", "tool_requested"]);
+const FAILED_STATUSES = new Set(["failed", "timeout", "permission_denied", "invalid_arguments"]);
+
+export function isCallRunning(call) {
+  return RUNNING_STATUSES.has(call.status);
+}
+
+export function isCallFinished(call) {
+  return !isCallRunning(call) && call.status !== "waiting_confirmation";
+}
+
+export function callTone(status) {
+  if (RUNNING_STATUSES.has(status)) return "running";
+  if (SUCCESS_STATUSES.has(status)) return "success";
+  if (FAILED_STATUSES.has(status)) return "danger";
+  return status === "waiting_confirmation" ? "waiting" : "idle";
+}
+
+export function latestRunningCall(modelCalls, toolCalls) {
+  const model = modelCalls.findLast(isCallRunning);
+  const tool = toolCalls.findLast(isCallRunning);
+  if (model && (!tool || Date.parse(model.startedAt) > Date.parse(tool.startedAt))) {
+    return `model:${model.id}`;
+  }
+  return tool ? `tool:${tool.id}` : null;
+}
+
+export function CallStatusDot({ tone }) {
+  return <span className="call-status-dot" data-tone={tone} aria-hidden="true" />;
+}
+
+export function ConversationCallCards({ modelCalls, toolCalls, collapseVersion, previewCallId, preview }) {
+  return (
+    <div className="agent-activity call-previews">
+      <CallCardGroup
+        kind="model"
+        title="模型调用"
+        calls={modelCalls}
+        collapseVersion={collapseVersion}
+        previewCallId={previewCallId}
+        preview={preview}
+      />
+      <CallCardGroup kind="tool" title="工具调用" calls={toolCalls} collapseVersion={collapseVersion} />
+    </div>
+  );
+}
+
+function CallCardGroup({ kind, title, calls, collapseVersion, previewCallId, preview }) {
+  if (!calls.length) return null;
+  return (
+    <section className="call-preview-group" aria-label={`${title}预览`}>
+      <h3>{title}</h3>
+      <ol className="call-card-list">
+        {[...calls].reverse().map((call) => (
+          <CallCard
+            key={call.id}
+            kind={kind}
+            call={call}
+            collapseVersion={collapseVersion}
+            preview={call.id === previewCallId ? preview : null}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function CallCard({ kind, call, collapseVersion, preview }) {
+  const bodyId = useId();
+  const header = useRef(null);
+  const body = useRef(null);
+  const [override, setOverride] = useState(null);
+  const running = isCallRunning(call);
+  const finished = isCallFinished(call);
+  const phase = running ? "running" : finished ? "finished" : "pending";
+  const hasOverride = override?.phase === phase && (!finished || override.version === collapseVersion);
+  const expanded = hasOverride ? override.expanded : running;
+  const name = kind === "model" ? call.model || "模型" : call.toolName;
+  const startedAt = Date.parse(call.startedAt);
+  const elapsed = useCallElapsed(startedAt, running, call.elapsedMs);
+  const duration = elapsed != null ? `${(elapsed / 1000).toFixed(running ? 0 : 1)}s` : "";
+  const round = call.turn ? `第${call.turn}轮` : "";
+  const details = [
+    call.attempt > 1 ? `第 ${call.attempt} 次尝试` : "",
+    call.firstTokenLabel,
+    running && call.timeoutMs != null ? `时限 ${Math.ceil(call.timeoutMs / 1000)}s` : "",
+    call.maxOutputTokens != null ? `输出上限 ${call.maxOutputTokens} Token` : "",
+  ].filter(Boolean).join(" · ");
+
+  useLayoutEffect(() => {
+    if (!expanded && body.current.contains(document.activeElement)) {
+      header.current.focus({ preventScroll: true });
+    }
+  }, [expanded]);
+
+  return (
+    <li className="call-card" data-open={expanded} data-running-call={running ? `${kind}:${call.id}` : undefined}>
+      <button
+        type="button"
+        className="call-card-toggle"
+        ref={header}
+        aria-expanded={expanded}
+        aria-controls={bodyId}
+        onClick={() => setOverride({ phase, expanded: !expanded, version: collapseVersion })}
+      >
+        <CallStatusDot tone={callTone(call.status)} />
+        <code className="call-card-name" title={name}>{name}</code>
+        <span className="call-card-status" title={call.statusLabel}>{call.statusLabel}</span>
+        <span className="call-card-metrics">
+          {round}{round && duration ? " · " : ""}
+          {duration ? <><span className="call-card-time-label">{running ? "已用" : "耗时"} </span>{duration}</> : null}
+        </span>
+        <span className="disclosure-chevron" aria-hidden="true" />
+      </button>
+      <div className="call-card-expansion" id={bodyId} inert={expanded ? undefined : ""}>
+        <div className="call-card-clip">
+          <div
+            className="call-card-body"
+            ref={body}
+            role="region"
+            aria-label={`${name} 调用详情`}
+            tabIndex={0}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {call.summary ? <MarkdownAnswer text={call.summary} /> : <p>{details || call.statusLabel}</p>}
+            {preview}
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function useCallElapsed(startedAt, running, recordedElapsed) {
+  const [now, setNow] = useState(Date.now);
+  const ticking = running && Number.isFinite(startedAt);
+
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [ticking, startedAt]);
+
+  return ticking ? Math.max(0, now - startedAt) : recordedElapsed;
+}
