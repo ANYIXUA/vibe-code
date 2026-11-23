@@ -212,7 +212,7 @@ class Settings(BaseSettings):
     codeagent_agent_no_progress_turns: int = Field(default=3, ge=1, le=MAX_AGENT_TURNS)
     codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=MAX_AGENT_DEADLINE_SECONDS)
     codeagent_agent_model_timeout_seconds: int = Field(default=20, ge=1, le=300)
-    codeagent_agent_context_budget_tokens: int = Field(default=8000, ge=256, le=200000)
+    codeagent_agent_context_budget_tokens: int = Field(default=20000, ge=256, le=200000)
     codeagent_completion_envelope_v1: bool = False
     codeagent_response_guard: bool = False
     codeagent_max_observation_bytes: int = Field(default=32768, ge=1024, le=1048576)
@@ -311,7 +311,7 @@ class Settings(BaseSettings):
     model_circuit_breaker_enabled: bool = False
     model_fallback_enabled: bool = True
     model_audit_enabled: bool = False
-    model_max_output_tokens: int = Field(default=1024, ge=1, le=131072)
+    model_max_output_tokens: int = Field(default=8192, ge=1, le=131072)
     model_budget_currency: str = "USD"
     model_price_catalog: dict[str, dict[str, object]] = Field(default_factory=dict)
 

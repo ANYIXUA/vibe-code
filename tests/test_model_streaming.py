@@ -39,7 +39,7 @@ def sse(*deltas, usage=None, done=True, finish_reason="stop"):
 def gateway(bound_test_runtime):
     Base.metadata.create_all(bound_test_runtime.engine)
     return ModelGateway(Settings(_env_file=None, model_api_key="test-key", model_base_url="http://model.internal/v1",
-                                 model_chat_model="scripted", model_max_retries=0),
+                                 model_chat_model="scripted", model_max_retries=0, model_max_output_tokens=8192),
                         session_factory=bound_test_runtime.session_factory)
 
 
@@ -81,6 +81,10 @@ def test_streams_fragmented_utf8_before_response_completion_and_accounts_usage(g
     assert all(0 <= event["first_token_ms"] <= event["elapsed_ms"] for event in deltas)
     assert any(event["event"] == "model_content_delta" and offset < size for event, offset, size in observed)
     assert events[-1]["action"] == "finish"
+    assert events[0]["timeout_ms"] > 0
+    assert events[0]["max_output_tokens"] == sent[0]["max_tokens"]
+    progress = [event for event in events if event["event"] == "model_response_streaming"]
+    assert len(progress) == 1 and events.index(progress[0]) < events.index(deltas[0])
     assert all(uuid.UUID(event["request_id"]) and event["attempt"] == 1 for event in events)
     assert "secret" not in json.dumps(events)
     assert sent[0]["stream"] is True and sent[0]["stream_options"] == {"include_usage": True}
@@ -210,15 +214,51 @@ def test_interrupt_closes_and_settles_without_retry(gateway, monkeypatch, raises
     assert not call.usage_known and call.charged_tokens == call.reserved_tokens
 
 
-@pytest.mark.parametrize("body", [b'data: {bad}\n\n', sse({"content": "partial"}, done=False),
-                                   b'data: ' + b'x' * 1_048_577], ids=["invalid-json", "truncated", "oversized"])
-def test_malformed_truncated_and_oversized_streams_settle_as_failed(gateway, monkeypatch, body):
+@pytest.mark.parametrize("body", [b'data: {bad}\n\n', sse({"content": "partial"}, done=False)],
+                         ids=["invalid-json", "missing-done"])
+def test_malformed_and_incomplete_streams_settle_as_failed(gateway, monkeypatch, body):
     response = Response(body, chunk_size=65536)
     with pytest.raises(ModelGatewayError):
         run(gateway, monkeypatch, response)
     assert response.closed
     [call] = calls(gateway)
     assert call.status == "failed" and call.error_code == "invalid_model_output"
+
+
+def test_long_stream_with_frame_overhead_delivers_the_complete_answer(gateway, monkeypatch):
+    chunk = {
+        "id": "chatcmpl-0123456789abcdef",
+        "object": "chat.completion.chunk",
+        "created": 1795140000,
+        "model": "deepseek-v4-heretic:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [{"index": 0, "delta": {"reasoning_content": "private"}, "finish_reason": None}],
+    }
+    frame = ("data: " + json.dumps(chunk, separators=(",", ":")) + "\n\n").encode()
+    body = frame * 5200 + sse({"content": "完整答复"}, usage={
+        "prompt_tokens": 100, "completion_tokens": 5201, "total_tokens": 5301,
+    })
+    assert len(body) > 1024 * 1024
+    result, events, sent = run(gateway, monkeypatch, Response(body, chunk_size=16384))
+    assert sent[0]["max_tokens"] == 8192
+    assert result.decision.final_answer == "完整答复"
+    assert "private" not in json.dumps(events)
+    [call] = calls(gateway)
+    assert call.status == "succeeded" and call.completion_tokens == 5201
+
+
+@pytest.mark.parametrize(("content_type", "length"), [
+    ("text/event-stream", 4 * 1024 * 1024 + 1),
+    ("application/json", 1024 * 1024 + 1),
+])
+def test_response_byte_limit_has_a_distinct_error(gateway, monkeypatch, content_type, length):
+    response = Response(b"x" * length, content_type=content_type, chunk_size=16384)
+    with pytest.raises(ModelGatewayError) as error:
+        run(gateway, monkeypatch, response)
+    assert error.value.code == "model_response_too_large"
+    assert not error.value.retryable and response.closed
+    [call] = calls(gateway)
+    assert call.status == "failed" and call.error_code == "model_response_too_large"
 
 
 def test_output_limit_rejects_even_parseable_plain_text(gateway, monkeypatch):

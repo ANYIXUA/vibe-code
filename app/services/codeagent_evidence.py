@@ -23,6 +23,67 @@ MAX_EVIDENCE_NODES = 20_000
 MAX_EVIDENCE_BYTES = 1_048_576
 
 
+def _result_layers(observation):
+    result = observation.get("result")
+    if isinstance(result, Mapping):
+        yield result
+        if isinstance(result.get("data"), Mapping):
+            yield result["data"]
+
+
+def operation_target(tool: str, arguments: Mapping[str, object]) -> str:
+    key = {"apply_patch": "file_path", "git_diff": "file_path", "run_test": "test_target"}.get(tool)
+    target = arguments.get(key) if key else None
+    return target if isinstance(target, str) else ""
+
+
+def workspace_path(path: str) -> str:
+    return path.replace("\\", "/").removeprefix("/mnt/user-data/").removeprefix("./")
+
+
+def changed_paths(observation: Mapping[str, object]) -> set[str] | None:
+    if observation.get("tool_name") not in ("git_diff", "apply_patch"):
+        return None
+    for layer in _result_layers(observation):
+        if isinstance(layer.get("changed_files"), list):
+            return {workspace_path(p) for p in layer["changed_files"] if isinstance(p, str)}
+    if isinstance(observation.get("operation_paths"), list):
+        return set(observation["operation_paths"])
+    target = observation.get("operation_target")
+    return {workspace_path(target)} if isinstance(target, str) and target else None
+
+
+def command_exited_with_error(observation: Mapping[str, object]) -> bool:
+    if (observation.get("tool_name") not in ("run_test", "run_build")
+            or observation.get("status") not in ("failed", "success", "succeeded")
+            or observation.get("permission_action") == "deny" or observation.get("trust") == "blocked"):
+        return False
+    if any(layer.get("timed_out") or layer.get("status") == "blocked" or layer.get("error_code") in
+           ("sandbox_timeout", "sandbox_execution_disabled", "sandbox_output_limit", "sandbox_transport_failed")
+           for layer in _result_layers(observation)):
+        return False
+    return any(type(layer.get(key)) is int and layer[key] != 0
+               for layer in _result_layers(observation) for key in ("returncode", "exit_code"))
+
+
+def operation_succeeded(observation: Mapping[str, object]) -> bool:
+    """Honor governance and real command results, including pre-exit-code checkpoints."""
+    if (observation.get("status") not in ("success", "succeeded")
+            or observation.get("permission_action") == "deny" or observation.get("trust") == "blocked"):
+        return False
+    if observation.get("operation_succeeded") is False:
+        return False
+    if observation.get("tool_name") not in ("apply_patch", "git_diff", "run_test", "run_build"):
+        return True
+    for layer in _result_layers(observation):
+        if layer.get("status") in ("failed", "blocked", "error") or layer.get("timed_out") is True:
+            return False
+        for key in ("returncode", "exit_code"):
+            if key in layer and (type(layer[key]) is not int or layer[key] != 0):
+                return False
+    return True
+
+
 @dataclass(frozen=True)
 class EvidenceSelector:
     """path 为精确路径；many 要求数组；fields=None 保留完整业务值。

@@ -6,7 +6,7 @@ import re
 from typing import Iterable, Literal, Mapping
 
 from app.services.codeagent_context import _evidence_refs
-from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, extract_fingerprints
+from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, extract_fingerprints, operation_succeeded
 from app.services.model_errors import ModelGatewayError
 
 
@@ -278,7 +278,7 @@ def detect_tool_claims(answer: str, tool_names: Iterable[str] = ()) -> tuple[Det
     registered_names = {name.casefold() for name in names}
     # 执行动词后的英语连接词不是工具名（例如 "is used to" / "is called when"）。
     connectors = {'to', 'when', 'for', 'with', 'by', 'from', 'in', 'on', 'as',
-                  'the', 'a', 'an', 'it', 'this', 'that'}
+                  'the', 'a', 'an', 'it', 'this', 'that', 'tests', 'test', 'build', 'suite', 'pytest'}
     names.update(name for match in _EXPLICIT_NAME.finditer(visible)
                  if len(name := next(group for group in match.groups() if group)) <= 120
                  and name.casefold() not in connectors)
@@ -408,7 +408,7 @@ def verify_tool_claims(
                 continue
             # requires_human_confirm 表示原策略要求，获批后成功观察仍可能保留该值；
             # 是否尚在等待确认由实际终态判断，不能把已批准执行误判为未执行。
-            if claim.claim_type != "executed" and status not in {"success", "succeeded"}:
+            if claim.claim_type != "executed" and not operation_succeeded(observed):
                 reject("TOOL_CLAIM_NOT_SUCCEEDED", f"successful call required: {claim.tool_call_id}")
                 continue
             refs = set(_evidence_refs(observed.get("result"))) | set(observed.get("evidence_refs") or [])

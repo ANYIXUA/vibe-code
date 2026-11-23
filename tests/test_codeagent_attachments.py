@@ -321,8 +321,11 @@ def test_model_can_read_more_scoped_parts_without_auditing_their_text(tmp_path, 
     from app.workers.codeagent_worker import process_queue_message
 
     original = bound_test_runtime
-    settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
-        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0})
+    # Keep the last segment outside the initial context to exercise scoped reads.
+    settings = original.settings.model_copy(update={
+        "codeagent_attachment_root": str(tmp_path), "codeagent_agent_context_budget_tokens": 8000,
+        "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0,
+    })
     model = ModelGateway(settings, session_factory=original.session_factory)
     runtime = replace(original, settings=settings, model_gateway=model)
     Base.metadata.create_all(runtime.engine)

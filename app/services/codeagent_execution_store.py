@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import CodeAgentTask, CodeAgentTaskCheckpoint, CodeAgentTaskEvent, CodeAgentAuditOutbox, CodeAgentToolCall
 from app.services.codeagent_tool_call_store import save_task_checkpoint
+from app.services.codeagent_evidence import operation_target
 from app.core.codeagent_limits import (
     MAX_CHECKPOINT_NEXT_TURN, MAX_CHECKPOINT_MESSAGES, MAX_TASK_TOKENS, MAX_AGENT_DEADLINE_SECONDS,
 )
@@ -28,10 +29,22 @@ class ExecutionCheckpointError(RuntimeError):
 
 # 深拷贝请求身份字段并规范权限标签，作为检查点恢复的绑定依据。
 def request_identity(request) -> dict[str, object]:
-    return {name: deepcopy(getattr(request, name)) for name in (
-        "task_id", "session_id", "tenant_id", "query", "requested_by",
-        "agent_name", "runtime_version",
-    )} | {"permission_tags": sorted(request.permission_tags)}
+    identity = {
+        name: deepcopy(getattr(request, name))
+        for name in (
+            "task_id", "session_id", "tenant_id", "query", "requested_by",
+            "agent_name", "runtime_version",
+        )
+    }
+    identity["permission_tags"] = sorted(request.permission_tags)
+
+    skill = request.skill_snapshot
+    if skill is not None:
+        identity["skill"] = {
+            key: skill[key]
+            for key in ("name", "version", "sha256")
+        }
+    return identity
 
 
 # 判断任务租约是否已经到期，兼容数据库返回的无时区时间。
@@ -50,9 +63,13 @@ def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask
     task = query.one_or_none()
     if task is None or task.is_deleted:
         raise ExecutionCheckpointError("invalid_checkpoint")
-    if (task.session_id != request.session_id or task.requested_by != request.requested_by
-            or task.agent_name != request.agent_name
-            or sorted(task.permission_tags or []) != sorted(request.permission_tags)):
+    if (
+        task.session_id != request.session_id
+        or task.requested_by != request.requested_by
+        or task.agent_name != request.agent_name
+        or sorted(task.permission_tags or []) != sorted(request.permission_tags)
+        or task.skill_snapshot != request.skill_snapshot
+    ):
         raise ExecutionCheckpointError("invalid_checkpoint")
     if request.execution_claim_id is not None:
         if (task.execution_claim_id != request.execution_claim_id
@@ -141,6 +158,10 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
             tool_call_id=observation.get("tool_call_id")).one_or_none()
         if ledger is None or ledger.tool_name != observation.get("tool_name"):
             raise ExecutionCheckpointError("invalid_checkpoint")
+        observation.pop("operation_target", None)
+        target = operation_target(ledger.tool_name, ledger.normalized_arguments or {})
+        if target:
+            observation["operation_target"] = target
         parked = (pending is not None and index == len(state["dynamic_observations"]) - 1
                   and observation.get("status") in {"waiting_confirmation", "manual_review"})
         if not parked and (observation.get("result") != (ledger.result_summary or {})

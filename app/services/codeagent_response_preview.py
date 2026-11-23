@@ -109,7 +109,11 @@ class ResponsePreviewReporter:
                 "model": str(update.get("model") or "")[:160], "turn": self.turn,
                 "first_token_ms": None, "elapsed_ms": 0, "truncated": False, "streaming": True,
             }
-            self._metadata(event, attempt=update.get("attempt", 1))
+            max_output_tokens = update.get("max_output_tokens")
+            if type(max_output_tokens) is not int or max_output_tokens < 1:
+                max_output_tokens = None
+            self._metadata(event, attempt=update.get("attempt", 1),
+                           timeout_ms=_milliseconds(update.get("timeout_ms")), max_output_tokens=max_output_tokens)
             self._publish()
         elif self.preview is not None and request_id == self.stream_id:
             for field in ("first_token_ms", "elapsed_ms"):
@@ -118,7 +122,9 @@ class ResponsePreviewReporter:
                     self.preview[field] = value
             if type(update.get("streaming")) is bool:
                 self.preview["streaming"] = update["streaming"]
-            if event == "model_content_delta":
+            if event == "model_response_streaming":
+                self._metadata(event)
+            elif event == "model_content_delta":
                 delta = update.get("delta")
                 if not isinstance(delta, str) or not delta:
                     return True
@@ -130,17 +136,20 @@ class ResponsePreviewReporter:
                 if first or self.clock() - self.last_published_at >= 0.1:
                     self._publish()
             elif event == "model_response_received":
+                self.preview["model"] = str(update.get("model") or self.preview["model"])[:160]
                 self.preview["state"] = "received"
                 self._metadata(event, action=update.get("action"))
                 self._publish()
                 if update.get("action") != "finish":
                     self.discard("interrupted")
             elif event == "model_response_error":
-                self.discard("interrupted")
+                self.preview.update(text="", state="interrupted")
+                self._metadata(event, error_code=update.get("code"))
+                self._publish()
         return True
 
     def discard(self, state: str = "correcting") -> None:
-        if self.preview is None:
+        if self.preview is None or self.preview["state"] in {"correcting", "interrupted", "verified"}:
             return
         self.preview.update(text="", state=state if state in _STATES else "interrupted")
         self._metadata("model_response_discarded", state=self.preview["state"])

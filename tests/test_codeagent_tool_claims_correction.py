@@ -171,8 +171,8 @@ def test_finish_only_blocks_new_arguments_and_survives_resume(durable_task, inte
         assert model.turns == []
 
 
-@pytest.mark.parametrize("max_turns, expected_reason", [(3, "verifier_correction_exhausted"), (4, "completed")])
-def test_finish_only_repeated_rejection_uses_the_available_budget(durable_task, max_turns, expected_reason):
+@pytest.mark.parametrize("max_turns", [3, 4])
+def test_second_binding_rejection_stops_even_with_spare_turns(durable_task, max_turns):
     db, _, request = durable_task
     provider = SourceProvider()
     model = ToolRecordingModel([{'tool_calls': [native('search_code', {'query': 'Index'}, 'model-read')]},
@@ -180,10 +180,10 @@ def test_finish_only_repeated_rejection_uses_the_available_budget(durable_task, 
     result = AgentRuntime(
         gateway=ToolPolicyGateway(db=db, mcp_call=provider), model=model, max_turns=max_turns,
     ).execute(request)
-    assert result.stop_reason == expected_reason
-    assert model.turns == list(range(1, max_turns + 1))
+    assert result.stop_reason == "verifier_correction_exhausted"
+    assert model.turns == [1, 2, 3]
     assert provider.calls == 1
-    assert result.state['verification']['accepted'] is (expected_reason == 'completed')
+    assert not result.state['verification']['accepted']
     assert all(tools == [] for tools in model.available_tools[2:])
 
 
@@ -191,9 +191,10 @@ def test_missing_actual_execution_keeps_tools_but_forged_claim_still_fails(durab
     db, _, request = durable_task
     model = ToolRecordingModel([response_message(final_response())] * 3)
     result = AgentRuntime(gateway=ToolPolicyGateway(db=db), model=model, max_turns=3).execute(request)
-    # Last hard turn is finish-only by existing loop policy; turn 2 still has tools.
+    # Evidence collection can still use the gateway during the single correction.
     assert model.available_tools[1]
-    assert result.stop_reason == 'verification_failed'
+    assert result.stop_reason == 'verifier_correction_exhausted'
+    assert model.turns == [1, 2]
     assert 'TOOL_CLAIM_CALL_NOT_OBSERVED' in result.state['verification']['reason_codes']
     assert db.query(CodeAgentToolCall).count() == 0
 

@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from app.services.model_gateway import ModelGateway
 
 MAX_RESPONSE_BYTES = 1_048_576
+MAX_STREAM_RESPONSE_BYTES = 32 * 1024 * 1024
+STREAM_BYTES_PER_OUTPUT_TOKEN = 512
 
 
 class VisibleText:
@@ -132,13 +134,19 @@ class VisibleText:
 
 
 class StreamResponse:
-    def __init__(self, emit_content):
+    def __init__(self, emit_content, emit_stream_started, *, max_output_tokens):
         self.raw = {"choices": [{"message": {"role": "assistant", "content": ""}}]}
         self.message = self.raw["choices"][0]["message"]
         self.calls = {}
         self.visible = VisibleText()
         self.emit_content = emit_content
+        self.emit_stream_started = emit_stream_started
+        self.stream_started = False
         self.done = False
+        # A provider may wrap each output token in a separate JSON event.
+        self.stream_byte_limit = max(MAX_RESPONSE_BYTES, min(
+            MAX_STREAM_RESPONSE_BYTES, max_output_tokens * STREAM_BYTES_PER_OUTPUT_TOKEN,
+        ))
 
     def event(self, data):
         if data.strip() == "[DONE]":
@@ -164,6 +172,9 @@ class StreamResponse:
         delta = choice.get("delta")
         if not isinstance(delta, dict):
             raise ValueError("Invalid SSE delta")
+        if delta and not self.stream_started:
+            self.stream_started = True
+            self.emit_stream_started()
         content = delta.get("content")
         if content is not None:
             if not isinstance(content, str):
@@ -217,10 +228,11 @@ class StreamResponse:
             sock = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
             if sock is not None:
                 sock.settimeout(remaining)
-            chunk = read(min(16_384, MAX_RESPONSE_BYTES + 1 - total))
+            byte_limit = self.stream_byte_limit if mode == "sse" else MAX_RESPONSE_BYTES
+            chunk = read(min(16_384, byte_limit + 1 - total))
             total += len(chunk)
-            if total > MAX_RESPONSE_BYTES:
-                raise ValueError("Model response exceeds limit")
+            if total > byte_limit:
+                raise ModelGatewayError("Model response exceeded the receive size limit.", code="model_response_too_large")
             if time.monotonic() >= deadline:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded")
             buffer += decoder.decode(chunk, final=not chunk)
@@ -298,11 +310,15 @@ def stream_chat_with_tools(gateway: ModelGateway, *, messages, tools, model, on_
                 first_token_ms = elapsed
             emit("model_content_delta", delta=delta, first_token_ms=first_token_ms, elapsed_ms=elapsed)
 
-        reader = StreamResponse(emit_content)
+        def emit_stream_started():
+            emit("model_response_streaming", elapsed_ms=max(0, int((time.monotonic() - started) * 1000)))
+
+        reader = StreamResponse(emit_content, emit_stream_started, max_output_tokens=settings.model_max_output_tokens)
         try:
             if started >= deadline:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)
-            emit("model_request_started")
+            emit("model_request_started", timeout_ms=max(0, int((deadline - started) * 1000)),
+                 max_output_tokens=payload["max_tokens"])
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt)

@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.db.models import ChatSession, CodeAgentTask, CodeAgentUserEntityMemory, UserAccount
+from app.services.codeagent_intent import is_smalltalk_query, normalize_query
 from app.services.model_gateway import ModelGatewayError
 from app.services.model_governance import model_call_context
 
@@ -59,6 +60,8 @@ class EntityMemoryService:
         return query.filter(CodeAgentUserEntityMemory.permission_tags.op("<@")(cast(tags, JSONB)))
 
     def prepare(self, request: AgentRunRequest, extract_json: Callable | None) -> tuple[list[EntityMemoryEntry], list[EntityMention]]:
+        if is_smalltalk_query(normalize_query(request.query)):
+            return [], []
         rows = self.visible(request).order_by(CodeAgentUserEntityMemory.last_seen_at.desc(),
             CodeAgentUserEntityMemory.id).limit(200).all()
         query = request.query

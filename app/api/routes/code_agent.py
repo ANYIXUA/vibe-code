@@ -4,6 +4,7 @@ import re
 import asyncio
 import json
 import logging
+from http import HTTPStatus
 import random
 import time
 from collections.abc import Awaitable, Callable
@@ -107,6 +108,7 @@ from app.services.rag_knowledge_client import (
 )
 from app.services.task_queue import enqueue_codeagent_task
 from app.services.codeagent_dispatch_outbox import flush_task_dispatch_outbox, stage_task_dispatch
+from app.services.codeagent_skills import infer_skill_snapshot, load_skill
 
 
 router = APIRouter()
@@ -128,6 +130,7 @@ class AttachmentTaskInput(BaseModel):
     query: str = Field(default="", max_length=4000)
     file_id: str | None = Field(default=None, min_length=36, max_length=36)
     web_search: StrictBool | None = None
+    skill: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class AttachmentMultipartParser(MultiPartParser):
@@ -364,6 +367,30 @@ def _require_web_search_access(payload: AttachmentTaskInput, current_user: Authe
     if not settings.web_research_enabled or not settings.bocha_api_key.strip():
         raise ApiError(status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.DEPENDENCY_UNAVAILABLE,
                        "联网检索暂未启用，请联系管理员配置博查搜索。")
+
+
+def _resolve_skill_snapshot(
+    payload: AttachmentTaskInput,
+    *,
+    agent_name: str,
+    file_id: str | None,
+    parent_snapshot: dict[str, str] | None = None,
+) -> dict[str, str] | None:
+    name = payload.skill
+    if name is None:
+        if ("skill" not in payload.model_fields_set and agent_name == "general"
+                and file_id is None and payload.web_search is not True):
+            return infer_skill_snapshot(payload.query, parent_snapshot)
+        return None
+
+    try:
+        return load_skill(name)
+    except KeyError as exc:
+        raise ApiError(
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            ErrorCode.VALIDATION_ERROR,
+            "未知的 Skill。",
+        ) from exc
 
 
 # 补齐事件序号、阶段和时间字段，生成 WebSocket 的公开事件载荷。
@@ -1108,6 +1135,7 @@ def queue_codeagent_task(
     _require_web_search_access(payload, current_user, payload.agent)
     # 加载用户选定的 Agent 配置，并检查当前角色的访问权限。
     agent = _get_agent_profile(payload.agent)
+    skill_snapshot = _resolve_skill_snapshot(payload, agent_name=agent.name, file_id=payload.file_id)
     # 获取当前用户和租户可见的会话，未指定会话时创建新会话。
     if payload.session_id:
         session = get_owned_session(
@@ -1150,6 +1178,7 @@ def queue_codeagent_task(
         permission_tags=current_user["permission_tags"],
         runtime_version=CURRENT_RUNTIME_VERSION,
         web_search=payload.web_search,
+        skill_snapshot=skill_snapshot,
         commit=False,
     )
     # 保存用户消息，使会话历史能够关联本次任务。
@@ -1202,6 +1231,9 @@ def fork_codeagent_task(
     file_id = payload.file_id
     if "file_id" not in payload.model_fields_set and parent_attachment:
         file_id = parent_attachment.file_id
+    skill_snapshot = _resolve_skill_snapshot(
+        payload, agent_name=agent.name, file_id=file_id, parent_snapshot=parent.skill_snapshot,
+    )
     attachment, model_route = _attachment_binding(db, payload, current_user, parent.session_id, file_id)
     intent = classify_codeagent_intent(payload.query)
     # 先保存任务事实，队列消息只负责调度，不能替代数据库中的任务状态。
@@ -1217,6 +1249,7 @@ def fork_codeagent_task(
         parent_task_id=parent.id,
         sandbox_binding_id=parent.sandbox_binding_id,
         web_search=payload.web_search,
+        skill_snapshot=skill_snapshot,
         commit=False,
     )
     if attachment:

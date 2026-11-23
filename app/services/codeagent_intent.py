@@ -266,6 +266,9 @@ SMALLTALK_MARKERS = (
     "\u665a\u4e0a\u597d",
     "hello",
     "hi",
+    "你是谁",
+    "您是谁",
+    "who are you",
 )
 QUERY_STATEMENT_MARKERS = ("select ", " from ", "insert ", "update ", "delete ", "drop ", "alter ")
 
@@ -372,14 +375,12 @@ def _is_general_knowledge_query(normalized_query: str, entities: dict[str, str])
 
 
 # 识别没有实体和查询语句的短闲聊，允许直接回答。
-def _is_smalltalk_query(normalized_query: str, entities: dict[str, str]) -> bool:
+def is_smalltalk_query(normalized_query: str) -> bool:
     if not normalized_query or len(normalized_query) > 32:
-        return False
-    if entities:
         return False
     if any(marker in normalized_query for marker in QUERY_STATEMENT_MARKERS):
         return False
-    stripped = re.sub(r"[\s!?.,，。！？~～]+", "", normalized_query)
+    stripped = re.sub(r"[!?.,，。！？~～]+", "", normalized_query).strip()
     return stripped in SMALLTALK_MARKERS
 
 
@@ -388,7 +389,7 @@ def classify_codeagent_intent(user_query: str) -> IntentResult:
     #意图识别前的核心准备
     normalized_query = normalize_query(user_query)#标准化输入
     entities = _extract_entities(normalized_query)#抽取实体
-    if _is_general_knowledge_query(normalized_query, entities) or _is_smalltalk_query(normalized_query, entities):
+    if _is_general_knowledge_query(normalized_query, entities) or (not entities and is_smalltalk_query(normalized_query)):
         return IntentResult(
             intent="general_knowledge",
             entities=entities,

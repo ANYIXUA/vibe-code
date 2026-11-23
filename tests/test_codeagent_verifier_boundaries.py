@@ -23,6 +23,10 @@ EXPENSE_ADVICE = (
     "- 接口：使用 API 对接。\n"
     "- 原型：使用 Figma。"
 )
+CAPABILITY_NOTE = (
+    "**注意**：我可以直接给出代码和方案，但涉及实际仓库、数据、日志或执行结果时，"
+    "必须通过原生工具调用取证，不能凭空声称编译、运行或测试通过。"
+)
 
 
 def verify(answer, **kwargs):
@@ -54,6 +58,7 @@ def test_advice_and_code_authoring_do_not_require_tool_execution(answer):
     "请确保所有测试通过。",
     "这段代码尚未运行，不能保证测试通过。",
     "没有证据表明测试已通过。",
+    CAPABILITY_NOTE,
     "测试通过并不代表构建成功。",
     "构建成功后再部署。",
     "如果构建成功，就上传产物。",
@@ -102,6 +107,7 @@ def test_instructional_hypothetical_and_negative_results_are_not_execution_facts
     ("All tests passed.", "UNVERIFIED_TEST_CLAIM"),
     ("测试已全部通过。", "UNVERIFIED_TEST_CLAIM"),
     ("当前测试已通过。", "UNVERIFIED_TEST_CLAIM"),
+    (CAPABILITY_NOTE + "本次测试已通过。", "UNVERIFIED_TEST_CLAIM"),
     ("构建成功。", "UNVERIFIED_BUILD_CLAIM"),
     ("根因已经确认，是缓存失效。", "UNGROUNDED_ROOT_CAUSE"),
     ("根因是缓存失效。", "UNGROUNDED_ROOT_CAUSE"),

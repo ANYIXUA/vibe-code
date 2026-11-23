@@ -8,11 +8,15 @@ from typing import Iterable, Mapping
 from app.services.codeagent_context import (
     AgentContext, collect_external_web_evidence_refs, collect_observed_evidence_refs,
 )
+from app.services.codeagent_completion_operations import CompletionOperation, reported_operations
+from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, changed_paths, command_exited_with_error, extract_fingerprints, operation_succeeded
 from app.services.codeagent_semantic_judge import (
     GOAL_SCORE_REJECTIONS, InProcessSemanticJudge, SemanticJudge, SemanticJudgeResult,
     validate_semantic_result,
 )
-from app.services.codeagent_tool_claims import ToolExecutionClaim, verify_tool_claims, visible_assertion_text
+from app.services.codeagent_tool_claims import (
+    ToolExecutionClaim, detect_tool_claims, verify_tool_claims, visible_assertion_text,
+)
 
 
 RAG_UNAVAILABLE_DISCLOSURE = (
@@ -30,6 +34,10 @@ PARTIAL_COMPLETION_DISCLOSURES = {
     "PATCH_TEST_NOT_VERIFIED": "修改后的测试或构建尚未通过核验。",
     "PATCH_TEST_FAILED": "修改后的测试或构建未成功，验收尚未完成。",
     "UNDISCLOSED_TOOL_FAILURE": "有工具调用失败，相关结论仍需核查。",
+    "REQUESTED_TEST_NOT_VERIFIED": "本轮要求的测试尚未通过核验。",
+    "REQUESTED_BUILD_NOT_VERIFIED": "本轮要求的构建尚未通过核验。",
+    "REQUESTED_TEST_FAILED": "本轮测试已执行，退出码显示测试失败。",
+    "REQUESTED_BUILD_FAILED": "本轮构建已执行，退出码显示构建失败。",
 }
 _TEST_SUCCESS = re.compile(
     r"\b(?<!no )(?<!not all )(?:tests?|test suite) (?:all )?(?:(?:has|have) )?(?:passed|succeeded)\b"
@@ -60,6 +68,8 @@ _ROOT_CAUSE_RELATIVE = re.compile(r"\broot cause(\s*,\s*)which\b", re.I)
 _ASSERTION_BOUNDARY = re.compile(r"[。！？!?；;\n，,]|\.(?=\s|$)|但是|但|不过|然而|\bbut\b", re.I)
 _RESULT_NONASSERTION_BEFORE = re.compile(
     r"(?:未|没有|并非|并不|尚未|无法|不能|不)(?:确认|证明|保证|代表|意味着|假定|假设)?\s*$|"
+    r"不(?:能|可|得|应|要)(?:凭空|无依据地?)?(?:声称|宣称|断言)"
+    r"(?:[ \t]*(?:编译|构建|运行|执行|测试)[ \t]*(?:[、和及与]|或者?))*[ \t]*$|"
     r"(?:没有|缺少)(?:任何)?(?:证据|记录)(?:能够|可以)?(?:表明|证明|确认)?\s*$|"
     r"(?:^|[：:\s])当(?:所有|全部|这些|这个|该|本次|本地)?\s*$|"
     r"(?:如果|假如|若|只要|只有|等到|直到|待|假设|可能|也许)[^。！？!?；;\n，,]{0,60}$|"
@@ -75,7 +85,7 @@ _RESULT_NONASSERTION_BEFORE = re.compile(
 )
 _RESULT_NONASSERTION_AFTER = re.compile(
     r"^\s*(?:后|时|才|之前|以后|之后|吗|了吗|与否|的(?:条件|标志|含义)|"
-    r"(?:并不|不)(?:代表|意味着)|表示|需要|必须|应当|应该)|"
+    r"(?:并不|不)(?:代表|意味着)|(?:这一|这个)(?:条件|说法|表述)|表示|需要|必须|应当|应该)|"
     r"^\s*(?:(?:still|yet)\s+)?(?:unknown|unconfirmed|unverified|unclear|undetermined|"
     r"probably|possibly|likely|maybe|perhaps)\b", re.I,
 )
@@ -94,6 +104,13 @@ def _asserts_result(text: str, pattern: re.Pattern[str]) -> bool:
                 continue
             return True
     return False
+
+
+def _asserts_root_cause(text: str, allow_partial: bool) -> bool:
+    if allow_partial:
+        text = _UNCONFIRMED_ROOT_CAUSE.sub("", text)
+    text = _ROOT_CAUSE_RELATIVE.sub(r"root cause\1the root cause", text)
+    return _asserts_result(text, _ROOT_CAUSE_ASSERTION)
 
 
 # 根据检索故障、回退和降级状态，选择答案必须包含的披露前缀。
@@ -129,6 +146,71 @@ class VerificationResult:
     notes: tuple[str, ...]
     semantic_scores: dict[str, float]
     semantic_status: str = "not_run"
+    mode: str = "evidence"
+
+
+_MISSING_OPERATION = {
+    "run_test": "REQUESTED_TEST_NOT_VERIFIED",
+    "run_build": "REQUESTED_BUILD_NOT_VERIFIED",
+    "apply_patch": "REQUESTED_PATCH_NOT_VERIFIED",
+}
+
+
+def _diff_covers_patches(patches, after_patch) -> bool:
+    affected = set().union(*(changed_paths(item) or set() for item in patches))
+    checked = set()
+    for item in after_patch:
+        if item.get("tool_name") != "git_diff" or not operation_succeeded(item):
+            continue
+        paths = changed_paths(item)
+        if paths is None:  # Older whole-workspace diffs did not record a path list.
+            return True
+        checked.update(paths)
+    return bool(checked) and affected <= checked
+
+
+def _has_finding(observation) -> bool:
+    if not operation_succeeded(observation):
+        return False
+    refs = observation.get("evidence_refs") or collect_observed_evidence_refs([observation])
+    if any(not ref.startswith("tool:") for ref in refs):
+        return True
+    name = observation.get("tool_name")
+    if name in ("apply_patch", "git_diff", "run_test", "run_build") or name not in EVIDENCE_CONTRACTS:
+        return False
+    return bool(extract_fingerprints({**observation, "status": "succeeded"}, EVIDENCE_CONTRACTS[name]))
+
+
+def check_turn_stop(
+    context: AgentContext, answer: str, *, tool_observations: list[dict[str, object]],
+    tool_claims: tuple[ToolExecutionClaim, ...], claimed_evidence_refs: list[str],
+    requested_tools: tuple[CompletionOperation, ...], allow_partial: bool, require_review: bool,
+    semantic_judge: SemanticJudge | None,
+) -> VerificationResult:
+    """A finish proposal with no outstanding evidence obligation can be delivered immediately."""
+    visible = visible_assertion_text(answer)
+    # Backticks are also used to style real citations. Only an attributed example
+    # is exempt, and only through the closing backtick.
+    citation_text = re.sub(r"(?:示例(?:格式)?|例如|引用格式|example(?: format)?|sample citation)"
+                           r"\s*(?:是|为|is)?\s*[:：]?\s*(`+)[^`\n]*\1", "", visible, flags=re.I)
+    inline_refs = re.findall(r"\[(tool:[^\s\[\]]{1,200}|(?:diff|(?:test|build):[^\s\[\]]{1,500}):sha256:[a-fA-F0-9]{64})\]",
+                             citation_text)
+    claimed_evidence_refs = [*claimed_evidence_refs, *inline_refs]
+    if not (require_review or requested_tools or tool_observations or tool_claims or claimed_evidence_refs):
+        # Older models can return bare prose. Preserve checks for explicit real-world claims
+        # without running the evidence or semantic verifier on an ordinary answer.
+        claims_result = (_asserts_result(visible, _TEST_SUCCESS) or _asserts_result(visible, _BUILD_SUCCESS)
+                         or _asserts_root_cause(visible, allow_partial))
+        if (not claims_result and not reported_operations(visible) and not detect_tool_claims(answer)
+                and not _missing_explicit_python_source(context, answer)
+                and not (semantic_judge and context.conversation_history
+                         and re.search(r"生成|编写|实现|修复|\b(?:implement|generate|write|fix)\b", context.user_goal, re.I))):
+            return VerificationResult(True, (), (), (), (), (), {}, mode="direct")
+    return verify_completion(
+        context, answer, tool_observations=tool_observations, tool_claims=tool_claims,
+        claimed_evidence_refs=claimed_evidence_refs, requested_tools=requested_tools,
+        allow_partial=allow_partial, semantic_judge=semantic_judge,
+    )
 
 
 def _missing_explicit_python_source(context: AgentContext, answer: str) -> bool:
@@ -188,6 +270,7 @@ def verify_completion(
     tool_observations: Iterable[Mapping[str, object]] | None = None,
     claimed_evidence_refs: Iterable[str] | None = None,
     allow_partial: bool = False,
+    requested_tools: tuple[CompletionOperation, ...] = (),
 ) -> VerificationResult:
     answer = proposed_answer.strip()
     answer_lower = answer.lower()
@@ -210,32 +293,25 @@ def verify_completion(
     missing.extend(claim_missing)
     actions.extend(claim_actions)
 
-    successful_statuses = {"success", "succeeded"}
     successful_patch_indexes = [
         index
         for index, item in enumerate(execution_observations)
         if item.get("tool_name") == "apply_patch"
-        and str(item.get("status") or "") in successful_statuses
+        and operation_succeeded(item) and changed_paths(item) != set()
     ]
     verification_observations = execution_observations
     if successful_patch_indexes:
         # 只认可最后一次成功修改之后的差异和测试，旧验证不能证明新补丁有效。
         after_patch = execution_observations[successful_patch_indexes[-1] + 1 :]
-        diff_verified = any(
-            item.get("tool_name") == "git_diff"
-            and str(item.get("status") or "") in successful_statuses
-            for item in after_patch
-        )
+        diff_verified = _diff_covers_patches([execution_observations[i] for i in successful_patch_indexes], after_patch)
         verification_runs = [
             item
             for item in after_patch
             if item.get("tool_name") in {"run_test", "run_build"}
         ]
         verification_observations = verification_runs
-        successful_verification = any(
-            str(item.get("status") or "") in successful_statuses
-            for item in verification_runs
-        )
+        latest_checks = {item["tool_name"]: item for item in verification_runs}
+        successful_verification = any(operation_succeeded(item) for item in latest_checks.values())
 
         patch_gaps = []
         if not diff_verified:
@@ -251,6 +327,40 @@ def verify_completion(
                 missing.append(evidence)
                 actions.append(action)
 
+    for operation in requested_tools:
+        tool = operation.tool
+        relevant = execution_observations if tool == "apply_patch" else verification_observations
+        runs = [item for item in relevant if operation.matches(item)]
+        if runs and operation_succeeded(runs[-1]):
+            continue
+        if runs and command_exited_with_error(runs[-1]):
+            advisories.append("REQUESTED_TEST_FAILED" if tool == "run_test" else "REQUESTED_BUILD_FAILED")
+            continue
+        code = _MISSING_OPERATION[tool]
+        # An observed part of the requested work can be delivered with its precise limits.
+        # An unrelated read or an empty acknowledgement cannot establish a partial result.
+        if tool != "apply_patch" and allow_partial and any(
+            (item.get("tool_name") == "apply_patch" or any(op.matches(item) for op in requested_tools))
+            and operation_succeeded(item)
+            for item in execution_observations
+        ):
+            advisories.append(code)
+        else:
+            reasons.append(code)
+            missing.append(f"successful {tool} Observation")
+            actions.append(tool)
+
+    for operation in reported_operations(assertion_text):
+        candidates = (execution_observations if operation.tool == "apply_patch" else verification_observations)
+        if not any(operation.matches(item) and (operation_succeeded(item) or command_exited_with_error(item))
+                   for item in candidates):
+            reasons.append("EXECUTION_NOT_OBSERVED")
+            missing.append(" ".join(filter(None, ("observed", operation.tool, operation.runner, operation.path))))
+            actions.append(operation.tool)
+            if operation.runner and not any(claim.tool_name == operation.tool for claim in tool_claims):
+                reasons.append("TOOL_CLAIM_NOT_DECLARED")
+                actions.append("correct_tool_claims_or_collect_evidence")
+
     # 最终声明引用必须来自已观察到的工具证据，不能使用模型自行编造的引用。
     claimed_refs = set(context.claimed_evidence_refs if claimed_evidence_refs is None else claimed_evidence_refs)
     observed_refs = (context.observed_evidence_refs if tool_observations is None else
@@ -265,31 +375,21 @@ def verify_completion(
         context.test_results if tool_observations is None and not successful_patch_indexes else
         [item for item in verification_observations if item.get("tool_name") == "run_test"]
     )
-    successful_test = any(item.get("status") in successful_statuses for item in test_observations)
+    successful_test = bool(test_observations and operation_succeeded(test_observations[-1]))
     if _asserts_result(assertion_text, _TEST_SUCCESS) and not successful_test:
         reasons.append("UNVERIFIED_TEST_CLAIM")
         missing.append("successful test Observation")
         actions.append("run_tests")
 
-    successful_build = any(
-        item.get("tool_name") == "run_build" and item.get("status") in successful_statuses
-        for item in verification_observations
-    )
+    build_runs = [item for item in verification_observations if item.get("tool_name") == "run_build"]
+    successful_build = bool(build_runs and operation_succeeded(build_runs[-1]))
     if _asserts_result(assertion_text, _BUILD_SUCCESS) and not successful_build:
         reasons.append("UNVERIFIED_BUILD_CLAIM")
         missing.append("successful build Observation")
         actions.append("run_build")
 
-    root_cause_text = _UNCONFIRMED_ROOT_CAUSE.sub("", assertion_text) if allow_partial else assertion_text
-    # A disclaimer cannot hide the affirmative diagnosis in “root cause, which is X”.
-    root_cause_text = _ROOT_CAUSE_RELATIVE.sub(r"root cause\1the root cause", root_cause_text)
-    claims_root_cause = _asserts_result(root_cause_text, _ROOT_CAUSE_ASSERTION)
-    has_successful_evidence = any(
-        str(item.get("status") or "") in {"success", "succeeded"}
-        and bool(list(item.get("evidence_refs") or []))
-        for item in context.recent_observations
-    )
-    if claims_root_cause and not has_successful_evidence:
+    claims_root_cause = _asserts_root_cause(assertion_text, allow_partial)
+    if claims_root_cause and not any(_has_finding(item) for item in execution_observations):
         reasons.append("UNGROUNDED_ROOT_CAUSE")
         missing.append("evidence reference for root cause")
         actions.append("collect_project_evidence")

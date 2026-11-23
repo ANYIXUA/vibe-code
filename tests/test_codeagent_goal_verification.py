@@ -212,13 +212,13 @@ def test_runtime_repairs_rejected_answer_with_finish_only_and_no_tool_replay():
     assert feedback["verification_failed"]["reason_codes"] == ["TASK_REQUIREMENTS_MISSING"]
 
 
-def test_repeated_goal_rejections_stop_at_hard_limit():
+def test_repeated_goal_rejections_consume_only_one_correction():
     model = FakeModel([finish(answer=OFF_TOPIC, evidence_refs=())] * 3)
     result = AgentRuntime(gateway=RecordingGateway(), model=model, max_turns=3).execute(
         replace(REQUEST, query=CODE_REQUEST))
     assert result.status == "failed"
     assert result.stop_reason == "verifier_correction_exhausted"
-    assert len(model.messages) == 3
+    assert len(model.messages) == 2
     assert not result.state["verification"]["accepted"]
     assert OFF_TOPIC not in result.final_report
 

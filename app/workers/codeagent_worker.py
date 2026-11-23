@@ -331,6 +331,7 @@ def _run_workflow_with_event_persistence(
         runtime_version=getattr(task, "runtime_version", CURRENT_RUNTIME_VERSION),
         execution_claim_id=required_claim_id,
         web_search=getattr(task, "web_search", None),
+        skill_snapshot=getattr(task, "skill_snapshot", None),
     )
     sink = DatabaseEventSink(db, start_sequence=_event_sink_start_sequence(db, task))
     for event in active_runtime.run(request):

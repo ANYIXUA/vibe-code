@@ -47,6 +47,19 @@ def test_sensitive_settings_have_no_operational_defaults(monkeypatch) -> None:
     assert settings.auth_bootstrap_password == ""
 
 
+def test_extended_agent_model_budgets_keep_environment_overrides(monkeypatch) -> None:
+    monkeypatch.delenv("CODEAGENT_AGENT_CONTEXT_BUDGET_TOKENS", raising=False)
+    monkeypatch.delenv("MODEL_MAX_OUTPUT_TOKENS", raising=False)
+    defaults = Settings(_env_file=None)
+    assert defaults.codeagent_agent_context_budget_tokens == 20000
+    assert defaults.model_max_output_tokens == 8192
+    monkeypatch.setenv("CODEAGENT_AGENT_CONTEXT_BUDGET_TOKENS", "8000")
+    monkeypatch.setenv("MODEL_MAX_OUTPUT_TOKENS", "4096")
+    overridden = Settings(_env_file=None)
+    assert overridden.codeagent_agent_context_budget_tokens == 8000
+    assert overridden.model_max_output_tokens == 4096
+
+
 @pytest.mark.parametrize(
     ("field_name", "environment_name", "unsafe_value"),
     (

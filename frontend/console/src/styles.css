@@ -2401,7 +2401,8 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.tool-call-list {
+.tool-call-list,
+.model-call-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2409,7 +2410,8 @@ pre {
   overflow-y: auto;
 }
 
-.tool-call-list li {
+.tool-call-list li,
+.model-call-list li {
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) auto;
   gap: 10px;
@@ -2420,7 +2422,8 @@ pre {
   color: #64748b;
 }
 
-.tool-call-list code {
+.tool-call-list code,
+.model-call-list code {
   color: #334155;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -2435,11 +2438,15 @@ pre {
   margin-top: 6px;
 }
 
-.tool-call-list li[data-status="succeeded"] .tool-call-indicator { background: #1c8b68; }
+.tool-call-list li[data-status="succeeded"] .tool-call-indicator,
+.model-call-list li[data-status="succeeded"] .tool-call-indicator { background: #1c8b68; }
 .tool-call-list li[data-status="running"] .tool-call-indicator,
+.model-call-list li[data-status="running"] .tool-call-indicator,
 .activity-pulse { background: #7957d5; }
 .tool-call-list li[data-status="waiting_confirmation"] .tool-call-indicator { background: #b7791f; }
 .tool-call-list li[data-status="failed"] .tool-call-indicator,
+.model-call-list li[data-status="failed"] .tool-call-indicator,
+.model-call-list li[data-status="timeout"] .tool-call-indicator,
 .tool-call-list li[data-status="permission_denied"] .tool-call-indicator { background: #c43c45; }
 
 .agent-activity {
@@ -2460,7 +2467,18 @@ pre {
 }
 
 .activity-pulse { flex: 0 0 7px; }
-.agent-activity .tool-call-list { margin-top: 6px; }
+.call-previews { margin-bottom: 12px; }
+.call-preview-group + .call-preview-group {
+  border-top: 1px solid #e9e5f3;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+.call-preview-group h3 {
+  margin: 0;
+  color: #53436f;
+  font-size: 13px;
+}
 
 .tool-call-summary {
   grid-column: 2 / -1;
@@ -2477,8 +2495,7 @@ pre {
 }
 
 .response-preview-label,
-.response-preview-note,
-.model-response-timing {
+.response-preview-note {
   margin: 0 0 8px;
   color: #776789;
   font-size: 12px;
@@ -2488,6 +2505,23 @@ pre {
 
 .response-preview-text {
   font-size: 14px;
+  line-height: 1.7;
+  max-block-size: 3.4em;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+
+.response-preview-text:focus-visible {
+  outline: 2px solid var(--console-accent-ink);
+  outline-offset: 2px;
+}
+
+.response-preview-text .answer-markdown :is(p, ul, ol, li, blockquote, h1, h2, h3, h4, h5, h6) {
+  margin-block: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .answer-markdown {
@@ -2627,7 +2661,6 @@ pre {
 .answer-markdown > :last-child { margin-bottom: 0; }
 
 .response-preview-note { margin-top: 8px; }
-.model-response-timing { margin: 8px 0 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .conversation-messages { scroll-behavior: auto; }
