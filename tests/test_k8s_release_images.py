@@ -7,8 +7,8 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "ops" / "k8s" / "release_images.py"
-OLD = "ghcr.io/anyixua/vibe-code:sha-" + "a" * 40
-NEW = "ghcr.io/anyixua/vibe-code:sha-" + "b" * 40
+OLD = "ghcr.io/example-org/vibe-code:sha-" + "a" * 40
+NEW = "ghcr.io/example-org/vibe-code:sha-" + "b" * 40
 DIGEST = "sha256:" + "c" * 64
 
 
@@ -62,6 +62,13 @@ class Host:
                 return json.dumps({"images": [{"id": DIGEST, "repoTags": [OLD], "repoDigests": []}]})
             return json.dumps({"containers": self.cri_containers})
         return ""
+
+
+def test_ghcr_image_tag_is_owner_agnostic_but_repository_scoped(release):
+    assert release.IMAGE_TAG.fullmatch("ghcr.io/example-org/vibe-code:sha-" + "a" * 40)
+    assert release.IMAGE_TAG.fullmatch("ghcr.io/another-team/vibe-code:sha-" + "b" * 40)
+    assert not release.IMAGE_TAG.fullmatch("ghcr.io/example-org/another-project:sha-" + "a" * 40)
+    assert not release.IMAGE_TAG.fullmatch("ghcr.io/example-org/vibe-code:latest")
 
 
 def test_successful_rollout_starts_24_hour_clock_and_expires_exact_old_tag(release, tmp_path):
