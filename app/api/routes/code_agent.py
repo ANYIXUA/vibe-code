@@ -422,6 +422,7 @@ def _read_events_once(
     tenant_id: str,
     after_sequence: int,
     include_preview: bool = False,
+    load_finished_previews: bool = False,
 ):
     db = session_factory()
     try:
@@ -447,12 +448,21 @@ def _read_events_once(
             for event in events
         )
         if include_preview:
-            from app.services.codeagent_response_preview import read_response_preview
+            from app.services.codeagent_response_preview import read_finished_response_previews, read_response_preview
+
+            preview, finished_previews = None, ()
             claim = getattr(task, "execution_claim_id", None)
-            preview = (read_response_preview(get_runtime().redis_client,
-                task_id=task_id, execution_claim_id=claim, tenant_id=tenant_id, owner_username=owner_username)
-                if task_status == "running" and claim and not getattr(task, "cancel_requested_at", None) else None)
-            return snapshots, task_status, preview
+            if claim and task_status in {"running", "completed", "failed"} and not getattr(task, "cancel_requested_at", None):
+                redis = get_runtime().redis_client
+                scope = dict(task_id=task_id, execution_claim_id=claim, tenant_id=tenant_id, owner_username=owner_username)
+                if task_status == "running":
+                    preview = read_response_preview(redis, **scope)
+                if load_finished_previews or (not snapshots and task_status in {"completed", "failed"}) or any(
+                    event.event in {"model_response_discarded", "answer_generated", "verification_passed"}
+                    for event in snapshots
+                ):
+                    finished_previews = read_finished_response_previews(redis, **scope)
+            return snapshots, task_status, preview, finished_previews
         return snapshots, task_status
     finally:
         db.close()
@@ -503,10 +513,12 @@ async def stream_task_events_over_websocket(
     last_sequence = max(0, int(after_sequence))
     delay_attempt = 1
     last_preview_revision = None
+    sent_finished_previews = set()
+    load_finished_previews = True
 
     try:
         while True:
-            events, task_status, preview = await anyio.to_thread.run_sync(
+            events, task_status, preview, finished_previews = await anyio.to_thread.run_sync(
                 _read_events_once,
                 session_factory,
                 task_id,
@@ -514,7 +526,9 @@ async def stream_task_events_over_websocket(
                 tenant_id,
                 last_sequence,
                 True,
+                load_finished_previews,
             )
+            load_finished_previews = False
             if events:
                 delay_attempt = 1
                 for event in events:
@@ -528,6 +542,11 @@ async def stream_task_events_over_websocket(
                             "event": _task_event_payload(event),
                         }
                     )
+            for finished in finished_previews:
+                if finished["stream_id"] not in sent_finished_previews:
+                    await websocket.send_json({"type": "finished_response_preview", "task_id": task_id, "preview": finished})
+                    sent_finished_previews.add(finished["stream_id"])
+            if events:
                 # 继续排空所有历史分页，不能被较早的暂停或终态事件截断。
                 continue
             if task_status is None or task_status in {"completed", "failed", "cancelled", "waiting_confirmation"}:

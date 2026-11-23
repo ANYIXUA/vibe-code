@@ -131,7 +131,7 @@ export function createWebSocketTaskStream({
         onReady(message);
         return;
       }
-      if (message.type === "response_preview") {
+      if (message.type === "response_preview" || message.type === "finished_response_preview") {
         // Preview revisions are transient and must never move the durable replay cursor.
         if (message.task_id === taskId && message.preview) onResponsePreview(message);
         return;

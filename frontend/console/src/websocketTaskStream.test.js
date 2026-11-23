@@ -83,19 +83,22 @@ test("response previews use a separate callback without advancing the durable cu
   const harness = makeHarness({ onResponsePreview: (frame) => previews.push(frame) });
   const frame = { type: "response_preview", task_id: "task-1", sequence: 900,
     preview: { stream_id: "attempt-1", revision: 3, state: "generating", text: "真实内容" } };
+  const finishedFrame = { ...frame, type: "finished_response_preview",
+    preview: { ...frame.preview, revision: 4, state: "correcting" } };
   message(harness.sockets[0], frame);
   message(harness.sockets[0], { ...frame, task_id: "other-task" });
-  assert.deepEqual(previews, [frame]);
+  message(harness.sockets[0], finishedFrame);
+  assert.deepEqual(previews, [frame, finishedFrame]);
   assert.equal(harness.stream.getLastSequence(), 3);
   assert.deepEqual(harness.events, []);
   harness.sockets[0].emit("close", { code: 1006 });
   harness.scheduled[0].callback();
   assert.match(harness.sockets[1].url, /after_sequence=3$/);
   message(harness.sockets[0], frame);
-  assert.equal(previews.length, 1);
+  assert.equal(previews.length, 2);
   harness.stream.cancel();
   message(harness.sockets[1], frame);
-  assert.equal(previews.length, 1);
+  assert.equal(previews.length, 2);
 });
 
 test("retry history and reconnect project the current task outcome instead of an old failure", () => {

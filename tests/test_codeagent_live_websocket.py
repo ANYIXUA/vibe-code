@@ -69,3 +69,34 @@ def test_cancel_intent_suppresses_temporary_body(monkeypatch, make_test_runtime)
         asyncio.run(routes.stream_task_events_over_websocket(websocket, "task-1", "alice", "tenant-a", 0,
             factory, wait_for_activity=stop))
     assert not websocket.messages
+
+
+def test_reconnect_replays_finished_preview_after_cursor_and_before_stream_end(monkeypatch):
+    redis = MemoryRedis()
+    reporter = ResponsePreviewReporter(redis, task_id="task-1", execution_claim_id="claim-1",
+        tenant_id="tenant-a", owner_username="alice", turn=1, is_live=lambda: True,
+        emit_metadata=lambda *args: None)
+    for progress in (
+        {"event": "model_request_started", "model": "fixture"},
+        {"event": "model_content_delta", "delta": "first round draft"},
+        {"event": "model_response_received", "action": "finish"},
+    ):
+        reporter({**progress, "request_id": "stream-1"})
+    reporter.discard("correcting", retain=True)
+    reporter({"event": "model_request_started", "request_id": "stream-2", "model": "fixture"})
+    factory = _FakeSessionFactory([[_event(11, "completed")], []], statuses=["completed", "completed"])
+    monkeypatch.setattr(routes, "get_owned_task", lambda *args, **kwargs: SimpleNamespace(
+        id="task-1", status="completed", execution_claim_id="claim-1", cancel_requested_at=None))
+    monkeypatch.setattr(routes, "list_codeagent_task_events", lambda db, *args, **kwargs: list(db.events))
+    websocket = _RecordingWebSocket()
+
+    with bind_runtime(SimpleNamespace(settings=_settings(), redis_client=redis)):
+        asyncio.run(routes.stream_task_events_over_websocket(websocket, "task-1", "alice", "tenant-a", 10, factory))
+
+    assert [item["type"] for item in websocket.messages] == ["task_event", "finished_response_preview", "stream_end"]
+    record = websocket.messages[1]
+    assert record["preview"]["text"] == "first round draft"
+    assert record["preview"]["stream_id"] == "stream-1"
+    assert record["preview"]["state"] == "correcting"
+    assert "sequence" not in record
+    assert websocket.messages[-1]["last_sequence"] == 11

@@ -6,7 +6,7 @@ from app.core.runtime import bind_runtime, get_runtime
 from app.db.models import CodeAgentTaskEvent
 from app.services.codeagent_agent_runtime import AgentRuntime
 from app.services.codeagent_event_sink import DatabaseEventSink
-from app.services.codeagent_response_preview import read_response_preview
+from app.services.codeagent_response_preview import read_finished_response_previews, read_response_preview
 from app.services.codeagent_tool_gateway import ToolPolicyGateway
 from app.services.model_gateway import ModelAgentResponse, ModelGateway
 from test_codeagent_durable_execution import durable_task
@@ -83,6 +83,12 @@ def test_verifier_repair_discards_first_draft_before_next_request(durable_task):
     assert model.calls == 2
     assert states[0]["state"] == "correcting"
     assert states[0]["text"] == ""
+    previews = read_finished_response_previews(redis, task_id=task.id, execution_claim_id=request.execution_claim_id,
+        tenant_id=task.tenant_id, owner_username=task.requested_by)
+    assert [(item["stream_id"], item["state"], item["text"]) for item in previews] == [
+        ("repair-1", "correcting", "All tests passed."),
+        ("repair-2", "verified", "Checks have not been run."),
+    ]
     assert "All tests passed" not in task.final_report
     rejected = db.query(CodeAgentTaskEvent).filter_by(event="model_response_discarded").one()
     assert rejected.payload["stream_id"] == "repair-1"

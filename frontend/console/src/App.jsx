@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CallStatusDot, ConversationCallCards, callTone, isCallFinished, isCallRunning, latestRunningCall } from "./CallCards.jsx";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CallStatusDot, ConversationCallCards, ResponsePreview, callTone, isCallFinished, isCallRunning, latestRunningCall } from "./CallCards.jsx";
 import MarkdownAnswer from "./MarkdownAnswer.jsx";
 import { responseError } from "./apiErrors.js";
 import {
@@ -197,6 +197,7 @@ export default function App() {
   const [confirmationSubmitting, setConfirmationSubmitting] = useState(false);
   const [confirmationOutcome, setConfirmationOutcome] = useState("");
   const queryInput = useRef(null);
+  const searchLoginButton = useRef(null);
   const consoleShell = useRef(null);
   const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
@@ -223,8 +224,9 @@ export default function App() {
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
   const activeTaskId = activeTask?.task_id;
-  const responsePreview = responsePreviewState.taskId === activeTaskId && !FINISHED_TASK_STATUSES.has(activeTask?.status)
-    ? responsePreviewState.preview : null;
+  const selectedPreviewState = responsePreviewState.taskId === activeTaskId ? responsePreviewState : null;
+  const responsePreview = FINISHED_TASK_STATUSES.has(activeTask?.status) ? null : selectedPreviewState?.preview;
+  const finishedPreviews = selectedPreviewState?.finishedPreviews;
   // 将任务快照与事件历史统一投影为状态、时间线和确认信息。
   const taskPresentation = useMemo(
     () => createTaskPresentation({ events, task: activeTask, responsePreview }),
@@ -233,7 +235,6 @@ export default function App() {
   const { modelCalls, toolCalls } = taskPresentation;
   const finishedCallCount = modelCalls.filter(isCallFinished).length + toolCalls.filter(isCallFinished).length;
   const runningCall = latestRunningCall(modelCalls, toolCalls);
-  const executionTone = !activeTask ? "idle" : activeTask.status === "queued" ? "waiting" : taskPresentation.state.tone;
   const pendingConfirmation = taskPresentation.pendingConfirmation;
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
   const showConfirmation = pendingConfirmation && streamState.state === "waiting" && !confirmationOutcome;
@@ -280,7 +281,7 @@ export default function App() {
     }
     lastRunningCall.current = runningCall;
   }, [activeTaskId, activeTask?.status, customerReport?.text, responsePreview?.text, showConfirmation,
-    taskPresentation.activityMessage, modelCalls, toolCalls, runningCall]);
+    taskPresentation.activityMessage, modelCalls, toolCalls, runningCall, finishedPreviews]);
 
   function handleConversationScroll(event) {
     const following = isNearConversationBottom(event.currentTarget);
@@ -490,6 +491,12 @@ export default function App() {
     setRuntimeStatus(null);
     setRuntimeState({ text: "未加载", state: "idle" });
     setHighlightedStep("");
+  }
+
+  function openLoginWithDraft() {
+    if (guestConnecting.current) return;
+    handleLogout();
+    setQuery(query);
   }
 
   // 停止当前事件追踪，并重置任务输入与结果展示。
@@ -941,14 +948,7 @@ export default function App() {
         onLogin={handleLogout}
       />
       <header className="console-topbar">
-        <div className="console-brand-lockup">
-          <span aria-hidden="true">CA</span>
-          <div>
-            <h1>CodeAgent</h1>
-            <small>Enterprise Console</small>
-          </div>
-          <em>v2.0-workbench</em>
-        </div>
+        <ConsoleBrand />
         <nav className="mobile-chat-actions" aria-label="对话控制">
           <button type="button" className="text-button" aria-controls="session-sidebar"
             aria-expanded={mobileHistoryOpen} onClick={() => setMobileHistoryOpen((open) => !open)}>
@@ -962,20 +962,28 @@ export default function App() {
       <section className="agent-console-grid">
         <aside className="session-sidebar" data-mobile-open={mobileHistoryOpen}
           id="session-sidebar" aria-label="会话控制">
+          <ConsoleBrand />
           <button type="button" className="primary-action" disabled={composerBusy || confirmationSubmitting} onClick={resetTaskComposer}>
-            + 新建任务
+            <ConsoleIcon name="plus" /> 新建任务
           </button>
 
           <section className="sidebar-section">
             <div className="section-heading">
               <h2>历史对话</h2>
-              <button type="button" className="text-button" disabled={!auth.token || composerBusy}
+              <button type="button" className="history-refresh text-button" aria-label="刷新历史对话" title="刷新历史对话"
+                disabled={!auth.token || composerBusy}
                 onClick={() => loadServerTasks(auth.token).catch((error) => setComposerError(error.message))}>
-                刷新
+                <ConsoleIcon name="refresh" />
               </button>
             </div>
             <div className="recent-list">
-              {recentTasks.length === 0 ? <p className="muted">暂无历史对话</p> : null}
+              {recentTasks.length === 0 ? (
+                <div className="history-empty">
+                  <span className="history-empty-icon"><ConsoleIcon name="folder" size={20} /></span>
+                  <strong>暂无历史对话</strong>
+                  <p>您的新对话将在这里显示</p>
+                </div>
+              ) : null}
               {recentTasks.map((task) => (
                 <button
                   type="button"
@@ -992,20 +1000,39 @@ export default function App() {
             </div>
           </section>
 
-          <UserCluster auth={auth} roleSummary={roleSummary} onLogout={handleLogout} />
+          <UserCluster auth={auth} roleSummary={roleSummary} onLogin={openLoginWithDraft} onLogout={handleLogout}>
+            <div className="sidebar-agent">
+              <label className="sr-only" htmlFor="agent-select">选择 Agent Profile</label>
+              <select id="agent-select" value={agentName} title={activeAgent.description || "选择 Agent"}
+                onChange={(event) => setAgentName(event.target.value)}>
+                {agents.map((agent) => <option key={agent.name} value={agent.name}>{agent.name}</option>)}
+              </select>
+              <ConsoleIcon name="down" size={14} />
+            </div>
+          </UserCluster>
         </aside>
 
         <section className="conversation-panel" data-empty={isNewConversation} aria-labelledby="conversation-title">
           {isNewConversation ? (
             <div className="conversation-welcome">
               <span className="conversation-welcome-icon" aria-hidden="true">{">_"}</span>
-              <h2 id="conversation-title">你好，今天想一起解决什么？</h2>
-              <p>{canUpload ? "贴一段报错、上传日志，或说说你想实现的功能。" : "贴一段报错，或说说你想实现的功能。"}</p>
+              <h1 id="conversation-title">你好，今天想一起解决什么？</h1>
+              <p>贴一段报错，或说说你想实现的功能。</p>
+              {!hasAccount ? (
+                <div className="welcome-login">
+                  <span className="welcome-login-icon" aria-hidden="true">i</span>
+                  <span>使用联网检索需要先登录账号</span>
+                  <button type="button" ref={searchLoginButton} disabled={auth.state === "guest_connecting"}
+                    onClick={openLoginWithDraft}>
+                    去登录 <ConsoleIcon name="right" size={14} />
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <>
               <div className="conversation-heading" data-has-actions={finishedCallCount > 1}>
-                <h2 className="conversation-title" id="conversation-title">任务对话</h2>
+                <h1 className="conversation-title" id="conversation-title">任务对话</h1>
                 {finishedCallCount > 1 ? (
                   <button
                     type="button"
@@ -1029,8 +1056,8 @@ export default function App() {
                           modelCalls={modelCalls}
                           toolCalls={toolCalls}
                           collapseVersion={collapseCallsVersion}
-                          previewCallId={previewInCall ? responsePreview.stream_id : undefined}
-                          preview={previewInCall ? <ResponsePreview key={responsePreview.stream_id} preview={responsePreview} /> : null}
+                          livePreview={previewInCall ? responsePreview : null}
+                          finishedPreviews={finishedPreviews}
                         />
                       ) : null}
                       {report ? (
@@ -1049,7 +1076,7 @@ export default function App() {
                         />
                       ) : isActive && !FINISHED_TASK_STATUSES.has(turn.status) ? (
                         <>
-                          {responsePreview?.text && !previewInCall ? (
+                          {responsePreview?.text && !previewInCall && !finishedPreviews?.has(responsePreview.stream_id) ? (
                             <ResponsePreview key={responsePreview.stream_id} preview={responsePreview} />
                           ) : null}
                           {!responsePreview?.text && !taskPresentation.hasActiveCall ? (
@@ -1089,7 +1116,7 @@ export default function App() {
               enterKeyHint="send"
               value={query}
               readOnly={composerBusy}
-              placeholder={activeTask ? "在当前对话中追问…" : "告诉 CodeAgent 你想做什么…"}
+              placeholder={activeTask ? "在当前对话中追问…" : "告诉 CodeAgent 你想做什么..."}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleComposerKeyDown}
             />
@@ -1104,11 +1131,8 @@ export default function App() {
             {loginRequiredFor && !hasAccount ? (
               <div className="attachment-login-prompt" role="status">
                 <span>{loginRequiredFor === "web" ? "联网检索需要登录账号。" : "上传附件需要登录账号。"}</span>
-                <button type="button" className="text-button" onClick={() => {
-                  const unsentQuery = query;
-                  handleLogout();
-                  setQuery(unsentQuery);
-                }}>账号登录</button>
+                <button type="button" className="text-button" disabled={auth.state === "guest_connecting"}
+                  onClick={openLoginWithDraft}>账号登录</button>
               </div>
             ) : null}
             {pendingAttachment ? (
@@ -1156,29 +1180,21 @@ export default function App() {
                       <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                     </svg>
                   </button>
-              <button type="button" className="composer-web-toggle" aria-pressed={webSearch}
+              <button type="button" className="composer-web-toggle" role="switch" aria-checked={webSearch}
                 title={hasAccount ? "本轮查询公开网页" : "联网检索（登录后可用）"}
                 disabled={(hasAccount && !canSend) || composerBusy}
                 onClick={() => {
                   if (!hasAccount) {
-                    setLoginRequiredFor("web");
+                    if (searchLoginButton.current) searchLoginButton.current.focus();
+                    else setLoginRequiredFor("web");
                     return;
                   }
                   setWebSearch((enabled) => !enabled);
                   setComposerError("");
                 }}>
+                <span className="composer-switch-track" aria-hidden="true" />
                 联网检索
               </button>
-              <details className="agent-profile">
-                <summary title="选择 Agent Profile">{selectedAgentName(agentName)}</summary>
-                <div className="agent-profile-options">
-                  <label htmlFor="agent-select">Agent Profile</label>
-                  <select id="agent-select" value={agentName} onChange={(event) => setAgentName(event.target.value)}>
-                    {agents.map((agent) => <option key={agent.name} value={agent.name}>{agent.name}</option>)}
-                  </select>
-                  {activeAgent.description ? <p className="muted">{activeAgent.description}</p> : null}
-                </div>
-              </details>
               <button
                 type="submit"
                 className="composer-submit-button"
@@ -1187,7 +1203,7 @@ export default function App() {
                 title={canSend ? submitLabel : "当前任务结束后可继续追问"}
                 disabled={!auth.token || (!query.trim() && (webSearch || !pendingAttachment)) || Boolean(attachmentExpired) || !canSend || composerBusy}
               >
-                <span aria-hidden="true">→</span>
+                <ConsoleIcon name="send" size={21} />
               </button>
             </div>
           </form>
@@ -1211,11 +1227,10 @@ export default function App() {
             title={executionPanel.forcedClosed ? "窗口宽度达到 1280px 时可展开" : "展开 Agent Loop 执行记录"}
             onClick={executionPanel.toggle}
           >
-            <CallStatusDot tone={executionTone} />
             <span className="sr-only">Agent Loop 执行记录，{activeTask ? taskPresentation.state.label : "等待任务"}，</span>
-            <span>{taskPresentation.round ? `第${taskPresentation.round}轮` : "等待"}</span>
-            <span className="execution-rail-count"><span>模型</span><strong>{modelCalls.length}</strong></span>
-            <span className="execution-rail-count"><span>工具</span><strong>{toolCalls.length}</strong></span>
+            <span className="execution-rail-count" data-kind="queue"><span>等待</span> <strong>{activeTask?.status === "queued" ? 1 : 0}</strong></span>
+            <span className="execution-rail-count" data-kind="model"><span>模型</span> <strong>{modelCalls.length}</strong></span>
+            <span className="execution-rail-count" data-kind="tool"><span>工具</span> <strong>{toolCalls.length}</strong></span>
             <span className="execution-rail-chevron" aria-hidden="true"><span className="disclosure-chevron" /></span>
           </button>
           <div className="execution-content" id="execution-content" inert={executionPanel.expanded ? undefined : ""}>
@@ -1346,37 +1361,6 @@ function ToolCallList({ calls }) {
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-function ResponsePreview({ preview }) {
-  const viewport = useRef(null);
-  const previousBottom = useRef(0);
-  const followIfAtBottom = useCallback(() => {
-    const element = viewport.current;
-    const bottom = element.scrollHeight - element.clientHeight;
-    // Read the actual position against the old content height. A scroll event
-    // may still be queued when the next model frame is committed.
-    if (element.scrollTop >= previousBottom.current - 1) element.scrollTop = bottom;
-    previousBottom.current = bottom;
-  }, []);
-  useLayoutEffect(followIfAtBottom, [followIfAtBottom, preview.text]);
-  useLayoutEffect(() => {
-    const element = viewport.current;
-    const observer = new ResizeObserver(followIfAtBottom);
-    observer.observe(element);
-    observer.observe(element.firstElementChild);
-    return () => observer.disconnect();
-  }, [followIfAtBottom]);
-
-  return (
-    <section className="response-preview" aria-label="生成中的答复预览" aria-live="off">
-      <p className="response-preview-label">{preview.state === "received" ? "正在验证" : "正在生成"} · 答复预览</p>
-      <div className="response-preview-text" role="region" aria-label="答复预览正文" tabIndex={0} ref={viewport}>
-        <MarkdownAnswer text={preview.text} />
-      </div>
-      {preview.truncated ? <p className="response-preview-note">预览已达到显示上限，完整内容将在验证后交付。</p> : null}
     </section>
   );
 }
@@ -1715,16 +1699,53 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
   );
 }
 
-// 显示当前用户和角色，并提供退出入口。
-function UserCluster({ auth, roleSummary, onLogout }) {
+const CONSOLE_ICON_PATHS = {
+  down: "m6 9 6 6 6-6",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+  plus: "M12 5v14M5 12h14",
+  refresh: "M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m-5 0h5v5",
+  right: "m9 18 6-6-6-6",
+  send: "m21 3-6.5 18-4-7.5L3 9.5 21 3ZM21 3 10.5 13.5",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+};
+
+function ConsoleIcon({ name, size = 18 }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d={CONSOLE_ICON_PATHS[name]} />
+    </svg>
+  );
+}
+
+function ConsoleBrand() {
+  return (
+    <div className="console-brand-lockup">
+      <span className="console-brand-symbol" aria-hidden="true">CA</span>
+      <div className="console-brand-type">
+        <div><strong>CodeAgent</strong> <span className="console-version">v1.0.0</span></div>
+        <small>Enterprise Console</small>
+      </div>
+    </div>
+  );
+}
+
+function UserCluster({ auth, roleSummary, onLogin, onLogout, children }) {
   const accountSignedIn = auth.state === "signed_in" && auth.user?.role !== "demo";
   return (
     <section className="user-cluster" aria-label="当前用户">
-      <div>
-        <strong>{accountSignedIn ? auth.user.username : "访客"}</strong>
-        <span>{accountSignedIn ? roleSummary?.name || auth.user.role : auth.pill}</span>
+      <div className="user-identity">
+        <span className="user-avatar"><ConsoleIcon name="user" /></span>
+        <div className="user-meta">
+          <strong>{accountSignedIn ? auth.user.username : "访客"}</strong>
+          <span className="user-connection" data-connected={auth.state === "signed_in"}>
+            {accountSignedIn ? roleSummary?.name || auth.user.role : auth.pill}
+          </span>
+        </div>
       </div>
-      <button type="button" className="text-button" disabled={auth.state === "guest_connecting"} onClick={onLogout}>
+      {children}
+      <button type="button" className="account-action text-button" disabled={auth.state === "guest_connecting"}
+        onClick={accountSignedIn ? onLogout : onLogin}>
         {accountSignedIn ? "退出" : "账号登录"}
       </button>
     </section>

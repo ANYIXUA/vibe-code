@@ -9,7 +9,9 @@ from redis.exceptions import RedisError
 
 MAX_PREVIEW_BYTES = 32_000
 PREVIEW_TTL_SECONDS = 600
-_STATES = frozenset({"generating", "received", "correcting", "interrupted", "verified"})
+MAX_FINISHED_PREVIEWS = 16
+_FINISHED_STATES = frozenset({"correcting", "interrupted", "verified"})
+_STATES = _FINISHED_STATES | {"generating", "received"}
 
 
 def _key(task_id: str, execution_claim_id: str) -> str:
@@ -27,13 +29,37 @@ def read_response_preview(redis_client, *, task_id: str, execution_claim_id: str
         return None
     try:
         raw = redis_client.get(_key(task_id, execution_claim_id))
-        if not isinstance(raw, (str, bytes)) or len(raw) > MAX_PREVIEW_BYTES + 4096:
+    except (AttributeError, OSError, ValueError, TypeError, RedisError):
+        return None
+    return _decode_preview(raw, task_id=task_id, execution_claim_id=execution_claim_id,
+                           tenant_id=tenant_id, owner_username=owner_username)
+
+
+def read_finished_response_previews(redis_client, *, task_id: str, execution_claim_id: str,
+                                    tenant_id: str, owner_username: str) -> tuple[dict, ...]:
+    if not execution_claim_id:
+        return ()
+    try:
+        key = f"{_key(task_id, execution_claim_id)}:finished"
+        records = redis_client.lrange(key, 0, MAX_FINISHED_PREVIEWS - 1)
+    except (AttributeError, OSError, ValueError, TypeError, RedisError):
+        return ()
+    previews = []
+    for raw in records:
+        preview = _decode_preview(raw, task_id=task_id, execution_claim_id=execution_claim_id,
+                                  tenant_id=tenant_id, owner_username=owner_username)
+        if preview and preview["state"] in _FINISHED_STATES and preview["text"].strip():
+            previews.append(preview)
+    return tuple(previews)
+
+
+def _decode_preview(raw, **identity) -> dict | None:
+    try:
+        # JSON may represent each control byte as a six-character escape.
+        if not isinstance(raw, (str, bytes)) or len(raw) > MAX_PREVIEW_BYTES * 6 + 4096:
             return None
         record = json.loads(raw)
-        if not isinstance(record, dict) or any(record.get(key) != value for key, value in (
-            ("task_id", task_id), ("execution_claim_id", execution_claim_id),
-            ("tenant_id", tenant_id), ("owner_username", owner_username),
-        )):
+        if not isinstance(record, dict) or any(record.get(key) != value for key, value in identity.items()):
             return None
         preview = record.get("preview")
         if (not isinstance(preview, dict) or set(preview) != {
@@ -94,6 +120,26 @@ class ResponsePreviewReporter:
             **extra,
         })
 
+    def _retain_finished(self, text: str, state: str, *, truncated: bool = False) -> None:
+        if self.preview["state"] != "received" or not text.strip():
+            return
+        encoded = text.encode("utf-8", errors="replace")
+        finished = {
+            **self.preview, "state": state, "revision": self.preview["revision"] + 1,
+            "text": encoded[:MAX_PREVIEW_BYTES].decode("utf-8", errors="ignore"),
+            "truncated": truncated or len(encoded) > MAX_PREVIEW_BYTES,
+        }
+        record = json.dumps({**self.identity, "preview": finished}, ensure_ascii=False)
+        key = f"{_key(self.identity['task_id'], self.identity['execution_claim_id'])}:finished"
+        try:
+            with self.redis_client.pipeline(transaction=True) as pipe:
+                pipe.rpush(key, record)
+                pipe.ltrim(key, -MAX_FINISHED_PREVIEWS, -1)
+                pipe.expire(key, PREVIEW_TTL_SECONDS)
+                pipe.execute()
+        except (AttributeError, OSError, ValueError, TypeError, RedisError):
+            pass
+
     def __call__(self, update: Mapping[str, object]) -> bool:
         if not self.is_live():
             return False
@@ -148,14 +194,18 @@ class ResponsePreviewReporter:
                 self._publish()
         return True
 
-    def discard(self, state: str = "correcting") -> None:
+    def discard(self, state: str = "correcting", *, retain: bool = False) -> None:
         if self.preview is None or self.preview["state"] in {"correcting", "interrupted", "verified"}:
             return
-        self.preview.update(text="", state=state if state in _STATES else "interrupted")
+        state = state if state in _FINISHED_STATES else "interrupted"
+        if retain:
+            self._retain_finished(self.preview["text"], state, truncated=self.preview["truncated"])
+        self.preview.update(text="", state=state)
         self._metadata("model_response_discarded", state=self.preview["state"])
         self._publish()
 
-    def accept(self) -> None:
+    def accept(self, answer: str = "") -> None:
         if self.preview is not None:
+            self._retain_finished(answer, "verified")
             self.preview.update(text="", state="verified")
             self._publish()

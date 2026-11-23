@@ -442,16 +442,19 @@ def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound
     from app.api.routes import code_agent
     from app.core.runtime import bind_runtime
     from app.db.base import Base
+    from app.db.models import CodeAgentTask
     from app.services.codeagent_attachments import store_attachment
+    from app.services.codeagent_response_preview import read_finished_response_previews
     from app.services.model_gateway import ModelGateway
     from app.services.task_queue import CodeAgentQueueMessage
     from app.workers.codeagent_worker import process_queue_message
+    from test_codeagent_response_preview import MemoryRedis
 
     original = bound_test_runtime
     settings = original.settings.model_copy(update={"codeagent_attachment_root": str(tmp_path),
         "model_api_key": "fixture-key", "model_base_url": "https://fixture.invalid/v1", "model_max_retries": 0})
     model = ModelGateway(settings, session_factory=original.session_factory)
-    runtime = replace(original, settings=settings, model_gateway=model)
+    runtime = replace(original, settings=settings, model_gateway=model, redis_client=MemoryRedis())
     Base.metadata.create_all(runtime.engine)
     user = {"username": "alice", "role": "user", "tenant_id": "default", "permission_tags": ["public"]}
     draft = "通用建议：对同一文档的相邻块去重，并限制每个文档进入最终结果的块数。"
@@ -481,6 +484,11 @@ def test_attachment_citation_repair_receives_the_original_answer(tmp_path, bound
         assert len(calls) == 2
         assert "中文" in calls[0]["messages"][0]["content"]
         assert draft in final["final_answer"]
+        stored = db.get(CodeAgentTask, task["task_id"])
+        previews = read_finished_response_previews(runtime.redis_client, task_id=stored.id,
+            execution_claim_id=stored.execution_claim_id, tenant_id=stored.tenant_id, owner_username=stored.requested_by)
+        assert [preview["state"] for preview in previews] == ["verified"]
+        assert previews[0]["text"] == final["final_answer"]
 
 
 @pytest.fixture

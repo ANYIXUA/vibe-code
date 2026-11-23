@@ -425,6 +425,7 @@ class AgentRuntime:
         db = getattr(self.gateway, "db", None)
         binding = db.get(CodeAgentAttachmentTask, request.task_id) if isinstance(db, Session) else None
         self._attachment_run = bool(binding and (binding.state or {}).get("unified_agent"))
+        retain_rejected_preview = not (self._attachment_run or self.settings.codeagent_response_guard)
         self._attachment_model_error = None
         self._attachment_verification = None
         self._attachment_exposure = None
@@ -764,7 +765,7 @@ class AgentRuntime:
                 if self._attachment_run:
                     self._attachment_model_error = exc.as_payload()
                 if preview_reporter is not None:
-                    preview_reporter.discard("interrupted")
+                    preview_reporter.discard("interrupted", retain=retain_rejected_preview)
                 while preview_events:
                     yield preview_events.pop(0)
                 cancelled = self._cancel_at_safe_point(request)
@@ -998,7 +999,7 @@ class AgentRuntime:
                     if self._attachment_run:
                         self._attachment_verification = verification_payload
                     if preview_reporter is not None:
-                        preview_reporter.discard("correcting")
+                        preview_reporter.discard("correcting", retain=retain_rejected_preview)
                     while preview_events:
                         yield preview_events.pop(0)
                     decision_record['verification_rejected'] = True
@@ -1098,20 +1099,21 @@ class AgentRuntime:
                     final_answer += '\n\n' + ''.join(disclosures)
                 outcome = "partial" if partial_result else "direct" if verification.mode == "direct" else "verified"
                 decision_record["completion_outcome"] = outcome
-                if preview_reporter is not None:
-                    preview_reporter.accept()
                 self._execution_snapshot['dynamic_decisions'] = deepcopy(decisions)
+                terminal = self._dynamic_terminal(
+                    request, "completed" if self._attachment_run else "answer_generated", "completed", observations, decisions,
+                    final_answer=final_answer, reason_codes=decision.reason_codes,
+                    verification=verification_payload,
+                )
+                if preview_reporter is not None:
+                    result = terminal.payload["result"]
+                    preview_reporter.accept(result["final_report"] if result.get("response_validation_status", "passed") == "passed" else "")
                 if verification.mode != "direct":
                     yield self._event(
                         "verification_passed", "verifier",
                         "Existing evidence was checked with open items." if partial_result else "Completion verification passed.",
                         verification=verification_payload, partial_result=partial_result, turn=turn,
                     )
-                terminal = self._dynamic_terminal(
-                    request, "completed" if self._attachment_run else "answer_generated", "completed", observations, decisions,
-                    final_answer=final_answer, reason_codes=decision.reason_codes,
-                    verification=verification_payload,
-                )
                 if not self._attachment_run:
                     yield self._event(
                         "answer_generated",

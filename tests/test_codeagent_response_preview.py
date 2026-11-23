@@ -1,6 +1,7 @@
 """Transient previews are bounded, claim-scoped, and separate from execution facts."""
 import importlib
 import json
+from contextlib import nullcontext
 
 import pytest
 
@@ -9,6 +10,7 @@ class MemoryRedis:
     def __init__(self):
         self.values = {}
         self.writes = []
+        self.expirations = {}
 
     def setex(self, key, ttl, value):
         self.values[key] = value
@@ -16,6 +18,24 @@ class MemoryRedis:
 
     def get(self, key):
         return self.values.get(key)
+
+    def pipeline(self, *, transaction):
+        return nullcontext(self)
+
+    def rpush(self, key, value):
+        self.values.setdefault(key, []).append(value)
+
+    def ltrim(self, key, start, end):
+        self.values[key] = self.lrange(key, start, end)
+
+    def lrange(self, key, start, end):
+        return self.values.get(key, [])[start:None if end == -1 else end + 1]
+
+    def expire(self, key, ttl):
+        self.expirations[key] = ttl
+
+    def execute(self):
+        pass
 
 
 IDENTITY = dict(task_id="task-1", tenant_id="tenant-a", owner_username="alice", execution_claim_id="claim-1")
@@ -113,6 +133,23 @@ def test_accept_clears_temporary_body():
     preview = module.read_response_preview(redis, **IDENTITY)
     assert preview["state"] == "verified"
     assert preview["text"] == ""
+
+
+def test_finished_previews_are_bounded_and_scoped_to_the_task_claim():
+    module, redis, _, _, _ = setup_reporter()
+    for index in range(18):
+        _, _, reporter, _, _ = setup_reporter(redis=redis)
+        request_id = f"stream-{index}"
+        reporter({"event": "model_request_started", "request_id": request_id, "model": "fixture-model"})
+        reporter({"event": "model_response_received", "request_id": request_id, "action": "finish"})
+        reporter.accept(f"{index}:" + "草稿\n" * 9000)
+
+    previews = module.read_finished_response_previews(redis, **IDENTITY)
+    assert [item["stream_id"] for item in previews] == [f"stream-{index}" for index in range(2, 18)]
+    assert all(item["truncated"] and len(item["text"].encode()) <= module.MAX_PREVIEW_BYTES for item in previews)
+    assert list(redis.expirations.values()) == [module.PREVIEW_TTL_SECONDS]
+    assert module.read_finished_response_previews(redis, **{**IDENTITY, "owner_username": "bob"}) == ()
+    assert module.read_finished_response_previews(redis, **{**IDENTITY, "execution_claim_id": "claim-2"}) == ()
 
 
 def test_timeout_records_one_body_free_error_and_retires_the_preview():

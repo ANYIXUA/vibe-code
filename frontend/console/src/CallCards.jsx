@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import MarkdownAnswer from "./MarkdownAnswer.jsx";
 
 const RUNNING_STATUSES = new Set(["running", "waiting", "responding", "streaming"]);
@@ -33,7 +33,7 @@ export function CallStatusDot({ tone }) {
   return <span className="call-status-dot" data-tone={tone} aria-hidden="true" />;
 }
 
-export function ConversationCallCards({ modelCalls, toolCalls, collapseVersion, previewCallId, preview }) {
+export function ConversationCallCards({ modelCalls, toolCalls, collapseVersion, livePreview, finishedPreviews }) {
   return (
     <div className="agent-activity call-previews">
       <CallCardGroup
@@ -41,15 +41,15 @@ export function ConversationCallCards({ modelCalls, toolCalls, collapseVersion, 
         title="模型调用"
         calls={modelCalls}
         collapseVersion={collapseVersion}
-        previewCallId={previewCallId}
-        preview={preview}
+        livePreview={livePreview}
+        finishedPreviews={finishedPreviews}
       />
       <CallCardGroup kind="tool" title="工具调用" calls={toolCalls} collapseVersion={collapseVersion} />
     </div>
   );
 }
 
-function CallCardGroup({ kind, title, calls, collapseVersion, previewCallId, preview }) {
+function CallCardGroup({ kind, title, calls, collapseVersion, livePreview, finishedPreviews }) {
   if (!calls.length) return null;
   return (
     <section className="call-preview-group" aria-label={`${title}预览`}>
@@ -61,7 +61,7 @@ function CallCardGroup({ kind, title, calls, collapseVersion, previewCallId, pre
             kind={kind}
             call={call}
             collapseVersion={collapseVersion}
-            preview={call.id === previewCallId ? preview : null}
+            preview={finishedPreviews?.get(call.id) ?? (call.id === livePreview?.stream_id ? livePreview : null)}
           />
         ))}
       </ol>
@@ -127,11 +127,53 @@ function CallCard({ kind, call, collapseVersion, preview }) {
             onClick={(event) => event.stopPropagation()}
           >
             {call.summary ? <MarkdownAnswer text={call.summary} /> : <p>{details || call.statusLabel}</p>}
-            {preview}
+            {preview ? <ResponsePreview preview={preview} /> : null}
           </div>
         </div>
       </div>
     </li>
+  );
+}
+
+const PREVIEW_LABELS = {
+  generating: "正在生成 · 答复预览",
+  received: "正在验证 · 答复预览",
+  correcting: "未通过校验 · 答复预览",
+  interrupted: "未采纳 · 答复预览",
+  verified: "答复预览",
+};
+
+export function ResponsePreview({ preview }) {
+  const viewport = useRef(null);
+  const previousBottom = useRef(0);
+  const live = preview.state === "generating" || preview.state === "received";
+  const followIfAtBottom = useCallback(() => {
+    const element = viewport.current;
+    const bottom = element.scrollHeight - element.clientHeight;
+    // A scroll event may still be queued when the next model frame is committed.
+    if (element.scrollTop >= previousBottom.current - 1) element.scrollTop = bottom;
+    previousBottom.current = bottom;
+  }, []);
+  useLayoutEffect(() => {
+    if (live) followIfAtBottom();
+  }, [live, followIfAtBottom, preview.text]);
+  useLayoutEffect(() => {
+    if (!live) return;
+    const element = viewport.current;
+    const observer = new ResizeObserver(followIfAtBottom);
+    observer.observe(element);
+    observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, [live, followIfAtBottom]);
+
+  return (
+    <section className="response-preview" aria-label={PREVIEW_LABELS[preview.state]} aria-live="off">
+      <p className="response-preview-label">{PREVIEW_LABELS[preview.state]}</p>
+      <div className="response-preview-text" role="region" aria-label="答复预览正文" tabIndex={0} ref={viewport}>
+        <MarkdownAnswer text={preview.text} />
+      </div>
+      {preview.truncated ? <p className="response-preview-note">预览已达到显示上限。</p> : null}
+    </section>
   );
 }
 
