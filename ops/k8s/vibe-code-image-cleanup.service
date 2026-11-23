@@ -1,0 +1,13 @@
+[Unit]
+Description=Retire old local vibe-code images
+After=network-online.target docker.service containerd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=KUBECONFIG=/etc/kubernetes/admin.conf
+EnvironmentFile=-/etc/default/vibe-code-image-cleanup
+StateDirectory=vibe-code-release
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/lib/vibe-code/release_images.py cleanup

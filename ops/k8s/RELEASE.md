@@ -212,6 +212,17 @@ kubectl exec -n "$NS" postgres-0 -- \
 
 ## 6. Worker → API 滚动更新
 
+首次启用旧镜像清理时，在 `k8s-master` 从本仓库安装发布脚本和定时任务。脚本需要 Python 3.9+、`kubectl`、`docker`、`ctr` 和 `crictl`。
+
+```bash
+sudo install -D -m 0644 ops/k8s/release_images.py /usr/local/lib/vibe-code/release_images.py
+sudo install -m 0644 ops/k8s/vibe-code-image-cleanup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now vibe-code-image-cleanup.timer
+```
+
+定时任务默认读取 `/etc/kubernetes/admin.conf`。如果集群配置文件在其他位置，在 `/etc/default/vibe-code-image-cleanup` 中设置 `KUBECONFIG`，并在下方发布命令使用同一路径。该配置需要能读取全命名空间的工作负载。
+
 保存当前 Deployment 定义作为发布记录：
 
 ```bash
@@ -221,17 +232,21 @@ kubectl get deployment vibe-code-api vibe-code-worker -n "$NS" -o yaml \
   > "$HOME/vibe-code-backups/deploy-before-$SHORT_SHA-$STAMP.yaml"
 ```
 
-先发布两个 Worker，等待 Ready；再发布 API：
+通过宿主机脚本发布。脚本先更新 Worker，再更新 API。两个滚动更新结束并通过 API 就绪检查后，才登记本次替换下来的镜像。
 
 ```bash
-kubectl set image deployment/vibe-code-worker worker="$NEW_IMAGE" -n "$NS"
-kubectl rollout status deployment/vibe-code-worker -n "$NS" --timeout=300s
-
-kubectl set image deployment/vibe-code-api api="$NEW_IMAGE" -n "$NS"
-kubectl rollout status deployment/vibe-code-api -n "$NS" --timeout=300s
+sudo env KUBECONFIG=/etc/kubernetes/admin.conf \
+  /usr/bin/python3 /usr/local/lib/vibe-code/release_images.py deploy "$NEW_IMAGE"
 ```
 
-上面容器名 `worker`、`api` 是当前环境的已验证名称。每一步均以 `rollout status` 成功为继续条件。普通版本发布期间，Nginx **不需要**重启或重新加载。
+旧镜像默认在发布成功 **24 小时后**进入清理范围，单次发布可用 `--retention-hours 48` 调整。定时任务每 5 分钟检查一次，主机重启后会补查到期记录。它逐个检查 Docker 和 containerd 的 `k8s.io` 命名空间，只删除本次发布实际替换的 `vibe-code:sha-…` 本地镜像。运行中的容器和工作负载仍引用的版本会保留，清理失败会在下次检查时重试。GitHub 镜像和 Kubernetes 回滚记录会保留。
+
+```bash
+systemctl list-timers vibe-code-image-cleanup.timer
+sudo journalctl -u vibe-code-image-cleanup.service -n 50
+```
+
+普通版本发布期间，Nginx **不需要**重启或重新加载。
 
 ## 7. 发布验收
 
@@ -262,14 +277,18 @@ http://192.168.130.128:8080/console/
 
 ## 8. 回滚与发布记录
 
-可用 `kubectl rollout history` 查看 Deployment 版本；纯应用变更且数据库兼容时，可回滚到上一版：
+可用 `kubectl rollout history` 查看 Deployment 版本。纯应用变更且数据库兼容时，确认目标镜像仍可用。如果本地已清理，先用第 4 节的流程从 GHCR 拉取并重新导入。使用同一把发布锁执行回滚：
 
 ```bash
 kubectl rollout history deployment/vibe-code-api -n "$NS"
 kubectl rollout history deployment/vibe-code-worker -n "$NS"
 
-kubectl rollout undo deployment/vibe-code-api -n "$NS"
-kubectl rollout undo deployment/vibe-code-worker -n "$NS"
+sudo env KUBECONFIG=/etc/kubernetes/admin.conf flock /var/lib/vibe-code-release/release.lock \
+  bash -c 'set -e
+    kubectl rollout undo deployment/vibe-code-api -n vibe-code
+    kubectl rollout undo deployment/vibe-code-worker -n vibe-code
+    kubectl rollout status deployment/vibe-code-api -n vibe-code --timeout=300s
+    kubectl rollout status deployment/vibe-code-worker -n vibe-code --timeout=300s'
 ```
 
 **回滚 Deployment 不会回滚 PostgreSQL 数据和 Alembic Schema。** 数据库已变化时，先确认旧应用与新 Schema 兼容，禁止未经评估直接执行 `alembic downgrade`。
