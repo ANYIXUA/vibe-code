@@ -1737,7 +1737,8 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
               </button>
             </footer>
           </div>
-          <p className="entry-v2-footnote">仅限授权用户使用 · 请勿共享登录凭据</p>
+          <p className="entry-v2-footnote entry-v2-footnote-desktop">仅限内部研发环境使用 · 请勿在非授权网络登录</p>
+          <p className="entry-v2-footnote entry-v2-footnote-mobile">仅限授权用户使用 · 请勿共享登录凭据</p>
         </div>
       </section>
     </main>
