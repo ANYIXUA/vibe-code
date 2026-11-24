@@ -47,7 +47,8 @@ def test_console_exposes_real_troubleshooting_workbench() -> None:
     assert "生产补齐模拟" not in app_source
     assert "SANDBOX_CONTROLS" not in app_source
     assert "autoStartTaskStream" in app_source
-    assert "DeepResearch 证据" in app_source
+    assert "researchEvidence" in app_source
+    assert "research_evidence" in app_source
     assert "RBAC" in app_source
     assert "Agent Profile" in app_source
     assert "/api/v1/code-agent/agents" in app_source
