@@ -1621,73 +1621,123 @@ function TechnicalDetails({ title, data }) {
   );
 }
 
-// 展示登录表单、服务健康状态与登录错误。
+// 使用独立登录视觉设计，保留原有认证、访客和服务状态逻辑。
 function LoginScreen({ credentials, auth, health, output, onChangeCredentials, onSubmit, onRefreshHealth, onContinueGuest }) {
+  const [showPassword, setShowPassword] = useState(false);
   const signingIn = auth.state === "signing_in";
   const loginError = auth.state === "error" ? output.error || "登录失败，请检查账号密码或后端状态。" : "";
+  const healthState = health.state === "ok" ? "ok" : health.state === "error" ? "error" : "checking";
+  const healthText = healthState === "ok" ? "服务正常" : healthState === "error" ? "服务异常" : "检测中";
 
   return (
-    <main className="login-shell">
-      <section className="login-brand-panel">
-        <div className="login-brand">
-          <span>CA</span>
-          <strong>CodeAgent</strong>
-        </div>
-        <div className="login-copy">
-          <p className="eyebrow">CodeAgent Workbench</p>
-          <h1>登录研发排障工作台</h1>
-          <p>进入后再提交真实 CodeAgent 任务、追踪 WebSocket 事件，并按 RBAC 角色加载可用工具。</p>
-        </div>
-        <div className="login-proof-strip" aria-label="控制台能力边界">
-          <span>RBAC</span>
-          <span>WebSocket</span>
-          <span>Task Queue</span>
-          <span>DeepResearch 证据</span>
-        </div>
-      </section>
-
-      <section className="login-card" aria-labelledby="login-title">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Secure Entry</p>
-            <h2 id="login-title">账号登录</h2>
+    <main className="entry-v2">
+      <aside className="entry-v2-brand" aria-label="CodeAgent 工作台介绍">
+        <div className="entry-v2-glow entry-v2-glow-top" aria-hidden="true" />
+        <div className="entry-v2-glow entry-v2-glow-bottom" aria-hidden="true" />
+        <div className="entry-v2-brand-content">
+          <div className="entry-v2-logo">
+            <span className="entry-v2-logo-mark" aria-hidden="true">CA</span>
+            <span className="entry-v2-logo-name">CodeAgent</span>
           </div>
-          <span className={`status ${health.state}`}>{health.text}</span>
+          <div className="entry-v2-intro">
+            <p className="entry-v2-eyebrow">CodeAgent Workbench</p>
+            <h1>登录研发排障<br />工作台</h1>
+            <p className="entry-v2-description">
+              进入后可提交真实 CodeAgent 任务、追踪 WebSocket 事件，并按 RBAC 角色加载可用工具。
+            </p>
+          </div>
         </div>
+        <div className="entry-v2-tags" aria-label="工作台能力">
+          {["RBAC", "WebSocket", "Task Queue", "DeepResearch 证据"].map((feature) => (
+            <span key={feature}>{feature}</span>
+          ))}
+        </div>
+      </aside>
 
-        <form className="login-form" onSubmit={onSubmit}>
-          <label htmlFor="username">用户名</label>
-          <input
-            id="username"
-            value={credentials.username}
-            autoComplete="username"
-            onChange={(event) => onChangeCredentials({ ...credentials, username: event.target.value })}
-          />
+      <section className="entry-v2-auth" aria-labelledby="login-title">
+        <div className="entry-v2-panel">
+          <div className="entry-v2-mobile-logo" aria-hidden="true">
+            <span className="entry-v2-logo-mark">CA</span>
+            <strong>CodeAgent</strong>
+          </div>
+          <div className="entry-v2-card">
+            <header className="entry-v2-card-head">
+              <div>
+                <p className="entry-v2-secure-label">Secure Entry</p>
+                <h2 id="login-title">账号登录</h2>
+              </div>
+              <div className={`entry-v2-health entry-v2-health-${healthState}`} role="status" aria-live="polite">
+                <span className="entry-v2-health-dot" aria-hidden="true" />
+                <span>{healthText}</span>
+              </div>
+            </header>
 
-          <label htmlFor="password">密码</label>
-          <input
-            id="password"
-            type="password"
-            value={credentials.password}
-            autoComplete="current-password"
-            onChange={(event) => onChangeCredentials({ ...credentials, password: event.target.value })}
-          />
+            <form className="entry-v2-form" onSubmit={onSubmit}>
+              <div className="entry-v2-field">
+                <label htmlFor="username">用户名</label>
+                <input id="username" name="username" type="text" value={credentials.username}
+                  autoComplete="username" placeholder="请输入用户名" required
+                  onChange={(event) => onChangeCredentials({ ...credentials, username: event.target.value })} />
+              </div>
+              <div className="entry-v2-field">
+                <label htmlFor="password">密码</label>
+                <div className="entry-v2-password-wrap">
+                  <input id="password" name="password" type={showPassword ? "text" : "password"}
+                    value={credentials.password} autoComplete="current-password"
+                    placeholder="请输入密码" required
+                    onChange={(event) => onChangeCredentials({ ...credentials, password: event.target.value })} />
+                  <button className="entry-v2-password-toggle" type="button" disabled={signingIn}
+                    aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((current) => !current)}>
+                    {showPassword ? (
+                      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m3 3 18 18" />
+                        <path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c4.5 0 8.3 2.9 9.5 7a10.9 10.9 0 0 1-4.2 5.3" />
+                        <path d="M6.6 6.6A10.9 10.9 0 0 0 2.5 12c1.2 4.1 5 7 9.5 7 1 0 2-.1 2.9-.4" />
+                        <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                      </svg>
+                    ) : (
+                      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2.5 12C3.7 7.9 7.5 5 12 5s8.3 2.9 9.5 7c-1.2 4.1-5 7-9.5 7s-8.3-2.9-9.5-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
 
-          <button type="submit" disabled={signingIn}>
-            {signingIn ? "登录中" : "登录并加载权限"}
-          </button>
-        </form>
+              {loginError ? <div className="entry-v2-error" role="alert">{loginError}</div> : null}
+              <button className="entry-v2-submit" type="submit" disabled={signingIn}>
+                {signingIn ? "正在登录…" : "登录并加载权限"}
+              </button>
+            </form>
 
-        {loginError ? <div className="login-error">{loginError}</div> : null}
-        {onContinueGuest ? (
-          <button type="button" className="text-button" disabled={signingIn} onClick={onContinueGuest}>继续以访客身份使用</button>
-        ) : null}
+            {onContinueGuest ? (
+              <button type="button" className="entry-v2-guest" disabled={signingIn} onClick={onContinueGuest}>
+                继续以访客身份使用
+              </button>
+            ) : null}
 
-        <div className="login-status-row">
-          <span className={`pill ${auth.state === "error" ? "danger" : ""}`}>{auth.pill}</span>
-          <button type="button" className="text-button" onClick={onRefreshHealth}>
-            刷新服务状态
-          </button>
+            <footer className="entry-v2-card-foot">
+              <span className={`entry-v2-auth-pill${auth.state === "error" ? " entry-v2-auth-pill-error" : ""}`}>
+                {auth.pill}
+              </span>
+              <button className="entry-v2-refresh" type="button" onClick={onRefreshHealth}>
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 11a8 8 0 0 0-14-5L3 9" />
+                  <path d="M3 4v5h5" />
+                  <path d="M4 13a8 8 0 0 0 14 5l3-3" />
+                  <path d="M21 20v-5h-5" />
+                </svg>
+                刷新服务状态
+              </button>
+            </footer>
+          </div>
+          <p className="entry-v2-footnote">仅限授权用户使用 · 请勿共享登录凭据</p>
         </div>
       </section>
     </main>
