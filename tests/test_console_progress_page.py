@@ -20,7 +20,8 @@ def test_main_console_is_real_workbench_not_sandbox() -> None:
     source = (CONSOLE_DIR / "src" / "App.jsx").read_text(encoding="utf-8")
     stream_source = (CONSOLE_DIR / "src" / "websocketTaskStream.js").read_text(encoding="utf-8")
 
-    assert "登录研发排障工作台" in source
+    assert "账号登录" in source
+    assert "function LoginScreen" in source
     assert "SANDBOX_CONTROLS" not in source
     assert "生产补齐模拟" not in source
     assert "模拟 RAG 改进" not in source
@@ -83,11 +84,19 @@ def test_console_uses_dedicated_login_screen() -> None:
 
     assert "function LoginScreen" in app_source
     assert "auth.state !== \"signed_in\"" in app_source
-    assert "login-shell" in app_source
-    assert "login-card" in app_source
-    assert "onLogout" in app_source
-    assert ".login-shell" in style_source
-    assert ".login-card" in style_source
+    login_styles = (CONSOLE_DIR / "src" / "login-v2.css").read_text(encoding="utf-8")
+    assert 'className="entry-v2"' in app_source
+    assert 'className="entry-v2-card"' in app_source
+    assert 'className="entry-v2-card-foot"' in app_source
+    assert 'className="entry-v2-auth-pill' in app_source
+    assert 'className="entry-v2-refresh"' in app_source
+    assert 'onLogout' in app_source
+    assert ".entry-v2-card{" in login_styles
+    assert ".entry-v2-card-foot{" in login_styles
+    assert "white-space:nowrap" in login_styles
+    assert "width:auto" in login_styles
+    assert "onRefreshHealth" in app_source
+    assert "onContinueGuest" in app_source
     assert app_source.count('id="username"') == 1
     assert app_source.count('id="password"') == 1
 
