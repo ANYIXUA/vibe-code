@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import MarkdownAnswer from "./MarkdownAnswer.jsx";
+import { RUNNING_STATUSES, describeCall, isCallExpanded, isCallRunning, isCallFinished } from "./callCardExpansion.js";
+export { isCallRunning, isCallFinished } from "./callCardExpansion.js";
 
-const RUNNING_STATUSES = new Set(["running", "waiting", "responding", "streaming"]);
 const SUCCESS_STATUSES = new Set(["succeeded", "tool_requested"]);
 const FAILED_STATUSES = new Set(["failed", "timeout", "permission_denied", "invalid_arguments"]);
-
-export function isCallRunning(call) {
-  return RUNNING_STATUSES.has(call.status);
-}
-
-export function isCallFinished(call) {
-  return !isCallRunning(call) && call.status !== "waiting_confirmation";
-}
 
 export function callTone(status) {
   if (RUNNING_STATUSES.has(status)) return "running";
@@ -33,23 +26,25 @@ export function CallStatusDot({ tone }) {
   return <span className="call-status-dot" data-tone={tone} aria-hidden="true" />;
 }
 
-export function ConversationCallCards({ modelCalls, toolCalls, collapseVersion, livePreview, finishedPreviews }) {
+export function ConversationCallCards({ modelCalls, toolCalls, expansionOverrides, onToggleCall, livePreview, finishedPreviews }) {
   return (
     <div className="agent-activity call-previews">
       <CallCardGroup
         kind="model"
         title="模型调用"
         calls={modelCalls}
-        collapseVersion={collapseVersion}
+        expansionOverrides={expansionOverrides}
+        onToggleCall={onToggleCall}
         livePreview={livePreview}
         finishedPreviews={finishedPreviews}
       />
-      <CallCardGroup kind="tool" title="工具调用" calls={toolCalls} collapseVersion={collapseVersion} />
+      <CallCardGroup kind="tool" title="工具调用" calls={toolCalls}
+        expansionOverrides={expansionOverrides} onToggleCall={onToggleCall} />
     </div>
   );
 }
 
-function CallCardGroup({ kind, title, calls, collapseVersion, livePreview, finishedPreviews }) {
+function CallCardGroup({ kind, title, calls, expansionOverrides, onToggleCall, livePreview, finishedPreviews }) {
   if (!calls.length) return null;
   return (
     <section className="call-preview-group" aria-label={`${title}预览`}>
@@ -60,7 +55,8 @@ function CallCardGroup({ kind, title, calls, collapseVersion, livePreview, finis
             key={call.id}
             kind={kind}
             call={call}
-            collapseVersion={collapseVersion}
+            expansionOverrides={expansionOverrides}
+            onToggleCall={onToggleCall}
             preview={finishedPreviews?.get(call.id) ?? (call.id === livePreview?.stream_id ? livePreview : null)}
           />
         ))}
@@ -69,16 +65,13 @@ function CallCardGroup({ kind, title, calls, collapseVersion, livePreview, finis
   );
 }
 
-function CallCard({ kind, call, collapseVersion, preview }) {
+function CallCard({ kind, call, expansionOverrides, onToggleCall, preview }) {
   const bodyId = useId();
   const header = useRef(null);
   const body = useRef(null);
-  const [override, setOverride] = useState(null);
   const running = isCallRunning(call);
-  const finished = isCallFinished(call);
-  const phase = running ? "running" : finished ? "finished" : "pending";
-  const hasOverride = override?.phase === phase && (!finished || override.version === collapseVersion);
-  const expanded = hasOverride ? override.expanded : running;
+  const descriptor = describeCall(kind, call);
+  const expanded = isCallExpanded(expansionOverrides, descriptor);
   const name = kind === "model" ? call.model || "模型" : call.toolName;
   const startedAt = Date.parse(call.startedAt);
   const elapsed = useCallElapsed(startedAt, running, call.elapsedMs);
@@ -105,7 +98,7 @@ function CallCard({ kind, call, collapseVersion, preview }) {
         ref={header}
         aria-expanded={expanded}
         aria-controls={bodyId}
-        onClick={() => setOverride({ phase, expanded: !expanded, version: collapseVersion })}
+        onClick={() => onToggleCall(descriptor)}
       >
         <CallStatusDot tone={callTone(call.status)} />
         <code className="call-card-name" title={name}>{name}</code>
