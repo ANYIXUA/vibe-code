@@ -1631,28 +1631,6 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
 
   return (
     <main className="entry-v2">
-      <aside className="entry-v2-brand" aria-label="CodeAgent 工作台介绍">
-        <div className="entry-v2-glow entry-v2-glow-top" aria-hidden="true" />
-        <div className="entry-v2-glow entry-v2-glow-bottom" aria-hidden="true" />
-        <div className="entry-v2-brand-content">
-          <div className="entry-v2-logo">
-            <span className="entry-v2-logo-mark" aria-hidden="true">CA</span>
-            <span className="entry-v2-logo-name">CodeAgent</span>
-          </div>
-          <div className="entry-v2-intro">
-            <p className="entry-v2-eyebrow">CodeAgent Workbench</p>
-            <h1>登录研发排障<br />工作台</h1>
-            <p className="entry-v2-description">
-              进入后可提交真实 CodeAgent 任务、追踪 WebSocket 事件，并按 RBAC 角色加载可用工具。
-            </p>
-          </div>
-        </div>
-        <div className="entry-v2-tags" aria-label="工作台能力">
-          {["RBAC", "WebSocket", "Task Queue", "DeepResearch 证据"].map((feature) => (
-            <span key={feature}>{feature}</span>
-          ))}
-        </div>
-      </aside>
 
       <section className="entry-v2-auth" aria-labelledby="login-title">
         <div className="entry-v2-panel">
