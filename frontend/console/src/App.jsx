@@ -177,7 +177,6 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [responsePreviewState, setResponsePreviewState] = useState(() => createResponsePreviewState());
   const [followingLatest, setFollowingLatest] = useState(true);
-  const [collapseCallsVersion, setCollapseCallsVersion] = useState(0);
   const [output, setOutput] = useState({});
   const [activeTask, setActiveTask] = useState(null);
   const [previousTurns, setPreviousTurns] = useState([]);
@@ -233,7 +232,6 @@ export default function App() {
     [activeTask, events, responsePreview],
   );
   const { modelCalls, toolCalls } = taskPresentation;
-  const finishedCallCount = modelCalls.filter(isCallFinished).length + toolCalls.filter(isCallFinished).length;
   const runningCall = latestRunningCall(modelCalls, toolCalls);
   const pendingConfirmation = taskPresentation.pendingConfirmation;
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
@@ -1031,18 +1029,8 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div className="conversation-heading" data-has-actions={finishedCallCount > 1}>
+              <div className="conversation-heading" data-has-actions="false">
                 <h1 className="conversation-title" id="conversation-title">任务对话</h1>
-                {finishedCallCount > 1 ? (
-                  <button
-                    type="button"
-                    className="text-button conversation-collapse-calls"
-                    aria-controls="conversation-messages"
-                    onClick={() => setCollapseCallsVersion((version) => version + 1)}
-                  >
-                    折叠全部已完成
-                  </button>
-                ) : null}
               </div>
               <div className="conversation-scroll-area">
               <div className="conversation-messages" id="conversation-messages" ref={conversationMessages} onScroll={handleConversationScroll} role="region" aria-label="对话消息" tabIndex={0}>
@@ -1055,7 +1043,7 @@ export default function App() {
                         <ConversationCallCards
                           modelCalls={modelCalls}
                           toolCalls={toolCalls}
-                          collapseVersion={collapseCallsVersion}
+                          collapseVersion={0}
                           livePreview={previewInCall ? responsePreview : null}
                           finishedPreviews={finishedPreviews}
                         />
