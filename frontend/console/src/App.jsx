@@ -10,6 +10,7 @@ import {
 import { createWebSocketTaskStream } from "./websocketTaskStream.js";
 import { createResponsePreviewState, reduceResponsePreview, isNearConversationBottom } from "./responsePreview.js";
 import { useExecutionPanel } from "./useExecutionPanel.js";
+import { collapseAllCallCards, describeCall, isCallExpanded, toggleCallCard } from "./callCardExpansion.js";
 
 const GUEST_TOKEN_KEY = "codeagent.guestToken";
 const SESSION_EXPIRED_MESSAGE = "当前登录已失效，请重新登录。";
@@ -177,7 +178,7 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [responsePreviewState, setResponsePreviewState] = useState(() => createResponsePreviewState());
   const [followingLatest, setFollowingLatest] = useState(true);
-  const [collapseCallsVersion, setCollapseCallsVersion] = useState(0);
+  const [callExpansion, setCallExpansion] = useState({ taskId: null, overrides: {} });
   const [output, setOutput] = useState({});
   const [activeTask, setActiveTask] = useState(null);
   const [previousTurns, setPreviousTurns] = useState([]);
@@ -224,6 +225,7 @@ export default function App() {
   const researchEvidence = finalResult.research_evidence || [];
   const toolResults = finalResult.tool_results || [];
   const activeTaskId = activeTask?.task_id;
+  const expansionOverrides = callExpansion.taskId === activeTaskId ? callExpansion.overrides : {};
   const selectedPreviewState = responsePreviewState.taskId === activeTaskId ? responsePreviewState : null;
   const responsePreview = FINISHED_TASK_STATUSES.has(activeTask?.status) ? null : selectedPreviewState?.preview;
   const finishedPreviews = selectedPreviewState?.finishedPreviews;
@@ -233,7 +235,12 @@ export default function App() {
     [activeTask, events, responsePreview],
   );
   const { modelCalls, toolCalls } = taskPresentation;
-  const finishedCallCount = modelCalls.filter(isCallFinished).length + toolCalls.filter(isCallFinished).length;
+  const callDescriptors = [
+    ...modelCalls.map((call) => describeCall("model", call)),
+    ...toolCalls.map((call) => describeCall("tool", call)),
+  ];
+  const hasCallCards = callDescriptors.length > 0;
+  const hasExpandedCall = callDescriptors.some((descriptor) => isCallExpanded(expansionOverrides, descriptor));
   const runningCall = latestRunningCall(modelCalls, toolCalls);
   const pendingConfirmation = taskPresentation.pendingConfirmation;
   const customerReport = createCustomerReport({ task: activeTask, result: completedEvent?.result ?? completedEvent });
@@ -250,6 +257,20 @@ export default function App() {
   const submitLabel = activeTask ? "发送追问" : "发送消息";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const isNewConversation = conversationTurns.length === 0;
+
+  function handleCallToggle(descriptor) {
+    setCallExpansion((current) => ({
+      taskId: activeTaskId,
+      overrides: toggleCallCard(current.taskId === activeTaskId ? current.overrides : {}, descriptor),
+    }));
+  }
+
+  function handleCollapseAllCalls() {
+    setCallExpansion((current) => ({
+      taskId: activeTaskId,
+      overrides: collapseAllCallCards(current.taskId === activeTaskId ? current.overrides : {}, callDescriptors),
+    }));
+  }
   // 打开控制台时建立访客会话，卸载时释放事件流连接。
   useEffect(() => {
     checkHealth();
@@ -1031,16 +1052,17 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div className="conversation-heading" data-has-actions={finishedCallCount > 1}>
+              <div className="conversation-heading" data-has-actions={hasCallCards}>
                 <h1 className="conversation-title" id="conversation-title">任务对话</h1>
-                {finishedCallCount > 1 ? (
+                {hasCallCards ? (
                   <button
                     type="button"
                     className="text-button conversation-collapse-calls"
                     aria-controls="conversation-messages"
-                    onClick={() => setCollapseCallsVersion((version) => version + 1)}
+                    disabled={!hasExpandedCall}
+                    onClick={handleCollapseAllCalls}
                   >
-                    折叠全部已完成
+                    <span aria-live="polite">{hasExpandedCall ? "折叠全部" : "折叠完成"}</span>
                   </button>
                 ) : null}
               </div>
@@ -1055,7 +1077,8 @@ export default function App() {
                         <ConversationCallCards
                           modelCalls={modelCalls}
                           toolCalls={toolCalls}
-                          collapseVersion={collapseCallsVersion}
+                          expansionOverrides={expansionOverrides}
+                          onToggleCall={handleCallToggle}
                           livePreview={previewInCall ? responsePreview : null}
                           finishedPreviews={finishedPreviews}
                         />
