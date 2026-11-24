@@ -196,7 +196,6 @@ export default function App() {
   const [confirmationSubmitting, setConfirmationSubmitting] = useState(false);
   const [confirmationOutcome, setConfirmationOutcome] = useState("");
   const queryInput = useRef(null);
-  const searchLoginButton = useRef(null);
   const consoleShell = useRef(null);
   const attachmentInput = useRef(null);
   const conversationMessages = useRef(null);
@@ -248,6 +247,12 @@ export default function App() {
   const submitLabel = activeTask ? "发送追问" : "发送消息";
   const conversationTurns = activeTask ? [...previousTurns, activeTask] : previousTurns;
   const isNewConversation = conversationTurns.length === 0;
+  // 登录提示仅由访客主动操作触发，每次展示 5 秒后自动消失。
+  useEffect(() => {
+    if (!loginRequiredFor || hasAccount) return undefined;
+    const timeoutId = window.setTimeout(() => setLoginRequiredFor(null), 5000);
+    return () => window.clearTimeout(timeoutId);
+  }, [loginRequiredFor, hasAccount]);
   // 打开控制台时建立访客会话，卸载时释放事件流连接。
   useEffect(() => {
     checkHealth();
@@ -1016,15 +1021,9 @@ export default function App() {
               <span className="conversation-welcome-icon" aria-hidden="true">{">_"}</span>
               <h1 id="conversation-title">你好，今天想一起解决什么？</h1>
               <p>贴一段报错，或说说你想实现的功能。</p>
-              {!hasAccount ? (
-                <div className="welcome-login">
-                  <span className="welcome-login-icon" aria-hidden="true">i</span>
-                  <span>使用联网检索需要先登录账号</span>
-                  <button type="button" ref={searchLoginButton} disabled={auth.state === "guest_connecting"}
-                    onClick={openLoginWithDraft}>
-                    去登录 <ConsoleIcon name="right" size={14} />
-                  </button>
-                </div>
+              {loginRequiredFor && !hasAccount ? (
+                <LoginRequiredNotice feature={loginRequiredFor.feature}
+                  disabled={auth.state === "guest_connecting"} onLogin={openLoginWithDraft} />
               ) : null}
             </div>
           ) : (
@@ -1095,6 +1094,10 @@ export default function App() {
           )}
 
           <form className="composer-bar" id="new-task" onSubmit={queueTask} aria-busy={composerBusy}>
+            {!isNewConversation && loginRequiredFor && !hasAccount ? (
+              <LoginRequiredNotice feature={loginRequiredFor.feature}
+                disabled={auth.state === "guest_connecting"} onLogin={openLoginWithDraft} />
+            ) : null}
             <label className="sr-only" htmlFor="query">工程问题</label>
             <textarea
               ref={queryInput}
@@ -1116,13 +1119,6 @@ export default function App() {
               </div>
             ) : null}
             {composerError ? <p className="muted" role="alert">{composerError}</p> : null}
-            {loginRequiredFor && !hasAccount ? (
-              <div className="attachment-login-prompt" role="status">
-                <span>{loginRequiredFor === "web" ? "联网检索需要登录账号。" : "上传附件需要登录账号。"}</span>
-                <button type="button" className="text-button" disabled={auth.state === "guest_connecting"}
-                  onClick={openLoginWithDraft}>账号登录</button>
-              </div>
-            ) : null}
             {pendingAttachment ? (
               <div className="composer-attachment">
                 <span role="status">{uploadingAttachment ? "正在上传…" : pendingAttachment.filename || "已关联附件"}
@@ -1157,7 +1153,7 @@ export default function App() {
                     disabled={(canUpload && !canSend) || composerBusy}
                     onClick={() => {
                       if (!canUpload) {
-                        setLoginRequiredFor("attachment");
+                        setLoginRequiredFor({ feature: "attachment" });
                         return;
                       }
                       attachmentInput.current?.click();
@@ -1173,8 +1169,7 @@ export default function App() {
                 disabled={(hasAccount && !canSend) || composerBusy}
                 onClick={() => {
                   if (!hasAccount) {
-                    if (searchLoginButton.current) searchLoginButton.current.focus();
-                    else setLoginRequiredFor("web");
+                    setLoginRequiredFor({ feature: "web" });
                     return;
                   }
                   setWebSearch((enabled) => !enabled);
@@ -1290,6 +1285,18 @@ export default function App() {
         </aside>
       </section>
     </main>
+  );
+}
+
+function LoginRequiredNotice({ feature, disabled, onLogin }) {
+  return (
+    <div className="welcome-login" role="status">
+      <span className="welcome-login-icon" aria-hidden="true">i</span>
+      <span>{feature === "attachment" ? "上传附件需要先登录账号" : "使用联网检索需要先登录账号"}</span>
+      <button type="button" disabled={disabled} onClick={onLogin}>
+        去登录 <ConsoleIcon name="right" size={14} />
+      </button>
+    </div>
   );
 }
 
