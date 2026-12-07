@@ -359,6 +359,13 @@ function toolResultSummary(observation) {
       .slice(0, 280);
   }
   const result = observation.result || {};
+  if (result.repository_id) {
+    const path = result.file_path || result.path || "";
+    const range = Number.isInteger(result.line_start) ? `${result.line_start}–${result.line_end} 行` : "";
+    const state = result.error_code || (result.content_truncated || result.result_truncated
+      ? "内容已截断" : result.scan_complete === false ? "扫描未完成" : "");
+    return [result.repository_url || result.repository_id, path, range, state].filter(Boolean).join(" · ");
+  }
   return Object.entries(NUMERIC_RESULT_LABELS).flatMap(([field, label]) => {
     const value = result[field] ?? result.data?.[field];
     return typeof value === "number" && Number.isFinite(value) ? [`${label} ${value}`] : [];

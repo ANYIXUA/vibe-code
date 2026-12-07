@@ -416,6 +416,9 @@ def create_codeagent_task(
     commit: bool = True,
     web_search: bool | None = None,
     skill_snapshot: dict[str, str] | None = None,
+    repository_reading: bool = False,
+    immediate_answer: str | None = None,
+    saved_notice: str | None = None,
 ) -> CodeAgentTask:
     # 保存用户选择的 agent_name，确保异步 Worker 后续仍按同一权限边界执行。
     task = CodeAgentTask(
@@ -423,6 +426,7 @@ def create_codeagent_task(
         requested_by=requested_by,
         topic=topic,
         web_search=web_search,
+        repository_reading=repository_reading,
         skill_snapshot=skill_snapshot,
         agent_name=agent_name,
         tenant_id=tenant_id,
@@ -436,9 +440,16 @@ def create_codeagent_task(
     from app.services.codeagent_execution_store import append_execution_event
     from app.services.codeagent_dispatch_outbox import stage_task_dispatch
     db.flush()
-    append_execution_event(db, task, "task_created", "task_state", "Task was durably queued.")
-    # Redis 投递交给 outbox 后续执行，任务创建事务只保存不可丢失的派发意图。
-    stage_task_dispatch(db, task, "codeagent_fork" if parent_task_id else "codeagent_request")
+    append_execution_event(db, task, "task_created", "task_state", "Task was accepted.")
+    if saved_notice:
+        append_execution_event(db, task, "repository_setting_saved", "task_state", saved_notice)
+    if immediate_answer:
+        task.status = "completed"
+        task.final_report = immediate_answer
+        append_execution_event(db, task, "completed", "task_state", immediate_answer,
+                               {"result": {"final_report": immediate_answer}})
+    else:
+        stage_task_dispatch(db, task, "codeagent_fork" if parent_task_id else "codeagent_request")
     db.commit() if commit else db.flush()
     db.refresh(task)
     return task

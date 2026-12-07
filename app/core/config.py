@@ -225,6 +225,9 @@ class Settings(BaseSettings):
     codeagent_mcp_startup_timeout_seconds: int = Field(default=30, ge=1, le=300)
     codeagent_mcp_max_result_bytes: int = Field(default=65536, ge=256, le=1048576)
     codeagent_workspace_root: str = "."
+    codeagent_repository_reading_enabled: bool = True
+    repository_snapshot_cache_dir: str = ""
+    repository_credentials_file: str = ""
     codeagent_sandbox_backend: str = "local"
     codeagent_sandbox_container_runtime: str = "docker"
     codeagent_sandbox_image: str = "codeagent-sandbox:local"

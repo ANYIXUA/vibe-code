@@ -160,6 +160,11 @@ EVIDENCE_CONTRACTS: Mapping[str, EvidenceContract] = MappingProxyType({
         field_types=(('file_path', 'string'), ('line_number', 'integer'), ('text', 'string')),
     ),)),
     'view_source_code': _LINE,
+    'list_repository_files': EvidenceContract('repository-directory-v1', (EvidenceSelector(
+        ('entries',), fields=('name', 'path', 'type'), required=('name', 'path', 'type'),
+        context=(('repository_id',), ('resolved_commit',)),
+        context_types=('string', 'string'),
+    ),)),
     'read_file': _LINE,
     'log_query': EvidenceContract('logs-v1', (EvidenceSelector(
         ('data', 'logs'), fields=_LOG_FIELDS, required=('message',),
@@ -311,7 +316,11 @@ def extract_fingerprints(observation: Mapping[str, object], contract: EvidenceCo
                     item = {key: item[key] for key in selector.fields if key in item}
                 if not _nonempty(item):
                     continue
-                encoded = json.dumps([contract.version, selector.path, context, item],
+                identity = [contract.version, selector.path, context, item]
+                if result.get('repository_id'):
+                    identity.append([result.get(key) for key in
+                        ('repository_id', 'resolved_commit', 'content_sha256')])
+                encoded = json.dumps(identity,
                                      sort_keys=True, ensure_ascii=False, allow_nan=False).encode('utf-8')
                 if len(encoded) > MAX_EVIDENCE_BYTES:
                     raise ValueError('encoded limit')

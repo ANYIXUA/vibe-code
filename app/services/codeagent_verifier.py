@@ -186,6 +186,8 @@ def check_turn_stop(
     tool_claims: tuple[ToolExecutionClaim, ...], claimed_evidence_refs: list[str],
     requested_tools: tuple[CompletionOperation, ...], allow_partial: bool, require_review: bool,
     semantic_judge: SemanticJudge | None,
+    require_patch_test: bool = True,
+    evidence_contracts: dict | None = None,
 ) -> VerificationResult:
     """A finish proposal with no outstanding evidence obligation can be delivered immediately."""
     visible = visible_assertion_text(answer)
@@ -209,7 +211,8 @@ def check_turn_stop(
     return verify_completion(
         context, answer, tool_observations=tool_observations, tool_claims=tool_claims,
         claimed_evidence_refs=claimed_evidence_refs, requested_tools=requested_tools,
-        allow_partial=allow_partial, semantic_judge=semantic_judge,
+        allow_partial=allow_partial, semantic_judge=semantic_judge, require_patch_test=require_patch_test,
+        evidence_contracts=evidence_contracts,
     )
 
 
@@ -271,6 +274,8 @@ def verify_completion(
     claimed_evidence_refs: Iterable[str] | None = None,
     allow_partial: bool = False,
     requested_tools: tuple[CompletionOperation, ...] = (),
+    require_patch_test: bool = True,
+    evidence_contracts: dict | None = None,
 ) -> VerificationResult:
     answer = proposed_answer.strip()
     answer_lower = answer.lower()
@@ -288,6 +293,7 @@ def verify_completion(
     claim_reasons, claim_missing, claim_actions = verify_tool_claims(
         answer, tool_claims, execution_observations,
         trace_complete=tool_observations is not None or not context.compacted,
+        evidence_contracts=evidence_contracts,
     )
     reasons.extend(claim_reasons)
     missing.extend(claim_missing)
@@ -316,7 +322,7 @@ def verify_completion(
         patch_gaps = []
         if not diff_verified:
             patch_gaps.append(("PATCH_DIFF_NOT_VERIFIED", "successful git_diff Observation after apply_patch", "git_diff"))
-        if not successful_verification:
+        if require_patch_test and not successful_verification:
             code = "PATCH_TEST_FAILED" if verification_runs else "PATCH_TEST_NOT_VERIFIED"
             patch_gaps.append((code, "successful run_test or run_build Observation after apply_patch", "run_test_or_build"))
         for code, evidence, action in patch_gaps:

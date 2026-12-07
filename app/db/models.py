@@ -139,6 +139,7 @@ class CodeAgentTask(Base):
     )
     topic: Mapped[str] = mapped_column(String(4000))
     web_search: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    repository_reading: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
     skill_snapshot: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     agent_name: Mapped[str] = mapped_column(String(80), default="general", index=True)
     runtime_version: Mapped[str] = mapped_column(
@@ -172,6 +173,42 @@ class CodeAgentTask(Base):
     events: Mapped[list["CodeAgentTaskEvent"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="CodeAgentTaskEvent.sequence"
     )
+
+
+class CodeAgentRepositorySetting(Base):
+    __tablename__ = "codeagent_repository_settings"
+
+    tenant_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("user_accounts.id", ondelete="CASCADE"), primary_key=True)
+    repository_url: Mapped[str | None] = mapped_column(String(250))
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class CodeAgentRepositoryOperation(Base):
+    __tablename__ = "codeagent_repository_operations"
+
+    tenant_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("user_accounts.id", ondelete="CASCADE"), primary_key=True)
+    operation_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    # A receipt survives deletion of the task and cannot resurrect its setting.
+    task_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("codeagent_tasks.id", ondelete="SET NULL"))
+
+
+class CodeAgentRepositoryBinding(Base):
+    __tablename__ = "codeagent_repository_bindings"
+
+    task_id: Mapped[str] = mapped_column(ForeignKey("codeagent_tasks.id", ondelete="CASCADE"), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(100))
+    user_id: Mapped[str] = mapped_column(ForeignKey("user_accounts.id", ondelete="CASCADE"))
+    repository_id: Mapped[str] = mapped_column(String(64))
+    repository_url: Mapped[str] = mapped_column(String(250))
+    setting_version: Mapped[int] = mapped_column(Integer)
+    resolved_commit: Mapped[str | None] = mapped_column(String(40))
+    saved_notice: Mapped[str | None] = mapped_column(String(350))
+    continuation: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class CodeAgentAttachment(Base):

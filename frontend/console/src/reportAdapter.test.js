@@ -51,6 +51,17 @@ test("tool result cards use bounded public summaries and real numeric facts only
   assert.doesNotMatch(JSON.stringify(calls), /raw secret|raw-token|private output|secret_count|proposed_tool/);
 });
 
+test("repository cards show identity, actual lines and incomplete state", () => {
+  const result = { repository_id: "repo-a", repository_url: "https://github.com/org/a",
+    file_path: "README.md", line_start: 1, line_end: 12, content_truncated: true,
+    lines: [{ line_number: 1, text: "private source" }] };
+  const calls = createTaskPresentation({ events: [{ event: "tool_call_completed", observation: {
+    tool_name: "view_source_code", tool_call_id: "read-1", status: "succeeded", result,
+  } }] }).toolCalls;
+  assert.match(calls[0].summary, /org\/a.*README.md.*1–12 行.*截断/);
+  assert.doesNotMatch(calls[0].summary, /private source/);
+});
+
 test("model calls are visible before the first token and keep separate attempt timings", () => {
   const events = [{ event: "model_request_started", stream_id: "s1", model: "actual-model",
     turn: 1, attempt: 1, timeout_ms: 20000, max_output_tokens: 4096 }];

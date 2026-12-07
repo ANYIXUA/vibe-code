@@ -216,6 +216,11 @@ class ToolPolicyGateway:
             )
 
         attachment_task = self._task_context_cache[request.context.task_id][7]
+        from app.services.codeagent_repository_execution import SERVICE_REPOSITORY_TOOLS
+        repository_task = self.db.get(CodeAgentTask, request.context.task_id, populate_existing=True)
+        if repository_task.repository_reading and request.tool_name in SERVICE_REPOSITORY_TOOLS:
+            return self._invalid_decision(request, "REPOSITORY_TOOL_SCOPE",
+                                          "Use the bound repository reading tools for this task.")
         attachment_binding = self.db.get(CodeAgentAttachmentTask, request.context.task_id, populate_existing=True) if attachment_task else None
         unified = bool(attachment_binding and (attachment_binding.state or {}).get("unified_agent"))
         if ((not attachment_task and request.tool_name in ATTACHMENT_TOOLS)
@@ -416,12 +421,26 @@ class ToolPolicyGateway:
     def _execute(self, request: ToolCallRequest) -> ToolObservation:
         started_at = time.perf_counter()
         decision = self.decide(request)
+        task = self.db.get(CodeAgentTask, request.context.task_id, populate_existing=True)
+        if decision.valid and task is not None and task.repository_reading and decision.permission_action == "deny":
+            return self._observation(request, decision, status="permission_denied",
+                                     error_code=decision.error_code or "REPOSITORY_PERMISSION_DENIED")
+        if decision.valid and decision.permission_action != "deny":
+            task = self.db.get(CodeAgentTask, request.context.task_id, populate_existing=True)
+            if task.repository_reading:
+                from app.services.codeagent_repository_execution import authorized_binding
+                from app.services.codeagent_repository_snapshot import RepositorySnapshotError
+                try:
+                    authorized_binding(self.db, task)
+                except RepositorySnapshotError as exc:
+                    return self._observation(request, decision, status="permission_denied",
+                                             error_code=exc.code, result={"summary": str(exc)})
         if not decision.valid:
             status = (
                 "invalid_arguments"
                 if decision.error_code == "INVALID_TOOL_ARGUMENTS"
                 else "permission_denied"
-                if decision.error_code in {"CONTEXT_BOUNDARY_MISMATCH", "POLICY_UNAVAILABLE"}
+                if decision.error_code in {"CONTEXT_BOUNDARY_MISMATCH", "POLICY_UNAVAILABLE", "REPOSITORY_TOOL_SCOPE"}
                 else "invalid_request"
             )
             return self._observation(request, decision, status=status, error_code=decision.error_code)
@@ -537,6 +556,10 @@ class ToolPolicyGateway:
             self.db.commit()
             return observation
         terminal_observation = None if recovering_read else self._terminal_observation(request, decision, ledger)
+        if (task is not None and task.repository_reading and terminal_observation is not None
+                and decision.permission_action == "ask" and ledger.permission_action != "ask"):
+            return self._observation(request, decision, status="permission_denied",
+                                     error_code="REPOSITORY_REAUTHORIZATION_REQUIRED")
         if terminal_observation is not None:
             return terminal_observation
 
@@ -778,6 +801,10 @@ class ToolPolicyGateway:
         self.db.commit()
 
         execution_arguments = dict(normalized_arguments)
+        from app.services.codeagent_repository_execution import REPOSITORY_TOOLS
+        repository_task = self.db.get(CodeAgentTask, request.context.task_id)
+        if repository_task.repository_reading and request.tool_name in REPOSITORY_TOOLS:
+            execution_arguments[CODEAGENT_EXECUTION_CONTEXT_KEY] = {"binding_id": repository_task.id}
         if request.tool_name == "readonly_sql_query" and was_human_approved:
             execution_arguments["human_confirmed"] = True
         if request.tool_name in SANDBOX_TOOL_NAMES:
@@ -855,9 +882,16 @@ class ToolPolicyGateway:
             raw_result = {"summary": "Provider outcome is unknown; lookup or manual review is required."}
         definition = get_mcp_tool_definition(request.tool_name)
         configured_limit = get_runtime().settings.codeagent_mcp_max_result_bytes
+        if repository_task.repository_reading:
+            configured_limit = min(configured_limit,
+                max(256, (get_runtime().settings.codeagent_max_observation_bytes - 2048) // 2))
         tool_limit = definition.max_result_bytes if definition is not None else configured_limit
         max_result_bytes = min(tool_limit, configured_limit)
         result = bound_mcp_result_payload(raw_result, max_bytes=max_result_bytes)
+        if result.get("error_code") == "repository_output_budget":
+            final_status = observation_status = "failed"
+            error_code = "repository_output_budget"
+            archived_result = None
         if result.get("result_truncated") is True and raw_result.get("result_truncated") is not True:
             record_mcp_result_truncation(request.tool_name)
             if request.tool_name != GET_TOOL_RESULT and archived_result is None:

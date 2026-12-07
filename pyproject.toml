@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codeagent-local"
+version = "0.1.0"
+description = "Foreground CodeAgent CLI for local Git working trees"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.scripts]
+codeagent = "app.cli.codeagent:main"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*"]
+
+[tool.setuptools.package-data]
+"app.prompts" = ["*.md"]
+"app" = ["skills/*/SKILL.md"]

@@ -131,6 +131,8 @@ class AttachmentTaskInput(BaseModel):
     file_id: str | None = Field(default=None, min_length=36, max_length=36)
     web_search: StrictBool | None = None
     skill: str | None = Field(default=None, min_length=1, max_length=64)
+    operation_id: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.:-]+$")
+    expected_repository_version: int | None = Field(default=None, ge=0, strict=True)
 
 
 class AttachmentMultipartParser(MultiPartParser):
@@ -1155,6 +1157,13 @@ def queue_codeagent_task(
     # 加载用户选定的 Agent 配置，并检查当前角色的访问权限。
     agent = _get_agent_profile(payload.agent)
     skill_snapshot = _resolve_skill_snapshot(payload, agent_name=agent.name, file_id=payload.file_id)
+    from app.services.codeagent_repository_binding import admit_repository_request
+    admission = admit_repository_request(db, current_user, payload,
+        enabled=get_runtime().settings.codeagent_repository_reading_enabled,
+        session_id=payload.session_id, attached=bool(payload.file_id))
+    if admission.replay is not None:
+        return {"message": "Repository operation already processed.",
+                "task": _serialize_task_with_attachment(db, admission.replay)}
     # 获取当前用户和租户可见的会话，未指定会话时创建新会话。
     if payload.session_id:
         session = get_owned_session(
@@ -1198,8 +1207,12 @@ def queue_codeagent_task(
         runtime_version=CURRENT_RUNTIME_VERSION,
         web_search=payload.web_search,
         skill_snapshot=skill_snapshot,
+        repository_reading=bool(admission.repository_url),
+        immediate_answer=admission.final_answer,
+        saved_notice=admission.saved_notice,
         commit=False,
     )
+    admission.attach(db, task)
     # 保存用户消息，使会话历史能够关联本次任务。
     if attachment:
         db.add(CodeAgentAttachmentTask(task_id=task.id, file_id=attachment.id, sha256=attachment.sha256,
@@ -1254,6 +1267,13 @@ def fork_codeagent_task(
         payload, agent_name=agent.name, file_id=file_id, parent_snapshot=parent.skill_snapshot,
     )
     attachment, model_route = _attachment_binding(db, payload, current_user, parent.session_id, file_id)
+    from app.services.codeagent_repository_binding import admit_repository_request
+    admission = admit_repository_request(db, current_user, payload,
+        enabled=get_runtime().settings.codeagent_repository_reading_enabled,
+        session_id=parent.session_id, parent=parent, attached=bool(file_id))
+    if admission.replay is not None:
+        return {"message": "Repository operation already processed.",
+                "task": _serialize_task_with_attachment(db, admission.replay)}
     intent = classify_codeagent_intent(payload.query)
     # 先保存任务事实，队列消息只负责调度，不能替代数据库中的任务状态。
     child = persist_codeagent_task(
@@ -1269,8 +1289,12 @@ def fork_codeagent_task(
         sandbox_binding_id=parent.sandbox_binding_id,
         web_search=payload.web_search,
         skill_snapshot=skill_snapshot,
+        repository_reading=bool(admission.repository_url),
+        immediate_answer=admission.final_answer,
+        saved_notice=admission.saved_notice,
         commit=False,
     )
+    admission.attach(db, child)
     if attachment:
         db.add(CodeAgentAttachmentTask(task_id=child.id, file_id=attachment.id, sha256=attachment.sha256,
                                       model_route=model_route))

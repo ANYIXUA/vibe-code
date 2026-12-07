@@ -288,7 +288,8 @@ class _CodeAgentMCPClient:
         return MCPToolResult(
             tool_name=str(parsed.get("tool_name") or tool_name),
             payload=public_payload,
-            status=str(parsed.get("status") or "failed"),
+            status=("failed" if bounded.get("error_code") == "repository_output_budget"
+                    else str(parsed.get("status") or "failed")),
             result=bounded,
             archived_result=archived_result,
         )

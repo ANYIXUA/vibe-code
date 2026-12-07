@@ -349,6 +349,7 @@ def verify_tool_claims(
     observations: Iterable[Mapping[str, object]],
     *,
     trace_complete: bool = True,
+    evidence_contracts: dict | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     """用实际观察核验声明和引用归属；不将引用存在等同于语义蕴含。"""
     observations = list(observations)
@@ -421,7 +422,8 @@ def verify_tool_claims(
                 # 使用注册的逐工具业务契约，不用 summary 或任意非空字段猜测发现。
                 from app.services.codeagent_mcp_tools import get_mcp_tool_definition
                 definition = get_mcp_tool_definition(claim.tool_name)
-                contract = definition.evidence_contract if definition else None
+                contract = (evidence_contracts.get(claim.tool_name) if evidence_contracts is not None
+                            else definition.evidence_contract if definition else None)
                 has_result = extract_fingerprints({**observed, "status": "succeeded"}, contract)
                 result = observed.get("result")
                 not_found = isinstance(result, Mapping) and result.get("status") == "not_found"

@@ -68,9 +68,11 @@ class ModelRerankResult:
 
 class ModelGateway:
     # 绑定模型配置与持久化计费器，使所有接口共享预算治理边界。
-    def __init__(self, settings: Settings, *, session_factory=None) -> None:
+    def __init__(self, settings: Settings, *, session_factory=None, accounting=None,
+                 deadline: float | None = None) -> None:
         self.settings = settings
-        self.accounting = ModelAccounting(settings, session_factory)
+        self.accounting = accounting if accounting is not None else ModelAccounting(settings, session_factory)
+        self.deadline = deadline
 
     # 根据当前配置是否具有模型凭据判断网关可用性。
     @property
@@ -423,6 +425,8 @@ class ModelGateway:
         timeout = timeout_seconds or self.settings.active_model_timeout_seconds
         deadline = time.monotonic() + timeout
         context = current_model_context()
+        if self.deadline is not None:
+            deadline = min(deadline, self.deadline)
         if context.deadline is not None:
             deadline = min(deadline, context.deadline)
         invocation_id = str(uuid.uuid4())
@@ -473,6 +477,8 @@ class ModelGateway:
             except (ValueError, TypeError, UnicodeError):
                 raw = None
                 error = ModelGatewayError("Model provider returned an invalid response.", code="invalid_model_output", attempts=attempt + 1)
+            if self.deadline is not None and time.monotonic() >= deadline:
+                error = ModelGatewayError("Model request deadline exceeded.", code="model_deadline_exceeded", attempts=attempt + 1)
             self.accounting.settle(call_id, raw=raw, error=error, latency_ms=int((time.monotonic() - started) * 1000))
             if error is None:
                 return raw

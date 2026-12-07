@@ -31,6 +31,7 @@ TOOL_DOMAINS: dict[str, str] = {
     "deepresearch_retrieval": "code_docs",
     "web_search_engine": "code_docs",
     "grep_search_pattern": "code_docs",
+    "list_repository_files": "code_docs",
     "view_source_code": "code_docs",
     "read_file": "workspace_read",
     "get_tool_result": "code_docs",

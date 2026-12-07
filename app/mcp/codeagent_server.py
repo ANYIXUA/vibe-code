@@ -18,6 +18,7 @@ from app.services.codeagent_mcp_tools import (
     CODEAGENT_MCP_DEADLINE_KEY,
     DEADLINE_TOOL_NAMES,
     GET_TOOL_RESULT,
+    REPOSITORY_TOOLS,
     SANDBOX_TOOL_NAMES,
     execute_mcp_tool,
     mcp_tool_definitions_as_dicts,
@@ -37,6 +38,11 @@ def build_tool_catalog() -> list[dict[str, Any]]:
         if tool.get("name") in DEADLINE_TOOL_NAMES:
             tool["input_schema"]["properties"][CODEAGENT_MCP_DEADLINE_KEY] = {
                 "type": "number", "exclusiveMinimum": 0,
+            }
+        if tool["name"] in REPOSITORY_TOOLS:
+            tool["input_schema"]["properties"][CODEAGENT_EXECUTION_CONTEXT_KEY] = {
+                "type": "object", "properties": {"binding_id": {"type": "string"}},
+                "required": ["binding_id"], "additionalProperties": False,
             }
         if tool.get("name") not in SANDBOX_TOOL_NAMES:
             continue
@@ -98,7 +104,7 @@ def create_mcp_server():
     # 执行协议层工具调用，并将统一结果编码为 JSON 文本内容。
     @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any] | None = None) -> list[TextContent]:
-        if name == "deepresearch_retrieval":
+        if name == "deepresearch_retrieval" or name in REPOSITORY_TOOLS:
             # 同步图移出协议事件循环，使取消消息可被处理；线程仍依赖 deadline 协作退出。
             payload = await asyncio.to_thread(call_tool_for_mcp, name, arguments)
         else:

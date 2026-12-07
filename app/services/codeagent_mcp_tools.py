@@ -70,6 +70,7 @@ SKIP_DIRS = {
     "venv",
 }
 CODEAGENT_EXECUTION_CONTEXT_KEY = "__codeagent_execution_context"
+REPOSITORY_TOOLS = frozenset({"list_repository_files", "view_source_code", "grep_search_pattern"})
 CODEAGENT_MCP_DEADLINE_KEY = "__codeagent_mcp_deadline_monotonic"
 GET_TOOL_RESULT = "get_tool_result"
 ATTACHMENT_TOOLS = frozenset({"inspect_attachment_zip", "parse_attachment_file", "read_attachment_parts",
@@ -270,6 +271,14 @@ _RAW_MCP_TOOL_DEFINITIONS = [
         },
     ),
     MCPToolDefinition(
+        name="list_repository_files",
+        description="List direct children of a directory in the task's bound repository, directories first.",
+        input_schema={"type": "object", "properties": {
+            "path": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+            "cursor": {"type": "string"},
+        }},
+    ),
+    MCPToolDefinition(
         name="grep_search_pattern",
         description=(
             "Search repository text files for a route, class, symbol, or keyword. "
@@ -291,8 +300,9 @@ _RAW_MCP_TOOL_DEFINITIONS = [
                 "file_path": {"type": "string"},
                 "line_start": {"type": "integer"},
                 "line_end": {"type": "integer"},
+                "expected_content_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
             },
-            "required": ["file_path", "line_start", "line_end"],
+            "required": ["file_path"],
         },
     ),
     MCPToolDefinition(
@@ -606,6 +616,7 @@ def redact_sensitive_data(value: object) -> object:
 
 
 def safe_tool_observation(observation: dict[str, object]) -> dict[str, object]:
+    observation = _repository_public_limits(observation)
     private_texts = _private_observation_texts(observation)
     projected = _safe_observation_value(observation)
     assert isinstance(projected, dict)
@@ -614,6 +625,22 @@ def safe_tool_observation(observation: dict[str, object]) -> dict[str, object]:
     safe = _redact_private_observation_texts(redacted, private_texts)
     assert isinstance(safe, dict)
     return safe
+
+
+def _repository_public_limits(value, repository=False):
+    if isinstance(value, list):
+        return [_repository_public_limits(item, repository) for item in value]
+    if not isinstance(value, dict):
+        return value
+    repository = repository or bool(value.get("repository_id"))
+    public_codes = {"line_limit", "byte_limit", "long_line_partial_no_byte_continuation",
+                    "file_limit", "match_limit", "files_skipped", "repository_read_timeout",
+                    "repository_directory_unavailable", "repository_submodule_unavailable",
+                    "repository_lfs_unavailable", "repository_archive_content_unavailable",
+                    "observation_byte_limit"}
+    return {key: _repository_public_limits(item, repository) for key, item in value.items()
+            if not (repository and key == "limit_reason" and isinstance(item, str)
+                    and item in public_codes)}
 
 
 def archive_tool_result(payload: dict[str, object]) -> str | None:
@@ -734,6 +761,69 @@ def bound_mcp_result_payload(
     encoded = json.dumps(redacted, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
     if len(encoded) <= max_bytes:
         return redacted
+    if redacted.get("repository_id"):
+        bounded = dict(redacted)
+        for key in ("lines", "entries", "matches"):
+            if not isinstance(bounded.get(key), list):
+                continue
+            original = bounded[key]
+            bounded[key] = list(original)
+            removed = 0
+            while bounded[key] and len(json.dumps(bounded, ensure_ascii=False, sort_keys=True).encode("utf-8")) > max_bytes:
+                if key == "lines" and len(bounded[key]) == 1:
+                    line = dict(bounded[key][0])
+                    text = line.get("text", "")
+                    bounded.update(content_truncated=True, line_truncated=True, has_more=True, eof=False,
+                        next_line_start=line["line_number"],
+                        limit_code="long_line_partial_no_byte_continuation",
+                        summary="The visible line is incomplete. Line-based continuation cannot recover its remaining bytes.")
+                    bounded[key] = [line]
+                    low, high = 0, len(text)
+                    while low < high:
+                        middle = (low + high + 1) // 2
+                        line["text"] = text[:middle]
+                        if len(json.dumps(bounded, ensure_ascii=False, sort_keys=True).encode("utf-8")) <= max_bytes:
+                            low = middle
+                        else:
+                            high = middle - 1
+                    line["text"] = text[:low]
+                    if low:
+                        return bounded
+                    break
+                bounded[key].pop()
+                removed += 1
+                bounded["content_truncated"] = True
+                bounded["limit_code"] = "observation_byte_limit"
+                bounded["summary"] = "Returned a partial repository result within the observation byte limit."
+                if key == "lines":
+                    bounded["line_start"] = bounded[key][0]["line_number"] if bounded[key] else None
+                    bounded["line_end"] = bounded[key][-1]["line_number"] if bounded[key] else None
+                    bounded["next_line_start"] = (bounded["line_end"] + 1 if bounded[key]
+                                                  else redacted.get("requested_line_start", 1))
+                    bounded["has_more"] = True
+                    bounded["eof"] = False
+                elif key == "entries":
+                    cursor = redacted.get("next_cursor") or redacted.get("page_end_cursor")
+                    if isinstance(cursor, str) and "." in cursor:
+                        index, fingerprint = cursor.split(".", 1)
+                        bounded["next_cursor"] = f"{int(index) - removed}.{fingerprint}"
+                        bounded["page_end_cursor"] = bounded["next_cursor"]
+                    else:
+                        # A fresh page is required when its terminal cursor was absent.
+                        bounded["next_cursor"] = None
+                    bounded["has_more"] = True
+                else:
+                    bounded["scan_complete"] = False
+                    bounded["truncated"] = True
+                    bounded["match_count"] = len(bounded[key])
+            if bounded[key] and len(json.dumps(bounded, ensure_ascii=False, sort_keys=True).encode("utf-8")) <= max_bytes:
+                return bounded
+        failure = {"status": "failed", "error_code": "repository_output_budget",
+                   "content_truncated": True, "summary": "Repository output exceeds the response budget."}
+        identity = {name: redacted[name] for name in ("repository_id", "resolved_commit") if name in redacted}
+        if len(json.dumps({**failure, **identity}, ensure_ascii=False, sort_keys=True).encode("utf-8")) <= max_bytes:
+            failure.update(identity)
+        return failure
     # 截断摘要也走公开投影，避免原本与私有字段一起过滤的正文在裁剪后泄漏。
     redacted = safe_tool_observation(payload)
     encoded = json.dumps(redacted, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
@@ -777,6 +867,20 @@ def execute_mcp_tool(tool_name: str, payload: dict[str, object]) -> MCPToolResul
     normalized_payload = dict(payload or {})
     internal_context = normalized_payload.pop(CODEAGENT_EXECUTION_CONTEXT_KEY, None)
     internal_deadline = normalized_payload.pop(CODEAGENT_MCP_DEADLINE_KEY, None)
+    if tool_name in REPOSITORY_TOOLS and internal_context is None:
+        from app.services.model_governance import current_model_context
+        from app.core.runtime import get_runtime
+        from app.db.models import CodeAgentTask
+        task_id = current_model_context().task_id
+        if task_id:
+            with get_runtime().session_factory() as db:
+                task = db.get(CodeAgentTask, task_id)
+                if task is not None and task.repository_reading:
+                    internal_context = {}
+    if tool_name in REPOSITORY_TOOLS and (internal_context is not None or tool_name == "list_repository_files"):
+        from app.services.codeagent_repository_execution import execute_bound_read
+        result = execute_bound_read(tool_name, normalized_payload, internal_context)
+        return MCPToolResult(tool_name, normalized_payload, result["status"], result)
     if tool_name in SANDBOX_TOOL_NAMES:
         if internal_context is None:
             return MCPToolResult(
@@ -1197,8 +1301,10 @@ def _view_source_code(payload: dict[str, object]) -> dict[str, object]:
     file_path = _resolve_workspace_path(_required_string(payload, "file_path"))
     if not file_path.exists() or not file_path.is_file():
         raise FileNotFoundError(f"file_path does not exist: {_relative_path(file_path)}")
-    line_start = _positive_int(payload, "line_start")
-    line_end = _positive_int(payload, "line_end")
+    line_start = _positive_int({"line_start": 1, **payload}, "line_start")
+    line_end = _positive_int({"line_end": line_start + MAX_VIEW_LINES - 1, **payload}, "line_end")
+    if "expected_content_sha256" in payload:
+        raise ValueError("Hash-checked continuation requires a bound repository.")
     if line_end < line_start:
         raise ValueError("line_end must be greater than or equal to line_start")
     if line_end - line_start + 1 > MAX_VIEW_LINES:

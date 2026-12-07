@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right, insort
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from typing import TypedDict
 
@@ -55,6 +55,7 @@ class LoopProgress:
     验证器反馈轮不计入，但其消耗的轮次仍受 soft/hard 上限控制。
     """
 
+    extract_evidence: Callable[[Mapping[str, object]], set[str]] | None = field(default=None, repr=False)
     observation_cursor: int = 0
     decision_cursor: int = 0
     seen: set[str] = field(default_factory=set)
@@ -90,7 +91,7 @@ class LoopProgress:
             if type(observed_turn) is not int or not 1 <= observed_turn < turn:
                 record_evidence_outcome(str(observation.get('tool_name') or ''), 'missing_turn')
                 continue
-            evidence = evidence_fingerprints(observation)
+            evidence = (self.extract_evidence or evidence_fingerprints)(observation)
             if evidence - self.seen:
                 self.last_progress_turn = max(self.last_progress_turn, observed_turn)
             self.seen.update(evidence)

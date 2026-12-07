@@ -595,7 +595,8 @@ export default function App() {
     const tasksPath = "/api/v1/code-agent/tasks";
     try {
       const agent = selectedAgentName(agentName);
-      const requestBody = { query: question, agent, web_search: hasAccount && webSearch };
+      const requestBody = { query: question, agent, web_search: hasAccount && webSearch,
+        operation_id: crypto.randomUUID() };
       if (attachmentDraft?.file) {
         const form = new FormData();
         form.append("file", attachmentDraft.file);
