@@ -213,6 +213,7 @@ class Settings(BaseSettings):
     codeagent_agent_deadline_seconds: int = Field(default=60, ge=1, le=MAX_AGENT_DEADLINE_SECONDS)
     codeagent_agent_model_timeout_seconds: int = Field(default=20, ge=1, le=300)
     codeagent_agent_context_budget_tokens: int = Field(default=20000, ge=256, le=200000)
+    codeagent_user_constraints_enabled: bool = False
     codeagent_completion_envelope_v1: bool = False
     codeagent_response_guard: bool = False
     codeagent_max_observation_bytes: int = Field(default=32768, ge=1024, le=1048576)

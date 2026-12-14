@@ -15,6 +15,8 @@ from app.core.runtime import RuntimeContextNotBound, get_runtime
 from app.core.observability import record_mcp_result_truncation
 from app.db.models import CodeAgentAttachmentTask, CodeAgentAuditOutbox, CodeAgentTask, CodeAgentToolCall, CodeAgentSideEffectReceipt
 from app.services.codeagent_execution_store import task_lease_expired
+from app.services.codeagent_sandbox_paths import sandbox_virtual_path
+from app.services.codeagent_workspace import WorkspaceViolation
 from app.services.codeagent_mcp_client import call_codeagent_mcp_tool
 from app.services.model_governance import model_call_context
 from app.services.codeagent_side_effects import (
@@ -95,6 +97,7 @@ class ToolCallRequest:
     confirmation_token: str | None = None
     on_intent: Callable | None = field(default=None, compare=False, repr=False)
     on_observation: Callable | None = field(default=None, compare=False, repr=False)
+    user_constraints: tuple[dict, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -113,6 +116,7 @@ class ToolPolicyDecision:
     context_boundary_tool_call_id: str | None = None
     context_boundary_tool_name: str | None = None
     decision_escalated: bool = False
+    constraint_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -137,6 +141,43 @@ class ToolObservation:
 def get_tool_risk_tier(tool_name: str) -> str:
     definition = get_mcp_tool_definition(tool_name)
     return definition.risk_tier if definition is not None else "T3"
+
+
+# 日志、工单和只读 SQL 当前均缺少可由网关验证的结构化起止时间。
+_UNBOUNDED_DATA_TOOLS = {"log_query", "ticket_query", "fetch_latest_logs", "readonly_sql_query"}
+# 本地和开发沙箱运行的项目命令没有确定的网络隔离保证。
+_NETWORK_TOOLS = _UNBOUNDED_DATA_TOOLS | {"web_search_engine", "deepresearch_retrieval", "run_test", "run_build"}
+
+
+def tool_constraint_violations(request: ToolCallRequest, *, side_effect: bool, local: bool = False) -> tuple[str, ...]:
+    name = request.tool_name
+    blocked = []
+    for entry in request.user_constraints:
+        if entry["status"] != "active" or entry["hardness"] != "hard":
+            continue
+        predicate, value = entry["predicate"], entry["value"]
+        if predicate in {"only_modify", "no_migrations"} and name == "apply_patch":
+            try:
+                path = sandbox_virtual_path(request.arguments["file_path"])
+                if predicate == "only_modify":
+                    violates = path not in {sandbox_virtual_path(p) for p in value}
+                else:
+                    violates = any(part.casefold() in {"migration", "migrations", "alembic"}
+                                   for part in path.parts)
+            except WorkspaceViolation:
+                violates = True
+        else:
+            violates = (
+                (predicate == "forbid_tool" and name == value)
+                or (predicate == "read_only" and side_effect)
+                or (predicate == "time_window" and name in _UNBOUNDED_DATA_TOOLS)
+                or (predicate == "no_network" and name in _NETWORK_TOOLS)
+                # 服务端写入走 T3 审批，本地补丁没有可消费的审批令牌。
+                or (predicate == "ask_before_write" and local and name == "apply_patch")
+            )
+        if violates:
+            blocked.append(entry["constraint_id"])
+    return tuple(blocked)
 
 
 # 规范 JSON 参数并计算稳定哈希，作为调用幂等与业务键冲突校验依据。
@@ -186,8 +227,20 @@ class ToolPolicyGateway:
         self._decision_cache: dict[tuple[object, ...], ToolPolicyDecision] = {}
         self._agent_policy_versions: dict[str, str] = {}
 
-    # 依次验证请求、任务边界、角色权限、标签及可信上下文，生成收紧后的工具决策。
     def decide(self, request: ToolCallRequest) -> ToolPolicyDecision:
+        decision = self._policy_decision(request)
+        if not decision.valid or decision.permission_action == "deny" or not request.user_constraints:
+            return decision
+        # 缓存只复用基础策略，每次执行和审批恢复都核对本次有效约束。
+        blocked = tool_constraint_violations(request, side_effect=request.tool_name in self.side_effect_adapters)
+        if blocked:
+            return replace(decision, permission_action="deny", requires_human_confirm=False,
+                           error_code="USER_CONSTRAINT_BLOCKED", reason="Blocked by active user constraints.",
+                           constraint_ids=blocked)
+        return decision
+
+    # 依次验证请求、任务边界、角色权限、标签及可信上下文，生成收紧后的工具决策。
+    def _policy_decision(self, request: ToolCallRequest) -> ToolPolicyDecision:
         envelope_error = self._validate_envelope(request)
         if envelope_error is not None:
             return self._invalid_decision(request, envelope_error[0], envelope_error[1])
@@ -422,7 +475,8 @@ class ToolPolicyGateway:
         started_at = time.perf_counter()
         decision = self.decide(request)
         task = self.db.get(CodeAgentTask, request.context.task_id, populate_existing=True)
-        if decision.valid and task is not None and task.repository_reading and decision.permission_action == "deny":
+        if (decision.valid and task is not None and task.repository_reading
+                and decision.permission_action == "deny" and not decision.constraint_ids):
             return self._observation(request, decision, status="permission_denied",
                                      error_code=decision.error_code or "REPOSITORY_PERMISSION_DENIED")
         if decision.valid and decision.permission_action != "deny":
@@ -478,6 +532,10 @@ class ToolPolicyGateway:
             )
         except ToolCallConflict as exc:
             self.db.rollback()
+            if decision.constraint_ids:
+                # 旧审批或预算许可不能覆盖恢复时从用户原文重建的约束。
+                return self._observation(request, decision, status="permission_denied",
+                    error_code=decision.error_code, result={"constraint_ids": list(decision.constraint_ids)})
             return self._observation(
                 request,
                 decision,
@@ -495,6 +553,8 @@ class ToolPolicyGateway:
                     tool_call_id=request.tool_call_id,
                     expected_status="received",
                     next_status="denied",
+                    result_summary={"constraint_ids": list(decision.constraint_ids)} if decision.constraint_ids else {},
+                    observation_error_code=decision.error_code if decision.constraint_ids else None,
                     commit=False,
                 )
             elif decision.permission_action == "ask":
@@ -517,7 +577,7 @@ class ToolPolicyGateway:
 
         stored_summary = dict(ledger.result_summary or {})
         stored_budget_gate = stored_summary.get("budget_gate")
-        if isinstance(stored_budget_gate, dict):
+        if isinstance(stored_budget_gate, dict) and not decision.constraint_ids:
             stored_action = str(stored_budget_gate.get("action") or "")
             if stored_action in {"require_approval", "deny"}:
                 decision = replace(
@@ -1293,6 +1353,7 @@ class ToolPolicyGateway:
                     "arguments": safe_arguments,
                 },
                 "output_summary": {
+                    **({"constraint_ids": list(decision.constraint_ids)} if decision.constraint_ids else {}),
                     "permission_action": decision.permission_action,
                     "requires_human_confirm": decision.requires_human_confirm,
                     "reason": decision.reason,
@@ -1423,7 +1484,7 @@ class ToolPolicyGateway:
                 decision,
                 status="permission_denied",
                 result=result,
-                error_code=("BUDGET_EXCEEDED" if isinstance(budget_gate, dict) else None),
+                error_code=("BUDGET_EXCEEDED" if isinstance(budget_gate, dict) else ledger.observation_error_code),
                 budget=(dict(budget_gate) if isinstance(budget_gate, dict) else None),
             )
         if ledger.status == "canceled":

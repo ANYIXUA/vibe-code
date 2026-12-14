@@ -978,12 +978,15 @@ def test_dynamic_loop_marks_deterministic_sandbox_failure_non_retryable() -> Non
 
 
 @pytest.fixture
-def real_mcp_runtime_context(postgres_test_session):
+def real_mcp_runtime_context(bound_test_runtime):
+    from app.db.base import Base
     from app.db.models import ChatSession, CodeAgentTask
     from app.services.codeagent_mcp_tools import execute_mcp_tool
     from app.services.codeagent_tool_gateway import ToolPolicyGateway
 
-    db = postgres_test_session
+    # execute_mcp_tool 通过绑定的运行时另开连接读取任务，两端必须使用同一测试 schema。
+    Base.metadata.create_all(bound_test_runtime.engine)
+    db = bound_test_runtime.session_factory()
     session = ChatSession(owner_username="alice", tenant_id="tenant-a")
     db.add(session)
     db.commit()
@@ -1009,7 +1012,10 @@ def real_mcp_runtime_context(postgres_test_session):
         user_role="developer",
         agent_name=task.agent_name,
     )
-    return ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool), request
+    try:
+        yield ToolPolicyGateway(db=db, mcp_call=execute_mcp_tool), request
+    finally:
+        db.close()
 
 
 def test_dynamic_loop_real_mcp_invalid_range_terminates_immediately(real_mcp_runtime_context) -> None:

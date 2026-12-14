@@ -35,6 +35,7 @@ class AgentContext:
     conversation_history: tuple[dict[str, str], ...] = ()
     goal_truncated: bool = False
     conversation_history_compacted: bool = False
+    user_constraints: tuple[dict, ...] = ()
 
 
 # 从真实工具观察与模型声明分别提取证据，再按预算组装受限上下文。
@@ -109,6 +110,7 @@ def assemble_context(state: Mapping[str, object], budget: int) -> AgentContext:
         external_web_evidence_refs=tuple(ref[:500] for ref in collect_external_web_evidence_refs(raw_observations)[-40:]),
         conversation_history=tuple(compacted_history),
         conversation_history_compacted=history_compacted,
+        user_constraints=tuple(state.get("user_constraints") or ()),
     )
     return _fit_budget(context, budget)
 

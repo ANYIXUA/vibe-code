@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 from dataclasses import dataclass
 from typing import Iterable, Mapping
@@ -147,6 +148,32 @@ class VerificationResult:
     semantic_scores: dict[str, float]
     semantic_status: str = "not_run"
     mode: str = "evidence"
+    constraint_ids: tuple[str, ...] = ()
+
+
+def _reject_non_json_number(value: str) -> None:
+    raise ValueError(value)
+
+
+def output_constraint_violations(answer: str, user_constraints: tuple[dict, ...]) -> tuple[str, ...]:
+    blocked = []
+    for entry in user_constraints:
+        if entry["status"] != "active" or entry["hardness"] != "hard":
+            continue
+        predicate, value = entry["predicate"], entry["value"]
+        if predicate == "json_only":
+            try:
+                json.loads(answer, parse_constant=_reject_non_json_number)
+            except (ValueError, RecursionError):
+                blocked.append(entry["constraint_id"])
+        elif predicate == "max_chars" and len(answer) > value:
+            blocked.append(entry["constraint_id"])
+        elif predicate == "language":
+            has_chinese = bool(re.search(r"[\u3400-\u9fff]", answer))
+            if ((value == "zh" and not has_chinese)
+                    or (value == "en" and (has_chinese or not re.search("[a-zA-Z]", answer)))):
+                blocked.append(entry["constraint_id"])
+    return tuple(blocked)
 
 
 _MISSING_OPERATION = {
@@ -198,7 +225,8 @@ def check_turn_stop(
     inline_refs = re.findall(r"\[(tool:[^\s\[\]]{1,200}|(?:diff|(?:test|build):[^\s\[\]]{1,500}):sha256:[a-fA-F0-9]{64})\]",
                              citation_text)
     claimed_evidence_refs = [*claimed_evidence_refs, *inline_refs]
-    if not (require_review or requested_tools or tool_observations or tool_claims or claimed_evidence_refs):
+    if not (require_review or requested_tools or tool_observations or tool_claims or claimed_evidence_refs
+            or context.user_constraints):
         # Older models can return bare prose. Preserve checks for explicit real-world claims
         # without running the evidence or semantic verifier on an ordinary answer.
         claims_result = (_asserts_result(visible, _TEST_SUCCESS) or _asserts_result(visible, _BUILD_SUCCESS)
@@ -382,6 +410,17 @@ def verify_completion(
         [item for item in verification_observations if item.get("tool_name") == "run_test"]
     )
     successful_test = bool(test_observations and operation_succeeded(test_observations[-1]))
+    constraint_ids = output_constraint_violations(proposed_answer, context.user_constraints)
+    if not successful_test:
+        required_tests = tuple(entry["constraint_id"] for entry in context.user_constraints
+                               if entry["status"] == "active" and entry["hardness"] == "hard"
+                               and entry["predicate"] == "require_test")
+        if required_tests:
+            constraint_ids += required_tests
+            actions.append("run_test")
+    if constraint_ids:
+        reasons.append("USER_CONSTRAINT_VIOLATION")
+        missing.extend(f"constraint:{identifier}" for identifier in constraint_ids)
     if _asserts_result(assertion_text, _TEST_SUCCESS) and not successful_test:
         reasons.append("UNVERIFIED_TEST_CLAIM")
         missing.append("successful test Observation")
@@ -456,6 +495,7 @@ def verify_completion(
             required_next_actions=tuple(dict.fromkeys(actions)),
             notes=tuple(advisories),
             semantic_scores={},
+            constraint_ids=constraint_ids,
         )
 
     judge = semantic_judge or InProcessSemanticJudge()

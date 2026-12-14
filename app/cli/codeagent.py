@@ -131,6 +131,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("运行已中断。已写入的文件保留在工作树，请查看差异。")
         return 130
+    if result.diagnostics:
+        print(result.diagnostics, file=sys.stderr)
     print(result.report)
     return result.exit_code
 

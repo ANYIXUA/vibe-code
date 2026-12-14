@@ -62,6 +62,9 @@ logger = logging.getLogger(__name__)
 NON_RETRYABLE_STOP_REASONS = frozenset(
     {
         "claim_without_observation",
+        "constraint_budget_exceeded",
+        "constraint_conflict",
+        "constraint_history_unknown",
         "conflict",
         "duplicate_tool_call",
         "invalid_arguments",

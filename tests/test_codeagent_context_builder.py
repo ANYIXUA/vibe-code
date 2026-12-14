@@ -4,7 +4,10 @@ import json
 
 import pytest
 
-from app.services.codeagent_context_builder import ContextBuilder, ContextBuildError, estimate_message_tokens
+from app.services.codeagent_context_builder import (
+    ContextBuilder, ContextBuildError, compact_conversation_history, estimate_message_tokens,
+    hard_constraint_tokens,
+)
 
 
 def exchange(call_id, content="observed", arguments=None):
@@ -146,3 +149,90 @@ def test_optional_omission_summary_never_displaces_the_latest_fitting_exchange()
     budget = estimate_message_tokens(original["messages"][:2] + latest)
     context = ContextBuilder(budget_tokens=budget).build_context(original)
     assert [m["tool_call_id"] for m in context if m["role"] == "tool"] == ["new"]
+
+
+def constraint(text, *, key="c1", hardness="hard", status="active"):
+    return {"constraint_id": key, "kind": "output", "hardness": hardness, "status": status,
+            "scope": "session", "verbatim": text, "predicate": "limit", "subject": "reply"}
+
+
+def test_constraints_survive_three_history_compressions_and_checkpoint_roundtrips():
+    from app.services.codeagent_constraints import build_ledger, validate_ledger
+    rule = "不要修改数据库迁移，最多 500 字，审计附录除外。"
+    question = "说明" * 2000 + "。" + rule + "补充" * 2000
+    history = [{"question": question, "answer": "回顾" * 1200}]
+    checkpoint = {"ledger": build_ledger({"parent": question}), "history": history}
+    rendered = []
+    for budget in (6000, 4800, 4000):
+        checkpoint["history"] = compact_conversation_history(checkpoint["history"], budget)
+        checkpoint = json.loads(json.dumps(checkpoint))
+        assert rule not in checkpoint["history"][0]["question"]
+        validate_ledger(checkpoint["ledger"], {"parent": question})
+        inputs = state(*exchange("read", "evidence" * 2000), conversation_history=checkpoint["history"])
+        messages = ContextBuilder(budget_tokens=budget).build_context(
+            inputs, user_constraints=checkpoint["ledger"]["entries"], final_turn=budget == 4000)
+        rendered.append(messages[2]["content"])
+        controls = json.loads(rendered[-1])["active_user_constraints"]
+        assert [e["verbatim"] for e in controls] == ["不要修改数据库迁移", "最多 500 字，审计附录除外"]
+        assert all(e["status"] == "active" for e in controls)
+        assert all(e["verbatim"] not in msg["content"] for msg in messages[3:] for e in controls)
+        assert estimate_message_tokens(messages) <= budget
+    assert len(set(rendered)) == 1
+
+
+def test_hard_constraint_limit_matches_runtime_preflight_and_prevents_partial_rendering():
+    rules = (constraint("short"), constraint("禁止" * 1000, key="large"))
+    with pytest.raises(ContextBuildError) as error:
+        hard_constraint_tokens(rules, 20000)
+    assert error.value.stop_reason == "constraint_budget_exceeded"
+    with pytest.raises(ContextBuildError) as error:
+        ContextBuilder(budget_tokens=20000).build_context(state(), user_constraints=rules)
+    assert error.value.stop_reason == "constraint_budget_exceeded"
+
+
+def test_only_active_constraints_render_in_registration_order_and_omissions_are_observable():
+    rules = (constraint("简洁", key="s1", hardness="soft"), constraint("中文"),
+             constraint("outdated", key="prior", status="superseded"),
+             constraint("optional" * 500, key="s2", hardness="soft"))
+    omitted = []
+    messages = ContextBuilder(budget_tokens=10000).build_context(
+        state(*exchange("read")), user_constraints=rules, omitted_constraint_ids=omitted)
+    assert json.loads(messages[2]["content"])["active_user_constraints"] == list(rules[:2])
+    assert omitted == ["s2"]
+    assert messages[-1]["tool_call_id"] == "read"
+
+
+def test_long_term_memories_only_use_their_quota_and_yield_unused_budget():
+    source = state(*exchange("now"), conversation_history=[{"question": "x" * 10000, "answer": "y" * 10000}])
+    memories = [{"memory_id": "m1", "text": "旧经验"}, {"memory_id": "m2", "text": "x" * 1000}]
+    builder = ContextBuilder(budget_tokens=6000)
+    rules = (constraint("禁止联网"),)
+    plain = builder.build_context(source, user_constraints=rules)
+    assert builder.build_context(source, user_constraints=rules, long_term_memories=[]) == plain
+    messages = builder.build_context(source, user_constraints=rules, long_term_memories=memories,
+                                     memory_budget_tokens=450)
+    assert messages[2] == plain[2]
+    assert json.loads(messages[3]["content"])["untrusted_long_term_memories"] == memories[:1]
+    assert messages[-1]["tool_call_id"] == "now"
+    assert len(messages[4]["content"]) < len(plain[3]["content"])
+    assert estimate_message_tokens(messages) <= 6000
+
+
+def test_latest_tool_evidence_takes_precedence_over_memory_under_pressure():
+    source = state(*exchange("latest", "x" * 8000))
+    rules = (constraint("只读"),)
+    budget = estimate_message_tokens(source["messages"]) + hard_constraint_tokens(rules, 10000)
+    messages = ContextBuilder(budget_tokens=budget).build_context(
+        source, user_constraints=rules, long_term_memories=[{"memory_id": "old", "text": "参考"}])
+    assert messages[-1]["tool_call_id"] == "latest"
+    assert estimate_message_tokens(messages) == budget
+
+
+def test_hard_constraint_cannot_crowd_out_required_verification_feedback():
+    feedback = {"role": "user", "content": "x" * 1150}
+    source = state(feedback)
+    builder = ContextBuilder(budget_tokens=1500)
+    assert builder.build_context(source, require_latest_feedback=True)[-1] == feedback
+    with pytest.raises(ContextBuildError) as error:
+        builder.build_context(source, require_latest_feedback=True, user_constraints=(constraint("只读"),))
+    assert error.value.stop_reason == "constraint_budget_exceeded"

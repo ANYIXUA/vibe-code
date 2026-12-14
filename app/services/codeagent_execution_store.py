@@ -81,9 +81,51 @@ def execution_task(db: Session, request, *, lock: bool = False) -> CodeAgentTask
     return task
 
 
+def task_constraints(db: Session, task: CodeAgentTask, request, state: dict | None) -> dict:
+    """只沿当前用户有权读取的父任务链核对原文，禁止从摘要恢复指令。"""
+    from app.services.codeagent_constraints import build_ledger, inherit_ledger, register_user_message, validate_ledger
+    from app.services.codeagent_tool_call_store import get_latest_task_checkpoint
+    from app.services.persistence import list_codeagent_task_ancestors
+
+    if request.query != task.topic:
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    branch = [*list_codeagent_task_ancestors(db, task), task]
+    sources = {turn.id: turn.topic for turn in branch}
+    unknown = bool(branch[0].parent_task_id or (
+        len(branch) == 1 and state and state.get("conversation_history")))
+    if state and "constraint_ledger" in state:
+        ledger = state["constraint_ledger"]
+        try:
+            validate_ledger(ledger, sources)
+            if unknown and not ledger["history_unknown"]:
+                raise ValueError("Changed constraint provenance")
+        except (KeyError, TypeError, AttributeError, ValueError):
+            raise ExecutionCheckpointError("invalid_checkpoint") from None
+        return ledger
+    if len(branch) > 1:
+        parent = get_latest_task_checkpoint(db, branch[-2].id)
+        if parent is not None and isinstance(parent.state, dict) and (
+                "constraint_ledger" in parent.state or parent.state.get("constraints_enabled")):
+            if (parent.tenant_id != task.tenant_id or set(parent.permission_tags) != set(task.permission_tags)
+                    or parent.state.get("constraints_enabled") is False):
+                raise ExecutionCheckpointError("invalid_checkpoint")
+            try:
+                previous = parent.state["constraint_ledger"]
+                validate_ledger(previous, {turn.id: turn.topic for turn in branch[:-1]})
+            except (KeyError, TypeError, AttributeError, ValueError):
+                raise ExecutionCheckpointError("invalid_checkpoint") from None
+            ledger = inherit_ledger(previous)
+            ledger["history_unknown"] |= unknown
+            register_user_message(ledger, task_id=task.id, message_id=task.id, text=task.topic)
+            return ledger
+    ledger = build_ledger(sources)
+    ledger["history_unknown"] = unknown
+    return ledger
+
+
 # 恢复最新快照前核验版本、身份、预算、决策及工具账本的一致性。
 def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
-    execution_task(db, request)
+    task = execution_task(db, request)
     checkpoint = db.query(CodeAgentTaskCheckpoint).filter(
         CodeAgentTaskCheckpoint.task_id == request.task_id,
         CodeAgentTaskCheckpoint.tenant_id == request.tenant_id,
@@ -102,6 +144,24 @@ def load_runtime_checkpoint(db: Session, request) -> dict[str, object] | None:
             or any(not isinstance(state.get(key), list) for key in
                    ("messages", "dynamic_observations", "dynamic_decisions"))
             or not isinstance(state.get("pending_decision"), (dict, type(None)))):
+        raise ExecutionCheckpointError("invalid_checkpoint")
+    if "constraint_ledger" in state:
+        ledger = task_constraints(db, task, request, state)
+        soft_ids = {entry["constraint_id"] for entry in ledger["entries"]
+                    if entry["status"] == "active" and entry["hardness"] == "soft"}
+        omitted = state.get("omitted_soft_constraint_ids", [])
+        if (not isinstance(omitted, list) or any(not isinstance(key, str) or key not in soft_ids for key in omitted)
+                or len(omitted) != len(set(omitted))):
+            raise ExecutionCheckpointError("invalid_checkpoint")
+        refs = state.get("long_term_memory_refs", [])
+        if (state.get("constraints_enabled", True) is not True
+                or type(state.get("memory_snapshot_version", 1)) is not int or state.get("memory_snapshot_version", 1) != 1
+                or not isinstance(state.get("memory_provider"), (str, type(None)))
+                or not isinstance(refs, list) or len(refs) > 32
+                or any(not isinstance(ref, str) or not ref or len(ref) > 128 for ref in refs)
+                or len(set(refs)) != len(refs)):
+            raise ExecutionCheckpointError("invalid_checkpoint")
+    elif "constraints_enabled" in state and state["constraints_enabled"] is not False:
         raise ExecutionCheckpointError("invalid_checkpoint")
     if "entity_memories" in state:
         from pydantic import TypeAdapter, ValidationError

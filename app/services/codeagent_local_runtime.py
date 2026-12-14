@@ -19,6 +19,7 @@ from app.services.codeagent_local_tools import LOCAL_EVIDENCE_CONTRACTS, LocalTo
 class LocalRunResult:
     exit_code: int
     report: str
+    diagnostics: str = ""
 
 
 _CITATION = re.compile(
@@ -68,6 +69,10 @@ class LocalContextBuilder(ContextBuilder):
 
 
 class LocalAgentRuntime(AgentRuntime):
+    @property
+    def constrained_output(self):
+        return any(entry["kind"] == "output" for entry in self._active_constraints)
+
     @classmethod
     def _is_recoverable_tool_failure(cls, observation):
         if (observation.tool_name == "apply_patch" and observation.status == "failed"
@@ -133,6 +138,7 @@ def run_local(query, root: Path, settings, model, *, read_only=False, allowed_co
     terminal = {}
     reason = "missing_terminal_event"
     answer = ""
+    constraint_error = ""
     try:
         for event in runtime.run(request):
             if event.event == "tool_policy_decided":
@@ -156,6 +162,8 @@ def run_local(query, root: Path, settings, model, *, read_only=False, allowed_co
                 reason = str(event.payload.get("stop_reason") or event.event)
                 if event.event == "completed":
                     answer = str(terminal.get("final_report") or "")
+                elif reason.startswith("constraint_") or (terminal.get("verification") or {}).get("constraint_ids"):
+                    constraint_error = str(event.payload.get("error") or "")
         if reason == "cancelled":
             exit_code = 130
         else:
@@ -174,7 +182,9 @@ def run_local(query, root: Path, settings, model, *, read_only=False, allowed_co
     if exit_code == 0 and ((required_test and not current_pass) or (records and latest["status"] != "passed")):
         exit_code, reason = 1, "test_incomplete"
     lines = [f"工作树 {root}", f"停止原因 {reason}"]
-    if answer:
+    if constraint_error:
+        lines.append(constraint_error)
+    if answer and not runtime.constrained_output:
         lines.append(answer)
     paths = list(dict.fromkeys(item["file_path"] for item in gateway.changes))
     lines.append("本轮改动 " + ("、".join(paths) if paths else "无"))
@@ -196,4 +206,7 @@ def run_local(query, root: Path, settings, model, *, read_only=False, allowed_co
             lines.append(str(record["output"]).rstrip())
             if record.get("truncated"):
                 lines.append("检查输出已截断")
-    return LocalRunResult(exit_code, "\n".join(lines))
+    report = "\n".join(lines)
+    if answer and runtime.constrained_output:
+        return LocalRunResult(exit_code, answer, diagnostics=report)
+    return LocalRunResult(exit_code, report)

@@ -40,7 +40,7 @@ from app.services.codeagent_repository_reader import (
     _utf8_prefix,
     _view,
 )
-from app.services.codeagent_tool_gateway import ToolCallRequest, ToolObservation
+from app.services.codeagent_tool_gateway import ToolCallRequest, ToolObservation, tool_constraint_violations
 from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolation
 from app.services.codeagent_evidence import EVIDENCE_CONTRACTS, EvidenceContract, EvidenceSelector
 
@@ -198,6 +198,10 @@ class LocalToolGateway:
                 raise _Failure("local_read_only", "This tool is disabled in read-only mode.")
             if not _VALIDATORS[name].is_valid(args):
                 raise _Failure("MCP_INVALID_ARGUMENTS", "Arguments do not match the local tool schema.")
+            blocked = tool_constraint_violations(request, side_effect=tool.side_effect, local=True)
+            if blocked:
+                return ToolObservation(request.tool_call_id, name, "permission_denied", "deny", False,
+                                       {"constraint_ids": list(blocked)}, "USER_CONSTRAINT_BLOCKED")
             deadline = time.monotonic() + READ_TIMEOUT_SECONDS
             if self.deadline is not None:
                 deadline = min(deadline, self.deadline)

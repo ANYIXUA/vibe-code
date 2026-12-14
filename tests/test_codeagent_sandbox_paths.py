@@ -11,7 +11,9 @@ from app.services.codeagent_sandbox_paths import (
     SandboxMountTable,
     SandboxWorkspaceDeadlineExceeded,
     SandboxWorkspaceAllocator,
+    git_diff_uses_literal_path,
     parse_numeric_sandbox_user,
+    sandbox_virtual_path,
 )
 from app.services.codeagent_workspace import WorkspaceViolation
 
@@ -35,6 +37,32 @@ def test_relative_paths_normalize_to_user_data_virtual_root(tmp_path: Path) -> N
     assert resolved.virtual_path.as_posix() == "/mnt/user-data/app/main.py"
     assert resolved.host_path == tmp_path / "user-data" / "app" / "main.py"
     assert resolved.writable is True
+
+
+def test_virtual_path_matches_mounts_and_preserves_directory_boundaries(tmp_path: Path) -> None:
+    table = _mount_table(tmp_path)
+    path = sandbox_virtual_path(r".\app\main.py")
+    assert path == table.resolve("/mnt/user-data/app/main.py").virtual_path
+    assert path.is_relative_to(sandbox_virtual_path("app"))
+    assert not sandbox_virtual_path("app2/main.py").is_relative_to(sandbox_virtual_path("app"))
+    assert path != sandbox_virtual_path("/mnt/skills/app/main.py")
+    assert path != sandbox_virtual_path("App/main.py")
+
+
+@pytest.mark.parametrize("path", ["", "../a", "C:/a", "//server/share", "/mnt/user-data2/a", "a\x00b"])
+def test_virtual_path_rejects_invalid_sandbox_paths(path: str) -> None:
+    with pytest.raises(WorkspaceViolation):
+        sandbox_virtual_path(path)
+
+
+@pytest.mark.parametrize("path", [".", "app", "/mnt/user-data/app/main.py"])
+def test_literal_git_paths_use_the_selected_tree(path: str) -> None:
+    assert git_diff_uses_literal_path(sandbox_virtual_path(path))
+
+
+@pytest.mark.parametrize("path", ["app/*.py", "a?.py", "a[12].py", ":(glob)app/**", ":!app"])
+def test_git_pathspec_patterns_require_workspace_scope(path: str) -> None:
+    assert not git_diff_uses_literal_path(sandbox_virtual_path(path))
 
 
 def test_skills_are_readable_but_never_writable(tmp_path: Path) -> None:

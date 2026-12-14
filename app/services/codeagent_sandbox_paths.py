@@ -17,6 +17,8 @@ from app.services.codeagent_workspace import WorkspaceBoundary, WorkspaceViolati
 
 _BINDING_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _WINDOWS_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:")
+USER_DATA_ROOT = PurePosixPath("/mnt/user-data")
+_SKILLS_ROOT = PurePosixPath("/mnt/skills")
 _NUMERIC_USER_PATTERN = re.compile(r"^(0|[1-9][0-9]*):(0|[1-9][0-9]*)$")
 _EXCLUDED_SNAPSHOT_NAMES = {
     ".codeagent-sandboxes",
@@ -69,22 +71,45 @@ class SandboxResolvedPath:
     mount: SandboxMount
 
 
+def sandbox_virtual_path(path: str | Path) -> PurePosixPath:
+    """按沙箱挂载规则确定虚拟文件身份，恢复历史时无需访问宿主文件。"""
+    raw = os.fspath(path)
+    if not raw or "\x00" in raw:
+        raise WorkspaceViolation("sandbox path is empty or contains NUL")
+    if raw.startswith(("\\\\", "//")) or _WINDOWS_DRIVE_PATTERN.match(raw):
+        raise WorkspaceViolation("sandbox path cannot use a host path")
+    virtual = USER_DATA_ROOT / raw.replace("\\", "/")
+    if ".." in virtual.parts:
+        raise WorkspaceViolation("sandbox path cannot contain parent traversal")
+    if not (virtual.is_relative_to(USER_DATA_ROOT) or virtual.is_relative_to(_SKILLS_ROOT)):
+        raise WorkspaceViolation("sandbox path is outside the virtual mount table")
+    return virtual
+
+
+def git_diff_uses_literal_path(path: PurePosixPath) -> bool:
+    """Git 在 -- 后仍将前导冒号和通配符解释为路径模式。"""
+    if not path.is_relative_to(USER_DATA_ROOT):
+        return False
+    relative = path.relative_to(USER_DATA_ROOT).as_posix()
+    return not relative.startswith(":") and not any(char in relative for char in "*?[")
+
+
 class SandboxMountTable:
     """通过统一的规范路径策略解析两个公开沙盒根目录。"""
 
     # 建立可写用户数据根和只读技能根的两项虚拟挂载。
     def __init__(self, *, user_data_root: str | Path, skills_root: str | Path) -> None:
         self._mounts = (
-            self._mount("/mnt/user-data", user_data_root, writable=True),
-            self._mount("/mnt/skills", skills_root, writable=False),
+            self._mount(USER_DATA_ROOT, user_data_root, writable=True),
+            self._mount(_SKILLS_ROOT, skills_root, writable=False),
         )
 
     # 将宿主目录规范化为工作区边界，再绑定到虚拟根路径。
     @staticmethod
-    def _mount(virtual_root: str, host_root: str | Path, *, writable: bool) -> SandboxMount:
+    def _mount(virtual_root: PurePosixPath, host_root: str | Path, *, writable: bool) -> SandboxMount:
         boundary = WorkspaceBoundary(host_root)
         return SandboxMount(
-            virtual_root=PurePosixPath(virtual_root),
+            virtual_root=virtual_root,
             host_root=boundary.root,
             writable=writable,
             boundary=boundary,
@@ -103,46 +128,18 @@ class SandboxMountTable:
         for_write: bool = False,
         must_exist: bool = True,
     ) -> SandboxResolvedPath:
-        raw = os.fspath(path)
-        if not raw or "\x00" in raw:
-            raise WorkspaceViolation("sandbox path is empty or contains NUL")
-        if raw.startswith(("\\\\", "//")) or _WINDOWS_DRIVE_PATTERN.match(raw):
-            raise WorkspaceViolation("sandbox path cannot use a host path")
-        normalized = raw.replace("\\", "/")
-        virtual = (
-            PurePosixPath(normalized)
-            if normalized.startswith("/")
-            else PurePosixPath("/mnt/user-data") / normalized
-        )
-        parts = virtual.parts
-        if ".." in parts:
-            raise WorkspaceViolation("sandbox path cannot contain parent traversal")
-
-        mount = next(
-            (
-                candidate
-                for candidate in self._mounts
-                if virtual == candidate.virtual_root
-                or candidate.virtual_root in virtual.parents
-            ),
-            None,
-        )
-        if mount is None:
-            raise WorkspaceViolation("sandbox path is outside the virtual mount table")
+        virtual = sandbox_virtual_path(path)
+        mount = next(candidate for candidate in self._mounts if virtual.is_relative_to(candidate.virtual_root))
         if for_write and not mount.writable:
             raise WorkspaceViolation("sandbox mount is read only")
 
-        relative_parts = parts[len(mount.virtual_root.parts) :]
-        relative = PurePosixPath(*relative_parts).as_posix() if relative_parts else "."
+        relative = virtual.relative_to(mount.virtual_root).as_posix()
         if mount.boundary.is_sensitive(relative):
             raise WorkspaceViolation("sensitive sandbox path is not accessible")
         # 虚拟路径匹配后再校验宿主真实路径，阻止通过链接或联接逃出挂载根。
         host_path = mount.boundary.resolve(relative, must_exist=must_exist)
-        canonical_virtual = mount.virtual_root
-        if relative != ".":
-            canonical_virtual /= PurePosixPath(relative)
         return SandboxResolvedPath(
-            virtual_path=canonical_virtual,
+            virtual_path=virtual,
             host_path=host_path,
             writable=mount.writable,
             mount=mount,
