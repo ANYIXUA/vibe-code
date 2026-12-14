@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "alarm-diagnosis report",
+  "description": "告警诊断报告；运行时仍须执行证据引用与领域规则校验。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "alarm_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "execution_status": {
+      "enum": [
+        "completed",
+        "partial"
+      ]
+    },
+    "conclusion": {
+      "enum": [
+        "root_cause_found",
+        "evidence_insufficient",
+        "derived_alarm"
+      ]
+    },
+    "root_cause_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "parent_alarm_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "parent_evidence_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence_id"
+      },
+      "uniqueItems": true
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/candidate"
+      }
+    },
+    "impact": {
+      "$ref": "#/$defs/impact"
+    },
+    "recommended_action": {
+      "$ref": "#/$defs/action"
+    }
+  },
+  "required": [
+    "schema_version",
+    "alarm_id",
+    "execution_status",
+    "conclusion",
+    "root_cause_id",
+    "parent_alarm_id",
+    "parent_evidence_refs",
+    "candidates",
+    "impact",
+    "recommended_action"
+  ],
+  "$defs": {
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cause": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cause_type": {
+          "enum": [
+            "config_drift",
+            "change_induced",
+            "hardware_fault",
+            "upstream_fault",
+            "performance_fault",
+            "other"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "supporting_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_id"
+          },
+          "uniqueItems": true
+        },
+        "contradicting_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_id"
+          },
+          "uniqueItems": true
+        },
+        "missing_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "candidate_id",
+        "cause",
+        "cause_type",
+        "confidence",
+        "supporting_evidence",
+        "contradicting_evidence",
+        "missing_evidence"
+      ]
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "enum": [
+            "single_cell",
+            "single_ne",
+            "regional",
+            "unknown"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_id"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "scope",
+        "description",
+        "evidence_refs"
+      ]
+    },
+    "handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ne_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "config_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "baseline_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "baseline_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "ne_id",
+        "config_key",
+        "baseline_id",
+        "baseline_version",
+        "evidence_refs"
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "route_to_skill",
+            "manual",
+            "observe"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skill": {
+          "enum": [
+            "config-drift-restore",
+            null
+          ]
+        },
+        "handoff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/handoff"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "reason",
+        "skill",
+        "handoff"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "route_to_skill"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "skill": {
+                "const": "config-drift-restore"
+              },
+              "handoff": {
+                "$ref": "#/$defs/handoff"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "skill": {
+                "const": null
+              },
+              "handoff": {
+                "const": null
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "conclusion": {
+            "const": "root_cause_found"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "root_cause_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidates": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "root_cause_id": {
+            "const": null
+          },
+          "recommended_action": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "manual",
+                  "observe"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "conclusion": {
+            "const": "derived_alarm"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parent_alarm_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parent_evidence_refs": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "parent_alarm_id": {
+            "const": null
+          },
+          "parent_evidence_refs": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "conclusion": {
+            "const": "evidence_insufficient"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recommended_action": {
+            "properties": {
+              "type": {
+                "const": "manual"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution_status": {
+            "const": "partial"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "conclusion": {
+            "const": "evidence_insufficient"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "recommended_action": {
+            "properties": {
+              "type": {
+                "const": "route_to_skill"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "execution_status": {
+            "const": "completed"
+          },
+          "conclusion": {
+            "const": "root_cause_found"
+          },
+          "candidates": {
+            "contains": {
+              "type": "object",
+              "required": [
+                "cause_type",
+                "confidence",
+                "supporting_evidence"
+              ],
+              "properties": {
+                "cause_type": {
+                  "const": "config_drift"
+                },
+                "confidence": {
+                  "minimum": 0.8
+                },
+                "supporting_evidence": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

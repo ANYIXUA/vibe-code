@@ -11,6 +11,8 @@ from app.services.codeagent_intent import normalize_query
 
 _SKILLS_ROOT = Path(__file__).resolve().parents[1] / "skills"
 _BUILTIN_SKILLS = {
+    "alarm-diagnosis": _SKILLS_ROOT / "alarm-diagnosis" / "SKILL.md",
+    "config-drift-restore": _SKILLS_ROOT / "config-drift-restore" / "SKILL.md",
     "code-explain": _SKILLS_ROOT / "code-explain" / "SKILL.md",
     "code-write": _SKILLS_ROOT / "code-write" / "SKILL.md",
 }

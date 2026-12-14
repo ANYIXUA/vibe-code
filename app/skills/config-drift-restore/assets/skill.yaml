@@ -1,0 +1,59 @@
+name: config-drift-restore
+version: "0.1.0"
+execution_mode: shadow
+inputs:
+  ne_id: {type: string, source: event.ne_id, required: true}
+  config_key: {type: string, source: event.config_key, required: true}
+  handoff:
+    required: false
+    fields: [ne_id, config_key, baseline_id, baseline_version, evidence_refs]
+permissions:
+  tools:
+    get_config: allow
+    get_baseline: allow
+    get_exceptions: allow
+    get_change_records: allow
+    snapshot_config: deny
+    backup_ne_config: deny
+    mae_update_config: deny
+  writable_keys: []
+  max_impact: single_ne
+  budget: {bucket: skill-tool-calls, limit: 12, unit: count, on_exceed: deny}
+steps:
+  - id: read_current
+    type: read
+    tool: get_config
+    arguments: &parameter
+      ne_id: "{{ inputs.ne_id }}"
+      config_key: "{{ inputs.config_key }}"
+  - {id: read_baseline, type: read, tool: get_baseline, arguments: *parameter}
+  - {id: check_exception, type: read, tool: get_exceptions, arguments: *parameter}
+  - {id: check_change, type: read, tool: get_change_records, arguments: *parameter}
+  - {id: recheck_current, type: read, tool: get_config, arguments: *parameter}
+  - {id: decide_restore, type: decide, rules: references/restore-plan.md}
+  - {id: preview, type: report, decisions: [no_action, manual, would_restore], write_executed: false}
+policy:
+  cooldown_hours: 24
+  daily_limit_per_ne: 1
+  circuit_breaker:
+    consecutive_rollbacks: 3
+    rollback_rate_window_days: 7
+    rollback_rate_threshold: 0.2
+# 仅描述独立变更流程的验收条件，不是本技能的步骤。
+change_plan:
+  operation_key: "{{ event_id }}:{{ name }}:{{ inputs.ne_id }}:{{ inputs.config_key }}"
+  requires_human_confirm: true
+  backup: {scope: full, verify_checksum: true}
+  snapshot: {scope: parameter, match_current_version: true}
+  restore:
+    target_value: "{{ steps.read_baseline.output.value }}"
+    expected_version: "{{ steps.read_current.output.version }}"
+  verify:
+    observe_minutes: 15
+    success: [readback_matches_target, no_new_alarm_on_ne, kpi_not_degraded]
+  rollback:
+    target_value: "{{ snapshot.value }}"
+    expected_version: "{{ restore.committed_version }}"
+    max_attempts: 1
+    on_failure: escalate_manual
+    full_backup_requires_human_confirm: true

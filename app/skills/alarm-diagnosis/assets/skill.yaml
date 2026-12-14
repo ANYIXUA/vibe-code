@@ -1,0 +1,45 @@
+name: alarm-diagnosis
+version: "0.2.0"
+execution_mode: auto
+inputs:
+  alarm_id: {type: string, required: true, source: event.alarm_id}
+permissions:
+  tools:
+    get_alarm: allow
+    get_inventory: allow
+    get_related_alarms: allow
+    get_topology: allow
+    get_kpi: allow
+    get_logs: allow
+    get_change_records: allow
+    get_config: allow
+    get_baseline: allow
+    search_knowledge_base: allow
+  writable_keys: []
+  budget: {bucket: skill-tool-calls, limit: 12, unit: count, on_exceed: deny}
+steps:
+  - id: alarm
+    type: read
+    tool: get_alarm
+    arguments: {alarm_id: "{{ inputs.alarm_id }}"}
+  - {id: inventory, type: read, tool: get_inventory, scope: alarm.ne_id}
+  - {id: related, type: read, tool: get_related_alarms, scope: alarm.window}
+  - {id: topology, type: read, tool: get_topology, scope: alarm.ne_id}
+  - {id: kpi, type: read, tool: get_kpi, scope: alarm.object_window}
+  - {id: logs, type: read, tool: get_logs, scope: alarm.object_window}
+  - {id: changes, type: read, tool: get_change_records, scope: alarm.object_window}
+  - {id: current, type: read, tool: get_config, when: suspected_config_drift, scope: affected_parameter}
+  - {id: baseline, type: read, tool: get_baseline, when: suspected_config_drift, scope: affected_parameter}
+  - {id: history, type: read, tool: search_knowledge_base, when: need_context, scope: alarm.code_and_version}
+  - {id: classify, type: decide, rules: references/diagnosis-rules.md}
+  - {id: report, type: report, schema: assets/report-schema.json}
+on_required_read_failure:
+  execution_status: partial
+  conclusion: evidence_insufficient
+  action: manual
+handoff:
+  skill: config-drift-restore
+  selected_cause_type: config_drift
+  min_confidence: 0.8
+  required: [ne_id, config_key, baseline_id, baseline_version, evidence_refs]
+  execute: false

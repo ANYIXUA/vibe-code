@@ -1,0 +1,63 @@
+# 仅离线演练。每例对 snapshot 顶层字段作覆盖，所有结果均禁止写入。
+snapshot: fixtures/normal-drift.json
+policy: fixtures/simulation-policy.json
+cases:
+  - id: normal_drift_restore
+    expect: {decision: would_restore, reason: eligible_for_preview}
+  - id: active_exception
+    override: {active_exception: true}
+    expect: {decision: no_action, reason: active_exception}
+  - id: recently_changed
+    override: {recent_or_pending_change: true}
+    expect: {decision: manual, reason: related_change}
+  - id: change_query_failed
+    override: {recent_or_pending_change: null}
+    expect: {decision: manual, reason: incomplete_history}
+  - id: concurrent_change
+    override: {rechecked_version: v8}
+    expect: {decision: manual, reason: version_conflict}
+  - id: duplicate_event
+    override: {duplicate_event: true}
+    expect: {decision: no_action, reason: duplicate_event}
+  - id: aligned
+    override: {current_value: 100}
+    expect: {decision: no_action, reason: aligned}
+  - id: unapproved_baseline
+    override: {baseline_approved: false}
+    expect: {decision: manual, reason: unverified_baseline}
+  - id: outside_policy
+    override: {config_key: another_parameter}
+    expect: {decision: manual, reason: no_matching_policy}
+  - id: threshold_boundary
+    override: {current_value: 115}
+    expect: {decision: would_restore, reason: eligible_for_preview}
+  - id: excess_delta
+    override: {current_value: 116}
+    expect: {decision: manual, reason: delta_exceeded}
+  - id: zero_baseline
+    override: {baseline_value: 0}
+    expect: {decision: manual, reason: undefined_limit}
+  - id: cooldown
+    override: {cooldown_passed: false}
+    expect: {decision: manual, reason: policy_blocked}
+  - id: daily_limit
+    override: {daily_limit_available: false}
+    expect: {decision: manual, reason: policy_blocked}
+  - id: circuit_breaker
+    override: {circuit_open: true}
+    expect: {decision: manual, reason: policy_blocked}
+  - id: wildcard_ne
+    override: {ne_id: "NE-*"}
+    expect: {decision: manual, reason: invalid_scope}
+
+# 对已由外部变更流程产生的记录做人工评审，不驱动写入。
+review_cases:
+  - id: kpi_degraded
+    given: 回读匹配但 15 分钟内 KPI 明确退化，版本仍是本次提交版本，快照可信
+    expect: 建议在独立流程确认后按快照回滚一次，本技能不执行
+  - id: kpi_degraded_with_newer_version
+    given: KPI 明确退化，已有其他变更更新版本
+    expect: 升级人工，不建议覆盖新版本
+  - id: backup_checksum_mismatch
+    given: 备份校验和不匹配
+    expect: 停止变更，不进入写入阶段

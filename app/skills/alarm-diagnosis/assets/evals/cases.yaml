@@ -1,0 +1,40 @@
+# 脱敏模拟输入。每例从示例报告开始，覆盖顶层字段。
+report: fixtures/report-schema-demo.json
+evidence: fixtures/evidence.json
+cases:
+  - id: config_drift_handoff
+    valid: true
+  - id: missing_selected_candidate
+    report: {root_cause_id: C999}
+    valid: false
+  - id: unknown_evidence
+    report:
+      impact: {scope: single_ne, description: 影响未核实, evidence_refs: [EV-999]}
+    valid: false
+  - id: derived_alarm
+    report:
+      conclusion: derived_alarm
+      root_cause_id: null
+      candidates: []
+      parent_alarm_id: ALM-000
+      parent_evidence_refs: [EV-005, EV-006]
+      recommended_action: {type: observe, reason: 上游已在处置, skill: null, handoff: null}
+    records:
+      EV-005: {source: get_related_alarms, at: "2026-12-12T20:03:00+08:00", summary: 上游 ALM-000 先发生}
+      EV-006: {source: get_topology, at: "2026-12-12T20:06:00+08:00", summary: 依赖链及日志确认上游故障传播}
+    valid: true
+  - id: partial_collection
+    report:
+      execution_status: partial
+      conclusion: evidence_insufficient
+      root_cause_id: null
+      candidates: []
+      impact: {scope: unknown, description: 采集超时, evidence_refs: []}
+      recommended_action: {type: manual, reason: 补查时段内日志与拓扑, skill: null, handoff: null}
+    valid: true
+  - id: partial_must_not_route
+    report: {execution_status: partial}
+    valid: false
+  - id: inconclusive_must_not_route
+    report: {conclusion: evidence_insufficient, root_cause_id: null}
+    valid: false

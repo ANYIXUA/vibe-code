@@ -19,7 +19,6 @@ from unittest.mock import patch
 
 import app
 
-
 def verify() -> dict:
     assert "site-packages" in str(Path(app.__file__).resolve()), app.__file__
     entry, = [entry for entry in distribution("codeagent-local").entry_points if entry.name == "codeagent"]
