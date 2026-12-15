@@ -1,6 +1,6 @@
 # CodeAgent 长任务压测报告
 
-日期：2026-12-14 · 被测代码：vibe-code `b730c080`（代码与 `a7ef8d9` 相同）·
+日期：2026-12-14（T3 并发档 2026-12-15 补跑） · 被测代码：vibe-code `b730c080`（代码与 `a7ef8d9` 相同）·
 方案：`PLAN.md` · 原始记录：`results/<档位>/`（samples.csv、state.json、
 summary.json/md、worker 日志）
 
@@ -14,7 +14,12 @@ summary.json/md、worker 日志）
 - **两个真实发现**：① kill 时点落在工具完成与 checkpoint 落盘之间时，
   无副作用适配器的工具会被重复执行一步；② `deadline_exceeded` 被当作
   可重试失败，任务在 deadline 后又空转重试 3 次才终态。
-- T3 并发档未跑（可选档；执行中途 VM 重启已消耗额外时间，见环境说明）。
+- **T3 并发档补跑通过**（2026-12-15）：1 长任务（30 步×30 秒）+ 20 短任务
+  （各 2 步×12 秒）同队列、2 Worker，21/21 completed、零重复；短任务
+  等待 min/中位/max = 0.1/295.1/585.0 秒（单空闲 Worker 串行处理短任务的
+  正常排队，等待按入队顺序每档约 +30.5 秒，无饿死），执行时长中位 30.5 秒
+  不随队列位置劣化；长任务 973 秒完成（32.4 秒/步，与 T1 基线一致，
+  未被短任务拖慢），租约剩余最小 274 秒。
 
 ## 环境与替身
 
@@ -32,7 +37,11 @@ summary.json/md、worker 日志）
   恢复后 T1c/T2 改用 fakeredis TcpFakeServer（RESP 协议，已验证
   xadd/xreadgroup/xautoclaim/xack/zadd）+ 内嵌 PostgreSQL 16.2
   （pgserver）。队列与数据库语义等价，但这两档不是真实 Redis 进程，
-  结论引用时应带此限定。
+  结论引用时应带此限定。T3 补跑同为 fakeredis TcpFakeServer + 内嵌
+  PostgreSQL 16.2（pgserver），单机 2 Worker。T3 首次尝试因压测替身
+  `slow_probe` schema 未声明新增的 label/sleep 参数被网关以
+  invalid_arguments 全部拒绝（替身问题，非产品缺陷），修正后重跑通过；
+  首次尝试日志归档在 `results/T3-controller-attempt1-invalid-arguments.log`。
 
 ## 各档结果
 
@@ -43,7 +52,7 @@ summary.json/md、worker 日志）
 | T1b | 55 步 × 30 秒，第 10 分钟取消 | cancelled | 617 秒 | 取消请求到终态 10.1 秒；取消时在途的 step 19 工具已完成计数，但未再发起新轮次 |
 | T1c | 55 步 × 30 秒，step 19 触发确认、等待 10 分钟 | completed，标记正确 | 2383 秒 | 等待 609 秒期间租约释放、checkpoint elapsed 冻结在 583.54 秒（增长 0）；确认后正常续跑；执行 elapsed 合计 1775 秒 < deadline 1800；零重复 |
 | T2 | 40 秒/步，deadline 3600 硬顶 | failed，`deadline_exceeded` | 3629 秒 | elapsed 精确停在 3600.02 秒；完成 85 步；retry_count=3（见发现 2）；租约最小 270 秒 |
-| T3 | 并发干扰（可选） | **未跑** | — | VM 重启后时间与环境受限，按方案标注未跑，不外推并发结论 |
+| T3 | 1 长（30 步×30 秒）+ 20 短（2 步×12 秒）同队列，2 Worker，2026-12-15 补跑 | 21/21 completed，零重复 | 974 秒 | 短任务等待 0.1/295.1/585.0 秒（min/中位/max，严格按入队顺序排队）；短任务执行中位 30.5 秒、max 35.2 秒；长任务 973 秒、32.4 秒/步；租约最小 274 秒；DB 连接 3–5，无连接池等待超时迹象；两 Worker RSS 峰值约 151MB、终态回落 |
 
 ## 对 PLAN 第 7 节通过标准逐条判定
 
@@ -66,6 +75,13 @@ summary.json/md、worker 日志）
    等待 609 秒 elapsed 增长 0 秒。
 7. **无未处理异常/死信/悬挂 running**：通过（各档终态干净、租约释放；
    T2 的 3 次重试是设计内重试路径，非异常，见发现 2）。
+8. **T3 并发（PLAN 第 5 节）**：通过。长任务占用 1 个 Worker 期间，
+   20 个短任务由另 1 个 Worker 严格按入队顺序串行完成，等待时长随
+   队列位置线性增长（每档约 +30.5 秒），无任务被饿死或乱序插队；
+   短任务执行时长不随等待劣化（中位 30.5 秒）；长任务推进节奏
+   32.4 秒/步，与无并发的 T1 基线（约 32 秒/步）一致；租约续期在
+   负载下准时（最小剩余 274 秒）；DB 连接数 3–5，无连接池等待超时。
+   限定：单机 2 Worker、fakeredis 队列，不外推生产并发规模。
 
 ## 发现（按重要性）
 
@@ -92,7 +108,8 @@ summary.json/md、worker 日志）
 
 可宣称：**单任务连续执行支持至 1 小时硬顶（deadline 精确生效）；
 30 分钟浸泡 + 中途 kill Worker 恢复（314 秒）、取消（10 秒）、
-等待确认 10 分钟（不占 deadline）均实测通过**，附采样记录。
+等待确认 10 分钟（不占 deadline）、1 长 + 20 短同队列 2 Worker 并发
+（短任务无饿死、长任务不被拖慢）均实测通过**，附采样记录。
 必须同时说明：无副作用适配器的工具在崩溃窗口内是 at-least-once
 （实测重复一步）；T1c/T2 两档队列为 fakeredis 替代真实 Redis；
-并发（T3）未测；默认配置 deadline 仍为 60 秒，1 小时需显式配置。
+T3 并发为单机 2 Worker + fakeredis，不外推生产规模；默认配置 deadline 仍为 60 秒，1 小时需显式配置。

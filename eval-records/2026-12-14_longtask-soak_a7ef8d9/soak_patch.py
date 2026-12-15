@@ -18,6 +18,7 @@ from __future__ import annotations
 import importlib.abc
 import importlib.machinery
 import os
+import re
 import sys
 import time
 
@@ -30,8 +31,8 @@ def _counter_conn():
 
 def _slow_probe_handler(payload):
     step = int(payload["step"])
-    run_label = os.environ.get("SOAK_RUN_LABEL", "unknown")
-    sleep_seconds = float(os.environ.get("SOAK_SLEEP_SECONDS", "30"))
+    run_label = str(payload.get("label") or os.environ.get("SOAK_RUN_LABEL", "unknown"))
+    sleep_seconds = float(payload.get("sleep") or os.environ.get("SOAK_SLEEP_SECONDS", "30"))
     task_id = ""
     try:
         from app.services.model_governance import current_model_context
@@ -73,7 +74,11 @@ def _patch_mcp_tools(module):
         description="Soak-test slow probe: sleeps, then returns unique evidence for the step.",
         input_schema={
             "type": "object",
-            "properties": {"step": {"type": "integer", "minimum": 1}},
+            "properties": {
+                "step": {"type": "integer", "minimum": 1},
+                "label": {"type": "string"},
+                "sleep": {"type": "number", "minimum": 0},
+            },
             "required": ["step"],
             "additionalProperties": False,
         },
@@ -160,14 +165,20 @@ class _FakeModel:
         self.delay = float(os.environ.get("SOAK_MODEL_DELAY", "2"))
         self.run_label = os.environ.get("SOAK_RUN_LABEL", "unknown")
 
-    def _completed_steps(self, task_id):
+    def _spec(self, messages):
+        m = re.search(r"SOAKSPEC label=(\S+) steps=(\d+) sleep=([0-9.]+)", str(messages))
+        if m:
+            return m.group(1), int(m.group(2)), float(m.group(3))
+        return self.run_label, self.steps, float(os.environ.get("SOAK_SLEEP_SECONDS", "30"))
+
+    def _completed_steps(self, task_id, label=None):
         try:
             with _counter_conn() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         "SELECT COALESCE(MAX(step),0) FROM soak_counter "
                         "WHERE run_label=%s AND phase='completed'",
-                        (self.run_label,),
+                        (label or self.run_label,),
                     )
                     return int(cur.fetchone()[0])
         except Exception:
@@ -192,16 +203,17 @@ class _FakeModel:
             task_id = current_model_context().task_id or ""
         except Exception:
             pass
-        done = self._completed_steps(task_id)
-        if done >= self.steps:
+        label, steps, sleep_s = self._spec(messages)
+        done = self._completed_steps(task_id, label)
+        if done >= steps:
             from app.services.codeagent_tool_claims import ToolExecutionClaim
 
-            answer = f"SOAK_DONE run={self.run_label} steps={self.steps} all steps completed."
+            answer = f"SOAK_DONE run={label} steps={steps} all steps completed."
             return ModelAgentResponse(
                 decision=AgentDecision(
                     action="finish",
                     reason_codes=("SOURCE_VERIFIED",),
-                    evidence_refs=(f"tool:soak-call-{self.steps}",),
+                    evidence_refs=(f"tool:soak-call-{steps}",),
                     decision_summary="All soak steps completed.",
                     tool_call=None,
                     final_answer=answer,
@@ -209,9 +221,9 @@ class _FakeModel:
                         ToolExecutionClaim(
                             text="all steps completed",
                             tool_name="slow_probe",
-                            tool_call_id=f"soak-call-{self.steps}",
+                            tool_call_id=f"soak-call-{steps}",
                             claim_type="succeeded",
-                            evidence_refs=(f"tool:soak-call-{self.steps}",),
+                            evidence_refs=(f"tool:soak-call-{steps}",),
                         ),
                     ),
                 ),
@@ -226,7 +238,8 @@ class _FakeModel:
                 evidence_refs=(),
                 decision_summary=f"Run slow_probe step {step}.",
                 tool_call=ModelToolCall(
-                    id=f"soak-call-{step}", name="slow_probe", arguments={"step": step}
+                    id=f"soak-call-{step}", name="slow_probe",
+                    arguments={"step": step, "label": label, "sleep": sleep_s}
                 ),
                 final_answer=None,
             ),

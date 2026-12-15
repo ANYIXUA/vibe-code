@@ -35,6 +35,8 @@
 - 单任务连续执行上限实测 1 小时硬顶（elapsed 3600.02 秒 deadline_exceeded）；
   30 分钟浸泡中 kill -9 Worker 后 314 秒恢复续跑，取消 10.1 秒生效，
   等待确认 609 秒不占 deadline
+- T3 并发补跑（2026-12-15）：1 长 + 20 短同队列、2 Worker，21/21 completed、
+  零重复；短任务等待 max 585.0 秒（正常排队、无饿死），长任务未被拖慢
 - 已知边界：无 side-effect adapter 的工具在恢复窗口为 at-least-once（step 19 重复一次）；
-  T3 并发未测；默认 deadline 60 秒，1 小时需显式配置
+  T3 为单机 2 Worker + fakeredis，不外推生产并发规模；默认 deadline 60 秒，1 小时需显式配置
 - 报告：`REPORT.md`，方案：`PLAN.md`

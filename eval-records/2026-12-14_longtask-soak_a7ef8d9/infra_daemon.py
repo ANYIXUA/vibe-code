@@ -6,7 +6,8 @@ import sys
 import threading
 from pathlib import Path as _P
 
-_libs = _P(sys.executable).parent.parent / "lib/python3.12/site-packages/pgserver.libs"
+_sp = _P(sys.executable).parent.parent / "lib/python3.12/site-packages"
+_libs = str(_sp / "pgserver.libs") + ":" + str(_sp / "pgserver/pginstall/lib")
 os.environ["LD_LIBRARY_PATH"] = str(_libs) + ":" + os.environ.get("LD_LIBRARY_PATH", "")
 import time
 from pathlib import Path
@@ -28,7 +29,7 @@ def main():
                 cur.execute("CREATE DATABASE codeagent_soak")
             cur.execute("SELECT version()")
             version = cur.fetchone()[0]
-    soak_uri = uri.replace("/postgres?", "/codeagent_soak?")
+    soak_uri = uri.replace("/postgres?", "/codeagent_soak?").replace("postgres:@", "postgres:<local-test-value-redacted>@")
     (SOAK_DIR / "soak_dsn.txt").write_text(soak_uri)
     redis_server = TcpFakeServer(("127.0.0.1", 6399))
     threading.Thread(target=redis_server.serve_forever, daemon=True).start()
