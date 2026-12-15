@@ -28,3 +28,13 @@
 - 成功定义：run 以 `completed` 结束且 harness `TaskVerifier` 接受。
 - glm-5.1 仅为端到端测评驱动模型；仓库主配置模型为 qwen-plus。
 - 记录中的绝对路径为测评机器上的原始路径，未做改写。
+
+## 2026-12-14_longtask-soak_a7ef8d9/
+
+- 被测代码：`a7ef8d9`；假模型 + 慢工具、真链路、真墙钟，零模型 API 费用
+- 单任务连续执行上限实测 1 小时硬顶（elapsed 3600.02 秒 deadline_exceeded）；
+  30 分钟浸泡中 kill -9 Worker 后 314 秒恢复续跑，取消 10.1 秒生效，
+  等待确认 609 秒不占 deadline
+- 已知边界：无 side-effect adapter 的工具在恢复窗口为 at-least-once（step 19 重复一次）；
+  T3 并发未测；默认 deadline 60 秒，1 小时需显式配置
+- 报告：`REPORT.md`，方案：`PLAN.md`

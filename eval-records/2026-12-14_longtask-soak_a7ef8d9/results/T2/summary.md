@@ -1,0 +1,22 @@
+# T2 小结
+
+- tier: T2
+- final_status: failed
+- wall_from_running_s: 3629.3562223911285
+- retry_count: 3
+- final_report: 
+- last_error: Dynamic Agent stopped: deadline_exceeded.
+- samples: 364
+- lease_min_s: 270.004067
+- lease_max_s: 299.947999
+- checkpoint_versions: 259
+- checkpoint_bytes_first: 2800
+- checkpoint_bytes_max: 131055
+- checkpoint_bytes_last: 131055
+- worker_rss_kb_first: 9784
+- worker_rss_kb_max: 151788
+- attempts_total: 86
+- completed_total: 85
+- duplicate_attempt_steps: {}
+- duplicate_completed_steps: {}
+- event_counts: {'dynamic_loop_started': 4, 'attempt_failed': 4, 'model_decision': 86, 'tool_policy_decided': 86, 'task_created': 1, 'task_failed': 1, 'task_running': 4, 'failed': 1, 'task_queued': 3, 'tool_execution_claimed': 86, 'tool_call_started': 86, 'checkpoint_resumed': 3, 'workflow_started': 4, 'tool_call_completed': 86}

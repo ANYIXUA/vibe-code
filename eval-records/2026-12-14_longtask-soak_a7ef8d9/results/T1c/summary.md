@@ -1,0 +1,26 @@
+# T1c 小结
+
+- tier: T1c
+- final_status: completed
+- wall_from_running_s: 2383.3387048244476
+- retry_count: 0
+- final_report: SOAK_DONE run=T1c-1797259681 steps=55 all steps completed.
+- last_error: None
+- samples: 239
+- lease_min_s: 271.084495
+- lease_max_s: 299.672085
+- checkpoint_versions: 169
+- checkpoint_bytes_first: 2799
+- checkpoint_bytes_max: 153445
+- checkpoint_bytes_last: 153445
+- worker_rss_kb_first: 9872
+- worker_rss_kb_max: 151816
+- attempts_total: 55
+- completed_total: 55
+- duplicate_attempt_steps: {}
+- duplicate_completed_steps: {}
+- event_counts: {'dynamic_loop_started': 2, 'task_waiting_confirmation': 1, 'verification_passed': 1, 'model_decision': 56, 'tool_policy_decided': 56, 'task_created': 1, 'task_running': 2, 'task_completed': 1, 'answer_generated': 1, 'human_confirm_required': 1, 'task_queued': 1, 'checkpoint_resumed': 1, 'tool_call_started': 56, 'tool_execution_claimed': 55, 'checkpoint_saved': 1, 'workflow_started': 2, 'completed': 1, 'tool_call_completed': 56}
+- waiting_since: 1797260273.8322496
+- confirmed_at: 1797260882.684352
+- confirm_result: {'rc': 0, 'output': 'token_found True tool_call_id 4bb3a90a-af31-4ae3-a49a-2f32ef93cec5:dynamic:19:9d6d7cc31a464133\nconfirmed queued\n'}
+- cp_elapsed_at_wait: 583.535799202

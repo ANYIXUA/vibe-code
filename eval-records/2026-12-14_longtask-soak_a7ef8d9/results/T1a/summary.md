@@ -1,0 +1,23 @@
+# T1a 小结
+
+- tier: T1a
+- final_status: completed
+- wall_from_running_s: 2125.6423819065094
+- retry_count: 1
+- final_report: SOAK_DONE run=T1a steps=55 all steps completed.
+- last_error: None
+- samples: 213
+- lease_min_s: -2.581232
+- lease_max_s: 296.970621
+- checkpoint_versions: 169
+- checkpoint_bytes_first: 2795
+- checkpoint_bytes_max: 150586
+- checkpoint_bytes_last: 150586
+- worker_rss_kb_first: 14332
+- worker_rss_kb_max: 158956
+- attempts_total: 56
+- completed_total: 56
+- duplicate_attempt_steps: {19: 2}
+- duplicate_completed_steps: {19: 2}
+- event_counts: {'dynamic_loop_started': 2, 'verification_passed': 1, 'model_decision': 56, 'tool_policy_decided': 55, 'task_created': 1, 'task_running': 2, 'task_completed': 1, 'answer_generated': 1, 'task_queued': 1, 'checkpoint_resumed': 1, 'tool_execution_claimed': 56, 'tool_call_started': 56, 'workflow_started': 2, 'completed': 1, 'tool_call_completed': 55}
+- killed_at: 1797256275.382544
