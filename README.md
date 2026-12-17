@@ -35,6 +35,9 @@ Console / API
 
 ## 关键文档
 
+> 对外展示前请先阅读 [公开展示安全检查清单](docs/PUBLIC_SHOWCASE.md)。当前私有仓库历史可能带有真实提交邮箱；源码脱敏不等于 Git 历史已脱敏，**不要直接把本仓库切换为 Public**。在线 Demo 必须独立隔离。
+
+
 - [API 参考](docs/api-reference.md)
 - [运维手册](docs/runbook.md)
 

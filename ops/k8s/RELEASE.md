@@ -18,22 +18,23 @@
 
 ## 2. GitHub Actions 构建本次镜像
 
-工作流：[Build vibe-code Image](https://github.com/ANYIXUA/vibe-code/actions/workflows/image-ghcr.yml)（`.github/workflows/image-ghcr.yml`）。
+工作流：在仓库的 **Actions** 页面运行 **Build vibe-code Image**（`.github/workflows/image-ghcr.yml`）。
 
 1. 在 GitHub Actions 里选择 **Run workflow** → `main` → **Run workflow**。
 2. 等待 **Build and push** 结束，并确认该次 Workflow Run 为绿色成功。
 3. 从**该次运行的 Commit SHA / headSha**复制完整 **40 位 SHA**，不要从镜像 Digest 代替，也不要把标签前缀 `sha-` 复制进去。
-4. 工作流以 `ghcr.io/anyixua/vibe-code:sha-<完整40位SHA>` 推送镜像。注意：代码推送到 `main` **不会自动触发**这个手动工作流。
+4. 工作流以 `ghcr.io/<GitHub 用户或组织>/vibe-code:sha-<完整40位SHA>` 推送镜像。注意：代码推送到 `main` **不会自动触发**这个手动工作流。
 
-在 `k8s-master` Bash 中设置发布变量（只修改第一条 `NEW_SHA`）：
+在发布节点 Bash 中设置发布变量（填写镜像仓库所属用户或组织，并更新 `NEW_SHA`）：
 
 ```bash
 export NS=vibe-code
+export GHCR_OWNER='replace-with-your-github-owner'
 export NEW_SHA='在这里粘贴本次成功Workflow的40位SHA'
 [[ "$NEW_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "NEW_SHA 必须是40位SHA，且不包含 sha-"; false; }
 
 export SHORT_SHA="${NEW_SHA:0:8}"
-export NEW_IMAGE="ghcr.io/anyixua/vibe-code:sha-$NEW_SHA"
+export NEW_IMAGE="ghcr.io/${GHCR_OWNER}/vibe-code:sha-$NEW_SHA"
 printf 'Deploying: %s\n' "$NEW_IMAGE"
 ```
 
@@ -264,13 +265,14 @@ kubectl exec -n "$NS" deployment/vibe-code-api -- \
 Nginx 作为**常驻反向代理**，正常 Deployment 发布不需要重启；在 Ubuntu 验证：
 
 ```bash
-curl -i --max-time 10 http://192.168.130.128:8080/api/v1/ready
+export K8S_NODE_IP='replace-with-your-node-ip'
+curl -i --max-time 10 "http://${K8S_NODE_IP}:8080/api/v1/ready"
 ```
 
 Windows 控制台（IP 按当前虚拟机网络为准）：
 
 ```text
-http://192.168.130.128:8080/console/
+http://<K8S_NODE_IP>:8080/console/
 ```
 
 人工验收：登录、普通 Agent 任务、WebSocket 实时事件、文件上传（TXT/PDF/ZIP）、附件解析及最终回答。根据本次代码改动重点补充专项回归。
