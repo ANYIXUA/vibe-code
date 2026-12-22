@@ -857,14 +857,15 @@ class ToolPolicyGateway:
             return self._state_conflict_observation(request, decision)
         if request.on_intent is not None:
             request.on_intent(ledger)
+        # 提交后再访问 ORM 对象会重新开启事务，工具 I/O 只使用已校验的任务快照。
+        repository_reading = active_task.repository_reading
         # 执行认领、预算与意图检查点先持久化，实际工具 I/O 才能开始。
         self.db.commit()
 
         execution_arguments = dict(normalized_arguments)
         from app.services.codeagent_repository_execution import REPOSITORY_TOOLS
-        repository_task = self.db.get(CodeAgentTask, request.context.task_id)
-        if repository_task.repository_reading and request.tool_name in REPOSITORY_TOOLS:
-            execution_arguments[CODEAGENT_EXECUTION_CONTEXT_KEY] = {"binding_id": repository_task.id}
+        if repository_reading and request.tool_name in REPOSITORY_TOOLS:
+            execution_arguments[CODEAGENT_EXECUTION_CONTEXT_KEY] = {"binding_id": request.context.task_id}
         if request.tool_name == "readonly_sql_query" and was_human_approved:
             execution_arguments["human_confirmed"] = True
         if request.tool_name in SANDBOX_TOOL_NAMES:
@@ -942,7 +943,7 @@ class ToolPolicyGateway:
             raw_result = {"summary": "Provider outcome is unknown; lookup or manual review is required."}
         definition = get_mcp_tool_definition(request.tool_name)
         configured_limit = get_runtime().settings.codeagent_mcp_max_result_bytes
-        if repository_task.repository_reading:
+        if repository_reading:
             configured_limit = min(configured_limit,
                 max(256, (get_runtime().settings.codeagent_max_observation_bytes - 2048) // 2))
         tool_limit = definition.max_result_bytes if definition is not None else configured_limit

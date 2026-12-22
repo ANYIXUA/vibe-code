@@ -264,6 +264,21 @@ def test_malformed_effect_response_is_uncertain_and_never_resent(effect_db, malf
     assert provider.effects == 1
 
 
+def test_mcp_dispatch_releases_the_database_transaction(effect_db):
+    provider = EffectProvider()
+    transaction_states = []
+
+    def send(name, arguments):
+        transaction_states.append(effect_db.in_transaction())
+        return provider(name, arguments)
+
+    gateway = ToolPolicyGateway(db=effect_db, mcp_call=send,
+                                side_effect_adapters={"apply_patch": adapter(provider)})
+    result = approve_and_execute(effect_db, gateway, effect_request(effect_db))
+    assert result.status == "succeeded"
+    assert transaction_states == [False]
+
+
 def test_server_adapter_receives_business_key_outside_database_transaction(effect_db):
     from app.services.codeagent_side_effects import SideEffectAdapter
     db = effect_db

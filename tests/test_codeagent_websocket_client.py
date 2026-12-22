@@ -49,7 +49,9 @@ def test_console_exposes_real_troubleshooting_workbench() -> None:
     assert "autoStartTaskStream" in app_source
     assert "researchEvidence" in app_source
     assert "research_evidence" in app_source
-    assert "RBAC" in app_source
+    assert "setRoleSummary(body.role || null)" in app_source
+    assert "if (!isDomainAllowed(item.domain))" in app_source
+    assert 'allowedDomains.has(domain) || roleSummary.name === "admin"' in app_source
     assert "Agent Profile" in app_source
     assert "/api/v1/code-agent/agents" in app_source
     assert "selectedAgentName" in app_source

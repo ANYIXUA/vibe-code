@@ -88,7 +88,11 @@ def test_console_uses_dedicated_login_screen() -> None:
     assert 'className="entry-v2"' in app_source
     assert 'className="entry-v2-card"' in app_source
     assert 'className="entry-v2-card-foot"' in app_source
-    assert 'className="entry-v2-auth-pill' in app_source
+    assert 'className={`entry-v2-auth-pill${' in app_source
+    assert "entry-v2-auth-pill-error" in app_source
+    assert "{auth.pill}" in app_source
+    assert ".entry-v2-auth-pill{" in login_styles
+    assert ".entry-v2-auth-pill-error{" in login_styles
     assert 'className="entry-v2-refresh"' in app_source
     assert 'onLogout' in app_source
     assert ".entry-v2-card{" in login_styles
