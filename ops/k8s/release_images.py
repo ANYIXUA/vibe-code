@@ -14,7 +14,7 @@ from pathlib import Path
 
 NAMESPACE = "vibe-code"
 DEPLOYMENTS = (("vibe-code-worker", "worker"), ("vibe-code-api", "api"))
-IMAGE_TAG = re.compile(r"ghcr\.io/anyixua/vibe-code:sha-[0-9a-f]{40}")
+IMAGE_TAG = re.compile(r"ghcr\.io/[a-z0-9][a-z0-9._-]*/vibe-code:sha-[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 STATE_PATH = Path("/var/lib/vibe-code-release/images.json")
 TIMER = "vibe-code-image-cleanup.timer"
