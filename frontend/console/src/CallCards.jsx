@@ -69,6 +69,19 @@ function CallCardGroup({ kind, title, calls, collapseVersion, livePreview, finis
   );
 }
 
+export function buildCallDetails(call, running) {
+  return [
+    call.attempt > 1 ? `第 ${call.attempt} 次尝试` : "",
+    call.firstTokenLabel,
+    running && call.timeoutMs != null ? `时限 ${Math.ceil(call.timeoutMs / 1000)}s` : "",
+    call.maxOutputTokens != null ? `输出上限 ${call.maxOutputTokens} Token` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+export function isCallExpandable(call, preview) {
+  return Boolean(call.summary?.trim() || preview?.text?.trim());
+}
+
 function CallCard({ kind, call, collapseVersion, preview }) {
   const bodyId = useId();
   const header = useRef(null);
@@ -78,34 +91,31 @@ function CallCard({ kind, call, collapseVersion, preview }) {
   const finished = isCallFinished(call);
   const phase = running ? "running" : finished ? "finished" : "pending";
   const hasOverride = override?.phase === phase && (!finished || override.version === collapseVersion);
-  const expanded = hasOverride ? override.expanded : running;
+  const expandable = isCallExpandable(call, preview);
+  const expanded = expandable && (hasOverride ? override.expanded : running);
+  const Header = expandable ? "button" : "div";
   const name = kind === "model" ? call.model || "模型" : call.toolName;
   const startedAt = Date.parse(call.startedAt);
   const elapsed = useCallElapsed(startedAt, running, call.elapsedMs);
   const duration = elapsed != null ? `${(elapsed / 1000).toFixed(running ? 0 : 1)}s` : "";
   const round = call.turn ? `第${call.turn}轮` : "";
-  const details = [
-    call.attempt > 1 ? `第 ${call.attempt} 次尝试` : "",
-    call.firstTokenLabel,
-    running && call.timeoutMs != null ? `时限 ${Math.ceil(call.timeoutMs / 1000)}s` : "",
-    call.maxOutputTokens != null ? `输出上限 ${call.maxOutputTokens} Token` : "",
-  ].filter(Boolean).join(" · ");
+  const details = buildCallDetails(call, running);
 
   useLayoutEffect(() => {
-    if (!expanded && body.current.contains(document.activeElement)) {
+    if (!expanded && body.current?.contains(document.activeElement)) {
       header.current.focus({ preventScroll: true });
     }
   }, [expanded]);
 
   return (
     <li className="call-card" data-open={expanded} data-running-call={running ? `${kind}:${call.id}` : undefined}>
-      <button
-        type="button"
-        className="call-card-toggle"
+      <Header
+        type={expandable ? "button" : undefined}
+        className={expandable ? "call-card-header call-card-toggle" : "call-card-header"}
         ref={header}
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        onClick={() => setOverride({ phase, expanded: !expanded, version: collapseVersion })}
+        aria-expanded={expandable ? expanded : undefined}
+        aria-controls={expandable ? bodyId : undefined}
+        onClick={expandable ? () => setOverride({ phase, expanded: !expanded, version: collapseVersion }) : undefined}
       >
         <CallStatusDot tone={callTone(call.status)} />
         <code className="call-card-name" title={name}>{name}</code>
@@ -114,9 +124,10 @@ function CallCard({ kind, call, collapseVersion, preview }) {
           {round}{round && duration ? " · " : ""}
           {duration ? <><span className="call-card-time-label">{running ? "已用" : "耗时"} </span>{duration}</> : null}
         </span>
-        <span className="disclosure-chevron" aria-hidden="true" />
-      </button>
-      <div className="call-card-expansion" id={bodyId} inert={expanded ? undefined : ""}>
+        {expandable ? <span className="disclosure-chevron" aria-hidden="true" /> : null}
+        {details ? <span className="call-card-details">{details}</span> : null}
+      </Header>
+      {expandable && <div className="call-card-expansion" id={bodyId} inert={expanded ? undefined : ""}>
         <div className="call-card-clip">
           <div
             className="call-card-body"
@@ -126,11 +137,11 @@ function CallCard({ kind, call, collapseVersion, preview }) {
             tabIndex={0}
             onClick={(event) => event.stopPropagation()}
           >
-            {call.summary ? <MarkdownAnswer text={call.summary} /> : <p>{details || call.statusLabel}</p>}
-            {preview ? <ResponsePreview preview={preview} /> : null}
+            {call.summary?.trim() ? <MarkdownAnswer text={call.summary} /> : null}
+            {preview?.text?.trim() ? <ResponsePreview preview={preview} /> : null}
           </div>
         </div>
-      </div>
+      </div>}
     </li>
   );
 }

@@ -52,6 +52,8 @@ from app.services.codeagent_code_index import (
 )
 from app.services.codeagent_intent import classify_codeagent_intent, intent_to_dict, _extract_entities
 from app.services.codeagent_mcp_tools import mcp_tool_definitions_as_dicts
+from app.services.codeagent_report_summary import build_summary_input, generate_summary
+from app.services.codeagent_repository_binding import get_task_repository_binding
 from app.services.codeagent_rbac import (
     evaluate_role_agent_access,
     get_role_summary,
@@ -68,7 +70,7 @@ from app.services.codeagent_retrieval import (
     search_docs,
 )
 from app.services.codeagent_tool_audit import audit_agent_tool_call
-from app.services.codeagent_tool_call_store import ToolCallStateConflict, transition_tool_call
+from app.services.codeagent_tool_call_store import ToolCallStateConflict, get_latest_task_checkpoint, transition_tool_call
 from app.services.codeagent_tool_runtime import (
     execute_readonly_sql,
     query_api_reference,
@@ -78,6 +80,8 @@ from app.services.codeagent_tool_runtime import (
     runtime_result_to_dict,
 )
 from app.services.codeagent_tools import list_tool_specs, sql_validation_to_dict, validate_readonly_sql
+from app.services.model_errors import ModelGatewayError
+from app.services.model_gateway import get_model_gateway
 from app.services.opencode_agent_config import (
     get_agent_profile as _load_agent_profile,
     load_opencode_project_config,
@@ -273,18 +277,19 @@ def _attachment_binding(db, payload, user, session_id, file_id):
         raise ApiError(exc.status, exc.code, str(exc)) from exc
 
 
+def _public_turn(turn) -> dict[str, object]:
+    return {
+        "task_id": turn.id,
+        "query": turn.topic,
+        "status": turn.status,
+        "final_answer": turn.final_report if turn.status == "completed" else "",
+    }
+
+
 def _previous_turns(db: Session, task, current_user: AuthenticatedUser) -> list[dict[str, object]]:
     if set(task.permission_tags or []) != set(current_user["permission_tags"]):
         return []
-    return [
-        {
-            "task_id": turn.id,
-            "query": turn.topic,
-            "status": turn.status,
-            "final_answer": turn.final_report if turn.status == "completed" else "",
-        }
-        for turn in list_codeagent_task_ancestors(db, task)
-    ]
+    return [_public_turn(turn) for turn in list_codeagent_task_ancestors(db, task)]
 
 
 # 加载当前 RBAC 策略，并将读取失败转换为统一的服务不可用错误。
@@ -1489,6 +1494,52 @@ def get_codeagent_task(
         "intent": intent_to_dict(classify_codeagent_intent(task.topic)),
         "previous_turns": _previous_turns(db, task, current_user),
     }
+
+
+@router.post("/tasks/{task_id}/summary")
+def summarize_codeagent_task(
+    task_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Summarize the selected branch without adding a task, message or event."""
+    task = get_owned_task(db, task_id, current_user["username"], tenant_id=current_user["tenant_id"])
+    if not task or not get_owned_session(db, task.session_id, current_user["username"], tenant_id=task.tenant_id):
+        raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.TASK_NOT_FOUND, "Task not found.")
+    if set(task.permission_tags or []) != set(current_user["permission_tags"]):
+        raise _forbidden("当前权限与任务不一致。")
+    if task.status != "completed" or not (task.final_report or "").strip():
+        raise ApiError(status.HTTP_409_CONFLICT, ErrorCode.TASK_STATE_CONFLICT, "任务尚无可总结的报告。")
+
+    branch = [*list_codeagent_task_ancestors(db, task), task]
+    for agent in {turn.agent_name for turn in branch}:
+        _require_agent_access(current_user, agent)
+    for turn in branch:
+        if turn.repository_reading and (
+            not get_runtime().settings.codeagent_repository_reading_enabled
+            or not get_task_repository_binding(
+                db, task_id=turn.id, tenant_id=task.tenant_id, username=current_user["username"],
+            )
+        ):
+            raise _forbidden("仓库读取授权已失效。")
+    # Attachment authorization is scoped to the original live execution.
+    if db.query(CodeAgentAttachmentTask).filter(
+        CodeAgentAttachmentTask.task_id.in_([turn.id for turn in branch])
+    ).first():
+        raise _forbidden("含附件的对话不支持再次发送给模型。")
+    transcript = build_summary_input([_public_turn(turn) for turn in branch])
+    checkpoint = get_latest_task_checkpoint(db, task.id)
+    policy = checkpoint.state.get("loop_policy", {}) if checkpoint else {}
+    db.rollback()  # Release the read transaction before provider I/O and independent accounting.
+    try:
+        markdown = generate_summary(
+            get_model_gateway(), transcript, task_id=task_id, tenant_id=current_user["tenant_id"],
+            permission_tags=current_user["permission_tags"], policy=policy,
+        )
+    except (ModelGatewayError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+        raise ApiError(status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.DEPENDENCY_UNAVAILABLE,
+                       "AI 总结暂时不可用，请重试或下载原始报告。") from exc
+    return {"task_id": task_id, "markdown": markdown}
 
 
 # 从指定序号之后分页读取当前用户有权查看的任务事件。
