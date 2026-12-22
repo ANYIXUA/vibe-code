@@ -1052,7 +1052,7 @@ export default function App() {
                         <>
                           <CustomerFormalReport report={report} />
                           <div className="conversation-delivery">
-                            <ReportDownloadButton taskId={turn.task_id} report={report} />
+                            <ReportDownloadButton taskId={turn.task_id} report={report} request={request} />
                           </div>
                         </>
                       ) : isActive && showConfirmation ? (
@@ -1478,11 +1478,65 @@ function ConversationTurn({ query, children }) {
   );
 }
 
-function ReportDownloadButton({ taskId, report }) {
-  const downloadUrl = `data:text/markdown;charset=utf-8,${encodeURIComponent(formatCustomerReportDownload(report))}`;
+export function summaryButtonState(status) {
+  return { disabled: status === "loading", showFallback: status === "error" };
+}
+
+export async function requestSummaryFile(request, taskId) {
+  const result = await request(`/api/v1/code-agent/tasks/${encodeURIComponent(taskId)}/summary`, {
+    method: "POST",
+  });
+  if (result.task_id !== taskId || typeof result.markdown !== "string" || !result.markdown.trim()) {
+    throw new Error("总结内容无效");
+  }
+  return new File([result.markdown], `CodeAgent-总结-${taskId}.md`, { type: "text/markdown;charset=utf-8" });
+}
+
+export function ReportDownloadButton({ taskId, report, request }) {
+  const [status, setStatus] = useState("idle");
+  const pending = useRef(false);
+  const { disabled, showFallback } = summaryButtonState(status);
+  // A completed request belongs to this turn only. Ignore it after leaving the conversation.
+  useEffect(() => () => { pending.current = false; }, []);
+
+  async function downloadSummary() {
+    if (pending.current) return;
+    pending.current = true;
+    setStatus("loading");
+    try {
+      const file = await requestSummaryFile(request, taskId);
+      if (!pending.current) return;
+      const link = document.createElement("a");
+      link.download = file.name;
+      const url = URL.createObjectURL(file);
+      link.href = url;
+      try {
+        link.click();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setStatus("success");
+    } catch {
+      if (pending.current) setStatus("error");
+    } finally {
+      pending.current = false;
+    }
+  }
+
   return (
     <div className="report-download">
-      <a href={downloadUrl} download={`CodeAgent-报告-${taskId}.md`}>下载报告（Markdown）</a>
+      <button type="button" className="summary-button" disabled={disabled} aria-busy={disabled}
+        onClick={downloadSummary}>
+        <ConsoleIcon name="download" size={16} />
+        {disabled ? "正在总结…" : "AI 总结并下载"}
+      </button>
+      {showFallback && (
+        <span role="alert">
+          AI 总结失败，请重试或
+          <a href={`data:text/markdown;charset=utf-8,${encodeURIComponent(formatCustomerReportDownload(report))}`}
+            download={`CodeAgent-报告-${taskId}.md`}>下载原始报告（Markdown）</a>
+        </span>
+      )}
     </div>
   );
 }
@@ -1725,6 +1779,7 @@ function LoginScreen({ credentials, auth, health, output, onChangeCredentials, o
 }
 
 const CONSOLE_ICON_PATHS = {
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
   down: "m6 9 6 6 6-6",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
   plus: "M12 5v14M5 12h14",
